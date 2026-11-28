@@ -143,17 +143,18 @@ def reviewers_from_env(exclude: list[str]) -> list[str]:
 
 def label_from_branch(branch: str) -> str | None:
     prefix = branch.split("/", 1)[0].lower() if "/" in branch else ""
-    # closest labels commonly used
+    # Map to labels that exist on olie-ai/* (GitHub defaults + common); never invent
+    # repo-specific names like "feature" — api-main only has enhancement/bug/….
     mapping = {
-        "feature": "feature",
-        "feat": "feature",
-        "fix": "fix",
-        "bugfix": "fix",
-        "hotfix": "hotfix",
-        "chore": "chore",
-        "refactor": "refactor",
-        "docs": "docs",
-        "test": "test",
+        "feature": "enhancement",
+        "feat": "enhancement",
+        "fix": "bug",
+        "bugfix": "bug",
+        "hotfix": "bug",
+        "chore": None,
+        "refactor": None,
+        "docs": "documentation",
+        "test": None,
     }
     return mapping.get(prefix)
 
@@ -438,6 +439,30 @@ def create_or_edit_pr(
     if label:
         cmd.extend(["--label", label])
     cp = run(cmd)
+    # Missing label must not block the PR (DOP-1138: "feature" did not exist on api-main).
+    if cp.returncode != 0 and label and "not found" in (cp.stderr or "").lower():
+        cmd_retry = [
+            "gh",
+            "pr",
+            "create",
+            "--repo",
+            slug,
+            "--base",
+            repo["base"],
+            "--head",
+            repo["branch"],
+            "--title",
+            title,
+            "--body",
+            body,
+        ]
+        for a in assignees:
+            cmd_retry.extend(["--assignee", a])
+        if reviewers:
+            cmd_retry.append("--reviewer")
+            cmd_retry.append(",".join(reviewers))
+        cp = run(cmd_retry)
+        out["label_skipped"] = label
     out["create_exit"] = cp.returncode
     out["stdout"] = (cp.stdout or "").strip()
     out["stderr"] = (cp.stderr or "")[:500]

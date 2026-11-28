@@ -1,5 +1,11 @@
 # Histórico
 
+## Pre-QA: label `feature` inexistente no api-main
+
+- **problema:** `label_from_branch` mapeava `feature/*` → label GitHub `feature`; `gh pr create --label feature` falhava (`'feature' not found`) e o Apply ficava `needs_work` sem URL de PR (card DOP-1138 já movido a QA/CR).
+- **por que é um problema:** todo card `feature/*` no api-main (só tem `enhancement`/`bug`/…) quebrava o handoff mecânico.
+- **resolvido como:** mapear `feature`/`feat` → `enhancement`, `bugfix`/`fix` → `bug`, `docs` → `documentation`; se o label ainda falhar com "not found", retry do `gh pr create` sem label.
+
 ## Pest Changed: vários `*Test.php` → Too many arguments path
 
 - **problema:** `actions/pest-changed.sh` passa N paths para `workvm-host-card-pest` → `php artisan test --parallel`; Collision/ParaTest só aceitam um argumento `path`.
