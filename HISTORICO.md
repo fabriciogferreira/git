@@ -1,5 +1,11 @@
 # Histórico
 
+## Coverage: Pest omite 100% e Via MCP×Crud fantasma
+
+- **problema:** a tabela texto do `pest --coverage` **não lista** arquivos com 100%; batches paralelos listam a mesma classe a 0% (autoload sem execução). O merge por max via só o 0%. Além disso `FunnelStatus` ⊂ `IndexFunnelStatusesTool` ligava MCP tools a `*CrudTest`.
+- **por que é um problema:** controllers/requests/resources/serviços já cobertos falhavam como 0%; o agente reescrevia testes em vão.
+- **resolvido como:** score por batch só com vias relacionadas; ausência no batch relacionado = 100%; MCP app files não fuzzy-matcham `*CrudTest` sem menção explícita.
+
 
 ## Gap / Card Spec: case `dop-1138` vs `DOP-1138`
 

@@ -49,6 +49,8 @@ O agent abre `latest.json` do card (ou o path que o usuário colar).
 
 Gates = os de `coverage-testing.md` / ledger (in-scope 100%; Small/New → File raw 100%; Large → +1pp vs prev).
 
+Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo`, `Mcp/Tools/Bar`) e linhas descobertas como `54 / 93.3%` ou `51..59, 50..60 / 60.7%`. Arquivos com **100%** somem da tabela texto. O scorer normaliza aliases; ao juntar batches, só usa vias relacionadas ao arquivo e trata ausência no batch relacionado como 100% (um `0%` de batch alheio não clobber). MCP tools não fuzzy-matcham `*CrudTest`.
+
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card).

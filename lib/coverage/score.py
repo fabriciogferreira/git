@@ -24,13 +24,26 @@ ARTIFACT_VERSION = 1
 
 FQCN_RE = re.compile(r"^namespace\s+([^;]+);", re.M)
 CLASS_RE = re.compile(r"^(?:abstract\s+|final\s+)?(?:class|interface|enum|trait)\s+(\w+)", re.M)
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+# Pest --coverage rows look like (after ANSI strip):
+#   Exceptions/Services/.../Foo  54 / 93.3%
+#   Mcp/Tools/Bar ....................... 51..59, 50..60 / 60.7%
+#   Services/.../Baz ...................... 0.0%
+# Also accept App\Fqcn and app/path.php (older / alternate printers).
 PEST_FILE_LINE_RE = re.compile(
-    r"^\s*(?P<path>(?:App\\[\w\\]+|(?:app/[\w./-]+\.php)))\s+\.{2,}\s+"
-    r"(?P<uncovered>\d+)\s*/\s*(?P<pct>\d+(?:\.\d+)?)%",
+    r"^\s*(?P<path>"
+    r"(?:App\\[\w\\]+)"
+    r"|(?:app/[\w./-]+\.php)"
+    r"|(?:[A-Za-z_][\w.-]*(?:/[A-Za-z_][\w.-]*)+)"
+    r")\s+"
+    r"(?:\.{2,}\s+)?"
+    r"(?:(?P<ulist>(?:\d+(?:\.\.\d+)?)(?:\s*,\s*(?:\d+(?:\.\.\d+)?))*)\s*/\s*)?"
+    r"(?P<pct>\d+(?:\.\d+)?)\s*%",
     re.M,
 )
 UNCOVERED_BLOCK_RE = re.compile(
-    r"(?P<header>(?:App\\[\w\\]+|app/[\w./-]+\.php))\s*\n(?P<body>(?:^[ \t]+.+\n?)+)",
+    r"(?P<header>(?:App\\[\w\\]+|app/[\w./-]+\.php|[A-Za-z_][\w.-]*(?:/[A-Za-z_][\w.-]*)+))"
+    r"\s*\n(?P<body>(?:^[ \t]+.+\n?)+)",
     re.M,
 )
 LEDGER_ROW_RE = re.compile(
@@ -322,11 +335,50 @@ def map_via_tests(api_main: Path, app_files: list[str], change_tests: list[str])
     for app in app_files:
         fqcn = resolve_fqcn(api_main, app)
         base = Path(app).stem
+        is_mcp_app = "/Mcp/" in app.replace("\\", "/")
         hits: list[str] = []
         # Prefer change-set tests
         for t in change_tests:
             body = test_texts.get(t, "")
-            if fqcn in body or base in body or Path(t).stem.replace("Test", "") in base:
+            test_stem = Path(t).stem.removesuffix("Test")
+            # FunnelStatusCrudTest → FunnelStatus matches FunnelStatusController
+            core = re.sub(r"(Crud|Feature|Tools)$", "", test_stem)
+            is_mcp_test = "/Mcp/" in t.replace("\\", "/") or test_stem.endswith("Tools")
+            explicit = fqcn in body or base in body
+            # MCP tools must not fuzzy-match *CrudTest via "FunnelStatus" ⊂ "IndexFunnelStatusesTool"
+            if is_mcp_app and not is_mcp_test and not explicit:
+                continue
+            fuzzy = test_stem in base or (
+                core
+                and len(core) >= 4
+                and (
+                    base == core
+                    or base.startswith(core)
+                    or base.endswith(core)
+                    or base.endswith(core + "Controller")
+                    or base.endswith(core + "Request")
+                    or base.endswith(core + "Resource")
+                    # IndexFunnelStatuses / StoreFunnelStatus ← FunnelStatusCrudTest
+                    # (keep MCP tools out via is_mcp_app guard above)
+                    or (
+                        not is_mcp_app
+                        and core in base
+                        and base.startswith(
+                            (
+                                "Store",
+                                "Update",
+                                "Delete",
+                                "Get",
+                                "Index",
+                                "Restore",
+                                "Create",
+                                "Edit",
+                            )
+                        )
+                    )
+                )
+            )
+            if explicit or fuzzy:
                 hits.append(t)
         if not hits:
             for t, body in test_texts.items():
@@ -340,29 +392,91 @@ def map_via_tests(api_main: Path, app_files: list[str], change_tests: list[str])
     return mapping
 
 
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text)
+
+
+def coverage_key_aliases(path: str, fqcn: str = "") -> list[str]:
+    """Aliases Pest may use for the same app file (FQCN, app/…, path without app/.php)."""
+    aliases: list[str] = []
+    for raw in (path, fqcn):
+        if raw and raw not in aliases:
+            aliases.append(raw)
+    if path.startswith("app/") and path.endswith(".php"):
+        mid = path[len("app/") : -len(".php")]
+        for alt in (
+            mid,
+            mid.replace("/", "\\"),
+            "App\\" + mid.replace("/", "\\"),
+            path,
+        ):
+            if alt not in aliases:
+                aliases.append(alt)
+    if fqcn.startswith("App\\"):
+        mid = fqcn[len("App\\") :].replace("\\", "/")
+        for alt in (mid, "app/" + mid + ".php", fqcn):
+            if alt not in aliases:
+                aliases.append(alt)
+    return aliases
+
+
 def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
     """Parse Pest --coverage terminal table into path/FQCN → metrics."""
+    text = strip_ansi(text)
     by_key: dict[str, dict[str, Any]] = {}
+
+    def store(key: str, row: dict[str, Any]) -> None:
+        # Index under every alias so lookup_coverage finds relative Pest paths.
+        aliases = coverage_key_aliases(key)
+        if key.startswith("App\\"):
+            aliases = coverage_key_aliases("app/" + key[len("App\\") :].replace("\\", "/") + ".php", key)
+        elif "/" in key and not key.startswith("app/") and not key.endswith(".php"):
+            aliases = coverage_key_aliases("app/" + key + ".php", "App\\" + key.replace("/", "\\"))
+        for alias in aliases:
+            prev = by_key.get(alias)
+            if prev is None:
+                by_key[alias] = dict(row)
+                continue
+            # Prefer the row with more detail / higher certainty when merging batches.
+            if (row.get("file_raw_pct") or 0) >= (prev.get("file_raw_pct") or 0):
+                merged = dict(prev)
+                merged.update({k: v for k, v in row.items() if v is not None})
+                if row.get("uncovered_lines"):
+                    merged["uncovered_lines"] = row["uncovered_lines"]
+                    merged["uncovered_count"] = row.get("uncovered_count", len(row["uncovered_lines"]))
+                by_key[alias] = merged
 
     for m in PEST_FILE_LINE_RE.finditer(text):
         key = m.group("path").strip()
-        uncovered_n = int(m.group("uncovered"))
+        if key.lower().startswith("total"):
+            continue
         pct = float(m.group("pct"))
-        by_key[key] = {
-            "file_raw_pct": pct,
-            "uncovered_count": uncovered_n,
-            "uncovered_lines": [],
-        }
+        ulist = (m.group("ulist") or "").strip()
+        uncovered_lines = parse_uncovered_list(ulist) if ulist else []
+        store(
+            key,
+            {
+                "file_raw_pct": pct,
+                "uncovered_count": len(uncovered_lines),
+                "uncovered_lines": uncovered_lines,
+            },
+        )
 
-    # Uncovered line blocks (best-effort)
+    # Uncovered line blocks (best-effort multi-line form)
     for m in UNCOVERED_BLOCK_RE.finditer(text):
         key = m.group("header").strip()
+        if key.lower().startswith("total"):
+            continue
         body = m.group("body")
         nums = parse_uncovered_list(body.replace("\n", " "))
-        if key not in by_key:
-            by_key[key] = {"file_raw_pct": None, "uncovered_count": len(nums), "uncovered_lines": nums}
-        else:
-            by_key[key]["uncovered_lines"] = nums
+        store(
+            key,
+            {
+                "file_raw_pct": None,
+                "uncovered_count": len(nums),
+                "uncovered_lines": nums,
+            },
+        )
 
     return by_key
 
@@ -370,14 +484,20 @@ def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
 def lookup_coverage(
     cov: dict[str, dict[str, Any]], path: str, fqcn: str
 ) -> dict[str, Any] | None:
-    if path in cov:
-        return cov[path]
-    if fqcn in cov:
-        return cov[fqcn]
-    # Pest sometimes prints truncated path after App\
+    for alias in coverage_key_aliases(path, fqcn):
+        if alias in cov:
+            return cov[alias]
+    # Last resort: suffix / class-name match
     short = path[len("app/") :] if path.startswith("app/") else path
+    short_no_php = short[: -len(".php")] if short.endswith(".php") else short
+    class_name = fqcn.split("\\")[-1] if fqcn else Path(path).stem
     for k, v in cov.items():
-        if k.endswith(short) or k.endswith(fqcn.split("\\")[-1]):
+        if (
+            k.endswith(short)
+            or k.endswith(short_no_php)
+            or k.endswith(class_name)
+            or k.replace("\\", "/").endswith(short_no_php)
+        ):
             return v
     return None
 
@@ -678,16 +798,89 @@ def write_artifact_from_runs(
     pest_outputs: dict[str, str],
     out_dir: Path,
     update_ledger: bool,
+    pest_dir: Path | None = None,
 ) -> Artifact:
     tip = run(["git", "-C", str(api_main), "rev-parse", "--short=12", "HEAD"], check=False).stdout.strip()
     when = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
     measured_at = datetime.now().astimezone().isoformat(timespec="seconds")
     ledger = load_ledger(ledger_path)
 
-    # Merge all pest outputs
+    # Per-batch coverage + vias. Pest --coverage text omits 100% files; unrelated
+    # batches often list the same class at 0% (autoload without execution). Score each
+    # change-set file only from batches whose vias intersect that file's Via list;
+    # absence in a related batch means fully covered (100%).
+    vias_root = pest_dir if pest_dir is not None else out_dir / "pest"
+    batch_runs: list[tuple[list[str], dict[str, dict[str, Any]]]] = []
+    for stem, text in pest_outputs.items():
+        vias: list[str] = []
+        vias_path = vias_root / f"{stem}.vias"
+        if vias_path.is_file():
+            vias = [ln.strip() for ln in vias_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        else:
+            # Fallback: plan batch order matches batch-N stems when N is numeric.
+            m = re.fullmatch(r"batch-(\d+)", stem)
+            if m:
+                idx = int(m.group(1))
+                batches = plan.get("batches") or []
+                if 0 <= idx < len(batches):
+                    vias = list(batches[idx].get("via_tests") or [])
+        batch_runs.append((vias, parse_pest_coverage(text)))
+
+    # Global merge kept as fallback when a file has no Via intersection.
     merged_cov: dict[str, dict[str, Any]] = {}
-    for text in pest_outputs.values():
-        merged_cov.update(parse_pest_coverage(text))
+    for _vias, cov in batch_runs:
+        for key, row in cov.items():
+            prev = merged_cov.get(key)
+            if prev is None:
+                merged_cov[key] = row
+                continue
+            prev_pct = prev.get("file_raw_pct")
+            row_pct = row.get("file_raw_pct")
+            if row_pct is None:
+                continue
+            if prev_pct is None or row_pct > prev_pct + 1e-9:
+                merged_cov[key] = row
+            elif abs((row_pct or 0) - (prev_pct or 0)) < 1e-9 and len(
+                row.get("uncovered_lines") or []
+            ) > len(prev.get("uncovered_lines") or []):
+                merged_cov[key] = row
+
+    def coverage_for_file(path: str, fqcn: str, via: list[str]) -> dict[str, Any] | None:
+        via_set = set(via)
+        related_rows: list[dict[str, Any]] = []
+        saw_related_batch = False
+        for vias, cov in batch_runs:
+            if via_set and not (via_set & set(vias)):
+                continue
+            if not via_set and vias:
+                # No Via → only consider empty-via batches (should not happen often).
+                continue
+            saw_related_batch = True
+            row = lookup_coverage(cov, path, fqcn)
+            if row is None:
+                # Pest omits fully-covered files from the text table.
+                related_rows.append(
+                    {"file_raw_pct": 100.0, "uncovered_count": 0, "uncovered_lines": []}
+                )
+            else:
+                related_rows.append(row)
+        if related_rows:
+            best = related_rows[0]
+            for row in related_rows[1:]:
+                best_pct = best.get("file_raw_pct")
+                row_pct = row.get("file_raw_pct")
+                if row_pct is None:
+                    continue
+                if best_pct is None or row_pct > best_pct + 1e-9:
+                    best = row
+                elif abs((row_pct or 0) - (best_pct or 0)) < 1e-9 and len(
+                    row.get("uncovered_lines") or []
+                ) > len(best.get("uncovered_lines") or []):
+                    best = row
+            return best
+        if saw_related_batch:
+            return {"file_raw_pct": 100.0, "uncovered_count": 0, "uncovered_lines": []}
+        return lookup_coverage(merged_cov, path, fqcn)
 
     results: list[FileResult] = []
     for skip in plan.get("skipped_sha") or []:
@@ -713,13 +906,14 @@ def write_artifact_from_runs(
         for item in batch.get("files") or []:
             path = item["file"]
             fqcn = item["fqcn"]
-            cov = lookup_coverage(merged_cov, path, fqcn)
+            via = list(item.get("via_tests") or [])
+            cov = coverage_for_file(path, fqcn, via)
             results.append(
                 score_file(
                     api_main=api_main,
                     path=path,
                     hunks=set(item.get("hunks") or []),
-                    via=list(item.get("via_tests") or []),
+                    via=via,
                     cov_row=cov,
                     ledger_row=ledger.get(path),
                     sha=item.get("sha") or ledger_sha(api_main, path, sha_bin),
@@ -817,6 +1011,7 @@ def main(argv: list[str] | None = None) -> int:
             pest_outputs=pest_outputs,
             out_dir=Path(args.out_dir),
             update_ledger=bool(args.update_ledger),
+            pest_dir=pest_dir,
         )
         print(json.dumps({"status": art.status, "summary": art.summary}))
         return 0 if art.status in {"pass", "empty"} else 1
