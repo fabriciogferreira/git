@@ -9,16 +9,16 @@ This is a personal WorkVM stack, same family as `~/git/locav/prompts/mutation-te
 Three entry points:
 
 1. **Own card (develop handoff)** — after `~/git/locav/prompts/test-gap-analysis.md` when backend changed. **Default:** drain every remaining changed `app/**/*.php` in this paste (`correct coverages`). Use **`next coverage`** only when the user asks for one file. When finished (or stop/skip), next is `~/git/locav/prompts/mutation-testing.md`, then `pest-parallel.md`, then `pre-qa.md`.
-2. **Colleague card in 'QA/CR'** — after `~/git/locav/prompts/mutation-testing.md` when `LocavApi` changed (Locav colleague stack is sequential: colleague-review → gap → mutation → coverage). **Colleague drain:** process **every** remaining changed `app/**/*.php` in this run (or continue with `next coverage` / `correct coverages`). Do **not** recommend skipping to approve/merge before this stack finishes. When coverage finishes, apply **Colleague review outcome** in `~/git/locav/prompts/workflow-policy.md`.
+2. **Colleague card in 'QA/CR'** — after `~/git/locav/prompts/mutation-testing.md` when `LocavApi` changed (Locav colleague stack is sequential: colleague-review → gap → mutation → coverage). **Colleague drain:** process **every** remaining changed `app/**/*.php` in this run (or continue with `next coverage` / `correct coverages`). Do **not** recommend skipping to approve/merge before this stack finishes. When coverage finishes, apply **Colleague review outcome** in `~/git/locav/prompts/workflow-policy/gates.md`.
 3. **Colleague card pasted alone** — same default as own-card (parallel drain); **`next coverage`** only if the user asks for one file; when none remain, tell the user to return to `colleague-review.md` if that owns the card.
 
 **Stack gate (develop handoff / alone):** while any changed `app/**/*.php` from the card’s `LocavApi` diff is missing a done row in `coverage-ledger.md` (or fails the Close gates), this stack is **incomplete**. Do **not** recommend or run `~/git/locav/prompts/pre-qa.md`. Do **not** treat `next prompt` as permission to leave coverage early. Only when every remaining file is closed (or the user explicitly stops / skips the personal stack) may you recommend `pre-qa.md`. If there is no `app/` PHP in the change set, the stack is empty — say so and recommend `pre-qa.md`.
 
-Chat commands: `~/git/locav/prompts/workflow-policy.md` → **Chat commands** (includes `next coverage` and `correct coverages`).
+Chat commands: `~/git/locav/prompts/workflow-policy/gates.md` → **Chat commands** (includes `next coverage` and `correct coverages`).
 
 **Own-card / alone:** default = **`correct coverages`** (drain **all** remaining). **`next coverage`** = one file only when asked. Use `docker exec -w /var/www/html locav-backend` — Locav has no sandbox profile yet.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Shared detail: `~/git/locav/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Shared detail: `~/git/locav/prompts/workflow-policy/tools.md`.
 
 Personal workflow on this VM. Do not add coverage gates to `LocavApi` CI, `phpunit.xml` thresholds, Dockerfiles, `docker-workspace`, or Composer. Do not commit temporary `covers()` into company tests. Do not open a pull request whose purpose is coverage reporting. Assertion edits that cover in-scope lines are normal test changes; do not commit or push them unless the user asks in this chat.
 
@@ -59,7 +59,7 @@ A row is **done** when the **Close the file** gates pass (in-scope + ratchet / s
 
 ## Change-set file list (shared)
 
-Work only in `~/git/locav/LocavApi`. Resolve paths with **Backend change-set** in `~/git/locav/prompts/workflow-policy.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
+Work only in `~/git/locav/LocavApi`. Resolve paths with **Backend change-set** in `~/git/locav/prompts/workflow-policy/gates.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
 
 1. Build the changed-path list from that recipe (not `git diff HEAD` alone on a merged tip).
 

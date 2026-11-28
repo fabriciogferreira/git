@@ -2,11 +2,11 @@
 
 Use this at the start of the day, and again whenever the current card is no longer the next action. Text inside single quotes is a board label or a field name. Do not rename it.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 This paste is **only the workday order**. Do not invent a full implementation or review workflow here. When a stage needs execution, open the matching file under `~/git/televisao/prompts/` (or wait for the user to paste it).
 
-Resolve the live board labels and IDs through OlieFlowAi as described in `~/git/televisao/prompts/workflow-policy.md`. The labels below are examples, not a substitute for the live funnel.
+Resolve the live board labels and IDs through OlieFlowAi as described in `workflow-policy.md` → `workflow-policy/board.md`. The labels below are examples, not a substitute for the live funnel.
 
 ## Order
 
@@ -37,7 +37,7 @@ For each colleague card in 'QA/CR', paste **once** `~/git/televisao/prompts/coll
 1. Bootstraps the card/branches and detects backend touch.
 2. Launches in parallel: `colleague-review-core.md` (always), plus `test-gap-analysis.md`, `mutation-testing.md`, and `coverage-testing.md` when the card changed `televisao-api` (skip those when there is no backend).
 3. Waits for every applicable gate, prints a scoreboard (what ran / passed / failed / skipped).
-4. Applies the funnel outcome (**Colleague review outcome** in `~/git/televisao/prompts/workflow-policy.md`):
+4. Applies the funnel outcome (**Colleague review outcome** in `~/git/televisao/prompts/workflow-policy/gates.md`):
 
 - Move to 'Corrigir' only after all applicable gates finished **and** colleague core failed (or any failure outside test-gap / mutation / coverage).
 - Reviewer-fix path: core Pass but gap/mutation/coverage reported work → stay 'QA/CR'; reviewing user may fix in chat.

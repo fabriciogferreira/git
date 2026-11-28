@@ -10,9 +10,9 @@ When only `locav-front` changed (no `LocavApi`): after gap analysis, run this pr
 
 Do **not** open `pre-qa.md` from here while the suite or required lint is red.
 
-Chat commands: `~/git/locav/prompts/workflow-policy.md` → **Chat commands**.
+Chat commands: `~/git/locav/prompts/workflow-policy/gates.md` → **Chat commands**.
 
-If tooling fails or stalls too long: stop and report (prompt-health). Exception: `olie-flow-ai` `needsAuth` — **MCP auth** in `workflow-policy.md`.
+If tooling fails or stalls too long: stop and report (prompt-health). Exception: `olie-flow-ai` `needsAuth` — **MCP auth** in `workflow-policy/tools.md`.
 
 ### Chat commands
 
@@ -22,7 +22,7 @@ If tooling fails or stalls too long: stop and report (prompt-health). Exception:
 | `try again` | Re-run the suite / lint **after a fix** (or unblock). Do not re-run a green suite on an unchanged tree “to confirm”. |
 | `to correct` | Fix failures from this pass, then `try again`. |
 
-**Re-run budget:** one green full-suite result in this chat stands until code/tests change or the suite was red and fixed. Shared rule: **Expensive re-run budget** in `workflow-policy.md`.
+**Re-run budget:** one green full-suite result in this chat stands until code/tests change or the suite was red and fixed. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
 
 ## 1. Objective
 

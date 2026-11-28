@@ -18,12 +18,15 @@ workvm-host-card-pre-qa — handoff mecânico para QA/CR (Olie host-card)
   workvm-host-card-pre-qa --project olie --code <CODE> [options]
 
 Options:
-  --docs sim|nao     Resposta do form Postman/docs no passo QA/CR
+  --docs sim|nao     Fallback se faltar olie/cards/<CODE>/pre-qa-docs.json
+  --cards-root DIR   Onde ler pre-qa-docs.json (default ~/git/olie/cards)
   --dry-run          Só planeja (não cria PR / toggle / move)
   --skip-pr          Não cria/edita PRs
   --skip-move        Não move o card
   --skip-checklist   Não toggles "Pull Request criado"
   --skip-commitlint  Pula lint de commits
+
+Docs: no fim do implementation o agente grava pre-qa-docs.json; este script só POSTA.
 
 Saída:
   ~/.local/share/project-card-manager/pre-qa/olie/<CODE>/latest.json
@@ -43,15 +46,13 @@ while [ $# -gt 0 ]; do
         -h|--help) usage; exit 0 ;;
         --project) project="${2:-}"; shift 2 ;;
         --code) code="${2:-}"; shift 2 ;;
-        --docs|--dry-run|--skip-pr|--skip-move|--skip-checklist|--skip-commitlint)
-            # pass through; --docs needs value
-            if [ "$1" = "--docs" ]; then
-                extra+=("$1" "${2:-}")
-                shift 2
-            else
-                extra+=("$1")
-                shift
-            fi
+        --docs|--cards-root)
+            extra+=("$1" "${2:-}")
+            shift 2
+            ;;
+        --dry-run|--skip-pr|--skip-move|--skip-checklist|--skip-commitlint)
+            extra+=("$1")
+            shift
             ;;
         *)
             workvm_host_card_log "arg desconhecido: $1"

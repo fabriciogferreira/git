@@ -48,4 +48,26 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 ### 5. Done
 
-Checklist complete + report (files, tests, open issues). **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).
+Checklist complete + report (files, tests, open issues).
+
+**Pre-QA docs answers (required):** write `~/git/olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form without asking you in the menu. Decide from the change set:
+
+| Field id | Question | Value |
+| --- | ---: | --- |
+| `4163` | Precisa atualizar a documentação do api-main no Postman? | `"Sim"` or `"Não"` |
+| `4164` | Adicione informações sobre o que precisa ser atualizado | Non-empty markdown when `4163` is Sim; omit or `null` when Não |
+
+```json
+{
+  "version": 1,
+  "code": "{{ code }}",
+  "form_id": 762,
+  "funnel_step_id": 1452,
+  "answers": [
+    {"id": 4163, "answer": "Não"},
+    {"id": 4164, "answer": null}
+  ]
+}
+```
+
+Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).

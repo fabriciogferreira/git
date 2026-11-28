@@ -8,11 +8,11 @@ Three entry points:
 2. **Colleague card via dispatcher** — launched **in parallel** by `~/git/televisao/prompts/colleague-review.md` with `colleague-review-core.md`, `test-gap-analysis.md`, and `coverage-testing.md`. **Dispatcher mode:** drain **every** remaining changed `*Test.php` in this run (sandbox shard per `ORCHESTRATION.md`). Do **not** stop after one file. Do **not** recommend `next mutation` / `next prompt`. Do **not** apply the funnel move — return Pass/Fixes/Blocked to the dispatcher; it applies **Colleague review outcome**.
 3. **Colleague card pasted alone** — same default as own-card (parallel drain); **`next mutation`** only if the user asks for one file; when none remain, tell the user to paste `colleague-review.md` (or finish the dispatcher they already started) so the combined outcome runs. Do not move 'Corrigir' / 'Revisado' yourself when the dispatcher owns the card.
 
-Chat commands: `~/git/televisao/prompts/workflow-policy.md` → **Chat commands** (`correct mutations` default; `next mutation` opt-in).
+Chat commands: `~/git/televisao/prompts/workflow-policy/gates.md` → **Chat commands** (`correct mutations` default; `next mutation` opt-in).
 
 **Own-card / alone:** default = **`correct mutations`** (all remaining files this turn). **`next mutation`** = one file only when asked. **Colleague dispatcher:** all remaining files in this run (sandbox shard when available — `~/git/televisao/sandbox/ORCHESTRATION.md`).
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 Personal workflow on this VM. Run it only when `televisao-backend` already has Pest and `pest-plugin-mutate`. If either is missing, stop. Do not install them and do not bump PHP to match another product.
 
@@ -36,7 +36,7 @@ A row is done when Result is `100%` or `equivalent` for **in-scope** mutations (
 
 ## Change-set file list (shared)
 
-Work only in `~/git/televisao/televisao-api`. Resolve paths with **Backend change-set** in `~/git/televisao/prompts/workflow-policy.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
+Work only in `~/git/televisao/televisao-api`. Resolve paths with **Backend change-set** in `~/git/televisao/prompts/workflow-policy/gates.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
 
 1. Build the changed-path list from that recipe (not `git diff HEAD` alone on a merged tip).
 

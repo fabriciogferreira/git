@@ -10,9 +10,9 @@ Own-card order when `televisao-api` changed:
 
 Skip entirely when the change set has **no** `televisao-api` paths and no front package that needs lint (go to `pre-qa` after validation). Do **not** open `pre-qa.md` while the suite or required lint is red.
 
-Chat commands: `~/git/televisao/prompts/workflow-policy.md` → **Chat commands**.
+Chat commands: `~/git/televisao/prompts/workflow-policy/gates.md` → **Chat commands**.
 
-If tooling fails or stalls too long: stop and report (prompt-health). Exception: `olie-flow-ai` `needsAuth` — **MCP auth** in `workflow-policy.md`. Do not install Pest on this pass.
+If tooling fails or stalls too long: stop and report (prompt-health). Exception: `olie-flow-ai` `needsAuth` — **MCP auth** in `workflow-policy/tools.md`. Do not install Pest on this pass.
 
 ### Chat commands
 
@@ -22,7 +22,7 @@ If tooling fails or stalls too long: stop and report (prompt-health). Exception:
 | `try again` | Re-run the suite / lint **after a fix** (or unblock). Do not re-run a green suite on an unchanged tree “to confirm”. |
 | `to correct` | Fix failures from this pass, then `try again`. |
 
-**Re-run budget:** one green full-suite result in this chat stands until code/tests change or the suite was red and fixed. Shared rule: **Expensive re-run budget** in `workflow-policy.md`.
+**Re-run budget:** one green full-suite result in this chat stands until code/tests change or the suite was red and fixed. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
 
 ## 1. Objective
 
@@ -30,7 +30,7 @@ Confirm the **whole** backend suite is green (and front lint when a front change
 
 ## 2. Host card
 
-Idempotent ensure if needed (**Host card environment** in `workflow-policy.md`):
+Idempotent ensure if needed (**Host card environment** in `workflow-policy/host.md`):
 
 ```bash
 ~/git/bin/workvm-host-card ensure --project televisao --code '{{ code }}'

@@ -60,7 +60,7 @@ alwaysApply: true
 | `bin/workvm-olie-management-read.sh` | Fallback HTTP do Caderno quando MCP notebook está `needsAuth`/401. Preferir `get-notebook-tool` + `read-notebook-page-tool`. Card/funil: MCP. |
 | `.cursor/permissions.json` | Classificador Auto-review trata token+rede como risco alto. Fonte versionado (blob HEAD); `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `project-setup` / `project-start`. Ensure/sandbox: **block** pede `all` (não allow sandboxed). |
 | `manager.sh` / `actions/` | Menu TUI (Open/Stop/Destroy/Card Spec/Gap/Pest/Coverage/Mutation/Pre-QA). Orquestra medição/spec/handoff; agente cria código e revisa produto. |
-| `bin/workvm-olie-card-dump` / `lib/olie_card_dump.py` | Spec do card (project + Caderno + media) → `olie/cards/<CODE>/*.md`. Implementation/correction lê o dump; não refaz MCP get-project/notebook/media. |
+| `bin/workvm-olie-card-dump` / `lib/olie_card_dump.py` | Spec do card (project + Caderno + media) → `<olie|locav|televisao>/cards/<CODE>/*.md`. Implementation/correction lê o dump; não refaz MCP get-project/notebook/media. |
 | `bin/workvm-host-card-gap` / `lib/gap/` | Seed de gap (Card Spec + testes do change-set) → `latest.json` / `gap-seed.md`. Agente só julga Tests to add (`ARTIFACT.md`). |
 | `bin/workvm-host-card-pre-qa` / `lib/pre_qa/` | Handoff mecânico: commitlint, `gh pr`, checklist, forms docs/PR, move QA/CR → `latest.json`. Agente julga UX/docs/evidência (`ARTIFACT.md`). |
 | `lib/pest/` / `olie/prompts/pest-ledger.md` | Suite full do manager **Pest** → `latest.json` + linha no ledger; `pest-parallel.md` só consome artefato se vermelho. |
@@ -78,7 +78,7 @@ alwaysApply: true
 | `host-cards-no-vm.md` | Contrato host-card (aceite cumprido — programação só no jarvis). |
 | `olie/prompts/` | Prompts do projeto **Olie** (colar no agente; ao lado de `olie/cards/`). Inglês, Markdown; aspas / `{{ }}` não se traduz. |
 | `olie/prompts/workflow-policy.md` + `workflow-policy/` | Índice fino + módulos (`tools`, `gates`, `board`, `host`, `card-context`, `evidence`). Agente abre só o módulo do prompt. |
-| `locav/prompts/` | Prompts do projeto **Locav**. |
-| `televisao/prompts/` | Prompts do projeto **Televisão**. |
+| `locav/prompts/` | Prompts Locav + `workflow-policy/` modular (como Olie). |
+| `televisao/prompts/` | Prompts Televisão + `workflow-policy/` modular (como Olie). |
 | `.cursor/rules/opbed-prompts.mdc` | O Markdown destes três prompts muda no git e o site do Opbed fica com a cópia velha. Create, update ou delete também grava `config.prompts`. |
 | `vid2agent-code/prompts/` | Prompts do projeto **vid2agent-code**. |

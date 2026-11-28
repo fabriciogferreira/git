@@ -2,7 +2,7 @@
 
 Run this **after** `~/git/televisao/prompts/implementation.md` (or `~/git/televisao/prompts/correction.md` when that pass changed code) and **before** `~/git/televisao/prompts/implementation-validation.md`. This paste only identifies related improvements. Do not implement them here.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 ## 1. Objective
 
@@ -12,13 +12,13 @@ The goal is to avoid creating future cards for closely related changes that can 
 
 ## 2. Gather Context
 
-1. Retrieve the card's complete context using the MCP OlieFlowAi by searching for the card code `{{ code }}`.
-2. Identify the card's requirements, business rules, acceptance criteria, and intended behavior.
-3. Inspect the relevant code, tests, dependencies, and related implementations to understand the existing behavior.
+1. **Card Spec** at `~/git/televisao/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/`. Do not MCP-rebuild.
+2. Identify requirements, business rules, acceptance criteria, and intended behavior from that dump.
+3. Inspect the relevant code, tests, dependencies, and related implementations.
 4. Trace the affected functionality far enough to identify equivalent components, related endpoints, shared flows, and adjacent business rules.
-5. Base suggestions on actual findings in the card and codebase. Do not invent missing requirements or assume that an implementation is defective without supporting evidence.
+5. Base suggestions on actual findings in the card and codebase. Do not invent missing requirements.
 
-Do not modify any code or implement suggestions during this analysis. The objective is to identify and evaluate opportunities, not to execute them.
+Do not modify any code or implement suggestions during this analysis.
 
 ## 3. Rules for Identifying Improvements
 
@@ -139,4 +139,4 @@ End with one of the following conclusions:
 - Keep the analysis actionable, evidence-based, and proportional to the task.
 - If the available context is insufficient to assess a potential improvement, explicitly state the limitation instead of presenting speculation as a finding.
 
-When this analysis is done, the next recommended prompt is `~/git/televisao/prompts/implementation-validation.md` (code-only). The user may send `next prompt` to run it without pasting. Chat commands: `~/git/televisao/prompts/workflow-policy.md` → **Chat commands**. Do not run `~/git/televisao/prompts/pre-qa.md` or board `~/git/televisao/prompts/validation.md` yet.
+When this analysis is done, the next recommended prompt is `~/git/televisao/prompts/implementation-validation.md` (code-only). The user may send `next prompt` to run it without pasting. Chat commands: `~/git/televisao/prompts/workflow-policy/gates.md` → **Chat commands**. Do not run `~/git/televisao/prompts/pre-qa.md` or board `~/git/televisao/prompts/validation.md` yet.

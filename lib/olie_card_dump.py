@@ -18,6 +18,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from olie_dev_funnel import (  # noqa: E402
+    DOCS_FORM_ID,
+    FUNNEL_ID,
+    ID_TO_NAME,
+    PROJECT_SLIM_FILENAME,
+    STEP_IDS,
+)
+
 MCP_URL = os.environ.get("OLIE_MCP_URL", "https://api.olie.ai/mcp/management")
 ENV_D = Path.home() / ".config" / "environment.d"
 
@@ -130,71 +142,127 @@ def md_escape_fence(text: str) -> str:
     return text.replace("```", "``\u200b`")
 
 
-def write_project_md(out: Path, project: dict[str, Any], dumped_at: str) -> None:
+def slim_project(project: dict[str, Any]) -> dict[str, Any]:
+    """Keep only fields the agent/pre-qa contract needs (see teste.json shape)."""
+    steps_out: list[dict[str, Any]] = []
+    for step in project.get("funnel_steps") or []:
+        if not isinstance(step, dict):
+            continue
+        sid = step.get("id")
+        try:
+            sid_i = int(sid)
+        except (TypeError, ValueError):
+            continue
+        if sid_i not in STEP_IDS:
+            raise SystemExit(
+                f"error: current funnel_step id {sid_i} ({step.get('name')!r}) "
+                f"is not in Dev - Olie Principal catalog {sorted(STEP_IDS)}"
+            )
+        # Keep live step object; annotate catalog name for humans
+        slim_step = dict(step)
+        slim_step["catalog_name"] = ID_TO_NAME.get(sid_i)
+        steps_out.append(slim_step)
+
+    docs_blocks: list[dict[str, Any]] = []
+    for block in project.get("all_forms_answers") or []:
+        if not isinstance(block, dict):
+            continue
+        form = block.get("form") or {}
+        form_id = block.get("form_id") or form.get("id")
+        try:
+            if int(form_id) != DOCS_FORM_ID:
+                continue
+        except (TypeError, ValueError):
+            continue
+        docs_blocks.append(block)
+
+    return {
+        "project": {
+            "id": project.get("id"),
+            "code": project.get("code"),
+            "name": project.get("name"),
+            "description": project.get("description"),
+            "parent_id": project.get("parent_id"),
+            "funnel_steps": steps_out,
+            "all_forms_answers": docs_blocks,
+        }
+    }
+
+
+def write_project_slim(out: Path, project: dict[str, Any]) -> dict[str, Any]:
+    payload = slim_project(project)
+    (out / PROJECT_SLIM_FILENAME).write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
+def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str) -> None:
+    project = slim.get("project") or slim
     code = project.get("code") or ""
     lines = [
         f"# {code} — {project.get('name') or ''}",
         "",
         f"_Dumped at {dumped_at}_",
         "",
+        "Agent source of truth for board identity: "
+        f"[`{PROJECT_SLIM_FILENAME}`](./{PROJECT_SLIM_FILENAME}) "
+        "(id, code, name, description, parent_id, current step, docs form).",
+        "",
         "## Meta",
         "",
         f"- id: `{project.get('id')}`",
         f"- code: `{code}`",
-        f"- impact: `{project.get('impact')}`",
-        f"- status: `{project.get('status')}`",
         f"- parent_id: `{project.get('parent_id')}`",
+        f"- funnel: `{FUNNEL_ID}` Dev - Olie Principal",
         "",
         "## Description",
         "",
         project.get("description") or "_(empty)_",
         "",
-        "## Current funnel steps",
+        "## Current funnel step",
         "",
     ]
     for step in project.get("funnel_steps") or []:
-        lines.append(f"- `{step.get('id')}` {step.get('name')}")
-    lines += ["", "## Assignees", ""]
-    for u in project.get("users") or []:
-        role = (u.get("pivot") or {}).get("role") or ""
-        lines.append(f"- {u.get('name')} (`{role}`)")
-    lines += ["", "## Tags", ""]
-    for t in project.get("tags") or []:
-        lines.append(f"- {t.get('name')}")
-    lines += ["", "## Form answers (summary)", ""]
-    for block in project.get("all_forms_answers") or []:
+        catalog = step.get("catalog_name") or step.get("name")
+        lines.append(
+            f"- `{step.get('id')}` {step.get('name')} "
+            f"(catalog: **{catalog}**)"
+        )
+    if not (project.get("funnel_steps") or []):
+        lines.append("_none linked_")
+    lines += ["", "## Docs form (Pre-QA)", ""]
+    blocks = project.get("all_forms_answers") or []
+    if not blocks:
+        lines.append(
+            f"_No form `{DOCS_FORM_ID}` answers on card yet "
+            "(agent writes `pre-qa-docs.json` before Pre-QA)._"
+        )
+        lines.append("")
+    for block in blocks:
         form = block.get("form") or {}
-        title = form.get("title") or "form"
-        lines.append(f"### {title}")
+        title = form.get("title") or "Documentação da api"
+        lines.append(f"### {title} (`form_id` {block.get('form_id') or form.get('id')})")
         lines.append("")
         for ans in block.get("answers") or []:
             label = ans.get("label") or "?"
             val = ans.get("answer_markdown") or ans.get("answer")
             if val is None:
                 val = "—"
-            elif isinstance(val, (dict, list)):
-                val = "```json\n" + json.dumps(val, ensure_ascii=False, indent=2) + "\n```"
             else:
                 val = str(val)
-            lines.append(f"**{label}**")
-            lines.append("")
-            lines.append(val)
-            lines.append("")
-    parent = project.get("parent")
-    if isinstance(parent, dict) and parent.get("code"):
+            lines.append(f"- **{label}** (`{ans.get('id')}`): {val}")
+        lines.append("")
+    parent_id = project.get("parent_id")
+    if parent_id:
         lines += [
             "## Parent",
             "",
-            f"- `{parent.get('code')}` — {parent.get('name')}",
-            f"- {parent.get('description') or ''}",
+            f"- parent_id: `{parent_id}`",
+            "- Card Spec also dumps the parent folder when `--with-parent` (default).",
             "",
         ]
-    children = project.get("children") or []
-    if children:
-        lines += ["## Children", ""]
-        for ch in children:
-            lines.append(f"- `{ch.get('code')}` — {ch.get('name')}")
-        lines.append("")
     (out / "project.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -350,37 +418,59 @@ def write_media(out: Path, token: str, code: str, req_id_start: int) -> int:
     return req_id
 
 
-def write_index(out: Path, code: str, dumped_at: str) -> None:
-    (out / "README.md").write_text(
-        "\n".join(
-            [
-                f"# Card dump — {code}",
-                "",
-                f"_Generated {dumped_at} by `workvm-olie-card-dump` / manager **Card Spec**._",
-                "",
-                "Agent: read these files instead of calling get-project / notebook / media MCP.",
-                "",
-                "- [project.md](./project.md) — details, description, forms",
-                "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
-                "- [media.md](./media.md) — timeline (`filter=default`)",
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
+def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None) -> None:
+    lines = [
+        f"# Card dump — {code}",
+        "",
+        f"_Generated {dumped_at} by `workvm-olie-card-dump` / manager **Card Spec**._",
+        "",
+        "Agent: read these files instead of calling get-project / notebook / media MCP.",
+        "",
+        f"- [{PROJECT_SLIM_FILENAME}](./{PROJECT_SLIM_FILENAME}) — **slim** board identity "
+        "(id, code, name, description, parent_id, current step, docs form)",
+        "- [project.md](./project.md) — human view of the slim payload",
+        "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
+        "- [media.md](./media.md) — timeline (`filter=default`)",
+        "- `pre-qa-docs.json` — written by **implementation** before manager Pre-QA "
+        "(answers for form 762)",
+        "",
+    ]
+    if parent_code:
+        lines.append(f"- Parent dump: [`../{parent_code}/`](../{parent_code}/)")
+        lines.append("")
+    (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
 
 
-def dump_card(code: str, cards_root: Path) -> Path:
-    code = code.strip().upper()
+def dump_card(
+    code_or_id: str,
+    cards_root: Path,
+    *,
+    with_parent: bool = True,
+    _seen: set[str] | None = None,
+) -> Path:
     token = load_token()
     dumped_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    seen = _seen if _seen is not None else set()
+
+    print(f"dump {code_or_id} → {cards_root}/…", file=sys.stderr)
+    details = mcp_call(
+        token, "get-project-details-tool", {"project_identifier": code_or_id}, 1
+    )
+    project = details.get("project") or details
+    code = str(project.get("code") or code_or_id).strip().upper()
+    project_id = str(project.get("id") or "")
+    if code in seen or (project_id and project_id in seen):
+        print(f"skip already dumped {code}", file=sys.stderr)
+        return cards_root / code
+    seen.add(code)
+    if project_id:
+        seen.add(project_id)
+
     out = cards_root / code
     out.mkdir(parents=True, exist_ok=True)
 
-    print(f"dump {code} → {out}", file=sys.stderr)
-    details = mcp_call(token, "get-project-details-tool", {"project_identifier": code}, 1)
-    project = details.get("project") or details
-    write_project_md(out, project, dumped_at)
+    slim = write_project_slim(out, project)
+    write_project_md(out, slim, dumped_at)
 
     model_id = project.get("id") or code
     notebook = mcp_call(
@@ -391,16 +481,38 @@ def dump_card(code: str, cards_root: Path) -> Path:
     )
     req_id = write_notebook(out, token, notebook, 2)
     req_id = write_media(out, token, code, req_id)
-    write_index(out, code, dumped_at)
 
-    # compact manifest for scripts
+    parent_code: str | None = None
+    parent_id = project.get("parent_id")
+    if with_parent and parent_id:
+        parent_details = mcp_call(
+            token,
+            "get-project-details-tool",
+            {"project_identifier": str(parent_id)},
+            req_id + 1,
+        )
+        parent_proj = parent_details.get("project") or parent_details
+        parent_code = str(parent_proj.get("code") or "").strip().upper() or None
+        if parent_code:
+            dump_card(parent_code, cards_root, with_parent=False, _seen=seen)
+
+    write_index(out, code, dumped_at, parent_code=parent_code)
+
     (out / "manifest.json").write_text(
         json.dumps(
             {
                 "code": code,
                 "project_id": project.get("id"),
+                "parent_id": parent_id,
+                "parent_code": parent_code,
                 "dumped_at": dumped_at,
-                "paths": ["README.md", "project.md", "notebook/", "media.md"],
+                "paths": [
+                    "README.md",
+                    PROJECT_SLIM_FILENAME,
+                    "project.md",
+                    "notebook/",
+                    "media.md",
+                ],
             },
             indent=2,
         )
@@ -413,14 +525,20 @@ def dump_card(code: str, cards_root: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--code", required=True, help="Card code, e.g. DOP-1136")
+    p.add_argument("--code", required=True, help="Card code or UUID, e.g. DOP-1136")
     p.add_argument(
         "--cards-root",
         default=str(Path.home() / "git" / "olie" / "cards"),
         help="Directory that holds per-card folders",
     )
+    p.add_argument(
+        "--with-parent",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Also dump parent_id with the same script (default: true)",
+    )
     args = p.parse_args(argv)
-    dump_card(args.code, Path(args.cards_root))
+    dump_card(args.code, Path(args.cards_root), with_parent=bool(args.with_parent))
     return 0
 
 

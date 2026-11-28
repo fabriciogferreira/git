@@ -32,9 +32,9 @@ check_card_project_prompts() {
     done
 
     # Ignore policy prose that mentions mustache examples; still ban real alt placeholders in paste prompts.
-    if rg -n -P '\{\{(?! code \}\})' "$dir" --glob '!workflow-policy.md' --glob '!workflow-policy/**' >/dev/null; then
+    if rg -n -P '\{\{(?! code \}\})' "$dir" --glob '!workflow-policy.md' --glob '!**/workflow-policy/**' >/dev/null; then
         echo "error: placeholder $label fora do formato {{ code }}" >&2
-        rg -n -P '\{\{(?! code \}\})' "$dir" --glob '!workflow-policy.md' --glob '!workflow-policy/**' >&2 || true
+        rg -n -P '\{\{(?! code \}\})' "$dir" --glob '!workflow-policy.md' --glob '!**/workflow-policy/**' >&2 || true
         exit 1
     fi
 
@@ -92,6 +92,8 @@ check_card_project_prompts() {
         rg -v '`workflow-policy/' |
         rg -v 'notebook/' |
         rg -v 'olie/cards/' |
+        rg -v 'locav/cards/' |
+        rg -v 'televisao/cards/' |
         rg -v 'lib/' |
         rg -v 'bin/' |
         rg -v 'app/' |
@@ -105,6 +107,8 @@ check_card_project_prompts() {
             rg -v '`workflow-policy/' |
             rg -v 'notebook/' |
             rg -v 'olie/cards/' |
+            rg -v 'locav/cards/' |
+            rg -v 'televisao/cards/' |
             rg -v 'lib/' |
             rg -v 'bin/' |
             rg -v 'app/' >&2 || true

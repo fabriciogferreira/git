@@ -1,10 +1,10 @@
 # Pre-QA/CR Checklist and Pull Request Workflow
 
-Run this **after** `~/git/locav/prompts/pest-parallel.md` when `LocavApi` (or front lint) applied, or after `implementation-validation.md` when neither backend nor front changed. Own-card backend order: gap → coverage → mutation → Pest parallel → this prompt. Chat commands: `~/git/locav/prompts/workflow-policy.md` → **Chat commands**. 
+Run this **after** `~/git/locav/prompts/pest-parallel.md` when `LocavApi` (or front lint) applied, or after `implementation-validation.md` when neither backend nor front changed. Own-card backend order: gap → coverage → mutation → Pest parallel → this prompt. Chat commands: `~/git/locav/prompts/workflow-policy/gates.md` → **Chat commands**. 
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy/tools.md`.
 
-**Re-run budget:** do not re-run a completed phase on an unchanged tree “to confirm”. Re-enter a phase only after a fix, a failed check, or a new commit/PR state. Shared rule: **Expensive re-run budget** in `workflow-policy.md`.
+**Re-run budget:** do not re-run a completed phase on an unchanged tree “to confirm”. Re-enter a phase only after a fix, a failed check, or a new commit/PR state. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
 
 ## 1. Objective
 
@@ -52,7 +52,7 @@ Do not mark a check as complete unless the corresponding action has been perform
 - [ ] Run lint: `docker exec locav-frontend bun run lint` (or the equivalent Bun command in that container).
 - [ ] Resolve lint errors introduced by the changes and rerun lint to verify the result.
 - [ ] Cypress specs under `cypress/e2e` were created or edited for the frontend behavior this card changes, on the same branch. Extend an existing spec when it already covers that flow.
-- [ ] Run the affected Cypress specs with **Running Cypress** in `~/git/locav/prompts/workflow-policy.md`. Investigate failures instead of treating them as unrelated.
+- [ ] Run the affected Cypress specs with **Running Cypress** in `~/git/locav/prompts/workflow-policy/host.md`. Investigate failures instead of treating them as unrelated.
 
 #### All involved repositories
 
@@ -88,7 +88,7 @@ If API documentation is required, record this explicitly in the card and report 
 
 ### 4.1. Branch Naming
 
-- [ ] Verify that every involved repository uses the branch name built in **Card branch name** in `~/git/locav/prompts/workflow-policy.md`. Locav does not store that name in a Branch field on the card.
+- [ ] Verify that every involved repository uses the branch name built in **Card branch name** in `~/git/locav/prompts/workflow-policy/card-context.md`. Locav does not store that name in a Branch field on the card.
 - [ ] Apply that same built name across all involved repositories, including repositories containing only tests.
 - [ ] Do not invent alternative prefixes or suffixes such as `test/`, `fix/`, or `chore/`.
 - [ ] If the branch does not exist on a remote repository, create it with the built name from the repository base in `~/git/locav/prompts/project.md` (`preview`).
@@ -114,7 +114,7 @@ Product clones get card branches and PRs. The **meta-repo** does not: ship its c
 This pre-QA pass **must** commit and push meta-repo updates that belong to the card (or to prompt/workflow fixes done in the same chat), when the working tree has any:
 
 - `locav/prompts/` (including `mutation-ledger.md`)
-- `locav/cards/{CARD_CODE}/` media analyses — **this is the develop-handoff commit for those files** (implementation/correction only write them to disk; see **Card media analyses** in `workflow-policy.md`)
+- `locav/cards/{CARD_CODE}/` media analyses — **this is the develop-handoff commit for those files** (implementation/correction only write them to disk; see **Card media analyses** in `workflow-policy/card-context.md`)
 - Meta-repo docs touched for the same work (`HISTORICO.md`, etc.). Locav Cypress specs live in the `locav-front` clone, not here — those follow the product branch/PR path above.
 
 Do **not** open a pull request for `~/git`. Do **not** invent a card branch on the meta-repo.
@@ -134,17 +134,17 @@ If commit or push fails, stop before Phase 4 product PRs when the meta-repo chan
 
 **Proceed only after all applicable checks in Phases 1–3 have passed.**
 
-**Create and configure every pull request with GitHub CLI (`gh`)**. This is the documented exception to **Tool preference** (MCP → `gh` → curl) in `~/git/locav/prompts/workflow-policy.md`: pre-QA create uses `gh` first (GitHub MCP App form deferral; weak assignee/label support). If `gh` is missing, unauthenticated, or errors, **stop and report** (prompt-health); do not silently switch to the browser. See `~/git/olie/prompts/pre-qa.md` Phase 4 for the `gh pr create` / `gh pr edit` pattern.
+**Create and configure every pull request with GitHub CLI (`gh`)**. This is the documented exception to **Tool preference** (MCP → `gh` → curl) in `~/git/locav/prompts/workflow-policy/tools.md`: pre-QA create uses `gh` first (GitHub MCP App form deferral; weak assignee/label support). If `gh` is missing, unauthenticated, or errors, **stop and report** (prompt-health); do not silently switch to the browser. See `~/git/olie/prompts/pre-qa.md` Phase 4 for the `gh pr create` / `gh pr edit` pattern.
 
 Push the source branch first when needed so `gh` can open the PR against a remote head.
 
 For every required pull request:
 
-- [ ] Create the PR via `gh pr create` with an English title and a body that is the filled `.github/pull_request_template.md` of that repository (**Pull request body** in `~/git/locav/prompts/workflow-policy.md`).
+- [ ] Create the PR via `gh pr create` with an English title and a body that is the filled `.github/pull_request_template.md` of that repository (**Pull request body** in `~/git/locav/prompts/workflow-policy/card-context.md`).
 - [ ] Use the correct source branch and target branch for the repository.
-- [ ] Verify that the source branch is the name built in **Card branch name** in `~/git/locav/prompts/workflow-policy.md`.
+- [ ] Verify that the source branch is the name built in **Card branch name** in `~/git/locav/prompts/workflow-policy/card-context.md`.
 - [ ] Set Assignees to the person identified in the 'Assigned to' field of card `{{ code }}` (`gh --assignee` / `--add-assignee`).
-- [ ] Set Reviewers to the people in the **Revisor(es)** answer, using **Code review form** in `~/git/locav/prompts/workflow-policy.md` (`gh --reviewer` / `--add-reviewer`).
+- [ ] Set Reviewers to the people in the **Revisor(es)** answer, using **Code review form** in `~/git/locav/prompts/workflow-policy/card-context.md` (`gh --reviewer` / `--add-reviewer`).
 - [ ] Select the label that most closely matches the source branch name prefix (`gh --label` / `--add-label`).
 
 Example: for `feature/teste-123`, select the label closest to `feature`.
@@ -152,12 +152,12 @@ Example: for `feature/teste-123`, select the label closest to `feature`.
 - [ ] Fill every section of that template: card link, related PRs, technical description, open points, and the checklists. Check a box only when that item was done.
 - [ ] After every required PR exists, `gh pr edit` each body so **PR(s) relacionados** has the other PR URL. If this card changes only one repository, mark **Não se aplica**.
 - [ ] Verify that the pull request exists (`gh pr view`), targets the correct base branch, contains the intended commits, and the body still has the template headings, the card link, and the related PR URL when one exists.
-- [ ] After those PRs are verified, write **Pull Request (front)** and **Pull Request (back)** with `set-form-answers-tool`, using **Code review form** in `~/git/locav/prompts/workflow-policy.md`. Read the fields back and confirm the stored URLs.
-- [ ] If this card also opened PRs without a matching form field, append those URLs to the project content per **PRs without a form field** in `~/git/locav/prompts/workflow-policy.md`.
+- [ ] After those PRs are verified, write **Pull Request (front)** and **Pull Request (back)** with `set-form-answers-tool`, using **Code review form** in `~/git/locav/prompts/workflow-policy/card-context.md`. Read the fields back and confirm the stored URLs.
+- [ ] If this card also opened PRs without a matching form field, append those URLs to the project content per **Pull request links** in `workflow-policy/card-context.md`.
 
 Do not assume that a pull request was created successfully merely because a creation action was attempted. Verify its existence and configuration through `gh pr view`.
 
-If a **Revisor(es)** name does not match exactly one collaborator, do not add that reviewer (**Code review form** in `~/git/locav/prompts/workflow-policy.md`). If an assignee, label, or other required setting is unavailable, report the limitation rather than silently omitting it.
+If a **Revisor(es)** name does not match exactly one collaborator, do not add that reviewer (**Code review form** in `~/git/locav/prompts/workflow-policy/card-context.md`). If an assignee, label, or other required setting is unavailable, report the limitation rather than silently omitting it.
 
 ## 6. Phase 5 — Card Lifecycle Update
 
@@ -165,7 +165,7 @@ If a **Revisor(es)** name does not match exactly one collaborator, do not add th
 
 ### 5.0. Prior review feedback closed (return to 'QA/CR')
 
-When this card is returning to 'QA/CR' after a review bounce (correction / `CHANGES_REQUESTED`), close the GitHub feedback loop **here** — **after** `implementation-validation` (and gap → coverage → mutation → Pest parallel when `LocavApi` changed), and **before** the board move. Do **not** Resolve or audit during `correction.md`; that paste only drafts the checklist. Shared rules: **Closing PR review feedback** in `~/git/locav/prompts/workflow-policy.md` (and `correction.md` §8b).
+When this card is returning to 'QA/CR' after a review bounce (correction / `CHANGES_REQUESTED`), close the GitHub feedback loop **here** — **after** `implementation-validation` (and gap → coverage → mutation → Pest parallel when `LocavApi` changed), and **before** the board move. Do **not** Resolve or audit during `correction.md`; that paste only drafts the checklist. Shared rules: **Closing PR review feedback** in `~/git/locav/prompts/workflow-policy/card-context.md` (and `correction.md` §8b).
 
 - [ ] Tip that will be audited is committed and pushed (SHAs in the audit must exist on the remote PR head).
 - [ ] For each associated open PR: load inline **threads** and **reviews** (`get_review_comments` + `get_reviews`). Do not treat empty threads as “no feedback” if a review body still lists blockers. Prefer the draft checklist from the correction report when present.
@@ -178,7 +178,7 @@ Skip this subsection only when there was no prior PR review feedback to close (f
 - [ ] Open card `{{ code }}` through the MCP OlieFlowAi.
 - [ ] If the API documentation impact check determined that an update is required, ensure the card is marked accordingly.
 - [ ] Verify that the card reflects the actual pull request status and any remaining documentation requirements.
-- [ ] Move the card to the live funnel step whose display name matches 'QA/CR' (logical `quality-review`), using `~/git/olie/prompts/workflow-policy.md` (prefer MCP move; HTTP fallback with `${OLIE_MANAGEMENT_TOKEN}`). Resolve the step id from the live funnel — never hard-code it.
+- [ ] Move the card to the live funnel step whose display name matches 'QA/CR' (logical `quality-review`), using `workflow-policy/board.md` (prefer MCP move; no curl recipes in chat). Resolve the step id from the live funnel — never hard-code it.
 - [ ] Verify the card's current stage is 'QA/CR' after the move.
 
 The Dev - Locav funnel has no step checklists. 'Pull request created' exists only on the Olie funnel. Do not call `toggle-funnel-checklist` for a Locav card.
@@ -221,7 +221,7 @@ Clearly distinguish completed actions from pending work. Do not claim that the c
 
 After the final report above, post into the **card content** via `save-media-tool` (never description, Caderno, or PR), in this order:
 
-1. **Decisions** (only when at least one deferred decision was answered in this develop chat) — `### Decisões — Implementation` or `### Decisões — {N}º Correção` per **Deferred decisions on the card** / **Decisions table on project content** in `~/git/locav/prompts/workflow-policy.md` (columns: decisão, opções, escolha, motivo — motivo required unless the escolha is already obvious).
+1. **Decisions** (only when at least one deferred decision was answered in this develop chat) — `### Decisões — Implementation` or `### Decisões — {N}º Correção` per **Deferred decisions on the card** / **Decisions table on project content** in `~/git/locav/prompts/workflow-policy/card-context.md` (columns: decisão, opções, escolha, motivo — motivo required unless the escolha is already obvious).
 2. **Evidence** (always) — **Implementation** (or **{N}º Correção** when this pre-QA returns a card from Corrigir) per **Evidence table on project content** in the same policy file. Use Front/Back rows only for surfaces touched; mutation/coverage/all-test % on diff `A..B` excluding the PHP CS Fixer commit. Cypress may be named on the Front e2e row.
 
 Always post **Decisões before Evidência** when both apply. Two separate `save-media-tool` calls.

@@ -14,11 +14,11 @@ Three entry points:
 
 **Stack gate (develop handoff / alone):** while any changed `app/**/*.php` from the card’s `televisao-api` diff is missing a done row in `coverage-ledger.md` (or fails the Close gates), this stack is **incomplete**. Do **not** recommend or run `~/git/televisao/prompts/pre-qa.md`. Do **not** treat `next prompt` as permission to leave coverage early. Only when every remaining file is closed (or the user explicitly stops / skips the personal stack) may you recommend `pre-qa.md`. If there is no `app/` PHP in the change set, the stack is empty — say so and recommend `pre-qa.md`.
 
-Chat commands: `~/git/televisao/prompts/workflow-policy.md` → **Chat commands** (includes `next coverage` and `correct coverages`).
+Chat commands: `~/git/televisao/prompts/workflow-policy/gates.md` → **Chat commands** (includes `next coverage` and `correct coverages`).
 
 **Own-card / alone:** default = **`correct coverages`** (drain **all** remaining). **`next coverage`** = one file only when asked. Prefer `workvm-sandbox` so host-card `testing` stays untouched.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 Personal workflow on this VM. Do not add coverage gates to `televisao-api` CI, `phpunit.xml` thresholds, Dockerfiles, `docker-workspace`, or Composer. Do not commit temporary `covers()` into company tests. Do not open a pull request whose purpose is coverage reporting. Assertion edits that cover in-scope lines are normal test changes; do not commit or push them unless the user asks in this chat.
 
@@ -59,7 +59,7 @@ A row is **done** when the **Close the file** gates pass (in-scope + ratchet / s
 
 ## Change-set file list (shared)
 
-Work only in `~/git/televisao/televisao-api`. Resolve paths with **Backend change-set** in `~/git/televisao/prompts/workflow-policy.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
+Work only in `~/git/televisao/televisao-api`. Resolve paths with **Backend change-set** in `~/git/televisao/prompts/workflow-policy/gates.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
 
 1. Build the changed-path list from that recipe (not `git diff HEAD` alone on a merged tip).
 

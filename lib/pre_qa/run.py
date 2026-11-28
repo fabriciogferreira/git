@@ -20,6 +20,13 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 
+from olie_dev_funnel import (  # noqa: E402
+    DOCS_FIELD_DETAIL,
+    DOCS_FIELD_RADIO,
+    DOCS_FORM_ID,
+    PRE_QA_DOCS_FILENAME,
+    STEPS,
+)
 from pre_qa.mgmt import (  # noqa: E402
     get_project_details,
     get_project_http,
@@ -66,12 +73,17 @@ def norm(s: str) -> str:
 
 
 def find_qa_step(project_http: dict[str, Any]) -> dict[str, Any] | None:
+    qa_id = STEPS["QA/CR"]
     for funnel in project_http.get("funnels") or []:
         for step in funnel.get("steps") or []:
+            try:
+                if int(step.get("id")) == qa_id:
+                    return step
+            except (TypeError, ValueError):
+                pass
             name = norm(str(step.get("name") or ""))
             if name in QA_STEP_NAMES or name.replace(" ", "") == "qa/cr":
                 return step
-    # fallback: funnel_steps on MCP payload may lack checklists
     return None
 
 
@@ -443,6 +455,80 @@ def create_or_edit_pr(
     return out
 
 
+def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any] | None:
+    """Read answers written by implementation.md into cards/<CODE>/pre-qa-docs.json."""
+    roots: list[Path] = []
+    if cards_root is not None:
+        roots.append(cards_root)
+    roots.append(Path.home() / "git" / "olie" / "cards")
+    # host-card worktree meta may mirror olie/cards
+    for env_key in ("WORKVM_CARD_SPEC_ROOT", "GIT_ROOT"):
+        raw = os.environ.get(env_key)
+        if raw:
+            roots.append(Path(raw) / "olie" / "cards")
+    seen: set[Path] = set()
+    for root in roots:
+        path = (root / code / PRE_QA_DOCS_FILENAME).resolve()
+        if path in seen:
+            continue
+        seen.add(path)
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            return {"status": "error", "error": f"bad {path}: {e}", "path": str(path)}
+        if isinstance(data, dict):
+            data = dict(data)
+            data["_path"] = str(path)
+            return data
+    return None
+
+
+def docs_answers_from_file(payload: dict[str, Any]) -> tuple[str, str | None, list[dict[str, Any]]]:
+    """Return (sim|nao, detail_markdown|None, form_answers list for set-form)."""
+    answers = payload.get("answers") or []
+    radio = None
+    detail = None
+    for a in answers:
+        if not isinstance(a, dict):
+            continue
+        aid = a.get("id")
+        try:
+            aid_i = int(aid)
+        except (TypeError, ValueError):
+            continue
+        if aid_i == DOCS_FIELD_RADIO:
+            radio = a.get("answer")
+        elif aid_i == DOCS_FIELD_DETAIL:
+            detail = a.get("answer") or a.get("answer_markdown")
+    # top-level shortcuts
+    if radio is None and payload.get("docs") in ("sim", "nao", "Sim", "Não", "Nao"):
+        radio = payload.get("docs")
+    if detail is None and payload.get("detail") is not None:
+        detail = payload.get("detail")
+
+    raw = norm(str(radio or ""))
+    if raw in ("sim", "s", "yes", "true", "1"):
+        docs = "sim"
+        answer_radio = "Sim"
+    elif raw in ("nao", "não", "n", "no", "false", "0"):
+        docs = "nao"
+        answer_radio = "Não"
+    else:
+        raise ValueError(f"pre-qa-docs radio answer invalid: {radio!r}")
+
+    form_answers: list[dict[str, Any]] = [{"id": DOCS_FIELD_RADIO, "answer": answer_radio}]
+    detail_text = None if detail is None else str(detail).strip()
+    if docs == "sim":
+        if not detail_text:
+            raise ValueError("pre-qa-docs: docs=sim requires non-empty detail (field 4164)")
+        form_answers.append({"id": DOCS_FIELD_DETAIL, "answer": detail_text})
+    elif detail_text:
+        form_answers.append({"id": DOCS_FIELD_DETAIL, "answer": detail_text})
+    return docs, detail_text, form_answers
+
+
 def write_docs_form(
     mcp_token: str,
     project_id: str,
@@ -450,13 +536,28 @@ def write_docs_form(
     docs: str,
     *,
     dry_run: bool,
+    file_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     out: dict[str, Any] = {"docs": docs}
+    form_answers: list[dict[str, Any]] | None = None
+    if file_payload and file_payload.get("status") != "error":
+        try:
+            docs, detail, form_answers = docs_answers_from_file(file_payload)
+            out["docs"] = docs
+            out["detail"] = detail
+            out["source"] = file_payload.get("_path") or PRE_QA_DOCS_FILENAME
+        except ValueError as e:
+            out["status"] = "error"
+            out["error"] = str(e)
+            return out
     if docs not in ("sim", "nao"):
         out["status"] = "skipped"
-        out["reason"] = "pass --docs sim|nao"
+        out["reason"] = f"missing {PRE_QA_DOCS_FILENAME} and --docs not sim|nao"
         return out
-    answer = "Sim" if docs == "sim" else "Não"
+    if form_answers is None:
+        answer = "Sim" if docs == "sim" else "Não"
+        form_answers = [{"id": DOCS_FIELD_RADIO, "answer": answer}]
+
     forms = mcp_call(
         mcp_token,
         "get-model-dynamic-forms-tool",
@@ -466,11 +567,10 @@ def write_docs_form(
     targets = groups.get("forms_from_project_funnel_steps") or []
     target = None
     for t in targets:
-        if int(t.get("funnel_step_id") or 0) == int(qa_step_id) and int(t.get("form_id") or 0) == 762:
+        if int(t.get("funnel_step_id") or 0) == int(qa_step_id) and int(t.get("form_id") or 0) == DOCS_FORM_ID:
             target = t
             break
     if target is None:
-        # any step form whose get-form has docs label
         for t in targets:
             if int(t.get("funnel_step_id") or 0) == int(qa_step_id):
                 target = t
@@ -480,30 +580,16 @@ def write_docs_form(
         out["error"] = "docs form target not found on QA/CR step"
         return out
 
-    answers = mcp_call(mcp_token, "get-form-answers-tool", {"target": target})
-    field_id = None
-    entries = answers.get("answers") or answers.get("form_answers") or answers
-    if isinstance(entries, dict):
-        entries = entries.get("answers") or []
-    for a in entries or []:
-        label = norm(str(a.get("label") or ""))
-        if any(h in label for h in DOCS_LABEL_HINTS):
-            field_id = a.get("id")
-            break
-    if field_id is None:
-        # known field from live funnel
-        field_id = 4163
-        out["field_fallback"] = True
-    out["field_id"] = field_id
+    out["field_ids"] = [a["id"] for a in form_answers]
     out["target_form_id"] = target.get("form_id")
     if dry_run:
         out["status"] = "would_set"
-        out["answer"] = answer
+        out["form_answers"] = form_answers
         return out
     res = mcp_call(
         mcp_token,
         "set-form-answers-tool",
-        {"target": target, "form_answers": [{"id": int(field_id), "answer": answer}]},
+        {"target": target, "form_answers": form_answers},
     )
     out["status"] = "set"
     out["result_message"] = (res.get("message") if isinstance(res, dict) else str(res))[:300]
@@ -653,7 +739,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--code", required=True)
     p.add_argument("--api-worktree", required=True, type=Path)
     p.add_argument("--out-dir", required=True, type=Path)
-    p.add_argument("--docs", choices=("sim", "nao", "unknown"), default="unknown")
+    p.add_argument(
+        "--docs",
+        choices=("sim", "nao", "unknown"),
+        default="unknown",
+        help="Fallback if cards/<CODE>/pre-qa-docs.json is missing",
+    )
+    p.add_argument(
+        "--cards-root",
+        type=Path,
+        default=None,
+        help="Where to read pre-qa-docs.json (default ~/git/olie/cards)",
+    )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--skip-pr", action="store_true")
     p.add_argument("--skip-move", action="store_true")
@@ -782,16 +879,34 @@ def main(argv: list[str] | None = None) -> int:
                 )
         artifact["repos"].append(entry)
 
-    # Docs form
-    artifact["forms"]["docs"] = write_docs_form(
-        mcp_token,
-        project_id,
-        int(qa_step["id"]),
-        args.docs,
-        dry_run=args.dry_run,
-    )
-    if args.docs == "unknown":
-        agent_actions.append("Re-run with --docs sim|nao after Phase 2 API docs determination.")
+    # Docs form — prefer implementation-written pre-qa-docs.json
+    docs_file = load_pre_qa_docs(code, args.cards_root)
+    docs_flag = args.docs
+    if docs_file and docs_file.get("status") != "error":
+        try:
+            docs_flag, _, _ = docs_answers_from_file(docs_file)
+            artifact["docs_update"] = docs_flag
+        except ValueError as e:
+            artifact["forms"]["docs"] = {"status": "error", "error": str(e), "path": docs_file.get("_path")}
+            agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {e}")
+            docs_file = {"status": "error", "error": str(e)}
+    elif docs_file and docs_file.get("status") == "error":
+        artifact["forms"]["docs"] = docs_file
+        agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {docs_file.get('error')}")
+
+    if artifact["forms"].get("docs", {}).get("status") != "error":
+        artifact["forms"]["docs"] = write_docs_form(
+            mcp_token,
+            project_id,
+            int(qa_step["id"]),
+            docs_flag,
+            dry_run=args.dry_run,
+            file_payload=docs_file if docs_file and docs_file.get("status") != "error" else None,
+        )
+    if artifact["forms"]["docs"].get("status") == "skipped":
+        agent_actions.append(
+            f"Write {PRE_QA_DOCS_FILENAME} at end of implementation (or pass --docs sim|nao), then re-run Pre-QA."
+        )
 
     # PR urls on form
     artifact["forms"]["prs"] = write_pr_urls_form(

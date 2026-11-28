@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Dump card project + Caderno + media → olie/cards/<CODE>/*.md
+# Dump card project + Caderno + media → <project>/cards/<CODE>/*.md
 # Problema: implementation pedia ao agente MCP get-project/notebook/media.
 # Manager dispara isto; o agente só lê os markdown.
+# Mesmo MCP management para olie/locav/televisao; --project só escolhe o cards-root.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,21 +12,27 @@ usage() {
     cat <<'EOF'
 workvm-olie-card-dump — salva spec do card em markdown
 
-  workvm-olie-card-dump --code <CODE> [--cards-root DIR]
+  workvm-olie-card-dump --code <CODE> [--project olie|locav|televisao] \\
+    [--cards-root DIR] [--with-parent|--no-with-parent]
 
-Default cards-root: ~/git/olie/cards
-Saída: <cards-root>/<CODE>/{README,project,media}.md + notebook/
+Default: --project olie → ~/git/olie/cards ; parent_id também é dumpado.
+Saída: <cards-root>/<CODE>/{project.slim.json,README,project,media}.md + notebook/
 EOF
 }
 
 code=""
-cards_root="${HOME}/git/olie/cards"
+project="olie"
+cards_root=""
+parent_flag=()
 
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --code) code="${2:-}"; shift 2 ;;
+        --project) project="${2:-}"; shift 2 ;;
         --cards-root) cards_root="${2:-}"; shift 2 ;;
+        --with-parent) parent_flag=(--with-parent); shift ;;
+        --no-with-parent) parent_flag=(--no-with-parent); shift ;;
         *)
             echo "arg desconhecido: $1" >&2
             usage >&2
@@ -33,6 +40,18 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
+
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        echo "project inválido: $project (olie|locav|televisao)" >&2
+        exit 2
+        ;;
+esac
+
+if [ -z "$cards_root" ]; then
+    cards_root="${HOME}/git/${project}/cards"
+fi
 
 if [ -z "$code" ]; then
     echo "uso: --code <CODE>" >&2
@@ -48,4 +67,4 @@ for conf in "${HOME}/.config/environment.d/"*.conf; do
 done
 set +a
 
-exec python3 "$PY" --code "$code" --cards-root "$cards_root"
+exec python3 "$PY" --code "$code" --cards-root "$cards_root" "${parent_flag[@]}"

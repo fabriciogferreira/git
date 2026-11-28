@@ -1,6 +1,7 @@
 #!/bin/sh
-# Menu Card Spec: dump project/Caderno/media → olie/cards/<CODE>/
+# Menu Card Spec: dump project/Caderno/media → <project>/cards/<CODE>/
 # Problema: agente gastava tokens em MCP get-project/notebook/media no implementation.
+# Olie / Locav / Televisão usam o mesmo management MCP; só muda o cards-root.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
@@ -9,7 +10,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 DUMP_CMD="${DUMP_CMD:-$HOME/git/bin/workvm-olie-card-dump}"
-CARDS_ROOT="${CARDS_ROOT:-$HOME/git/olie/cards}"
+GIT_ROOT="${GIT_ROOT:-$HOME/git}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
@@ -35,10 +36,28 @@ if [ ! -x "$DUMP_CMD" ] && [ ! -f "$DUMP_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+# Projetos com funil no board Olie (mesmo MCP; pasta cards por produto).
+{
+    printf 'olie\n'
+    printf 'locav\n'
+    printf 'televisao\n'
+    printf 'Back\n'
+} > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Card Spec - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0
+
+case "$PROJECT" in
+    olie|locav|televisao) ;;
+    *)
+        terminal_normal
+        printf "Projeto sem Card Spec: %s\n" "$PROJECT"
+        read -r _
+        exit 1
+        ;;
+esac
+
+CARDS_ROOT="$GIT_ROOT/$PROJECT/cards"
 
 awk -F '\t' -v project="$PROJECT" '
     $1 == project && $2 != "" { print $2 }
@@ -47,6 +66,7 @@ awk -F '\t' -v project="$PROJECT" '
 if [ ! -s "$CARD_MENU" ]; then
     terminal_normal
     printf "Nenhum card registrado para %s.\n" "$PROJECT"
+    printf "(Open o card no manager antes, ou rode o dump com --code à mão.)\n"
     printf "Pressione Enter para continuar."
     read -r _
     exit 0
@@ -64,7 +84,7 @@ terminal_normal
 printf 'Projeto: %s\n' "$PROJECT"
 printf 'Card:    %s\n' "$CODE"
 printf 'Destino: %s\n\n' "$OUT_DIR"
-printf 'Baixando project + Caderno + media...\n\n'
+printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
 
 bash "$DUMP_CMD" --code "$CODE" --cards-root "$CARDS_ROOT"
 STATUS=$?

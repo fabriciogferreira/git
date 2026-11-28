@@ -7,9 +7,9 @@ Two entry points:
 1. **Own card (develop handoff)** — after `coverage-testing.md` (which follows gap when `LocavApi` applies). **Default:** drain every remaining changed `*Test.php` in this paste (`correct mutations` / parallel subagents). Use **`next mutation`** only when the user asks for one file. When finished (or the user stops), next is `~/git/locav/prompts/pest-parallel.md`, then `pre-qa.md`.
 2. **Colleague card in 'QA/CR'** — after gap/coverage when `LocavApi` changed (Locav colleague stack may be sequential). Same default drain; leave the card in 'QA/CR' until mutation finishes, then run `pest-parallel.md` before the combined outcome when applicable.
 
-Chat commands: `~/git/locav/prompts/workflow-policy.md` → **Chat commands** (`correct mutations` default; `next mutation` opt-in).
+Chat commands: `~/git/locav/prompts/workflow-policy/gates.md` → **Chat commands** (`correct mutations` default; `next mutation` opt-in).
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy/tools.md`.
 
 Personal workflow on this VM. `LocavApi` dev dependencies are Pest 4 (`pestphp/pest:^4.0`, `pestphp/pest-plugin-mutate:^4.0`) and PHPUnit 12 on PHP 8.3. Existing tests are still PHPUnit classes until converted. Pest 5 needs PHP 8.4. Do not bump PHP or PHPUnit to install it now. When the PHP version is raised, try Pest 5.
 
@@ -33,7 +33,7 @@ A row is done when Result is `100%` or `equivalent` for **in-scope** mutations (
 
 ## Change-set file list (shared)
 
-Work only in `~/git/locav/LocavApi`. Resolve paths with **Backend change-set** in `~/git/locav/prompts/workflow-policy.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
+Work only in `~/git/locav/LocavApi`. Resolve paths with **Backend change-set** in `~/git/locav/prompts/workflow-policy/gates.md` (dirty + `<base>...HEAD`; if three-dot empty and the card still has backend, merge-parent / `--grep=<CODE>`).
 
 1. Build the changed-path list from that recipe (not `git diff HEAD` alone on a merged tip).
 

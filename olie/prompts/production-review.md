@@ -11,9 +11,9 @@ Verify the card's acceptance criteria in production. A local or staging result i
 ## Before testing
 
 0. **Host card environment** — `~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'` (**Host card environment** in `workflow-policy/host.md`). Resume across days. Local stack is for notes/media/workspace; **production evidence** remains gui1 (below), not localhost.
-1. Load card `{{ code }}` through OlieFlowAi and read its acceptance criteria, deployed pull requests or release, and any production prerequisites. Also read every project thread and the latest version of each one (**Reading the project notebook** in `~/git/olie/prompts/workflow-policy/card-context.md`). Acceptance criteria also come from those notebook page texts.
-2. **Review the card's media** before production checks so acceptance criteria and expected UI are clear. Prefer analyses already under `~/git/olie/cards/{CARD_CODE}/` from implementation or correction; analyze any that are still missing:
-   1. Prefer Card Spec `media.md` when present. If missing or clearly stale vs production, list via MCP `get-project-media-tool` with **`filter: "default"`** only (see **Project media** in `workflow-policy/card-context.md`).
+1. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read acceptance criteria from `project.md` + `notebook/`; deployed PRs/release from forms/`project.md` (MCP only if you must refresh live funnel).
+2. **Review the card's media** before production checks. Prefer Card Spec `media.md` + analyses under `~/git/olie/cards/{CARD_CODE}/`:
+   1. Prefer `media.md` when present. If missing or clearly stale vs production, list via MCP `get-project-media-tool` with **`filter: "default"`** only (**Project media** in `workflow-policy/card-context.md`).
    2. For each image, video, or audio that defines expected production behavior:
       - If `~/git/olie/cards/{CARD_CODE}/{MEDIA_ID}.md` exists and is non-empty → **Read** it. Do not re-analyze.
       - If that file is **missing** → analyze now: `olie-project-image-analysis` / `olie-project-video-conversion` (API first; agent-local fallback when vid2agent is unreachable). Write the `.md` under `~/git/olie/cards/{CARD_CODE}/`.

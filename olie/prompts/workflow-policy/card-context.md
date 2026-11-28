@@ -92,9 +92,9 @@ When you find any of these **before the plan is finished** (and again if one app
 2. List each open decision with the literal card phrasing and the concrete options you see.
 3. Ask the user (the implementer in this chat) what must be done / which option to take.
 4. **For every decision you ask about**, end that question with an explicit **recommendation**: which option you recommend and **why**. Before writing that recommendation, load context beyond the current card:
-   - **This card:** description, media (`filter: "default"`), and Caderno (**Reading the project notebook**).
-   - **Parent card** (when `project.md` lists parent): read that code’s Card Spec dump when present; ask the user to Card Spec it if missing — do not MCP-rebuild by default.
-   - **Child cards** (every entry in `children` on this project's details): each child's details/description, media, and full Caderno the same way.
+   - **This card:** `project.md`, `media.md`, and `notebook/` from Card Spec (**Reading the project notebook** / **Project media**).
+   - **Parent card** (when `project.md` lists parent): that code’s Card Spec dump when present; ask the user to Card Spec it if missing — do not MCP-rebuild by default.
+   - **Child cards** (listed in `project.md`): each child’s Card Spec dump the same way.
    Ground the recommendation in those texts **plus** this project's code patterns, conventions, and sibling implementations. Cite which parent/child (CODE) informed the advice when it did. The recommendation is advice only — the user still chooses; never treat it as the answer until they confirm. Missing parent/children or empty Cadernos are fine — note that and continue from what exists (not a tooling failure).
 5. Resume only after they answer. Record the chosen option (and a short **motivo** when the choice is not already obvious from the wording) in the plan — you will post them on the card at pre-QA.
 

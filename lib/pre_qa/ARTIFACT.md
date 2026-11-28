@@ -21,7 +21,7 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
 | `measured_at` | ISO local |
 | `status` | `pass` \| `needs_work` \| `blocked` \| `error` |
 | `dry_run` | `true` se não escreveu board/PRs |
-| `docs_update` | `sim` \| `nao` \| `unknown` (flag `--docs`) |
+| `docs_update` | `sim` \| `nao` \| `unknown` — prefer `olie/cards/<CODE>/pre-qa-docs.json` from implementation; `--docs` is fallback |
 | `gates` | Pest/Coverage/Mutation artifact status (when backend) |
 | `repos[]` | Por clone: branch, commitlint, PR url/number, push |
 | `checklist` | Toggle **Pull Request criado** result |
@@ -39,7 +39,9 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
 
 ```
 workvm-host-card-pre-qa --project olie --code CODE \
-  [--docs sim|nao] [--dry-run] [--skip-pr] [--skip-move] [--skip-checklist]
+  [--docs sim|nao] [--cards-root DIR] [--dry-run] [--skip-pr] [--skip-move] [--skip-checklist]
 ```
 
 Default: **apply** (cria PR, toggle, move). Manager menu = apply. Use `--dry-run` para só planejar.
+
+**Docs form (762 / fields 4163+4164):** implementation writes `pre-qa-docs.json` under the Card Spec folder; Pre-QA reads it and calls `set-form-answers-tool`. `--docs` only if that file is missing.
