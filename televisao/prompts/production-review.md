@@ -18,7 +18,7 @@ Tooling fail → stop + chat commands (`workflow-policy/tools.md`) — treat it 
 
 ## Before testing
 
-1. Ensure: `~/git/bin/workvm-host-card ensure --project televisao --code '{{ code }}'`.
+1. Assume host-card **open** (no re-`ensure`).
 2. **Card Spec** at `~/git/televisao/cards/{{ code }}/` required. Missing → **stop**.
 3. Media from dump + analyses; never post analysis to card; commit at close.
 4. Use hosts/accounts above. No customer credentials. Do not repeat passwords in the report.

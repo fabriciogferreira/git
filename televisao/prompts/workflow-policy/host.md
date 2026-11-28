@@ -14,7 +14,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ~/git/bin/workvm-host-card destroy --project televisao --code '{{ code }}'
 ```
 
-**Ensure** at start of implementation / correction / colleague / production-review. Resume same id.
+**Open** already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id.
 
 **Shell:** `required_permissions: ["all"]` first; sandbox cluster → `all` → approval → `agent-ensure` / `agent-docker`. Edit meta under workspace `git/` only.
 

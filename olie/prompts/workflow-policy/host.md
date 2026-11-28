@@ -14,7 +14,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ~/git/bin/workvm-host-card destroy --project olie --code '{{ code }}'
 ```
 
-**Ensure** at start of implementation / correction / colleague / production-review (before checkout / heavy work). Resume same id across days — do not destroy mid-card.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker`. Not “host broken”. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 

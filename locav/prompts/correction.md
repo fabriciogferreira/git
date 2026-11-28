@@ -4,12 +4,11 @@ Fix card `{{ code }}` after review. Read Card Spec + PR feedback → plan → TD
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth**.
 
-### 0. Host-card + Card Spec
+### 0. Card Spec
 
-1. Ensure: `~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'` (`workflow-policy/host.md`). No destroy at end of correction.
-2. Spec at `~/git/locav/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
-3. Read `project.md`, `media.md`, `notebook/`. Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`).
-4. Media analyses: reuse or skill-write under `locav/cards/{CODE}/`; never post to card content; no commit in this pass.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `~/git/locav/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+
+Read `project.md`, `media.md`, `notebook/`. Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `locav/cards/{CODE}/`; never post to card content; no commit in this pass.
 
 ### 1. Stage
 

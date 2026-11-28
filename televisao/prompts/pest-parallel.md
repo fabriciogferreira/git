@@ -30,13 +30,7 @@ Confirm the **whole** backend suite is green (and front lint when a front change
 
 ## 2. Host card
 
-Idempotent ensure if needed (**Host card environment** in `workflow-policy/host.md`):
-
-```bash
-~/git/bin/workvm-host-card ensure --project televisao --code '{{ code }}'
-```
-
-If this chat is already the card’s Cursor window and the stack is up (`hc-televisao-…-backend-1`), skip ensure — re-running it used to rewrite the workspace / reopen Cursor. Prefer `agent-docker` when resume is enough.
+Assume host-card already **open** and stack up. Do not re-`ensure` (rewrites workspace / reopens Cursor). Prefer `agent-docker` when resume is enough. Stack down → `workflow-policy/host.md`.
 
 ## 3. Backend (`televisao-api` in the change set)
 

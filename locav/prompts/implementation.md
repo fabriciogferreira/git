@@ -17,12 +17,11 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 Full table: `workflow-policy/gates.md`.
 
-### 0. Host-card + Card Spec
+### 0. Card Spec
 
-1. `~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'` with `required_permissions: ["all"]` (Ask → `request_smart_mode_approval`; still sandboxed → `agent-ensure`). Detail: `workflow-policy/host.md`. Do **not** destroy when this paste ends.
-2. Spec must exist at `~/git/locav/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
-3. Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed.
-4. Media: reuse `locav/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
+Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `~/git/locav/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
+
+Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `locav/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
 ### 1. Stage
 

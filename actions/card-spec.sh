@@ -6,6 +6,8 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+# shellcheck source=../lib/host-card.sh
+. "$SCRIPT_DIR/lib/host-card.sh"
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
@@ -88,6 +90,11 @@ printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
 
 bash "$DUMP_CMD" --code "$CODE" --cards-root "$CARDS_ROOT"
 STATUS=$?
+
+# notebook/slim são gitignored — espelha no worktree se o host-card estiver aberto.
+if [ "$STATUS" -eq 0 ]; then
+    workvm_host_card_mirror_card_spec "$PROJECT" "$CODE" || true
+fi
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then

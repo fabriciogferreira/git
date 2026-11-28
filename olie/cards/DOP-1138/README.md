@@ -1,5 +1,7 @@
 # Card dump — DOP-1138
 
+_Generated 2026-11-28T18:41:20-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+
 Agent: read these files instead of calling get-project / notebook / media MCP.
 
 - [project.slim.json](./project.slim.json) — **slim** board identity (id, code, name, description, parent_id, current step, docs form)
@@ -8,4 +10,4 @@ Agent: read these files instead of calling get-project / notebook / media MCP.
 - [media.md](./media.md) — timeline (`filter=default`)
 - `pre-qa-docs.json` — written by **implementation** before manager Pre-QA (answers for form 762)
 
-Parent (`parent_id`): re-run Card Spec (`workvm-olie-card-dump --with-parent`) to dump the parent folder too.
+- Parent dump: [`../DOP-1134/`](../DOP-1134/)

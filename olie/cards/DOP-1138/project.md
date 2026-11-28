@@ -1,9 +1,8 @@
 # DOP-1138 — [Config IA] 1.4 Status e etiquetas do funil, com bloqueios por etapa
 
-_Slim contract from `project.slim.json` (re-run Card Spec to refresh from live)._
+_Dumped at 2026-11-28T18:41:20-03:00_
 
-Agent source of truth for board identity: [`project.slim.json`](./project.slim.json)
-(id, code, name, description, parent_id, current step, docs form).
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
 ## Meta
 
@@ -30,4 +29,4 @@ Permite gerenciar status e etiquetas do funil e definir em quais etapas eles blo
 ## Parent
 
 - parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
-- Card Spec dumps the parent folder when `--with-parent` (default).
+- Card Spec also dumps the parent folder when `--with-parent` (default).

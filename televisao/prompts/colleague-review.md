@@ -8,7 +8,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 
 | Need | Source |
 | --- | --- |
-| Host-card | `ensure --project televisao --code '{{ code }}'` |
+| Host-card | Already **open** (no re-`ensure`) |
 | Card Spec | `~/git/televisao/cards/{{ code }}/` — missing → **stop** |
 
 ## 1. Bootstrap

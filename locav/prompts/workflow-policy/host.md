@@ -14,7 +14,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ~/git/bin/workvm-host-card destroy --project locav --code '{{ code }}'
 ```
 
-**Ensure** at start of implementation / correction / colleague / production-review. Resume same id — no destroy mid-card.
+**Open** already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id — no destroy mid-card.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox cluster → retry `all` → approval → `agent-ensure` / `agent-docker`. Not “host broken”. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).
 

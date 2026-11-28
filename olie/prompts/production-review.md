@@ -6,7 +6,7 @@ Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`wo
 
 ## Before testing
 
-1. Ensure: `~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'` (`workflow-policy/host.md`). Local stack ≠ production evidence.
+1. Assume host-card **open** (no re-`ensure`). Local stack ≠ production evidence.
 2. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
 3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close (before destroy).
 4. **gui1 only:** https://gui1.olie.ai/auth/login — `fgoncalves@olie.ai` / `@olie123`. Second session when needed: `ofzvnvxbeabwykltiw@vtmpj.com` / `ofzvnvxbeabwykltiw@vtmpj.com2` (reactivate if deactivated). Not esolie / `*.olie.localhost`.

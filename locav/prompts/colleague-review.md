@@ -4,13 +4,9 @@ Review card `{{ code }}` in 'QA/CR' (someone else’s card — not your pre-QA).
 
 Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. Host-card sandbox → **Shell permissions** in `workflow-policy/host.md`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
-## 0. Host + Card Spec
+## 0. Card Spec
 
-```bash
-~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'
-```
-
-Dump at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild. No destroy at end of review.
+Assume host-card already **open** (no re-`ensure` / no destroy). Dump at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild.
 
 ## 1. Objective
 

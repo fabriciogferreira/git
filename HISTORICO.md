@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Card Spec → worktree do host-card (notebook/slim)
+
+- **problema:** dump completo em `~/git/olie/cards/<CODE>/`, mas a janela do card só via `README`/`project`/`media` (gitignore: `notebook/`, `*.json`); implementation parava “Card Spec incompleto”.
+- **por que é um problema:** atrito em todo card após Card Spec; agente não pode MCP-rebuild; prompt não deve carregar a regra.
+- **resolvido como:** `workvm_host_card_mirror_card_spec` (rsync live → `worktree/git/<project>/cards/<CODE>/`, sem `--delete`); chamado no `ensure`/`open` e após dump OK em `actions/card-spec.sh`. Contrato em `host-cards-no-vm.md`.
+
 ## Ledgers fora do git + card-context/pre-qa no chão
 
 - **problema:** tabelas de pass (~115 KiB Olie + TV) ainda viviam em `prompts/ledgers/`; `card-context.md` ×3 (~13–15 KiB) e `pre-qa` Olie (~4.8 KiB) eram o próximo degrau após o platô dos triggers.

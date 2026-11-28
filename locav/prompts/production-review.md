@@ -6,7 +6,7 @@ Tooling fail → stop + chat commands (`workflow-policy/tools.md`) — treat it 
 
 ## Before testing
 
-1. Ensure: `~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'` (`workflow-policy/host.md`).
+1. Assume host-card **open** (no re-`ensure`).
 2. **Card Spec** at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**. Read `project.md` + `notebook/`.
 3. Media: `media.md` + analyses under `locav/cards/{CODE}/`; analyze missing via skills. Never post analysis to card; commit at close.
 4. Identify production URL, permitted account/data, success/error paths. Stop if prerequisite missing. No customer credentials. No passwords/PII in the report.
