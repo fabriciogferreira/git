@@ -261,6 +261,8 @@ PROCS="${WORKVM_HOST_CARD_PEST_PROCESSES:-$DEFAULT_PROCS}"
 
 printf 'Executando Pest Changed...\n'
 
+# Vários *Test.php: workvm-host-card-pest usa vendor/bin/pest em série
+# (ParaTest/artisan só aceitam um path). 0–1 arquivo → artisan --parallel.
 bash "$HOST_CARD_PEST_CMD" \
     --project "$PROJECT" \
     --code "$CODE" \

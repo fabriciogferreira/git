@@ -12,6 +12,10 @@
 # a cada run forçava migrate:fresh × N workers (~20 min). Default: reusa DBs
 # + warm de checksum (olie/sandbox/host-card-pest-db.sh). Opt-in recreate:
 # passe --recreate-databases nos args extras.
+# Problema (2026-11-28): `php artisan test` / ParaTest só aceitam um `path`;
+# Pest Changed passa N *Test.php → "Too many arguments, expected arguments path".
+# Com 2+ paths: `vendor/bin/pest` sem --parallel/--processes (ParaTest é 1 path;
+# pest serial aceita vários). 0–1 path: artisan test como antes (com parallel).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,6 +46,7 @@ Ex.:
   workvm-host-card-pest --project olie --code DOP-1183
   workvm-host-card-pest --project olie --code DOP-1183 -- --filter=ShowOfferOrder
   workvm-host-card-pest --project olie --code DOP-1183 -- --recreate-databases
+  workvm-host-card-pest --project olie --code DOP-1183 -- tests/ATest.php tests/BTest.php
 EOF
 }
 
@@ -128,13 +133,48 @@ if [ ${#extra[@]} -eq 0 ]; then
 fi
 
 has_recreate=0
+opts=()
+paths=()
 for a in "${extra[@]}"; do
     case "$a" in
-        --recreate-databases) has_recreate=1 ;;
+        --recreate-databases) has_recreate=1; opts+=("$a") ;;
+        -*)
+            opts+=("$a")
+            ;;
+        *)
+            # Bare token after options = test path (Pest Changed passes many).
+            paths+=("$a")
+            ;;
     esac
 done
 
-workvm_host_card_log "pest $id ($pname) → ${extra[*]} (PEST_TIA_LOCALLY=0)"
+# artisan/ParaTest: um path. Vários paths → pest serial (aceita N arquivos).
+if [ "${#paths[@]}" -ge 2 ]; then
+    serial_opts=()
+    i=0
+    while [ "$i" -lt "${#opts[@]}" ]; do
+        case "${opts[$i]}" in
+            --parallel|-p)
+                ;;
+            --processes)
+                i=$((i + 1))
+                ;;
+            --processes=*)
+                ;;
+            *)
+                serial_opts+=("${opts[$i]}")
+                ;;
+        esac
+        i=$((i + 1))
+    done
+    runner=(php -d memory_limit=2G vendor/bin/pest)
+    run_args=("${serial_opts[@]}" "${paths[@]}")
+    workvm_host_card_log "pest $id ($pname) → pest serial (${#paths[@]} paths) ${serial_opts[*]} (PEST_TIA_LOCALLY=0)"
+else
+    runner=(php -d memory_limit=2G artisan test)
+    run_args=("${extra[@]}")
+    workvm_host_card_log "pest $id ($pname) → ${extra[*]} (PEST_TIA_LOCALLY=0)"
+fi
 
 (
     cd "$compose_dir"
@@ -165,5 +205,5 @@ workvm_host_card_log "pest $id ($pname) → ${extra[*]} (PEST_TIA_LOCALLY=0)"
         -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
         -e PEST_TIA_LOCALLY=0 \
         app \
-        php -d memory_limit=2G artisan test "${extra[@]}"
+        "${runner[@]}" "${run_args[@]}"
 )

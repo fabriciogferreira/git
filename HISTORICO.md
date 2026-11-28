@@ -1,5 +1,11 @@
 # Histórico
 
+## Pest Changed: vários `*Test.php` → Too many arguments path
+
+- **problema:** `actions/pest-changed.sh` passa N paths para `workvm-host-card-pest` → `php artisan test --parallel`; Collision/ParaTest só aceitam um argumento `path`.
+- **por que é um problema:** Pest Changed falhava em todo card com >1 `*Test.php` no diff (`Too many arguments, expected arguments "path"`), sem rodar os testes.
+- **resolvido como:** com 2+ paths, o wrapper chama `vendor/bin/pest` **sem** `--parallel`/`--processes` (pest serial aceita vários arquivos); 0–1 path continua em `artisan test` com parallel.
+
 ## Mutation: `GetFunnelStatus` ⊂ `GetFunnelStatusTool` no --class scope
 
 - **problema:** `scoped_classes_for_test` usava `base in text`, então `GetFunnelStatus` casava dentro de `GetFunnelStatusTool` e o MCP test puxava serviços/controllers HTTP; os `*CrudTest` ficavam sem `--class`.
