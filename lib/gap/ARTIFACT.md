@@ -24,7 +24,7 @@ Cópia legível também em `olie/cards/<CODE>/gap-seed.md` (quando Card Spec exi
 | `api_main` | Worktree `api-main` |
 | `tip` | `git rev-parse HEAD` |
 | `status` | `ready` \| `empty` \| `skip_no_backend` \| `error` |
-| `spec_dir` | Path do Card Spec (`olie/cards/<CODE>`) |
+| `spec_dir` | Path do Card Spec (`olie/cards/<CODE>` — dirs UPPERCASE; Gap resolve case-insensitive) |
 | `requirements` | Trechos de `project.md` + títulos do Caderno |
 | `tests[]` | `*Test.php` do change-set + títulos `it`/`test`/`describe` |
 | `app_files[]` | `app/**/*.php` do change-set (contexto) |

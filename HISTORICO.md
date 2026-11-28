@@ -1,11 +1,11 @@
 # Histórico
 
 
-## Card Spec → worktree do host-card (notebook/slim)
+## Gap / Card Spec: case `dop-1138` vs `DOP-1138`
 
-- **problema:** dump completo em `~/git/olie/cards/<CODE>/`, mas a janela do card só via `README`/`project`/`media` (gitignore: `notebook/`, `*.json`); implementation parava “Card Spec incompleto”.
-- **por que é um problema:** atrito em todo card após Card Spec; agente não pode MCP-rebuild; prompt não deve carregar a regra.
-- **resolvido como:** `workvm_host_card_mirror_card_spec` (rsync live → `worktree/git/<project>/cards/<CODE>/`, sem `--delete`); chamado no `ensure`/`open` e após dump OK em `actions/card-spec.sh`. Contrato em `host-cards-no-vm.md`.
+- **problema:** Gap falhava com `card_spec_missing` apontando `olie/cards/dop-1138` enquanto o Card Spec gravava em `DOP-1138` (UPPERCASE). `cards.tsv` podia guardar o código como o Open recebeu (minúsculo).
+- **por que é um problema:** `test-gap-analysis` bloqueava em todo card aberto com case diferente do dump; Pre-QA também não achava `pre-qa-docs.json`.
+- **resolvido como:** `workvm_host_card_resolve_spec_dir` (case-insensitive + prefer UPPER) em Gap; `actions/gap.sh` e `open.sh` canonicalizam UPPER para olie/locav/televisao; `load_pre_qa_docs` resolve o dir case-insensitive.
 
 ## Ledgers fora do git + card-context/pre-qa no chão
 

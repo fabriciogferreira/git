@@ -58,6 +58,13 @@ fi
 
 [ -n "$CODE" ] || exit 0
 
+# Card Spec dumps UPPERCASE dirs; keep cards.tsv aligned so Gap/Pre-QA find them.
+case "$PROJECT" in
+    olie|locav|televisao)
+        CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+        ;;
+esac
+
 terminal_normal
 
 printf '\nOpening %s / %s...\n\n' "$PROJECT" "$CODE"
@@ -65,6 +72,14 @@ printf '\nOpening %s / %s...\n\n' "$PROJECT" "$CODE"
 if "$HOST_CARD_CMD" open \
     --project "$PROJECT" \
     --code "$CODE"; then
+
+    # Drop a same-card mixed-case duplicate if we just canonicalized.
+    if [ -f "$CARDS_FILE" ]; then
+        awk -F '\t' -v p="$PROJECT" -v c="$CODE" '
+            $1 == p && tolower($2) == tolower(c) && $2 != c { next }
+            { print }
+        ' "$CARDS_FILE" > "$CARDS_FILE.tmp" && mv "$CARDS_FILE.tmp" "$CARDS_FILE"
+    fi
 
     if ! awk -F '\t' -v p="$PROJECT" -v c="$CODE" \
         '$1 == p && $2 == c { found=1 }

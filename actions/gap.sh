@@ -56,6 +56,9 @@ menu "$CARD_MENU" "Gap - Select card"
 CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
+# Match Card Spec dump dirs (UPPERCASE) even when cards.tsv stored lowercase.
+CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_DIR="$DATA_DIR/gap/$PROJECT/$SAFE_CODE"
 ART_JSON="$ART_DIR/latest.json"

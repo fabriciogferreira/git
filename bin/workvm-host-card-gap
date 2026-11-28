@@ -69,27 +69,12 @@ else
     api_main="$api_worktree"
 fi
 
-# Prefer a Card Spec that actually has README/project.md (worktree first, then live).
-pick_spec() {
-    for d in "$@"; do
-        [ -n "$d" ] || continue
-        if [ -f "$d/README.md" ] || [ -f "$d/project.md" ]; then
-            printf '%s\n' "$d"
-            return 0
-        fi
-    done
-    # Fall back to the first existing dir (error path still points somewhere useful).
-    for d in "$@"; do
-        [ -n "$d" ] && [ -d "$d" ] && { printf '%s\n' "$d"; return 0; }
-    done
-    printf '%s\n' "$1"
-}
-
+# Card Spec dirs are UPPERCASE; cards.tsv / --code may be mixed case.
 card_git="$(workvm_host_card_dir "$project" "$id")/worktree/git"
-spec_dir="$(pick_spec \
-    "$card_git/olie/cards/$code" \
-    "$HOME/git/olie/cards/$code" \
-    "$CARDS_ROOT_DEFAULT/$code")"
+spec_dir="$(workvm_host_card_resolve_spec_dir "$code" \
+    "$card_git/olie/cards" \
+    "$HOME/git/olie/cards" \
+    "$CARDS_ROOT_DEFAULT")"
 
 safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
 out_dir="$DATA_DIR/gap/$project/$safe_code"

@@ -455,6 +455,32 @@ def create_or_edit_pr(
     return out
 
 
+def _resolve_card_spec_dir(root: Path, code: str) -> Path | None:
+    """Find cards/<CODE> even when menu/tsv case differs from Card Spec (UPPERCASE)."""
+    if not root.is_dir():
+        return None
+    want = code.casefold()
+    candidates = [root / code, root / code.upper()]
+    try:
+        for child in root.iterdir():
+            if child.is_dir() and child.name.casefold() == want:
+                candidates.append(child)
+    except OSError:
+        pass
+    seen: set[Path] = set()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if (resolved / PRE_QA_DOCS_FILENAME).is_file() or (resolved / "project.md").is_file():
+            return resolved
+    return None
+
+
 def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any] | None:
     """Read answers written by implementation.md into cards/<CODE>/pre-qa-docs.json."""
     roots: list[Path] = []
@@ -468,7 +494,10 @@ def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any
             roots.append(Path(raw) / "olie" / "cards")
     seen: set[Path] = set()
     for root in roots:
-        path = (root / code / PRE_QA_DOCS_FILENAME).resolve()
+        card_dir = _resolve_card_spec_dir(root, code)
+        if card_dir is None:
+            continue
+        path = (card_dir / PRE_QA_DOCS_FILENAME).resolve()
         if path in seen:
             continue
         seen.add(path)

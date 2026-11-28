@@ -264,43 +264,6 @@ workvm_host_card_sync_meta_worktree() {
     git -C "$wt" -c core.hooksPath=/dev/null reset --hard "$live" || return 1
 }
 
-# Espelha Card Spec do ~/git no worktree do card (gitignored: notebook/, *.json).
-# Problema: sync_meta só traz cards/*/*.md trackeados; o agente na janela do
-# card via notebook/slim ausentes e para o implementation. Sem --delete: análises
-# de mídia só no worktree não somem.
-# Uso: workvm_host_card_mirror_card_spec <project> <CODE> [dir]
-workvm_host_card_mirror_card_spec() {
-    local project="$1"
-    local code="$2"
-    local dir="${3:-}"
-    local code_u src dst id
-
-    case "$project" in
-        olie|locav|televisao) ;;
-        *) return 0 ;;
-    esac
-    [ -n "$code" ] || return 0
-    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
-    src="$(workvm_host_card_git_root)/${project}/cards/${code_u}"
-    [ -d "$src" ] || return 0
-
-    if [ -z "$dir" ]; then
-        id="$(workvm_host_card_id "$project" "$code_u")"
-        dir="$(workvm_host_card_dir "$project" "$id")"
-    fi
-    [ -d "${dir}/worktree/git" ] || return 0
-
-    dst="${dir}/worktree/git/${project}/cards/${code_u}"
-    workvm_assert_safe_destructive_path "$dst" || return 1
-    mkdir -p "$dst"
-    if ! rsync -a "${src}/" "${dst}/"; then
-        workvm_host_card_log "card-spec mirror falhou: $src → $dst"
-        return 1
-    fi
-    workvm_host_card_log "card-spec mirror ${code_u} → ${dst}"
-    return 0
-}
-
 # Meta-repo: sempre --detach (a branch de ~/git fica no clone “ao vivo”).
 # Todo host-card (Olie e demais): sem isto, N janelas abrem o mesmo ~/git e
 # o SCM/Explorer mostra dirty de outro card.
@@ -547,6 +510,59 @@ workvm_host_card_remove_api_isolation() {
 workvm_host_card_normalize_code() {
     # DOP-1165 → dop-1165
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed -E 's/-+/-/g; s/^-//; s/-$//'
+}
+
+# Card Spec dumps to UPPERCASE dirs (actions/card-spec.sh). Menu/Open may store
+# lowercase in cards.tsv — canonicalize so Gap/Pre-QA find the dump.
+workvm_host_card_board_code() {
+    printf '%s' "$1" | tr '[:lower:]' '[:upper:]'
+}
+
+# Resolve olie|locav|televisao/cards/<CODE> case-insensitively across parents.
+# Prefers a directory that already has README.md or project.md.
+# Usage: workvm_host_card_resolve_spec_dir <code> <parent> [parent...]
+workvm_host_card_resolve_spec_dir() {
+    local code="$1"
+    shift
+    local parent candidate upper want d name
+    upper="$(workvm_host_card_board_code "$code")"
+    want="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]')"
+
+    for parent in "$@"; do
+        [ -n "$parent" ] || continue
+        for candidate in "$parent/$code" "$parent/$upper"; do
+            if [ -f "$candidate/README.md" ] || [ -f "$candidate/project.md" ]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    done
+
+    for parent in "$@"; do
+        [ -n "$parent" ] && [ -d "$parent" ] || continue
+        for d in "$parent"/*; do
+            [ -d "$d" ] || continue
+            name="$(basename "$d")"
+            if [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" = "$want" ]; then
+                if [ -f "$d/README.md" ] || [ -f "$d/project.md" ]; then
+                    printf '%s\n' "$d"
+                    return 0
+                fi
+            fi
+        done
+    done
+
+    for parent in "$@"; do
+        [ -n "$parent" ] || continue
+        for candidate in "$parent/$upper" "$parent/$code"; do
+            if [ -d "$candidate" ]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    done
+
+    printf '%s/%s\n' "${1:-.}" "$upper"
 }
 
 workvm_host_card_id() {
@@ -1416,7 +1432,6 @@ workvm_host_card_open() {
     dir="$(workvm_host_card_dir "$project" "$id")"
     # Belt: ensure/olie já synca via add_meta; open em qualquer projeto com worktree/git.
     workvm_host_card_sync_meta_worktree "$dir" || true
-    workvm_host_card_mirror_card_spec "$project" "$code" "$dir" || true
     workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
     wt_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
@@ -1555,8 +1570,6 @@ workvm_host_card_ensure() {
     workvm_host_card_apply_overlay_worktrees "$project" "$dir" || true
     # Sync de novo após o hook (Olie prepare pode ter recriado; outros só sync).
     workvm_host_card_add_meta_worktree "$dir" || true
-    # Card Spec runtime (notebook/slim gitignored) → worktree da janela do card.
-    workvm_host_card_mirror_card_spec "$project" "$code" "$dir" || true
     if ! workvm_host_card_bind_workspace_worktree "$project" "$workspace" "$dir"; then
         workvm_host_card_log "bind_workspace_worktree falhou (workspace pode ficar sem folders)"
     fi
