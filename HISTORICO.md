@@ -1,5 +1,11 @@
 # Histórico
 
+## Pre-QA commitlint: captainhook sem container (cwd ≠ worktree)
+
+- **problema:** `workvm-host-card-captainhook` só resolvia o app via `cwd`/`WORKVM_HOST_CARD_APP`; o Pre-QA setava `WORKVM_HOST_CARD_API_MAIN` mas o bin ignorava, e o manager roda fora do worktree → `no running app container` e commitlint falso-vermelho (mensagem já validada no commit).
+- **por que é um problema:** Apply bloqueava PR/form URL em todo card com commits no api-main mesmo com `hc-*-app-1` no ar.
+- **resolvido como:** bin deriva `hc-<id>-app-1` de `WORKVM_HOST_CARD_API_MAIN` (e de `WORKVM_HOST_CARD_ID`); Pre-QA também seta `WORKVM_HOST_CARD_ID` + `cwd=api-main`.
+
 ## Pre-QA: label `feature` inexistente no api-main
 
 - **problema:** `label_from_branch` mapeava `feature/*` → label GitHub `feature`; `gh pr create --label feature` falhava (`'feature' not found`) e o Apply ficava `needs_work` sem URL de PR (card DOP-1138 já movido a QA/CR).

@@ -264,13 +264,19 @@ def lint_commits(repo: dict[str, Any]) -> dict[str, Any]:
             msg_file = Path(f"/tmp/workvm-pre-qa-msg-{sha[:12]}")
             msg_file.write_text(msg, encoding="utf-8")
             env = os.environ.copy()
-            # help captainhook find the app container from worktree
+            # CaptainHook resolves the PHP container from this path when cwd ≠ worktree
+            # (manager Pre-QA runs outside api-main). See workvm-host-card-captainhook.
             env["WORKVM_HOST_CARD_API_MAIN"] = str(path)
+            # Also derive card id when path matches host-cards/<project>/<id>/...
+            m = re.search(r"/host-cards/[^/]+/([^/]+)/", str(path))
+            if m:
+                env.setdefault("WORKVM_HOST_CARD_ID", m.group(1))
             cp = subprocess.run(
                 [str(hook), "commit-msg", str(msg_file)],
                 capture_output=True,
                 text=True,
                 env=env,
+                cwd=str(path),
             )
             msg_file.unlink(missing_ok=True)
             if cp.returncode != 0:

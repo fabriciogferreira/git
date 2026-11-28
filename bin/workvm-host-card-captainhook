@@ -17,26 +17,46 @@ usage() {
 hook="$1"
 shift
 
+workvm_hc_captainhook_try_id() {
+    local id="$1"
+    [ -n "$id" ] || return 1
+    if docker inspect "hc-${id}-app-1" --format '{{.State.Running}}' 2>/dev/null | grep -qx true; then
+        printf 'hc-%s-app-1\n' "$id"
+        return 0
+    fi
+    return 1
+}
+
+workvm_hc_captainhook_id_from_path() {
+    # .../host-cards/<project>/<card-id>/worktree/... → <card-id>
+    local p="$1"
+    if [[ "$p" =~ /host-cards/[^/]+/([^/]+)/ ]]; then
+        printf '%s\n' "${BASH_REMATCH[1]}"
+        return 0
+    fi
+    return 1
+}
+
 workvm_hc_captainhook_resolve_app() {
-    local cwd id dir meta
+    local cwd id dir meta api_main
     if [ -n "${WORKVM_HOST_CARD_APP:-}" ]; then
         printf '%s\n' "$WORKVM_HOST_CARD_APP"
         return 0
     fi
     if [ -n "${WORKVM_HOST_CARD_ID:-}" ]; then
-        printf 'hc-%s-app-1\n' "$WORKVM_HOST_CARD_ID"
-        return 0
+        workvm_hc_captainhook_try_id "$WORKVM_HOST_CARD_ID" && return 0
+    fi
+
+    # Pre-QA / manager set the api-main worktree path; cwd is often elsewhere.
+    api_main="${WORKVM_HOST_CARD_API_MAIN:-}"
+    if [ -n "$api_main" ]; then
+        id="$(workvm_hc_captainhook_id_from_path "$api_main" || true)"
+        workvm_hc_captainhook_try_id "$id" && return 0
     fi
 
     cwd="$(pwd -P 2>/dev/null || pwd)"
-    # .../host-cards/olie/olie-dop-1278/worktree/api-main → olie-dop-1278
-    if [[ "$cwd" =~ /host-cards/[^/]+/(olie-[^/]+)/ ]]; then
-        id="${BASH_REMATCH[1]}"
-        if docker inspect "hc-${id}-app-1" --format '{{.State.Running}}' 2>/dev/null | grep -qx true; then
-            printf 'hc-%s-app-1\n' "$id"
-            return 0
-        fi
-    fi
+    id="$(workvm_hc_captainhook_id_from_path "$cwd" || true)"
+    workvm_hc_captainhook_try_id "$id" && return 0
 
     # Walk up for meta.json (card state dir)
     dir="$cwd"
