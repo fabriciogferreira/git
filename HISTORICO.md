@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation: `GetFunnelStatus` ⊂ `GetFunnelStatusTool` no --class scope
+
+- **problema:** `scoped_classes_for_test` usava `base in text`, então `GetFunnelStatus` casava dentro de `GetFunnelStatusTool` e o MCP test puxava serviços/controllers HTTP; os `*CrudTest` ficavam sem `--class`.
+- **por que é um problema:** Mutation falhava com centenas de UNTESTED no MCP e 0 mutações nos CRUD que de fato exercitam HTTP.
+- **resolvido como:** match por word-boundary no basename; CRUD passam a `use` Controllers/Requests/Resources/Services do change-set.
+
 ## Coverage: Pest omite 100% e Via MCP×Crud fantasma
 
 - **problema:** a tabela texto do `pest --coverage` **não lista** arquivos com 100%; batches paralelos listam a mesma classe a 0% (autoload sem execução). O merge por max via só o 0%. Além disso `FunnelStatus` ⊂ `IndexFunnelStatusesTool` ligava MCP tools a `*CrudTest`.

@@ -130,7 +130,9 @@ def scoped_classes_for_test(
     chosen: list[dict[str, Any]] = []
     for fqcn, path, hunks in pool:
         base = fqcn.rsplit("\\", 1)[-1]
-        if fqcn in imports or fqcn in text or base in text:
+        # Word-boundary on class basename — avoid GetFunnelStatus ⊂ GetFunnelStatusTool
+        base_hit = bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(base)}(?![A-Za-z0-9_])", text))
+        if fqcn in imports or fqcn in text or base_hit:
             chosen.append(
                 {
                     "fqcn": fqcn,
