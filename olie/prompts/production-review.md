@@ -1,65 +1,34 @@
 # Production Review
 
-Use this for a card in the logical `production-review` stage.
+Card `{{ code }}` in logical `production-review`. Verify acceptance on **production** (gui1) — local/staging is not evidence.
 
-If MCP (any configured server), requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: **stop this prompt**, report the objective error, and offer **`resolva` / `documente` / `resolva permanentemente`** (see **Chat commands** in `workflow-policy/gates.md` / **Tooling failures** in `workflow-policy/tools.md`) and wait. Do not silently work around it, swap tools to hide the break, or keep reviewing. If the failure looks like a wrong assumption in this prompt (bad command or missing step), also say that **this prompt may need updating**. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy — do not call `mcp_auth` and do not ask the user to sign in again for that case only. Shared modules: `workflow-policy/tools.md` (MCP auth / tooling failures) · index `workflow-policy.md`. A reCAPTCHA challenge during login is the handoff in **Before testing**, not this stop.
-
-## Objective
-
-Verify the card's acceptance criteria in production. A local or staging result is not evidence of production behavior.
+Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. reCAPTCHA at login = user handoff below, not tooling stop. **Do not** `@` ledgers / whole `workflow-policy/` tree.
 
 ## Before testing
 
-0. **Host card environment** — `~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'` (**Host card environment** in `workflow-policy/host.md`). Resume across days. Local stack is for notes/media/workspace; **production evidence** remains gui1 (below), not localhost.
-1. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read acceptance criteria from `project.md` + `notebook/`; deployed PRs/release from forms/`project.md` (MCP only if you must refresh live funnel).
-2. **Review the card's media** before production checks. Prefer Card Spec `media.md` + analyses under `~/git/olie/cards/{CARD_CODE}/`:
-   1. Prefer `media.md` when present. If missing or clearly stale vs production, list via MCP `get-project-media-tool` with **`filter: "default"`** only (**Project media** in `workflow-policy/card-context.md`).
-   2. For each image, video, or audio that defines expected production behavior:
-      - If `~/git/olie/cards/{CARD_CODE}/{MEDIA_ID}.md` exists and is non-empty → **Read** it. Do not re-analyze.
-      - If that file is **missing** → analyze now: `olie-project-image-analysis` / `olie-project-video-conversion` (API first; agent-local fallback when vid2agent is unreachable). Write the `.md` under `~/git/olie/cards/{CARD_CODE}/`.
-   3. Re-analyze **only** when the user asks to redo a specific media id.
-   4. Cite media ids in the report when they define the criterion you verified.
-   5. **Never** post analysis to project content. Leave new analysis files on disk only during this media pass — do **not** commit or push here. Commit/push them in this prompt’s closing meta-repo step (develop uses `pre-qa.md` §4.3).
-3. Production is the **gui1** frame. Open **https://gui1.olie.ai/auth/login** and sign in with email `fgoncalves@olie.ai` and password `@olie123`. Do not begin checks until that login succeeds. Identify the observable success and error paths for the card. Stop and report any missing prerequisite rather than guessing or inventing credentials. Do not use `https://esolie.olie.ai`, `*.olie.localhost`, or other hosts as production evidence.
-4. When the card needs a **second live collaborator session** (e.g. deactivate someone and prove their API / realtime access dies), use the disposable gui1 account email `ofzvnvxbeabwykltiw@vtmpj.com` and password `ofzvnvxbeabwykltiw@vtmpj.com2`. Keep the primary account as admin; open that second account in another tab or browser profile. Prefer this account over deactivating real teammates. Reactivate it before you finish if you deactivated it.
-5. If the login shows a reCAPTCHA challenge, stop at once. Do not select images, do not press verify, and do not wait on it. Unlock the browser if it is locked, leave that tab open on the challenge, and ask the user to solve it. Continue only after they confirm and the login has reached the app. Solving the challenge is not part of this review. The handoff is expected: it is not a tooling failure and it does not make the review blocked.
-6. Do not repeat the login password, tokens, personal data, or private production records in the report.
+1. Ensure: `~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'` (`workflow-policy/host.md`). Local stack ≠ production evidence.
+2. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
+3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close (before destroy).
+4. **gui1 only:** https://gui1.olie.ai/auth/login — `fgoncalves@olie.ai` / `@olie123`. Second session when needed: `ofzvnvxbeabwykltiw@vtmpj.com` / `ofzvnvxbeabwykltiw@vtmpj.com2` (reactivate if deactivated). Not esolie / `*.olie.localhost`.
+5. reCAPTCHA challenge → unlock browser, ask user to solve, continue after they confirm. Do not solve it yourself.
+6. Do not repeat passwords/tokens/PII in the report.
 
-**Re-run budget:** after Pass/Fail/Blocked for the current production deploy in this chat, do not re-smoke the same paths “to confirm” unless deploy/data changed or the user asks to retry a failed/blocked check. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
+**Re-run budget:** one Pass/Fail/Blocked per deploy unless deploy/data changed or user retries (`workflow-policy/gates.md`).
 
 ## Verify
 
-1. Test the primary acceptance path in the gui1 frame at https://gui1.olie.ai, after the login above (navigate from the page login opens to the feature the card changed).
-2. Test the relevant error or edge path when the card specifies one or production-safe data makes it possible.
-3. When the acceptance path charges a card, pay with the numbers in **Payment test cards** in `~/git/olie/prompts/workflow-policy/host.md` (module index). Do not use a real card. Record which number you used and the order and transaction state you observed. Cover the outcomes the card requires.
-4. Record concise evidence: production URL or feature area, action, expected result, and observed result. Redact sensitive values.
-5. Compare the deployed behavior to the card, not merely to local behavior.
+Primary + relevant edge paths on gui1. Payments: **Payment test cards** in `workflow-policy/host.md`. Record URL/area, action, expected vs observed (redact). Compare to the **card**, not only local.
 
-## Result
+## Result (no move yet)
 
-Report the verdict first. **Do not move the card yet.**
+- **Pass** → propose `done` ('concluído')  
+- **Fail** → criterion, steps, expected/actual, impact; propose Corrigir — do not fix here  
+- **Blocked** → missing access/data/deploy; no pass claim  
 
-- **Pass:** Report each verified acceptance criterion and the production evidence. Proposed next stage: `done` ('concluído').
-- **Fail:** Report the failed criterion, reproducible production-safe steps, expected and actual result, impact, and the deployed branch or release when known. Do not implement a fix during this review. Proposed next stage: `changes-requested` ('corrigir' / 'corrigir ou melhorar').
-- **Blocked:** Report the missing access, data, deployment, or other prerequisite and its impact. Do not claim the production review passed. Do not propose a stage move until the block is cleared or the user decides.
+Ask one yes/no before moving (`Move … to 'concluído'|'corrigir'?`). Move only on yes — catalog ids in `workflow-policy/board.md` / funnel map. Verify stage.
 
-### Ask before moving
+**After move to `done`:** `workvm-host-card destroy` + `docker compose -f ~/git/olie/docker-compose.yml down`. No destroy on Fail/Blocked/no.
 
-After a **Pass** or **Fail** report, ask the user a single **yes/no** question, for example:
+## Done
 
-- Pass: `Move card {{ code }} to 'concluído'? (yes/no)`
-- Fail: `Move card {{ code }} to 'corrigir'? (yes/no)`
-
-Move **only** if the user answers yes (or an unambiguous equivalent). If the user answers no, leave the card where it is and stop.
-
-When yes: resolve the live step id by display name via MCP / `~/git/olie/prompts/workflow-policy/board.md` (**Moving a card on the board**). Never hard-code step ids. Verify the transition succeeded.
-
-**After a successful move to `done` ('concluído'):** run host-card teardown — `~/git/bin/workvm-host-card destroy --project olie --code '{{ code }}'`, then stop the **main** project compose (`docker compose -f ~/git/olie/docker-compose.yml down` — **Destroy** in `workflow-policy/host.md`). Do **not** destroy on Fail → Corrigir, on Blocked, or when the user answers no to the move.
-
-## Done when
-
-The report identifies card `{{ code }}`, the production area tested, the result for every applicable acceptance criterion, whether a move was proposed, the user's yes/no answer, whether the stage change ran, and whether host-card `destroy` ran after `done`. It clearly distinguishes pass, fail, and blocked checks.
-
-**Evidence table (required):** after the Pass/Fail/Blocked report, post `### Evidência — {N}º Revisão produção` into the **card content** via `save-media-tool` per **Evidence table** in `~/git/olie/prompts/workflow-policy/evidence.md` (production smoke / deploy rows; `n/a` where a develop-only check does not apply; never description, Caderno, or PR).
-
-**Meta-repo close (media analyses):** if this review wrote new files under `olie/cards/{CARD_CODE}/`, commit and push them on the meta-repo **before** `destroy` / before ending the paste (host-card worktree; same rules as `pre-qa.md` §4.3). See **Card media analyses** in `workflow-policy/card-context.md`.
+Report code, area tested, each criterion, yes/no + whether move/destroy ran. Post `### Evidência — {N}º Revisão produção` via `save-media-tool` (`workflow-policy/evidence.md`). Meta commit/push new `olie/cards/{CODE}/` analyses before destroy.

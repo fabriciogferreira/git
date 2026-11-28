@@ -1,6 +1,36 @@
 # Histórico
 
 
+## Ledgers fora do git + card-context/pre-qa no chão
+
+- **problema:** tabelas de pass (~115 KiB Olie + TV) ainda viviam em `prompts/ledgers/`; `card-context.md` ×3 (~13–15 KiB) e `pre-qa` Olie (~4.8 KiB) eram o próximo degrau após o platô dos triggers.
+- **por que é um problema:** SCM/ruído no meta; attach acidental; policy/pre-qa ainda acima do útil.
+- **resolvido como:** dados em `~/.local/share/project-card-manager/ledgers/{olie,locav,televisao}/`; bins Mutation/Coverage apontam XDG (seed header se ausente); stubs + README no git; `card-context` Olie/L/T ~2–3 KiB; `pre-qa` Olie no nível L/T (manager Apply intacto).
+
+## Locav/Televisão: parity do slim Olie
+
+- **problema:** L/T ainda tinham colleague/production/pre-qa/mutation/coverage/host/gates gordos e ledger TV no path de paste.
+- **por que é um problema:** o platô Olie não valia nos outros funis EnterScience.
+- **resolvido como:** triggers + host/gates + pre-qa + mutation/coverage enxutos; TV ledgers em `prompts/ledgers/` (depois movidos para XDG — entrada acima); anti-`@` nos índices; agent measure L/T mantido (manager Mutation/Coverage ainda é olie-only).
+
+## Colleague / production-review no platô
+
+- **problema:** `colleague-review(-core)` e `production-review` ainda tinham ~6–12 KiB de prosa (MCP-auth, media, bounce) depois do slim de implement/correction.
+- **por que é um problema:** pastes de QA/CR e produção gastavam o mesmo piso que o develop já tinha cortado.
+- **resolvido como:** três prompts reescritos curtos (~40–50 linhas); contratos (Card Spec, bounce, gui1, e2e privado, evidência) mantidos; anti-`@` policy/ledger.
+
+## Ledgers stub + policy host/gates/evidence enxutos
+
+- **problema:** `mutation-ledger`/`coverage-ledger` (~50–70KiB) e módulos `host`/`gates`/`evidence` (~12–14KiB) entravam no contexto se o agente `@`-colasse ou lessse o monólito.
+- **por que é um problema:** o ROI do slim de implementation sumia no paste de coverage/mutation ou ao abrir policy inteira.
+- **resolvido como:** tabelas em `olie/prompts/ledgers/`; stubs no path antigo; bins upsert no data path; host/gates/evidence reescritos curtos; pastes proíbem `@` ledger/policy tree — `Read` um módulo.
+
+## `.cursor` rules: menos alwaysApply
+
+- **problema:** 13 rules alwaysApply (~layout 12KiB + meta-repo 7KiB) entravam em todo chat do meta/host-card.
+- **por que é um problema:** tokens fixos sem relação com a tarefa (implementar card ≠ mapa de pastas).
+- **resolvido como:** `layout` / `meta-repo` / recaptcha / funnel-steps / e2e-path → `alwaysApply: false` + globs; alwaysApply só guards curtos (purpose, stop-on-broken, host-card path/open, hands-off, commit-push).
+
 ## Card Spec slim + pre-qa-docs.json
 
 - **problema:** dump do card trazia o funil inteiro + dezenas de forms; Pre-QA pedia `--docs` manual no menu.

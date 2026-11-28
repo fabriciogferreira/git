@@ -13,8 +13,9 @@ source "$ROOT/olie/sandbox/host-card-pest-db.sh"
 
 SCORE_PY="$ROOT/lib/coverage/score.py"
 SHA_BIN="$ROOT/bin/workvm-ledger-sha.sh"
-LEDGER_DEFAULT="$ROOT/olie/prompts/coverage-ledger.md"
+# Pass rows live outside git (anti-@ / no SCM noise). Stubs stay under olie/prompts/.
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
+LEDGER_DEFAULT="$DATA_DIR/ledgers/olie/coverage-ledger.md"
 
 usage() {
     cat <<'EOF'
@@ -93,11 +94,17 @@ else
     api_main="$api_worktree"
 fi
 
-# Prefer ledger in the card meta worktree when present (host-card edit target).
 ledger="$LEDGER_DEFAULT"
-card_git="$(workvm_host_card_dir "$project" "$id")/worktree/git"
-if [ -f "$card_git/olie/prompts/coverage-ledger.md" ]; then
-    ledger="$card_git/olie/prompts/coverage-ledger.md"
+mkdir -p "$(dirname "$ledger")"
+if [ ! -f "$ledger" ]; then
+    cat >"$ledger" <<'EOF'
+# Coverage ledger (machine)
+
+Manager upsert only. Agent reads `latest.json` — do not `@` this file.
+
+| File | Last measured | In-scope | Uncovered (in-scope) | File raw | Via test | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+EOF
 fi
 
 safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"

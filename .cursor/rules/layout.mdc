@@ -1,6 +1,7 @@
 ---
-description: Qual problema cada pasta e script do meta-repo resolve
-alwaysApply: true
+description: Qual problema cada pasta e script do meta-repo resolve — abrir ao criar/mover path em bin/lib/systemd/actions/mcps ou project.conf
+globs: "{bin,lib,systemd,actions,mcps}/**/*,**/project.conf,HISTORICO.md,.cursor/rules/layout.mdc"
+alwaysApply: false
 ---
 
 # Mapa — problema que cada parte resolve

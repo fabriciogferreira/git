@@ -52,7 +52,7 @@ Gates = os de `coverage-testing.md` / ledger (in-scope 100%; Small/New → File 
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card).
-2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** no `coverage-ledger.md`.
+2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/olie/coverage-ledger.md`.
 3. Usuário cola o path (ou pede “olha o coverage”) no chat.
 4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; **não** sobe sandbox nem roda Pest.
 5. Usuário re-roda Coverage no manager até `pass`.

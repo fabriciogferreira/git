@@ -563,7 +563,10 @@ def render_md(artifact: Artifact) -> str:
             )
         )
     lines.append("")
-    lines.append("Gates and ledger: `olie/prompts/coverage-testing.md` / `coverage-ledger.md`.")
+    lines.append(
+        "Gates: `olie/prompts/coverage-testing.md`. "
+        "Ledger data: `~/.local/share/project-card-manager/ledgers/olie/coverage-ledger.md`."
+    )
     lines.append("Contract: `lib/coverage/ARTIFACT.md`.")
     lines.append("")
     return "\n".join(lines)

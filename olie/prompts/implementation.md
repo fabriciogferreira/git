@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index).
+Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -62,12 +62,14 @@ Checklist complete + report (files, tests, open issues).
   "version": 1,
   "code": "{{ code }}",
   "form_id": 762,
-  "funnel_step_id": 1452,
+  "funnel_step": "QA/CR",
   "answers": [
     {"id": 4163, "answer": "Não"},
     {"id": 4164, "answer": null}
   ]
 }
 ```
+
+(`funnel_step` = catalog name; Pre-QA maps via `workflow-policy/funnel-dev-olie-principal.md`.)
 
 Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).

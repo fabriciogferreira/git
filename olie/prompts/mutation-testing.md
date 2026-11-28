@@ -5,8 +5,8 @@ Personal WorkVM stack for **in-scope mutation** on `api-main`. Skip when there i
 **You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
-Ledger: `~/git/olie/prompts/mutation-ledger.md`  
-Gates (unchanged): score **in-scope** mutants only (diff hunks). All killed or zero in-scope → `100%`. Behavior-preserving survivors → `equivalent` with mutation ids + why. Do not change production only for mutation. Do not commit temporary `mutates()` / `covers()`. Do not open a PR whose purpose is mutation testing. Pest class-wide `%` may stay below 100% — that is OK.
+**Do not** `@` / Read ledger stubs or `~/.local/share/project-card-manager/ledgers/olie/mutation-ledger.md` — manager upsert only. Agent source: `latest.json` only.  
+Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope → `100%`. Behavior-preserving survivors → `equivalent` with mutation ids + why. Do not change production only for mutation. Do not commit temporary `mutates()` / `covers()`. Do not open a PR whose purpose is mutation testing. Pest class-wide `%` may stay below 100% — that is OK.
 
 ## What the user does
 

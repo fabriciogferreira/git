@@ -1,6 +1,9 @@
 ---
-description: Sem mapa local o agente re-fetcha o funil DOP ou erra o funnel_step_id no move por nome
-alwaysApply: true
+description: >-
+  Mover card DOP por nome de etapa (QA/CR, Em progresso, …) — funnel_step_id
+  do Dev - Olie Principal; detalhe em olie/prompts/workflow-policy/funnel-dev-olie-principal.md
+globs: "{olie/prompts/workflow-policy/board.md,olie/prompts/workflow-policy/funnel-dev-olie-principal.md,olie/cards/**/*,lib/olie_dev_funnel.py,lib/pre_qa/**/*}"
+alwaysApply: false
 ---
 
 # Funil Dev - Olie Principal — etapas

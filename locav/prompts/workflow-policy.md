@@ -12,3 +12,5 @@ Shared Locav rules split so agents **open only the module the current prompt nee
 | [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables |
 
 Prompts should cite the **section name** and the **module path**. Legacy references to this file alone still mean: open the matching module — not the whole tree.
+
+**Never `@`-attach** this index, every `workflow-policy/` file, or ledger tables — `Read` **one** module path when needed.

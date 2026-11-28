@@ -157,7 +157,7 @@ coverage o que importa é o `api-main` no tip.
 # destroy the pool after the *mutation* drain (own-card kept coverage pool until here)
 ```
 
-5. Agrega `mutation-ledger.md` / findings; o dispatcher só então libera o outcome.
+5. Agrega findings / XDG mutation ledger; o dispatcher só então libera o outcome.
 
 **Flake / deadlock:** baseline ou erro MySQL transitório (`Deadlock found`, `Lock wait timeout`, `model_has_permissions`) → **1** retry do mesmo comando no **mesmo** slot antes de Blocked (`mutation-testing.md`). Não destroy/recreate por flake.
 

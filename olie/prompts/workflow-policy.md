@@ -14,4 +14,12 @@ Shared Olie rules split so agents **open only the module the current prompt need
 
 Prompts should cite the **section name** and the **module path** (e.g. **Host card environment** in `workflow-policy/host.md`). Legacy references to this file alone still mean: open the matching module above — not the whole tree.
 
+**Never `@`-attach** in chat:
+
+- this index, every file under `workflow-policy/`, or a “policy dump”
+- `mutation-ledger.md` / `coverage-ledger.md` / XDG `ledgers/olie/*` (manager tables — agent uses `latest.json`)
+- fat Card Spec trees beyond the card you are on
+
+Use **Read** on **one** module path when the paste needs it.
+
 Not usually pasted alone; other Olie prompts pull the slice they need.

@@ -1,6 +1,7 @@
 ---
-description: Como o host opera — projeto ativo, workspace, patch de clones, MCP
-alwaysApply: true
+description: Como o host opera — projeto ativo, workspace, patch de clones, MCP merge — abrir ao editar bootstrap/MCP/cursor patch
+globs: "{lib/cursor.sh,lib/project-start.sh,lib/common.sh,lib/session.sh,bin/pull-meta.sh,bin/patch-clone-cursor.sh,bin/workvm-*.sh,project-setup.sh,mcps/**/*,systemd/**/*,**/project.conf,.cursor/permissions.json}"
+alwaysApply: false
 ---
 
 # Meta-repo `~/git`

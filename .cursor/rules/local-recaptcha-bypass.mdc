@@ -1,6 +1,9 @@
 ---
-description: When local login/e2e needs reCAPTCHA bypass, apply Google's test key pair via env only — never comment out captcha code.
-alwaysApply: true
+description: >-
+  Local login/e2e hits reCAPTCHA — apply Google test key pair via env only
+  (host.md Temporary E2E CAPTCHA); never comment out captcha code
+globs: "{olie/olie-e2e/**/*,olie/api-main/.env*,olie/overlay/**/*,olie/prompts/workflow-policy/host.md}"
+alwaysApply: false
 ---
 
 # Local reCAPTCHA bypass (automatic)

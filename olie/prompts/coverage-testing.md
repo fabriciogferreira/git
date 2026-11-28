@@ -5,8 +5,8 @@ Personal WorkVM stack for **patch (diff) line coverage** on `api-main`. Skip whe
 **You do not measure.** The user runs **Coverage** in `~/git/manager.sh` (→ `actions/coverage.sh` → `bin/workvm-host-card-coverage`). That writes the artifact; you only **read it** and, if needed, **implement tests**.
 
 Contract: `~/git/lib/coverage/ARTIFACT.md`  
-Ledger: `~/git/olie/prompts/coverage-ledger.md`  
-Gates (unchanged): cover 100% of in-scope executable hunks; **new/small** (≤80 executable lines) → File raw `100%`; **large** → File raw ≥ `prev + 1` pp (capped at 100%). Do not change production only to satisfy coverage. Do not commit temporary `covers()`. Do not open a PR whose purpose is coverage reporting.
+**Do not** `@` / Read ledger stubs or `~/.local/share/project-card-manager/ledgers/olie/coverage-ledger.md` — manager upsert only. Agent source: `latest.json` only.  
+Gates: cover 100% of in-scope executable hunks; **new/small** (≤80 executable lines) → File raw `100%`; **large** → File raw ≥ `prev + 1` pp (capped at 100%). Do not change production only to satisfy coverage. Do not commit temporary `covers()`. Do not open a PR whose purpose is coverage reporting.
 
 ## What the user does
 
@@ -26,7 +26,7 @@ Default artifact path:
 2. If `status` is `pass` or `empty` → report clean; recommend mutation next only if that owns the handoff. Stop.
 3. If `status` is `needs_work` or `error`:
    - For each `files[]` with `agent_action` not null: implement the **smallest** test change under the card `api-main` worktree that satisfies that action (Via test or sibling). Prefer assertions that execute the named lines.
-   - Do **not** create sandboxes, do **not** run `pest --coverage`, do **not** rewrite `coverage-ledger.md` by hand (the next manager run stamps pass rows + `sha:`).
+   - Do **not** create sandboxes, do **not** run `pest --coverage`, do **not** rewrite ledger tables by hand (next manager run stamps the XDG coverage ledger).
 4. Tell the user to re-run **Coverage** in the manager. Repeat until `status=pass`.
 
 ## Forbidden (agent)

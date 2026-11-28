@@ -1,6 +1,7 @@
 ---
 description: Host-card — write private Playwright under workspace olie-e2e, not ~/git/olie/olie-e2e
-alwaysApply: true
+globs: "{**/olie-e2e/**/*,olie/prompts/**/*e2e*,olie/prompts/workflow-policy/host.md}"
+alwaysApply: false
 ---
 
 # Host-card: olie-e2e path

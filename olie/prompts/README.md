@@ -27,8 +27,10 @@ Typical develop handoff: `implementation.md` → `implementation-validation.md` 
 
 `test-gap-analysis.md` compares card requirements to written **backend** tests: either **no tests to add**, or a **title + description** list. On own-card develop handoff the list stays in chat — send **`add`** to implement those tests, then `try again` on gap; close before coverage / PRs. On colleague review the list is also written into the card content.
 
-Personal coverage (line %): `coverage-testing.md`; ledger in `coverage-ledger.md` — runs **after** gap. Send **`next coverage`** / **`correct coverages`**. While coverage files remain, `next prompt` must not jump to mutation / Pest parallel / `pre-qa.md`.
+Personal coverage: `coverage-testing.md` — agent reads **Coverage** `latest.json` only (do **not** `@` `coverage-ledger` / `ledgers/`). After gap. **`next coverage`** / **`correct coverages`**.
 
-Personal mutation: `mutation-testing.md`; ledger in `mutation-ledger.md` — runs **after** coverage. Send **`next mutation`** / **`correct mutations`**. While mutation files remain, `next prompt` must not jump to `pest-parallel.md` or `pre-qa.md`.
+Personal mutation: `mutation-testing.md` — agent reads **Mutation** `latest.json` only (do **not** `@` ledgers). After coverage. **`next mutation`** / **`correct mutations`**.
+
+Pass-row tables (outside git): `~/.local/share/project-card-manager/ledgers/olie/` — see `ledgers/README.md`.
 
 Suite regression: `pest-parallel.md` runs the **full** parallel Pest suite **after** mutation and **before** `pre-qa.md`. Do not copy mutation/coverage gates into company CI.

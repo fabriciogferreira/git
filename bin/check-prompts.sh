@@ -9,6 +9,7 @@ REPO_ROOT="$(cd "$BIN_DIR/.." && pwd)"
 # Project prompts live next to the product tree (olie/, locav/, vid2agent-code/, …).
 OLIE_DIR="$REPO_ROOT/olie/prompts"
 LOCAV_DIR="$REPO_ROOT/locav/prompts"
+TELEVISAO_DIR="$REPO_ROOT/televisao/prompts"
 VID2_DIR="$REPO_ROOT/vid2agent-code/prompts"
 
 required_card_prompts=(
@@ -87,8 +88,11 @@ check_card_project_prompts() {
     if rg -n '`[^`]+/[^`]+\.md`' "$dir" \
         --glob '!README.md' \
         --glob '!workflow-policy.md' \
-        --glob '!workflow-policy/*.md' |
+        --glob '!workflow-policy/*.md' \
+        --glob '!ledgers/**' |
         rg -v '`~/git/' |
+        rg -v '`~/.local/share/' |
+        rg -v '\$\{XDG_DATA_HOME' |
         rg -v '`workflow-policy/' |
         rg -v 'notebook/' |
         rg -v 'olie/cards/' |
@@ -102,8 +106,11 @@ check_card_project_prompts() {
         rg -n '`[^`]+/[^`]+\.md`' "$dir" \
             --glob '!README.md' \
             --glob '!workflow-policy.md' \
-            --glob '!workflow-policy/*.md' |
+            --glob '!workflow-policy/*.md' \
+            --glob '!ledgers/**' |
             rg -v '`~/git/' |
+            rg -v '`~/.local/share/' |
+            rg -v '\$\{XDG_DATA_HOME' |
             rg -v '`workflow-policy/' |
             rg -v 'notebook/' |
             rg -v 'olie/cards/' |
@@ -123,8 +130,9 @@ check_card_project_prompts() {
 
 check_card_project_prompts "$OLIE_DIR" "olie/prompts"
 check_card_project_prompts "$LOCAV_DIR" "locav/prompts"
+check_card_project_prompts "$TELEVISAO_DIR" "televisao/prompts"
 
-for dir in "$OLIE_DIR" "$LOCAV_DIR" "$VID2_DIR"; do
+for dir in "$OLIE_DIR" "$LOCAV_DIR" "$TELEVISAO_DIR" "$VID2_DIR"; do
     # Retired meta layout used `files/` overlays; do not ban prose about olie-ai/docs.
     if [ -d "$dir" ] && rg -n 'files/' "$dir" --glob '!workflow-policy/**' >/dev/null; then
         echo "error: prompt em $dir contém caminho aposentado (files/)" >&2
@@ -146,4 +154,4 @@ for f in "$VID2_DIR"/guest-api-ready-for-olie.md "$VID2_DIR"/host-ollama-ready.m
     fi
 done
 
-echo "prompt check ok (${#required_card_prompts[@]} card prompts × olie+locav)"
+echo "prompt check ok (${#required_card_prompts[@]} card prompts × olie+locav+televisao)"
