@@ -64,7 +64,7 @@ After implementation (or correction) on the card:
 2. **Test gap analysis** (only if the card changed `api-main`) — user runs **Gap** in `~/git/manager.sh` (needs Card Spec); agent follows `~/git/olie/prompts/test-gap-analysis.md` on the seed. Skip when no backend. Close listed gaps before coverage / PRs.
 3. **Coverage testing** (personal, only if the card changed `api-main`) — user runs **Coverage** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/coverage-testing.md` on `latest.json` (implement gaps only). Skip when no backend (or no `app/` PHP). Do not open mutation / Pest parallel / pre-QA while the artifact is `needs_work`.
 4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Pest parallel / pre-QA while the artifact is `needs_work`.
-5. **Pest** (only if the card changed `api-main`) — user runs **Pest** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/pest-parallel.md` on `latest.json` / `pest-ledger.md` only if red.
+5. **Pest** (only if the card changed `api-main`) — user runs **Pest** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/pest-parallel.md` on `latest.json` / XDG pest ledger only if red.
 6. **Pre-QA** — agent judges UX/docs (`~/git/olie/prompts/pre-qa.md` Phase A); user runs manager **Pre-QA** (PRs + checklist + move); agent finishes Phase B (evidência). After validation and, when backend changed, Gap → Coverage → Mutation → Pest (manager green).
 
 Colleague 'QA/CR' uses `~/git/olie/prompts/colleague-review.md`.

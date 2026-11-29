@@ -2,10 +2,10 @@
 
 Full-suite regression gate **before** `~/git/olie/prompts/pre-qa.md` when `api-main` changed.
 
-**You do not run the suite.** The user runs **Pest** in `~/git/manager.sh` (→ `actions/pest.sh` → `bin/workvm-host-card-pest`). That writes the artifact and upserts `pest-ledger.md` on green.
+**You do not run the suite.** The user runs **Pest** in `~/git/manager.sh` (→ `actions/pest.sh` → `bin/workvm-host-card-pest`). That writes the artifact and upserts the XDG pest ledger on green.
 
 Contract: `~/git/lib/pest/ARTIFACT.md`  
-Ledger: `~/git/olie/prompts/pest-ledger.md`  
+Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`  
 **Pest Changed** is smoke only — it does **not** close this gate.
 
 ## What the user does

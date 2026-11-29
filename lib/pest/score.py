@@ -2,7 +2,7 @@
 """Pest full-suite artifact + ledger for the project-card manager.
 
 Problema: pest-parallel.md media no chat. Manager Pest já roda a suite; isto
-grava latest.json / pest-ledger.md para o agente só consertar fails.
+grava latest.json / XDG pest-ledger.md para o agente só consertar fails.
 """
 
 from __future__ import annotations
@@ -146,7 +146,8 @@ def render_md(art: Artifact) -> str:
             "",
             f"Agent: {art.agent_action or '—'}",
             "",
-            "Contract: `lib/pest/ARTIFACT.md`. Ledger: `olie/prompts/pest-ledger.md`.",
+            "Contract: `lib/pest/ARTIFACT.md`. "
+            "Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`.",
             "",
         ]
     )
@@ -157,8 +158,9 @@ def update_ledger(ledger_path: Path, art: Artifact) -> None:
         return
     if not ledger_path.is_file():
         ledger_path.write_text(
-            "# Pest ledger\n\n"
-            "Full-suite gate (manager **Pest**). One row per card@tip when green.\n\n"
+            "# Pest ledger (machine)\n\n"
+            "Full-suite gate (manager **Pest**). One row per card@tip when green.\n"
+            "Agent reads `latest.json` — do not `@` this file.\n\n"
             "| Card | Tip | Result | Last measured | Notes |\n"
             "| --- | --- | --- | --- | --- |\n",
             encoding="utf-8",

@@ -12,7 +12,8 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 HOST_CARD_PEST_CMD="${HOST_CARD_PEST_CMD:-$HOME/git/bin/workvm-host-card-pest}"
 SCORE_PY="$SCRIPT_DIR/lib/pest/score.py"
-LEDGER_DEFAULT="$SCRIPT_DIR/olie/prompts/pest-ledger.md"
+# Pest pass rows live outside git (same anti-@ rule as mutation/coverage).
+LEDGER_DEFAULT="$DATA_DIR/ledgers/olie/pest-ledger.md"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
@@ -104,6 +105,7 @@ bash "$HOST_CARD_PEST_CMD" \
 STATUS=$?
 
 LEDGER="$LEDGER_DEFAULT"
+mkdir -p "$(dirname "$LEDGER")" || exit 1
 if [ -f "$SCORE_PY" ]; then
     python3 "$SCORE_PY" \
         --project "$PROJECT" \

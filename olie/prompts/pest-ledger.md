@@ -1,10 +1,7 @@
-# Pest ledger
+# Pest ledger (stub)
 
-Full-suite regression gate for own-card develop handoff. Filled by manager **Pest**
-(`bin/workvm-host-card-pest` → artifact `lib/pest/ARTIFACT.md`). Not Pest Changed.
+Full-suite regression gate. **Agent:** do **not** `@` / Read this file or the XDG table.
 
-**Agent:** do not run the suite; prefer `latest.json` over this table (do not `@`
-large ledgers). Green Pest artifact unlocks `pre-qa.md` when coverage/mutation are clean.
-
-| Card | Tip | Result | Last measured | Notes |
-| --- | --- | --- | --- | --- |
+Pass rows live in
+`~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`
+(manager upsert only). Agent source: Pest `latest.json`.

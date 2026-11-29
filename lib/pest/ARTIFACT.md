@@ -13,7 +13,8 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pest/<project>/<code>/
   <timestamp>/   # cópia + log
 ```
 
-Ledger: `olie/prompts/pest-ledger.md` (uma linha por card@tip quando **pass**).
+Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`
+(uma linha por card@tip quando **pass**).
 
 ## `latest.json` (version 1)
 
@@ -36,5 +37,5 @@ Gate: suite **full** green (`exit_code=0`). **Pest Changed** não substitui este
 ## Fluxo
 
 1. Usuário: manager → **Pest**.
-2. Script grava artefato; se pass, upsert no `pest-ledger.md` (`sha:` tip).
+2. Script grava artefato; se pass, upsert no ledger XDG (`sha:` tip).
 3. Agente: `pass` → ok / pre-QA; `needs_work` → implementa fixes a partir de `failures` / log; usuário re-roda Pest.

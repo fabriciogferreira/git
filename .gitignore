@@ -8,6 +8,8 @@
 !project-setup.sh
 !vm.local.conf.example
 !.shellcheckrc
+__pycache__/
+*.pyc
 # Folder ~/git: SCM só o meta-repo (não clones olie/televisao/…).
 !.vscode/
 !.vscode/settings.json
