@@ -4,6 +4,7 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+. "$SCRIPT_DIR/lib/manager-projects.sh"
 
 PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
@@ -32,9 +33,7 @@ fi
 
 if [ ! -f "$CARDS_FILE" ]; then
     terminal_normal
-    printf "Nenhum card registrado.\n"
-    read -r _
-    exit 0
+    :
 fi
 
 if [ ! -f "$HOST_CARD_LIB" ]; then
@@ -56,25 +55,31 @@ PROJECT="$MENU_RESULT"
 
 [ "$PROJECT" = "Back" ] && exit 0
 
-# Seleção do card.
-awk -F '\t' -v project="$PROJECT" '
-    $1 == project && $2 != "" { print $2 }
-' "$CARDS_FILE" > "$CARD_MENU"
+# Seleção da unidade.
+if manager_project_has_cards "$PROJECT"; then
+    awk -F '\t' -v project="$PROJECT" '
+        $1 == project && $2 != "" { print $2 }
+    ' "$CARDS_FILE" 2>/dev/null > "$CARD_MENU"
 
-if [ ! -s "$CARD_MENU" ]; then
-    terminal_normal
-    printf "Nenhum card registrado para %s.\n" "$PROJECT"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 0
+    if [ ! -s "$CARD_MENU" ]; then
+        terminal_normal
+        printf "Nenhum card registrado para %s.\n" "$PROJECT"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 0
+    fi
+
+    printf 'Back\n' >> "$CARD_MENU"
+
+    menu "$CARD_MENU" "Stop - Select card"
+    CODE="$MENU_RESULT"
+
+    [ "$CODE" = "Back" ] && exit 0
+else
+    CODE="$(manager_project_default_code "$PROJECT" || true)"
 fi
 
-printf 'Back\n' >> "$CARD_MENU"
-
-menu "$CARD_MENU" "Stop - Select card"
-CODE="$MENU_RESULT"
-
-[ "$CODE" = "Back" ] && exit 0
+[ -n "$CODE" ] || exit 0
 
 # Resolve ID, diretório e metadata usando as funções oficiais.
 CARD_INFO=$(

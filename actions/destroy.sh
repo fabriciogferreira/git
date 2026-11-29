@@ -4,6 +4,7 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+. "$SCRIPT_DIR/lib/manager-projects.sh"
 
 PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 
@@ -51,26 +52,25 @@ PROJECT="$MENU_RESULT"
 
 : > "$CARDS_TMP"
 
-if [ -f "$CARDS_FILE" ]; then
-    awk -F '\t' -v project="$PROJECT" '
-        $1 == project { print $2 }
-    ' "$CARDS_FILE" | sort -u > "$CARDS_TMP"
+if manager_project_has_cards "$PROJECT"; then
+    if [ -f "$CARDS_FILE" ]; then
+        awk -F '\t' -v project="$PROJECT" '
+            $1 == project { print $2 }
+        ' "$CARDS_FILE" | sort -u > "$CARDS_TMP"
+    fi
+
+    if [ ! -s "$CARDS_TMP" ]; then
+        terminal_normal
+        printf '\nNo known cards for project: %s\n' "$PROJECT"
+        sleep 2
+        exit 0
+    fi
+
+    menu "$CARDS_TMP" "Select card - $PROJECT"
+    CODE="$MENU_RESULT"
+else
+    CODE="$(manager_project_default_code "$PROJECT" || true)"
 fi
-
-if [ ! -s "$CARDS_TMP" ]; then
-    terminal_normal
-    printf '\nNo known cards for project: %s\n' "$PROJECT"
-    sleep 2
-    exit 0
-fi
-
-# --------------------------------------------------
-# Select card
-# --------------------------------------------------
-
-menu "$CARDS_TMP" "Select card - $PROJECT"
-
-CODE="$MENU_RESULT"
 
 [ -n "$CODE" ] || exit 0
 

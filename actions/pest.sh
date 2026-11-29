@@ -7,7 +7,6 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
 
-PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 HOST_CARD_PEST_CMD="${HOST_CARD_PEST_CMD:-$HOME/git/bin/workvm-host-card-pest}"
@@ -24,30 +23,13 @@ trap 'exit 143' TERM
 
 terminal_init
 
-if [ ! -f "$CARDS_FILE" ]; then
-    printf "Nenhum card registrado.\n"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 0
-fi
-
-if [ ! -f "$PROJECTS_FILE" ]; then
-    printf "Arquivo de projetos não encontrado: %s\n" "$PROJECTS_FILE"
-    read -r _
-    exit 1
-fi
-
 if [ ! -f "$HOST_CARD_PEST_CMD" ]; then
     printf "Wrapper Pest não encontrado: %s\n" "$HOST_CARD_PEST_CMD"
     read -r _
     exit 1
 fi
 
-while IFS= read -r PROJECT || [ -n "$PROJECT" ]; do
-    [ -n "$PROJECT" ] && printf '%s\n' "$PROJECT"
-done < "$PROJECTS_FILE" > "$PROJECT_MENU"
-
-printf 'Back\n' >> "$PROJECT_MENU"
+printf 'olie\nBack\n' > "$PROJECT_MENU"
 
 menu "$PROJECT_MENU" "Pest - Select project"
 PROJECT="$MENU_RESULT"
