@@ -51,6 +51,14 @@ Gates = os de `coverage-testing.md` / ledger (in-scope 100%; Small/New → File 
 
 Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo`, `Mcp/Tools/Bar`) e linhas descobertas como `54 / 93.3%` ou `51..59, 50..60 / 60.7%`. Arquivos com **100%** somem da tabela texto. O scorer normaliza aliases; ao juntar batches, só usa vias relacionadas ao arquivo e trata ausência no batch relacionado como 100% (um `0%` de batch alheio não clobber). MCP tools não fuzzy-matcham `*CrudTest`.
 
+## Medição (manager)
+
+`bin/workvm-host-card-coverage --project olie --code CODE [--jobs N|auto]`.
+
+Default `--jobs auto`: warm pool `cov-<code>-i` (profile `mutation`), um lote
+Via por slot, `WORKVM_COVERAGE_KEEP_POOL=1`. `--jobs 1` = serial no host-card.
+Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
+
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card).

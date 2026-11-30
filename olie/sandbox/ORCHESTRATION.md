@@ -137,6 +137,27 @@ coverage o que importa é o `api-main` no tip.
 
 ---
 
+## Coverage: warm pool + fila por lote Via
+
+O manager (`workvm-host-card-coverage`, default `--jobs auto`) espelha o
+mutation: pool `cov-<code>-i` (profile `mutation` / PCOV), um **lote Via**
+(`plan.json` batches) por slot, `KEEP_POOL=1` entre medições, `PEST_TIA_LOCALLY=0`.
+`N = min(lotes_com_via, WORKVM_COVERAGE_JOBS|4)`. `--jobs 1` = serial no
+host-card. Pool **separado** de `mut-<code>-i` (não misturar coverage∥mutation
+no mesmo sandbox). Escape: `WORKVM_COVERAGE_KEEP_POOL=0` destroy ao fim;
+`WORKVM_COVERAGE_SANDBOX_IDS=…` reusa pool externo.
+
+```bash
+# tip = git -C "$api_worktree/api-main" rev-parse HEAD
+~/git/bin/workvm-sandbox create --name "cov-$code-$i" --project olie --profile mutation --from-commit "$tip"
+~/git/bin/workvm-sandbox sync "cov-$code-$i" --from "$api_worktree/api-main"
+~/git/bin/workvm-sandbox job run "cov-$code-$i" -- \
+  env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+  vendor/bin/pest --coverage --compact tests/Feature/…/FooTest.php
+```
+
+---
+
 ## Mutation: warm pool + fila por arquivo
 
 O manager (`workvm-host-card-mutation`, default `--jobs auto`) já faz este

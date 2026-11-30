@@ -1,5 +1,11 @@
 # Histórico
 
+## Coverage: warm pool por lote Via (default do manager)
+
+- **problema:** `workvm-host-card-coverage` media serial no host-card (`pest --coverage` um lote Via atrás do outro); o ORCHESTRATION já descrevia pool `N=min(lotes,4)` só no dreno/chat.
+- **por que é um problema:** change-set com vários lotes Via soma wall ~N×; Mutation já era warm-pool e Coverage ficava o gargalo assimétrico.
+- **resolvido como:** default `--jobs auto` = pool `cov-<code>-i` (profile mutation/PCOV, separado de `mut-*`), um lote Via por slot, `KEEP_POOL=1`; scoring/`batch-N.log` inalterados. Escape: `--jobs 1`. Env: `WORKVM_COVERAGE_JOBS`, `WORKVM_COVERAGE_KEEP_POOL`, `WORKVM_COVERAGE_SANDBOX_IDS`.
+
 ## Mutation: warm pool por arquivo (default do manager)
 
 - **problema:** `workvm-host-card-mutation` media serial no host-card; `pest --mutate --parallel` (Pest) deixa tudo UNCOVERED; dreno por arquivo em sandboxes existia só no ORCHESTRATION/chat.

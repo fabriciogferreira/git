@@ -3,6 +3,9 @@
 # Problema: coverage-testing.md media + implementava no chat (sandbox/Pest/ledger)
 # e consumia tokens em orquestração. Manager roda isto; o agente só lê latest.json
 # e implementa gaps (lib/coverage/ARTIFACT.md).
+#
+# Default: warm pool de sandboxes, um lote Via por slot (ORCHESTRATION).
+# --jobs 1 = serial no container do host-card (forma antiga).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +24,14 @@ usage() {
     cat <<'EOF'
 workvm-host-card-coverage — medir coverage do change-set (Olie host-card)
 
-  workvm-host-card-coverage --project olie --code <CODE>
+  workvm-host-card-coverage --project olie --code <CODE> [--jobs N|auto]
+
+  Default: warm pool de sandboxes, N = min(lotes Via, WORKVM_COVERAGE_JOBS|4)
+  (ORCHESTRATION: um pest --coverage por lote). Pool cov-<code>-i fica vivo
+  entre medições (WORKVM_COVERAGE_KEEP_POOL=1); destroy só com
+  WORKVM_COVERAGE_KEEP_POOL=0. --jobs 1 = serial no container do host-card.
+  WORKVM_COVERAGE_SANDBOX_IDS=id1,id2,… reusa pool externo. PEST_TIA_LOCALLY=0.
+  Profile sandbox = mutation (PCOV). Pool separado do mut-<code>-i.
 
 Saída:
   ~/.local/share/project-card-manager/coverage/olie/<CODE>/latest.json
@@ -33,20 +43,13 @@ EOF
 
 project=""
 code=""
+jobs_n="auto"
 while [ $# -gt 0 ]; do
     case "$1" in
-        -h|--help)
-            usage
-            exit 0
-            ;;
-        --project)
-            project="${2:-}"
-            shift 2
-            ;;
-        --code)
-            code="${2:-}"
-            shift 2
-            ;;
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --jobs) jobs_n="${2:-auto}"; shift 2 ;;
         *)
             workvm_host_card_log "arg desconhecido: $1"
             usage >&2
@@ -56,8 +59,17 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+    workvm_host_card_log "uso: --project olie --code <CODE> [--jobs N|auto]"
     exit 1
+fi
+if [ "$jobs_n" != "auto" ]; then
+    case "$jobs_n" in
+        ''|*[!0-9]*) workvm_host_card_log "--jobs deve ser inteiro ≥1 ou auto"; exit 2 ;;
+    esac
+    if [ "$jobs_n" -lt 1 ]; then
+        workvm_host_card_log "--jobs deve ser ≥1"
+        exit 2
+    fi
 fi
 
 if [ ! -f "$SCORE_PY" ]; then
@@ -79,12 +91,8 @@ api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_
 if [ -z "$compose_dir" ] || [ ! -d "$compose_dir" ]; then
     compose_dir="$(workvm_host_card_dir "$project" "$id")/compose"
 fi
-if [ -z "$pname" ]; then
-    pname="hc-${id}"
-fi
-if [ -z "$testing_db" ]; then
-    testing_db="testing"
-fi
+[ -n "$pname" ] || pname="hc-${id}"
+[ -n "$testing_db" ] || testing_db="testing"
 if [ -z "$api_worktree" ]; then
     api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
 fi
@@ -147,70 +155,205 @@ if [ "$app_count" -eq 0 ] && [ "$skip_count" -eq 0 ]; then
     exit 0
 fi
 
-(
-    cd "$compose_dir"
-    set -a
-    # shellcheck disable=SC1091
-    source .env
-    set +a
-    export COMPOSE_PROJECT_NAME="$pname"
-    docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
-    workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
-
-    # Coverage driver check (PCOV preferred).
-    if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
-        if ! docker compose --profile slim exec -T \
-            -e XDEBUG_MODE=coverage \
-            app php -m | grep -qi xdebug; then
-            workvm_host_card_log "sem PCOV/Xdebug no container app — coverage impossível"
-            exit 1
-        fi
-        workvm_host_card_log "PCOV ausente; usando XDEBUG_MODE=coverage"
-        cov_env=(-e XDEBUG_MODE=coverage)
-    else
-        cov_env=()
-    fi
-
-    python3 - "$plan_json" "$pest_dir" <<'PY'
+# Materializa batch-N.vias (+ skip log se Via vazio) e jobs.json só com lotes a medir.
+python3 - "$plan_json" "$pest_dir" <<'PY'
 import json, sys
 from pathlib import Path
 plan = json.loads(Path(sys.argv[1]).read_text())
 pest_dir = Path(sys.argv[2])
+jobs = []
 for i, batch in enumerate(plan.get("batches") or []):
-    vias = batch.get("via_tests") or []
-    (pest_dir / f"batch-{i}.vias").write_text("\n".join(vias) + ("\n" if vias else ""))
+    vias = [v for v in (batch.get("via_tests") or []) if v]
+    base = f"batch-{i}"
+    (pest_dir / f"{base}.vias").write_text("\n".join(vias) + ("\n" if vias else ""))
+    if not vias:
+        (pest_dir / f"{base}.log").write_text(f"skip empty via batch {base}\n")
+        continue
+    jobs.append({"index": i, "base": base, "vias": vias})
+(pest_dir / "jobs.json").write_text(json.dumps(jobs, indent=2) + "\n")
 PY
 
-    shopt -s nullglob
-    for vias_file in "$pest_dir"/batch-*.vias; do
-        base="$(basename "$vias_file" .vias)"
-        log="$pest_dir/${base}.log"
-        mapfile -t vias < "$vias_file"
+jobs_json="$pest_dir/jobs.json"
+job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
+SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
+[ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
+[ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
+
+# Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
+if [ "$jobs_n" = "auto" ]; then
+    jobs_n="${WORKVM_COVERAGE_JOBS:-4}"
+    case "$jobs_n" in
+        ''|*[!0-9]*) jobs_n=4 ;;
+    esac
+    if [ "$job_count" -lt "$jobs_n" ]; then
+        jobs_n="$job_count"
+    fi
+    if [ "$jobs_n" -lt 1 ]; then
+        jobs_n=1
+    fi
+fi
+
+if [ "$job_count" -eq 0 ]; then
+    workvm_host_card_log "nenhum lote Via a medir — scoring só ledger/skip"
+elif [ "$jobs_n" -gt 1 ]; then
+    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox Via-batch parallel)"
+
+    workvm_coverage_copy_sb_job_log() {
+        local sid="$1" job_id="$2" dest="$3"
+        local jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
+        : >"$dest"
+        [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
+        [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
+    }
+    export -f workvm_coverage_copy_sb_job_log
+    export -f workvm_host_card_log
+
+    workvm_coverage_run_batch_on_sandbox() {
+        local sid="$1" base="$2"
+        local vias_file="$pest_dir/${base}.vias"
+        local log="$pest_dir/${base}.log"
+        local -a vias=()
+        local out job_id status=0
+        mapfile -t vias <"$vias_file"
         if [ "${#vias[@]}" -eq 0 ] || [ -z "${vias[0]:-}" ]; then
             printf 'skip empty via batch %s\n' "$base" >"$log"
-            continue
+            return 0
         fi
-        workvm_host_card_log "pest --coverage ${vias[*]}"
+        workvm_host_card_log "pest --coverage [$sid] ${vias[*]}"
         set +e
-        docker compose --profile slim exec -T \
-            -e TMPDIR=/tmp/pest-hc \
-            -e DB_DATABASE="$testing_db" \
-            -e APP_ENV=testing \
-            -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
-            -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
-            -e PEST_TIA_LOCALLY=0 \
-            ${cov_env[@]+"${cov_env[@]}"} \
-            app \
-            vendor/bin/pest --coverage --compact "${vias[@]}" \
-            >"$log" 2>&1
+        out="$("$SB_BIN" job run "$sid" -- \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+            vendor/bin/pest --coverage --compact "${vias[@]}" 2>/dev/null)"
         status=$?
         set -e
-        printf '\n# exit=%s\n' "$status" >>"$log"
+        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        workvm_coverage_copy_sb_job_log "$sid" "$job_id" "$log"
+        printf '\n# exit=%s job=%s sandbox=%s\n' "$status" "$job_id" "$sid" >>"$log"
         if [ "$status" -ne 0 ]; then
             workvm_host_card_log "Via vermelha ou coverage falhou ($base exit $status) — segue scoring"
         fi
+    }
+    export -f workvm_coverage_run_batch_on_sandbox
+    export SB_BIN pest_dir
+
+    pool=()
+    owned_pool=0
+    if [ -n "${WORKVM_COVERAGE_SANDBOX_IDS:-}" ]; then
+        IFS=',' read -r -a pool <<<"$WORKVM_COVERAGE_SANDBOX_IDS"
+    else
+        owned_pool=1
+        tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+        create_pids=()
+        for ((slot = 0; slot < jobs_n; slot++)); do
+            sid="cov-${safe_code}-${slot}"
+            pool+=("$sid")
+            (
+                state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                    "$SB_BIN" destroy "$sid" 2>/dev/null || true
+                    if [ -n "$tip" ]; then
+                        "$SB_BIN" create --name "$sid" --project olie --profile mutation --from-commit "$tip" \
+                            || "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                    else
+                        "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                    fi
+                fi
+                "$SB_BIN" sync "$sid" --from "$api_main" || true
+            ) &
+            create_pids+=("$!")
+        done
+        for pid in "${create_pids[@]}"; do
+            wait "$pid" || true
+        done
+    fi
+    for sid in "${pool[@]}"; do
+        "$SB_BIN" sync "$sid" --from "$api_main" || true
     done
-)
+
+    i=0
+    while [ "$i" -lt "$job_count" ]; do
+        wave_pids=()
+        slot=0
+        while [ "$slot" -lt "${#pool[@]}" ] && [ "$i" -lt "$job_count" ]; do
+            sid="${pool[$slot]}"
+            base="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['base'])")"
+            (
+                workvm_coverage_run_batch_on_sandbox "$sid" "$base"
+            ) &
+            wave_pids+=("$!")
+            slot=$((slot + 1))
+            i=$((i + 1))
+        done
+        for pid in "${wave_pids[@]}"; do
+            wait "$pid" || true
+        done
+    done
+
+    if [ "$owned_pool" -eq 1 ] && [ "${WORKVM_COVERAGE_KEEP_POOL:-1}" = "0" ]; then
+        for sid in "${pool[@]}"; do
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+        done
+    fi
+else
+    # --- serial no host-card (forma atual) ---
+    workvm_host_card_log "jobs=1 (serial host-card)"
+    (
+        cd "$compose_dir"
+        set -a
+        # shellcheck disable=SC1091
+        source .env
+        set +a
+        export COMPOSE_PROJECT_NAME="$pname"
+        docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
+
+        if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
+            if ! docker compose --profile slim exec -T \
+                -e XDEBUG_MODE=coverage \
+                app php -m | grep -qi xdebug; then
+                workvm_host_card_log "sem PCOV/Xdebug no container app — coverage impossível"
+                exit 1
+            fi
+            workvm_host_card_log "PCOV ausente; usando XDEBUG_MODE=coverage"
+            cov_env=(-e XDEBUG_MODE=coverage)
+        else
+            cov_env=()
+        fi
+
+        i=0
+        while [ "$i" -lt "$job_count" ]; do
+            base="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['base'])")"
+            vias_file="$pest_dir/${base}.vias"
+            log="$pest_dir/${base}.log"
+            mapfile -t vias <"$vias_file"
+            if [ "${#vias[@]}" -eq 0 ] || [ -z "${vias[0]:-}" ]; then
+                printf 'skip empty via batch %s\n' "$base" >"$log"
+                i=$((i + 1))
+                continue
+            fi
+            workvm_host_card_log "pest --coverage ${vias[*]}"
+            set +e
+            docker compose --profile slim exec -T \
+                -e TMPDIR=/tmp/pest-hc \
+                -e DB_DATABASE="$testing_db" \
+                -e APP_ENV=testing \
+                -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
+                -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
+                -e PEST_TIA_LOCALLY=0 \
+                ${cov_env[@]+"${cov_env[@]}"} \
+                app \
+                vendor/bin/pest --coverage --compact "${vias[@]}" \
+                >"$log" 2>&1
+            status=$?
+            set -e
+            printf '\n# exit=%s\n' "$status" >>"$log"
+            if [ "$status" -ne 0 ]; then
+                workvm_host_card_log "Via vermelha ou coverage falhou ($base exit $status) — segue scoring"
+            fi
+            i=$((i + 1))
+        done
+    )
+fi
 
 workvm_host_card_log "scoring → $cov_root/latest.json"
 set +e

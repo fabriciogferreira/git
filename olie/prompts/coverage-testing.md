@@ -11,7 +11,7 @@ Gates: cover 100% of in-scope executable hunks; **new/small** (≤80 executable 
 ## What the user does
 
 1. Manager → **Coverage** → project `olie` → card.
-2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows).
+2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = warm pool of sandboxes (`--jobs auto`, one Via batch per slot); `--jobs 1` = serial on the host-card. You still **do not** measure.
 3. User pastes the path to `latest.json` / `latest.md` (or asks you to open it).
 
 Default artifact path:
