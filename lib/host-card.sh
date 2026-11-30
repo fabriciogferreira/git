@@ -1982,6 +1982,145 @@ for d in root.iterdir():
 PY
 }
 
+# Quantos host-cards (meta.json) existem neste projeto.
+workvm_host_card_count_project_metas() {
+    local project="$1"
+    local root n
+    root="$(workvm_host_card_root)/${project}"
+    if [ ! -d "$root" ]; then
+        printf '0\n'
+        return 0
+    fi
+    n="$(find "$root" -mindepth 2 -maxdepth 2 -type f -name meta.json 2>/dev/null | wc -l)"
+    printf '%s\n' "$(printf '%s' "$n" | tr -d '[:space:]')"
+}
+
+# Para hc-*-data quando o último card do projeto fecha (libera RAM; volumes ficam).
+workvm_host_card_stop_shared_data() {
+    local project="$1"
+    local root data_dir pname
+    root="$(workvm_host_card_root)"
+    case "$project" in
+        olie)
+            data_dir="${root}/olie/_shared-data"
+            pname="hc-olie-data"
+            ;;
+        locav)
+            data_dir="${root}/locav/_shared-data"
+            pname="hc-locav-data"
+            ;;
+        televisao)
+            data_dir="${root}/televisao/_shared-data"
+            pname="hc-televisao-data"
+            ;;
+        opbed)
+            data_dir="${root}/opbed/_shared-data"
+            pname="hc-opbed-data"
+            ;;
+        boilerplate-laravel)
+            data_dir="${root}/boilerplate-laravel/_shared-data"
+            pname="hc-boilerplate-laravel-data"
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+    if [ ! -d "$data_dir" ] || [ ! -f "$data_dir/compose.yaml" ]; then
+        return 0
+    fi
+    workvm_host_card_log "shared data stop ($pname) — último card do projeto"
+    (
+        cd "$data_dir"
+        set -a
+        # shellcheck disable=SC1091
+        [ -f .env ] && source .env
+        set +a
+        export COMPOSE_PROJECT_NAME="$pname"
+        docker compose stop
+    ) || true
+}
+
+# Para containers do card, fecha Cursor; se for o único meta do projeto, para shared data.
+# Não apaga worktree/meta (≠ destroy). Problema: Stop só dava compose stop e deixava
+# janela + hc-*-data vivos com 0 cards.
+workvm_host_card_close() {
+    local project="" code=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --project) project="$2"; shift 2 ;;
+            --code) code="$2"; shift 2 ;;
+            *)
+                workvm_host_card_log "flag desconhecida: $1"
+                return 2
+                ;;
+        esac
+    done
+    if [ -z "$project" ] || [ -z "$code" ]; then
+        workvm_host_card_log "uso: close --project <…> --code <CODE>"
+        return 2
+    fi
+    if ! workvm_host_card_project_ok "$project"; then
+        workvm_host_card_log "projeto inválido: $project"
+        return 2
+    fi
+
+    local id dir meta workspace compose_dir pname n
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    meta="$(workvm_host_card_meta_path "$project" "$id")"
+    if [ ! -f "$meta" ]; then
+        workvm_host_card_log "card ausente: $id"
+        return 1
+    fi
+
+    workspace="$(python3 -c "import json;print(json.load(open('$meta')).get('workspace') or '')")"
+    compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
+    pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
+    [ -n "$compose_dir" ] || compose_dir="${dir}/compose"
+    [ -n "$pname" ] || pname="hc-${id}"
+
+    if [ -d "$compose_dir" ] && {
+        [ -f "$compose_dir/compose.yaml" ] || [ -f "$compose_dir/compose.yml" ] \
+            || [ -f "$compose_dir/docker-compose.yml" ] || [ -f "$compose_dir/compose.slim.yml" ]
+    }; then
+        workvm_host_card_log "compose stop ($pname)"
+        (
+            cd "$compose_dir"
+            set -a
+            # shellcheck disable=SC1091
+            [ -f .env ] && source .env
+            set +a
+            export COMPOSE_PROJECT_NAME="$pname"
+            docker compose --profile "*" stop 2>/dev/null \
+                || docker compose stop 2>/dev/null \
+                || true
+        ) || true
+    elif [ -n "$pname" ] && command -v docker >/dev/null 2>&1; then
+        workvm_host_card_log "compose stop via project name ($pname)"
+        docker compose -p "$pname" stop 2>/dev/null || true
+    else
+        workvm_host_card_log "sem compose do card — só Cursor / shared"
+    fi
+
+    n="$(workvm_host_card_count_project_metas "$project")"
+    if [ "${n:-0}" -le 1 ]; then
+        workvm_host_card_stop_shared_data "$project" || true
+    else
+        workvm_host_card_log "shared data mantido ($n cards em $project)"
+    fi
+
+    if [ -n "$workspace" ]; then
+        # shellcheck source=session.sh
+        source "$(workvm_host_card_meta_repo)/lib/session.sh"
+        workvm_close_cursor_workspace "$workspace" || true
+    fi
+
+    workvm_host_card_log "closed $id"
+    printf 'id=%s\n' "$id"
+    printf 'shared_stopped=%s\n' "$([ "${n:-0}" -le 1 ] && echo 1 || echo 0)"
+    printf 'cursor_closed=%s\n' "$([ -n "$workspace" ] && echo 1 || echo 0)"
+}
+
 workvm_host_card_list() {
     local root
     root="$(workvm_host_card_root)"

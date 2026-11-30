@@ -16,6 +16,7 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
   open    --project <…> --code <CODE> [--groups …]
   add     --project olie --code <CODE> --group front|back
   status  --project <…> --code <CODE>
+  close   --project <…> --code <CODE>
   destroy --project <…> --code <CODE>
   list
   agent-ensure --project <…> --code <CODE>   # pedido ao bridge (sandbox-safe)
@@ -28,6 +29,8 @@ Olie stack_groups: back=app; front=http+front-management+olie-e2e (front→back)
 Primeira abertura infere (branch no olie-fronts → front; senão back) e grava
 meta.json; reopen reusa. Override: --groups ou WORKVM_HOST_CARD_GROUPS.
 add une um grupo ao meta e re-ensure (ex.: add front depois de back-only).
+close: compose stop do card + fecha janela Cursor; se for o único meta do
+projeto, também `docker compose stop` do hc-*-data (shared). ≠ destroy.
 destroy limpa estado, workspace gerado e containers com label compose do card.
 agent-ensure escreve .workvm-agent-ensure-request.json no meta worktree do card
 para o serviço workvm-host-card-agent-bridge (fora do sandbox do Cursor).
@@ -74,6 +77,7 @@ case "$cmd" in
     open) workvm_host_card_open "$@" ;;
     add) workvm_host_card_add "$@" ;;
     status) workvm_host_card_status "$@" ;;
+    close) workvm_host_card_close "$@" ;;
     destroy) workvm_host_card_destroy "$@" ;;
     list) workvm_host_card_list "$@" ;;
     agent-ensure) exec "$ROOT/bin/workvm-host-card-agent-ensure" "$@" ;;

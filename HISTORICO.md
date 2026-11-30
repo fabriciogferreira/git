@@ -1,5 +1,11 @@
 # Histórico
 
+## Manager Close: stop card + Cursor + shared se último
+
+- **problema:** Stop só dava `compose stop` e deixava a janela Cursor e o `hc-*-data` ligados; Destroy apagava meta/worktree demais para “só fechar o dia”.
+- **por que é um problema:** RAM do shared data e janelas órfãs com 0 cards em uso.
+- **resolvido como:** `workvm-host-card close` + menu **Close**: `compose stop` do card, `workvm_close_cursor_workspace`, e se `count(meta.json)==1` no projeto → `docker compose stop` do `hc-*-data`. Meta/worktree ficam (Open retoma).
+
 ## Mutation/Coverage manager: Locav + Televisão (warm pool)
 
 - **problema:** `--jobs auto` e menus Mutation/Coverage do manager eram olie-only; L/T mediam no chat (`correct mutations` / sandboxes manuais) e o score usava só `develop...HEAD` (L/T usam `preview`).

@@ -13,17 +13,19 @@ trap 'exit 143' TERM
 
 terminal_init
 
+# Ordem = fluxo own-card (open → … → pre-qa) e depois close/stop/destroy/exit.
 cat > "$MAIN_MENU" <<'EOF'
 Open
-Stop
-Destroy
 Card Spec
 Gap
-Pest
-Pest Changed
 Coverage
 Mutation
+Pest Changed
+Pest
 Pre-QA
+Close
+Stop
+Destroy
 Exit
 EOF
 
@@ -33,6 +35,10 @@ while true; do
     case "$MENU_RESULT" in
         Open)
             "$SCRIPT_DIR/actions/open.sh"
+            terminal_raw
+            ;;
+        Close)
+            "$SCRIPT_DIR/actions/close.sh"
             terminal_raw
             ;;
         Stop)
