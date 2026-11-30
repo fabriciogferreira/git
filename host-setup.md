@@ -91,3 +91,134 @@ Ordem: compressor → autogain → limiter.
 O volume do vídeo entra antes dessa cadeia. Um ruído 20 dB mais baixo (−45 dB contra −25 dB) saiu no fone a −20,8 dB e −21,0 dB. O slider do vídeo, depois de uma fração de segundo, não deve mudar o nível do fone. O volume do sink Fifine (40%) fica depois dos efeitos e continua sendo o volume do fone. Sussurro e grito no mesmo vídeo ainda se distinguem.
 
 Config viva: `~/.config/easyeffects/db/` (`easyeffectsrc`, `compressorrc`, `autogainrc`, `limiterrc`). Não entra no overlay do meta-repo.
+
+## Astah UML (distrobox)
+
+**Problema.** Astah UML 12 exige Adoptium Temurin **25.0.3+** e **recusa JDK 26+**. O host é Omarchy/Arch; o instalador oficial é `.deb` (Debian). Java no host não é desejável só por causa do Astah.
+
+**Como ficou.** Pacote `distrobox` 1.8.2.5 já no host (podman). Container Ubuntu 24.04 chamado `astah`, com Temurin-25.0.3+9 e o `.deb` instalados **dentro** do box. No host: launcher `~/.local/bin/astah-uml` e entrada de menu `astah* UML (on astah)`.
+
+### Artefatos
+
+| Onde | O quê |
+| --- | --- |
+| Host | `distrobox` 1.8.2.5-1 (pacman), runtime podman |
+| Container | nome `astah`, imagem `ubuntu:24.04` |
+| JDK no box | `/usr/lib/jvm/temurin-25` — Temurin-25.0.3+9 (LTS) |
+| Astah no box | pacote `astah-uml` 12.0.0.4fa570.0 → `/usr/lib/astah_uml/`, bin `/usr/bin/astah-uml` |
+| Launcher Astah | `PATH=/usr/lib/jvm/temurin-25/bin:${PATH}` no topo de `/usr/lib/astah_uml/astah-uml` |
+| Host app | `~/.local/bin/astah-uml` (via `distrobox-export --bin`) |
+| Host menu | `~/.local/share/applications/astah-astah_uml.desktop` |
+| Ícone host | `~/.local/share/icons/astah_uml.png` |
+| `.deb` fonte | `/home/fabricio/Downloads/astah-uml_12.0.0.4fa570-0_all.deb` (~161 MiB) |
+
+### Criar / recriar o box
+
+DNS: o stub do host (`127.0.0.53`) quebra `apt` no primeiro boot do distrobox. Passar DNS público no create:
+
+```bash
+distrobox create --name astah --image ubuntu:24.04 --yes \
+  --additional-flags "--dns=1.1.1.1 --dns=8.8.8.8"
+distrobox enter astah -- true   # completa o init
+```
+
+### Java (Temurin-25.0.3+9) no box
+
+```bash
+distrobox enter astah -- bash -lc '
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+sudo apt-get update -qq
+sudo apt-get install -y -qq ca-certificates curl tar gzip \
+  libgtk-3-0 libxtst6 libxi6 libxrender1 libxext6 libx11-6 \
+  libfreetype6 fontconfig desktop-file-utils
+
+JDK_DIR=/usr/lib/jvm/temurin-25
+sudo mkdir -p /usr/lib/jvm
+cd /tmp
+curl -fsSL -o temurin25.tar.gz \
+  "https://api.adoptium.net/v3/binary/version/jdk-25.0.3%2B9/linux/x64/jdk/hotspot/normal/eclipse?project=jdk"
+tar -xf temurin25.tar.gz
+sudo rm -rf "$JDK_DIR"
+sudo mv jdk-25.0.3+9 "$JDK_DIR"
+rm -f temurin25.tar.gz
+
+sudo update-alternatives --install /usr/bin/java java "$JDK_DIR/bin/java" 100
+sudo update-alternatives --install /usr/bin/javac javac "$JDK_DIR/bin/javac" 100
+sudo update-alternatives --set java "$JDK_DIR/bin/java"
+sudo update-alternatives --set javac "$JDK_DIR/bin/javac"
+java -version   # OpenJDK … Temurin-25.0.3+9
+'
+```
+
+Não há `javaws` neste JDK — pule o passo do guia antigo.
+
+### Astah UML (`.deb`)
+
+O home do host já é montado no box. Aceitar o EULA do pré-install (`yes`/`no`):
+
+```bash
+distrobox enter astah -- bash -lc '
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+DEB="$HOME/Downloads/astah-uml_12.0.0.4fa570-0_all.deb"
+stat "$DEB"
+yes | sudo dpkg -i "$DEB"
+sudo apt-get install -f -y
+'
+```
+
+Se `dpkg` reclamar de dependência mesmo com Java ok: `sudo dpkg -i --force-depends "$DEB"` (equivalente ao `--nodeps` do RPM no guia).
+
+### Runtime Java só do Astah
+
+```bash
+distrobox enter astah -- sudo sed -i \
+  "/^#!\/bin\/sh/a\\
+# Separate Java runtime for Astah (Adoptium Temurin-25.0.3+9)\\
+PATH=/usr/lib/jvm/temurin-25/bin:\${PATH}" \
+  /usr/lib/astah_uml/astah-uml
+```
+
+(Só uma vez; o arquivo já contém essas linhas nesta máquina.)
+
+### Disponibilizar no host
+
+```bash
+distrobox enter astah -- bash -lc '
+distrobox-export --app astah_uml
+distrobox-export --bin /usr/bin/astah-uml --export-path "$HOME/.local/bin"
+'
+# Ícone legível no menu do Hyprland/Omarchy
+podman cp astah:/usr/lib/astah_uml/astah_uml.png ~/.local/share/icons/astah_uml.png
+sed -i "s|^Icon=.*|Icon=$HOME/.local/share/icons/astah_uml.png|" \
+  ~/.local/share/applications/astah-astah_uml.desktop
+```
+
+### Uso
+
+```bash
+astah-uml                          # host → entra no box
+# ou menu: "astah* UML (on astah)"
+distrobox enter astah              # shell no Ubuntu do Astah
+```
+
+O `.desktop` genérico `Astah` (terminal entering distrobox) também aparece no menu — é o atalho do próprio distrobox para o container, não o app UML.
+
+### UI toda branca (Hyprland / Wayland)
+
+**Problema.** O app abre, mas a janela fica branca (Swing/FlatLaf no XWayland + WM tiling; às vezes escala Java ≠ 1 e pipeline OpenGL).
+
+**Como ficou** no launcher `/usr/lib/astah_uml/astah-uml` (dentro do box):
+
+```sh
+export _JAVA_AWT_WM_NONREPARENTING=1
+export GDK_BACKEND=x11
+unset WAYLAND_DISPLAY
+JAVA_OPTS="$JAVA_OPTS -Dsun.java2d.uiScale=1"
+JAVA_OPTS="$JAVA_OPTS -Dsun.java2d.opengl=false"
+```
+
+Fontes extras no box: `fonts-liberation` `fonts-dejavu` `fonts-noto-core`. Fechar o Astah e abrir de novo com `astah-uml`.
+
+Se ainda branco: experimentar `JAVA_OPTS` com `-Dsun.java2d.xrender=false` no mesmo launcher, ou rule Hyprland `windowrulev2 = float, class:^(com-change_vision-jude)` (classe exata via `hyprctl clients`).
