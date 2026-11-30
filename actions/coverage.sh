@@ -43,8 +43,8 @@ if [ ! -f "$HOST_CARD_COVERAGE_CMD" ]; then
     exit 1
 fi
 
-# Coverage v1: só Olie (mesmo escopo do pest host-card).
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+# Mesmo escopo do bin: warm-pool Coverage em olie|locav|televisao.
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 
 menu "$PROJECT_MENU" "Coverage - Select project"
 PROJECT="$MENU_RESULT"

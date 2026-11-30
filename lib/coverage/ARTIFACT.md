@@ -53,7 +53,7 @@ Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo
 
 ## Medição (manager)
 
-`bin/workvm-host-card-coverage --project olie --code CODE [--jobs N|auto]`.
+`bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto]`.
 
 Default `--jobs auto`: warm pool `cov-<code>-i` (profile `mutation`), um lote
 Via por slot, `WORKVM_COVERAGE_KEEP_POOL=1`. `--jobs 1` = serial no host-card.
@@ -62,7 +62,7 @@ Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card).
-2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/olie/coverage-ledger.md`.
+2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/coverage-ledger.md` (`olie`|`locav`|`televisao`).
 3. Usuário cola o path (ou pede “olha o coverage”) no chat.
 4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; **não** sobe sandbox nem roda Pest.
 5. Usuário re-roda Coverage no manager até `pass`.

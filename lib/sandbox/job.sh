@@ -135,6 +135,7 @@ PY
         local cand
         for cand in \
             "$wt/televisao-api/storage/logs" \
+            "$wt/LocavApi/storage/logs" \
             "$wt/api-main/storage/logs" \
             "$wt/../televisao-front-e2e/test-results" \
             "$wt/e2e/test-results" \

@@ -43,7 +43,8 @@ services:
   app:
     image: php:8.3-cli
     profiles: ["tests", "mutation", "e2e", "slim"]
-    working_dir: /work
+    # LocavApi fica em /work/LocavApi (SB_WORKTREE monta o dir com LocavApi + front).
+    working_dir: /work/LocavApi
     volumes:
       - ${SB_WORKTREE}:/work
       - sb_artifacts:/artifacts

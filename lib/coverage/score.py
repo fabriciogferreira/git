@@ -187,11 +187,45 @@ def parse_hunk_added_lines(diff_text: str) -> set[int]:
     return added
 
 
+def git_merge_base_ref(api_main: Path) -> str | None:
+    """First existing integration branch (Olie=develop; Locav/TV=preview)."""
+    for name in ("develop", "preview", "main", "master"):
+        for ref in (name, f"origin/{name}"):
+            cp = run(
+                ["git", "-C", str(api_main), "rev-parse", "--verify", "--quiet", ref],
+                check=False,
+            )
+            if cp.returncode == 0:
+                return ref
+    return None
+
+
+def _skip_merge_subject(subject: str) -> bool:
+    s = subject.lower()
+    return any(
+        x in s
+        for x in (
+            "merge develop",
+            "merge branch 'develop'",
+            "merge preview",
+            "merge branch 'preview'",
+            "merge main",
+            "merge branch 'main'",
+        )
+    )
+
+
 def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, set[int]]]:
     """Return sorted production+test paths and in-scope added lines per app file."""
+    base = git_merge_base_ref(api_main)
+    three_dot = f"{base}...HEAD" if base else None
     candidates: set[str] = set()
     for args in (
-        ["diff", "--name-only", "--diff-filter=ACMR", "develop...HEAD"],
+        *(
+            [["diff", "--name-only", "--diff-filter=ACMR", three_dot]]
+            if three_dot
+            else []
+        ),
         ["diff", "--cached", "--name-only", "--diff-filter=ACMR"],
         ["diff", "--name-only", "--diff-filter=ACMR", "HEAD"],
         ["ls-files", "--others", "--exclude-standard"],
@@ -199,7 +233,7 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
         candidates.update(git_lines(api_main, *args))
 
     # Merged tip fallback when three-dot is empty but card still has backend.
-    three = git_lines(api_main, "diff", "--name-only", "--diff-filter=ACMR", "develop...HEAD")
+    three = git_lines(api_main, *["diff", "--name-only", "--diff-filter=ACMR", three_dot]) if three_dot else []
     if not three:
         merges = git_lines(
             api_main,
@@ -213,8 +247,8 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
             subject = run(
                 ["git", "-C", str(api_main), "log", "-1", "--format=%s", merge],
                 check=False,
-            ).stdout.strip().lower()
-            if "merge develop" in subject or "merge branch 'develop'" in subject:
+            ).stdout.strip()
+            if _skip_merge_subject(subject):
                 continue
             candidates.update(
                 git_lines(api_main, "diff", "--name-only", f"{merge}^1...{merge}^2")
@@ -234,10 +268,12 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
     hunks: dict[str, set[int]] = {}
     for path in app_files:
         # Prefer branch hunks; fall back to dirty vs HEAD; new file = all lines later.
-        diff = run(
-            ["git", "-C", str(api_main), "diff", "-U0", "develop...HEAD", "--", path],
-            check=False,
-        ).stdout
+        diff = ""
+        if three_dot:
+            diff = run(
+                ["git", "-C", str(api_main), "diff", "-U0", three_dot, "--", path],
+                check=False,
+            ).stdout
         if not diff.strip():
             diff = run(
                 ["git", "-C", str(api_main), "diff", "-U0", "HEAD", "--", path],
@@ -254,8 +290,8 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
                 subject = run(
                     ["git", "-C", str(api_main), "log", "-1", "--format=%s", merge],
                     check=False,
-                ).stdout.strip().lower()
-                if "merge develop" in subject:
+                ).stdout.strip()
+                if _skip_merge_subject(subject):
                     continue
                 piece = run(
                     [
@@ -281,8 +317,10 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
 def is_new_file(api_main: Path, path: str) -> bool:
     if path in git_lines(api_main, "ls-files", "--others", "--exclude-standard"):
         return True
-    # Added on branch vs develop
-    names = git_lines(api_main, "diff", "--name-only", "--diff-filter=A", "develop...HEAD")
+    base = git_merge_base_ref(api_main)
+    if not base:
+        return False
+    names = git_lines(api_main, "diff", "--name-only", "--diff-filter=A", f"{base}...HEAD")
     return path in names
 
 

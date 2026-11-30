@@ -108,14 +108,20 @@ coverage/testes correm (paralelo em sandboxes), não a regra de outcome.
 
 ---
 
-## Mutation: warm pool + fila por arquivo
+## Mutation / Coverage: warm pool (manager)
 
-No dispatcher colleague, o prompt manda drenar o change-set. Com sandbox:
+O manager (`workvm-host-card-mutation` / `workvm-host-card-coverage`, default
+`--jobs auto`) espelha o padrão Olie no projeto `televisao`:
 
-1. Lista os `*Test.php` do change-set (mesma regra do prompt).
-2. Cria um **warm pool** de `N` sandboxes `profile=mutation`: `N = min(restantes, WORKVM_SANDBOX_MAX)` com padrão Televisão **2**, faixa útil **2–4** (baixar para 2 se RAM apertada; não abrir um por arquivo só porque o lote é grande — bench Olie DOP-1258: 2/4/6/8 ≈ mesmo wall).
-3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina, **reusa** o slot para o próximo (rsync dirty). Em cada job: **um** `--class` (multi-`--class` não confiável — R7).
-4. Agrega ledger / findings; o dispatcher só então libera o outcome combinado. Destroy o pool ao fim do dreno.
+- Mutation: pool `mut-<code>-i`, um `*Test.php` por slot, `KEEP_POOL=1`,
+  `N = min(restantes, WORKVM_MUTATION_JOBS|2)` (teto sandbox TV = 2).
+- Coverage: pool `cov-<code>-i` (profile `mutation`/PCOV), um lote Via por
+  slot, `N = min(lotes, WORKVM_COVERAGE_JOBS|2)`.
+- Sync: `--project televisao --repo televisao-api` a partir do clone/card API.
+- Escape: `--jobs 1` = serial no compose do host-card (quando existir).
+
+Colleague review ainda pode citar sandboxes no chat; a medição own-card é do
+manager (agente só lê `latest.json`).
 
 **Flake / deadlock:** 1 retry do mesmo comando no mesmo slot antes de Blocked (`mutation-testing.md`).
 

@@ -35,7 +35,8 @@ if [ ! -f "$HOST_CARD_MUTATION_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+# Mesmo escopo do bin: warm-pool Mutation em olie|locav|televisao.
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 
 menu "$PROJECT_MENU" "Mutation - Select project"
 PROJECT="$MENU_RESULT"

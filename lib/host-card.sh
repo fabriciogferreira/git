@@ -598,6 +598,75 @@ workvm_host_card_project_ok() {
     esac
 }
 
+# Funnel projects that use manager Mutation/Coverage (warm-pool bins).
+workvm_host_card_mutation_coverage_project_ok() {
+    case "$1" in
+        olie|locav|televisao) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Default warm-pool width: Olie 4; Locav/Televisão 2 (project_max sandbox).
+workvm_host_card_mutation_coverage_default_jobs() {
+    local project="$1"
+    case "$project" in
+        olie) printf '%s\n' 4 ;;
+        *) printf '%s\n' 2 ;;
+    esac
+}
+
+# Resolve Laravel API tree + sandbox --repo name for mutation/coverage.
+# Sets WORKVM_HC_API_MAIN and WORKVM_HC_API_REPO. Prefer card worktree, else clone.
+workvm_host_card_resolve_api_main() {
+    local project="$1"
+    local id="$2"
+    local dir git_root meta_api
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    git_root="$(workvm_host_card_git_root)"
+    meta_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
+
+    case "$project" in
+        olie)
+            WORKVM_HC_API_REPO="api-main"
+            if [ -n "$meta_api" ] && [ -d "${meta_api}/api-main" ]; then
+                WORKVM_HC_API_MAIN="${meta_api}/api-main"
+            elif [ -n "$meta_api" ] && [ -f "${meta_api}/artisan" ]; then
+                WORKVM_HC_API_MAIN="$meta_api"
+            elif [ -d "${dir}/worktree/api-main" ]; then
+                WORKVM_HC_API_MAIN="${dir}/worktree/api-main"
+            else
+                WORKVM_HC_API_MAIN="${git_root}/olie/api-main"
+            fi
+            ;;
+        locav)
+            WORKVM_HC_API_REPO="LocavApi"
+            if [ -d "${dir}/worktree/LocavApi" ]; then
+                WORKVM_HC_API_MAIN="${dir}/worktree/LocavApi"
+            else
+                WORKVM_HC_API_MAIN="${git_root}/locav/LocavApi"
+            fi
+            ;;
+        televisao)
+            WORKVM_HC_API_REPO="televisao-api"
+            if [ -d "${dir}/worktree/televisao-api" ]; then
+                WORKVM_HC_API_MAIN="${dir}/worktree/televisao-api"
+            else
+                # Host-card TV monta o clone compartilhado (ensure hook).
+                WORKVM_HC_API_MAIN="${git_root}/televisao/televisao-api"
+            fi
+            ;;
+        *)
+            workvm_host_card_log "resolve_api_main: projeto sem API Laravel: $project"
+            return 1
+            ;;
+    esac
+    if [ ! -d "$WORKVM_HC_API_MAIN" ] || [ ! -f "$WORKVM_HC_API_MAIN/artisan" ]; then
+        workvm_host_card_log "API ausente ou sem artisan: ${WORKVM_HC_API_MAIN:-∅}"
+        return 1
+    fi
+    export WORKVM_HC_API_MAIN WORKVM_HC_API_REPO
+}
+
 workvm_host_card_workspace_src() {
     local project="$1"
     printf '%s/%s/workspace.code-workspace\n' "$(workvm_host_card_meta_repo)" "$project"

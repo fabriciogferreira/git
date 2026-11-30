@@ -16,28 +16,28 @@ source "$ROOT/olie/sandbox/host-card-pest-db.sh"
 
 SCORE_PY="$ROOT/lib/coverage/score.py"
 SHA_BIN="$ROOT/bin/workvm-ledger-sha.sh"
-# Pass rows live outside git (anti-@ / no SCM noise). Stubs stay under olie/prompts/.
+# Pass rows live outside git (anti-@ / no SCM noise). Stubs sob */prompts/.
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
-LEDGER_DEFAULT="$DATA_DIR/ledgers/olie/coverage-ledger.md"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-coverage — medir coverage do change-set (Olie host-card)
+workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao)
 
-  workvm-host-card-coverage --project olie --code <CODE> [--jobs N|auto]
+  workvm-host-card-coverage --project <olie|locav|televisao> --code <CODE> [--jobs N|auto]
 
-  Default: warm pool de sandboxes, N = min(lotes Via, WORKVM_COVERAGE_JOBS|4)
-  (ORCHESTRATION: um pest --coverage por lote). Pool cov-<code>-i fica vivo
+  Default: warm pool de sandboxes, N = min(lotes Via, WORKVM_COVERAGE_JOBS|default)
+  (olie default 4; locav/televisao default 2). Pool cov-<code>-i fica vivo
   entre medições (WORKVM_COVERAGE_KEEP_POOL=1); destroy só com
-  WORKVM_COVERAGE_KEEP_POOL=0. --jobs 1 = serial no container do host-card.
-  WORKVM_COVERAGE_SANDBOX_IDS=id1,id2,… reusa pool externo. PEST_TIA_LOCALLY=0.
-  Profile sandbox = mutation (PCOV). Pool separado do mut-<code>-i.
+  WORKVM_COVERAGE_KEEP_POOL=0. --jobs 1 = serial no host-card (Olie; Locav
+  sem compose → use auto). WORKVM_COVERAGE_SANDBOX_IDS=… reusa pool externo.
+  PEST_TIA_LOCALLY=0. Profile sandbox = mutation (PCOV). Sync --repo =
+  api-main|LocavApi|televisao-api. Pool separado do mut-<code>-i.
 
 Saída:
-  ~/.local/share/project-card-manager/coverage/olie/<CODE>/latest.json
-  ~/.local/share/project-card-manager/coverage/olie/<CODE>/latest.md
+  ~/.local/share/project-card-manager/coverage/<project>/<CODE>/latest.json
+  ~/.local/share/project-card-manager/coverage/<project>/<CODE>/latest.md
 
-Gates: lib/coverage/ARTIFACT.md + olie/prompts/coverage-testing.md
+Gates: lib/coverage/ARTIFACT.md + <project>/prompts/coverage-testing.md
 EOF
 }
 
@@ -58,8 +58,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE> [--jobs N|auto]"
+if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto]"
     exit 1
 fi
 if [ "$jobs_n" != "auto" ]; then
@@ -87,22 +87,16 @@ fi
 compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
 pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
 testing_db="$(python3 -c "import json;print(json.load(open('$meta')).get('testing_database') or '')")"
-api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
 if [ -z "$compose_dir" ] || [ ! -d "$compose_dir" ]; then
     compose_dir="$(workvm_host_card_dir "$project" "$id")/compose"
 fi
 [ -n "$pname" ] || pname="hc-${id}"
 [ -n "$testing_db" ] || testing_db="testing"
-if [ -z "$api_worktree" ]; then
-    api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
-fi
-if [ -d "${api_worktree}/api-main" ]; then
-    api_main="${api_worktree}/api-main"
-else
-    api_main="$api_worktree"
-fi
+workvm_host_card_resolve_api_main "$project" "$id" || exit 1
+api_main="$WORKVM_HC_API_MAIN"
+api_repo="$WORKVM_HC_API_REPO"
 
-ledger="$LEDGER_DEFAULT"
+ledger="$DATA_DIR/ledgers/$project/coverage-ledger.md"
 mkdir -p "$(dirname "$ledger")"
 if [ ! -f "$ledger" ]; then
     cat >"$ledger" <<'EOF'
@@ -181,9 +175,9 @@ SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
 
 # Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
 if [ "$jobs_n" = "auto" ]; then
-    jobs_n="${WORKVM_COVERAGE_JOBS:-4}"
+    jobs_n="${WORKVM_COVERAGE_JOBS:-$(workvm_host_card_mutation_coverage_default_jobs "$project")}"
     case "$jobs_n" in
-        ''|*[!0-9]*) jobs_n=4 ;;
+        ''|*[!0-9]*) jobs_n="$(workvm_host_card_mutation_coverage_default_jobs "$project")" ;;
     esac
     if [ "$job_count" -lt "$jobs_n" ]; then
         jobs_n="$job_count"
@@ -252,13 +246,13 @@ elif [ "$jobs_n" -gt 1 ]; then
                 if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
                     "$SB_BIN" destroy "$sid" 2>/dev/null || true
                     if [ -n "$tip" ]; then
-                        "$SB_BIN" create --name "$sid" --project olie --profile mutation --from-commit "$tip" \
-                            || "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
+                            || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
                     else
-                        "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
                     fi
                 fi
-                "$SB_BIN" sync "$sid" --from "$api_main" || true
+                "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
             ) &
             create_pids+=("$!")
         done
@@ -267,7 +261,7 @@ elif [ "$jobs_n" -gt 1 ]; then
         done
     fi
     for sid in "${pool[@]}"; do
-        "$SB_BIN" sync "$sid" --from "$api_main" || true
+        "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
     done
 
     i=0
@@ -295,8 +289,14 @@ elif [ "$jobs_n" -gt 1 ]; then
         done
     fi
 else
-    # --- serial no host-card (forma atual) ---
+    # --- serial no host-card (Olie; TV se compose app existir) ---
     workvm_host_card_log "jobs=1 (serial host-card)"
+    if [ ! -d "$compose_dir" ] \
+        || { [ ! -f "$compose_dir/compose.yaml" ] && [ ! -f "$compose_dir/compose.yml" ] \
+            && [ ! -f "$compose_dir/docker-compose.yml" ] && [ ! -f "$compose_dir/compose.slim.yml" ]; }; then
+        workvm_host_card_log "jobs=1 precisa de compose app no host-card ($project). Use --jobs auto (sandbox)."
+        exit 1
+    fi
     (
         cd "$compose_dir"
         set -a
@@ -305,7 +305,9 @@ else
         set +a
         export COMPOSE_PROJECT_NAME="$pname"
         docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
-        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
+        if [ "$project" = "olie" ]; then
+            workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
+        fi
 
         if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
             if ! docker compose --profile slim exec -T \
@@ -318,6 +320,14 @@ else
             cov_env=(-e XDEBUG_MODE=coverage)
         else
             cov_env=()
+        fi
+
+        olie_env=()
+        if [ "$project" = "olie" ]; then
+            olie_env=(
+                -e MANAGEMENT_URL='http://{subdomain}.olie.localhost'
+                -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens'
+            )
         fi
 
         i=0
@@ -337,8 +347,7 @@ else
                 -e TMPDIR=/tmp/pest-hc \
                 -e DB_DATABASE="$testing_db" \
                 -e APP_ENV=testing \
-                -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
-                -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
+                ${olie_env[@]+"${olie_env[@]}"} \
                 -e PEST_TIA_LOCALLY=0 \
                 ${cov_env[@]+"${cov_env[@]}"} \
                 app \

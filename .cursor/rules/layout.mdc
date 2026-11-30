@@ -65,8 +65,8 @@ alwaysApply: false
 | `bin/workvm-host-card-gap` / `lib/gap/` | Seed de gap (Card Spec + testes do change-set) → `latest.json` / `gap-seed.md`. Agente só julga Tests to add (`ARTIFACT.md`). |
 | `bin/workvm-host-card-pre-qa` / `lib/pre_qa/` | Handoff mecânico: commitlint, `gh pr`, checklist, forms docs/PR, move QA/CR → `latest.json`. Agente julga UX/docs/evidência (`ARTIFACT.md`). |
 | `lib/pest/` / `olie/prompts/pest-ledger.md` | Suite full do manager **Pest** → `latest.json` + linha no ledger; `pest-parallel.md` só consome artefato se vermelho. |
-| `bin/workvm-host-card-coverage` / `lib/coverage/` | Coverage do change-set no host-card: mede, scoreia gates, grava `latest.json`/`latest.md` e upsert no ledger. Agente só implementa gaps (`ARTIFACT.md`). |
-| `bin/workvm-host-card-mutation` / `lib/mutation/` | Mutation do change-set no host-card: baseline + `pest --mutate` por `--class`, scoreia in-scope UNTESTED, grava artefato e upsert no ledger. Agente só aperta asserts (`ARTIFACT.md`). |
+| `bin/workvm-host-card-coverage` / `lib/coverage/` | Coverage do change-set (olie\|locav\|televisao): warm pool Via-batch, score, `latest.json` + ledger XDG. Agente só implementa gaps (`ARTIFACT.md`). |
+| `bin/workvm-host-card-mutation` / `lib/mutation/` | Mutation do change-set (olie\|locav\|televisao): warm pool por arquivo, score in-scope UNTESTED, `latest.json` + ledger XDG. Agente só aperta asserts (`ARTIFACT.md`). |
 | `bin/workvm-host-card` / `lib/host-card.sh` | Unidade de card/projeto no jarvis (worktree, portas, DNS, compose). Sem domain libvirt. |
 | `bin/workvm-host-card-agent-bridge` + `systemd/workvm-host-card-agent-bridge.service` | Shell do agente pode “aprovar” ensure/exec sem elevar `all` (sock oculto). Bridge no user systemd processa pedidos no meta worktree. |
 | `bin/workvm-host-card-agent-ensure` / `workvm-host-card agent-ensure` | Agente sandboxed grava o pedido e espera o resultado do bridge. |

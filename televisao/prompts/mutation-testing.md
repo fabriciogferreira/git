@@ -1,18 +1,49 @@
-# Mutation testing (personal)
+# Mutation testing (agent)
 
-After `coverage-testing.md` when `televisao-api` changed. Skip if no backend / Pest mutate missing (stop/report — do not invent install).
+Personal stack for **in-scope mutation** on `televisao-api`. Skip when there is no backend / Pest mutate missing (stop/report — do not invent install).
 
-**Do not** `@` ledgers. Optional short rows in `~/.local/share/project-card-manager/ledgers/televisao/mutation-ledger.md` on close; stub at `mutation-ledger.md`.
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default warm pool `--jobs auto`, N≤2). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
-Tooling fail → stop — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`.
+Contract: `~/git/lib/mutation/ARTIFACT.md`  
+**Do not** `@` / Read ledger stubs or `~/.local/share/project-card-manager/ledgers/televisao/mutation-ledger.md` — manager upsert only. Agent source: `latest.json` only.  
+Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope → `100%`. Behavior-preserving survivors → `equivalent` with mutation ids + why. Do not change production only for mutation. Do not commit temporary `mutates()` / `covers()`. Do not open a PR whose purpose is mutation testing. Pest class-wide `%` may stay below 100% — that is OK.
 
-## Scope
+## What the user does
 
-Local diff `*Test.php` only. Never `--everything`. In-scope = diff hunks. Done = `100%` / `equivalent`. No CI; no commit `mutates()`.
+1. Manager → **Mutation** → project `televisao` → card.
+2. Script: change-set `*Test.php` → baseline → `pest --mutate --covered-only` (one `--class` per run) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
+3. User pastes the path (or asks you to open it).
 
-## Flow
+Default artifact:
 
-1. Remaining tests vs ledger/`sha:`.
-2. `correct mutations` drain (or `next mutation` one file) via sandbox when available.
-3. Baseline → mutate → kill/equivalent → stamp `sha:` (`workvm-ledger-sha.sh`).
-4. Next: `pest-parallel.md` → `pre-qa.md` (or colleague outcome). Refuse `next prompt` to pre-qa while remaining API tests incomplete (unless skip).
+```
+~/.local/share/project-card-manager/mutation/televisao/<code-lower>/latest.json
+```
+
+## What you do
+
+1. Open `latest.json`.
+2. If `status` is `pass` or `empty` → report clean; next handoff is `pest-parallel.md` (then `pre-qa.md`) when that owns the chain. Stop.
+3. If `needs_work` / `error`:
+   - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving, note `equivalent` + id/why.
+   - Do **not** create sandboxes, do **not** run `pest --mutate`, do **not** chase out-of-scope survivors or Pest raw `%`.
+4. Tell the user to re-run **Mutation** in the manager until `status=pass`.
+
+## Forbidden (agent)
+
+- `workvm-sandbox create` / `job run` for this stack
+- `vendor/bin/pest --mutate` as a substitute for the manager
+- Parallel subagent drain / “correct mutations” orchestration
+- `--everything` or whole change-set pool on every file
+- Jumping to Pest / `pre-qa.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
+
+## Chat commands (this stack)
+
+| Command | Do this |
+| --- | --- |
+| (user ran Mutation / pasted artifact) | Read `latest.json` and follow **What you do**. |
+| `try again` | After they re-ran Mutation: read the new artifact and continue. |
+| `skip mutation` | User opt-out: stop this stack. |
+| `next prompt` | Only when latest artifact is `pass`/`empty` (or skip). Then `pest-parallel.md` on develop handoff. |
+
+Old commands `next mutation` / `correct mutations` mean: **user runs Mutation in the manager** (full drain). Do not re-enter the old sandbox loop.

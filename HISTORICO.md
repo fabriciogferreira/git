@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation/Coverage manager: Locav + Televisão (warm pool)
+
+- **problema:** `--jobs auto` e menus Mutation/Coverage do manager eram olie-only; L/T mediam no chat (`correct mutations` / sandboxes manuais) e o score usava só `develop...HEAD` (L/T usam `preview`).
+- **por que é um problema:** wall-clock e tokens assimétricos vs Olie; change-set vazio em Locav/TV; Locav sandbox com `working_dir=/work` quebrava `php artisan` (API em `/work/LocavApi`).
+- **resolvido como:** menus + bins aceitam `olie|locav|televisao`; `workvm_host_card_resolve_api_main` + sync `--repo` (`api-main`/`LocavApi`/`televisao-api`); default jobs 4 (olie) / 2 (L/T); score tenta `develop|preview|main|master`; compose Locav `working_dir=/work/LocavApi`; prompts L/T = “You do not measure” como Olie.
+
 ## Coverage: warm pool por lote Via (default do manager)
 
 - **problema:** `workvm-host-card-coverage` media serial no host-card (`pest --coverage` um lote Via atrás do outro); o ORCHESTRATION já descrevia pool `N=min(lotes,4)` só no dreno/chat.
@@ -77,7 +83,7 @@
 
 - **problema:** L/T ainda tinham colleague/production/pre-qa/mutation/coverage/host/gates gordos e ledger TV no path de paste.
 - **por que é um problema:** o platô Olie não valia nos outros funis EnterScience.
-- **resolvido como:** triggers + host/gates + pre-qa + mutation/coverage enxutos; TV ledgers em `prompts/ledgers/` (depois movidos para XDG — entrada acima); anti-`@` nos índices; agent measure L/T mantido (manager Mutation/Coverage ainda é olie-only).
+- **resolvido como:** triggers + host/gates + pre-qa + mutation/coverage enxutos; TV ledgers em `prompts/ledgers/` (depois movidos para XDG — entrada acima); anti-`@` nos índices. Depois: manager Mutation/Coverage também em L/T (entrada no topo).
 
 ## Colleague / production-review no platô
 

@@ -7,9 +7,14 @@ CLI: `~/git/bin/workvm-sandbox`.
 
 ```bash
 ~/git/bin/workvm-sandbox create --name mut-a --project locav --profile mutation --from-commit <tip>
+~/git/bin/workvm-sandbox sync mut-a --from ~/git/locav/LocavApi --repo LocavApi
 ~/git/bin/workvm-sandbox job run mut-a -- php artisan test --compact path/to/Test.php
 ~/git/bin/workvm-sandbox destroy mut-a
 ```
+
+Own-card: manager **Mutation** / **Coverage** (`--jobs auto`, N≤2) cria o pool
+`mut-<code>-i` / `cov-<code>-i` com `--project locav` e sync `--repo LocavApi`.
+`working_dir` do app = `/work/LocavApi`.
 
 Teto padrão: **2**. Override: `WORKVM_SANDBOX_MAX=N`.
 
