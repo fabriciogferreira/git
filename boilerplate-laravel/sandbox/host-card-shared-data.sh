@@ -23,6 +23,9 @@ workvm_host_card_bl_ensure_shared_data() {
         printf 'COMPOSE_FILE=compose.yaml\n'
     } >"$data_dir/.env"
 
+    workvm_host_card_heal_stale_network_endpoints \
+        hc-boilerplate-laravel-data bl-hc-pgsql bl-hc-redis
+
     workvm_host_card_log "shared data up (hc-boilerplate-laravel-data → bl-hc-pgsql/redis)"
     (
         cd "$data_dir"

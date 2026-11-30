@@ -306,5 +306,14 @@ workvm_sandbox_sync() {
         --exclude storage/framework \
         --exclude bootstrap/cache \
         "${from}/" "${dest}/"
+    # Projeto pode re-patchar phpunit/env após rsync (Olie: testing_sb_* + force).
+    local project
+    project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
+    if [ -n "$project" ]; then
+        workvm_sandbox_load_project "$project" || true
+        if declare -F workvm_sandbox_project_after_sync >/dev/null; then
+            workvm_sandbox_project_after_sync "$id" "$repo" "$dest" || true
+        fi
+    fi
     workvm_sandbox_log "sync ok: $id ($repo)"
 }

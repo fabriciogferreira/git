@@ -139,9 +139,14 @@ coverage o que importa é o `api-main` no tip.
 
 ## Mutation: warm pool + fila por arquivo
 
+O manager (`workvm-host-card-mutation`, default `--jobs auto`) já faz este
+dreno: pool `mut-<code>-i`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1 entre
+medições (bench DOP-1136: warm ~3.3× vs serial no host-card; frio sem patch
+de `phpunit` era pior). `--jobs 1` = serial no host-card.
+
 1. Lista os `*Test.php` do change-set (mesma regra do prompt).
-2. Monta pool de **N** slots (`N = min(restantes, 4)`, ou `2` se RAM apertada): own-card **adota** sandboxes ready do coverage e só `create --from-commit <tip>` o shortfall; dispatcher ∥ coverage → pool novo. Opcional: `WORKVM_SANDBOX_MAX=N`.
-3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina, **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty; sem destroy entre arquivos do dreno).
+2. Monta pool de **N** slots (`N = min(restantes, 4)`, ou `2` se RAM apertada): own-card **adota** sandboxes ready do coverage e só `create --from-commit <tip>` o shortfall; dispatcher ∥ coverage → pool novo. Opcional: `WORKVM_MUTATION_JOBS=N` / `WORKVM_SANDBOX_MAX=N`.
+3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina, **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty; sem destroy entre arquivos do dreno). `after_sync` / `before_job` re-patcham `phpunit` `testing_sb_*`+`force` (sync senão apaga o patch → migrate frio no `api_sb_*`).
 4. Em cada job: **um** `--class` por run (FQCN do pool que aquele teste exercita — não o pool inteiro; bench DOP-1281 ~1.6×). Multi-`--class` no mesmo `pest --mutate` é não confiável (R7: 0 files / só 1 file).
 
 ```bash

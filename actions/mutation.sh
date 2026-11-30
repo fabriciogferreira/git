@@ -71,8 +71,10 @@ terminal_normal
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
 printf 'Artefato: %s\n\n' "$ART_JSON"
-printf 'Medindo mutation do change-set (pode demorar)...\n\n'
+printf 'Medindo mutation (warm pool por arquivo; pode demorar na 1ª vez)...\n\n'
 
+# Default do bin: --jobs auto (min(restantes, 4) sandboxes). Override:
+# WORKVM_MUTATION_JOBS=2  HOST_CARD_MUTATION_CMD=… --jobs 1 (serial host-card)
 bash "$HOST_CARD_MUTATION_CMD" \
     --project "$PROJECT" \
     --code "$CODE"

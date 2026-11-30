@@ -21,7 +21,13 @@ usage() {
     cat <<'EOF'
 workvm-host-card-mutation — medir mutation do change-set (Olie host-card)
 
-  workvm-host-card-mutation --project olie --code <CODE>
+  workvm-host-card-mutation --project olie --code <CODE> [--jobs N|auto]
+
+  Default: warm pool de sandboxes, N = min(restantes, WORKVM_MUTATION_JOBS|4)
+  (bench DOP-1136: ~3.3× vs serial no host-card). Pool mut-<code>-i fica
+  vivo entre medições (WORKVM_MUTATION_KEEP_POOL=1); destroy só com
+  WORKVM_MUTATION_KEEP_POOL=0. --jobs 1 = serial no container do host-card.
+  WORKVM_MUTATION_SANDBOX_IDS=id1,id2,… reusa pool externo. PEST_TIA_LOCALLY=0.
 
 Saída:
   ~/.local/share/project-card-manager/mutation/olie/<CODE>/latest.json
@@ -33,11 +39,13 @@ EOF
 
 project=""
 code=""
+jobs_n="auto"
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --project) project="${2:-}"; shift 2 ;;
         --code) code="${2:-}"; shift 2 ;;
+        --jobs) jobs_n="${2:-auto}"; shift 2 ;;
         *)
             workvm_host_card_log "arg desconhecido: $1"
             usage >&2
@@ -47,8 +55,17 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+    workvm_host_card_log "uso: --project olie --code <CODE> [--jobs N|auto]"
     exit 1
+fi
+if [ "$jobs_n" != "auto" ]; then
+    case "$jobs_n" in
+        ''|*[!0-9]*) workvm_host_card_log "--jobs deve ser inteiro ≥1 ou auto"; exit 2 ;;
+    esac
+    if [ "$jobs_n" -lt 1 ]; then
+        workvm_host_card_log "--jobs deve ser ≥1"
+        exit 2
+    fi
 fi
 
 [ -f "$SCORE_PY" ] || { workvm_host_card_log "score ausente: $SCORE_PY"; exit 1; }
@@ -127,32 +144,7 @@ if [ "$remaining_n" -eq 0 ]; then
     exit 0
 fi
 
-(
-    cd "$compose_dir"
-    set -a
-    # shellcheck disable=SC1091
-    source .env
-    set +a
-    export COMPOSE_PROJECT_NAME="$pname"
-    docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
-    workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
-
-    if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
-        if ! docker compose --profile slim exec -T -e XDEBUG_MODE=coverage app php -m | grep -qi xdebug; then
-            workvm_host_card_log "sem PCOV/Xdebug — mutation impossível"
-            exit 1
-        fi
-        cov_env=(-e XDEBUG_MODE=coverage)
-        workvm_host_card_log "PCOV ausente; XDEBUG_MODE=coverage"
-    else
-        cov_env=()
-    fi
-
-    # Ensure pest mutate plugins dumped
-    docker compose --profile slim exec -T app \
-        sh -c 'test -f vendor/pest-plugins.json || composer pest:dump-plugins' || true
-
-    python3 - "$plan_json" "$run_dir" <<'PY'
+python3 - "$plan_json" "$run_dir" <<'PY'
 import json, re, sys
 from pathlib import Path
 plan = json.loads(Path(sys.argv[1]).read_text())
@@ -166,33 +158,191 @@ for item in plan.get("remaining") or []:
 (run_dir / "jobs.json").write_text(json.dumps(jobs, indent=2) + "\n")
 PY
 
-    jobs_json="$run_dir/jobs.json"
-    job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
+jobs_json="$run_dir/jobs.json"
+job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
+SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
+[ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
+[ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
+
+# Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
+if [ "$jobs_n" = "auto" ]; then
+    jobs_n="${WORKVM_MUTATION_JOBS:-4}"
+    case "$jobs_n" in
+        ''|*[!0-9]*) jobs_n=4 ;;
+    esac
+    if [ "$job_count" -lt "$jobs_n" ]; then
+        jobs_n="$job_count"
+    fi
+    if [ "$jobs_n" -lt 1 ]; then
+        jobs_n=1
+    fi
+fi
+
+# Copia stdout/stderr de um job sandbox → log do run_dir.
+workvm_mutation_copy_sb_job_log() {
+    local sid="$1" job_id="$2" dest="$3"
+    local jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
+    : >"$dest"
+    [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
+    [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
+}
+export -f workvm_mutation_copy_sb_job_log
+export -f workvm_host_card_log
+
+# Um arquivo (baseline + N --class) num sandbox slot.
+workvm_mutation_run_file_on_sandbox() {
+    local sid="$1" test_path="$2" safe="$3" class_csv="$4"
+    local blog mlog fqcn safe_class job_id out brc=0 mrc=0
+    blog="$run_dir/baseline/${safe}.log"
+    workvm_host_card_log "baseline [$sid] $test_path"
+    set +e
+    out="$("$SB_BIN" job run "$sid" -- \
+        env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+        php artisan test --compact "$test_path" 2>/dev/null)"
+    brc=$?
+    set -e
+    job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+    workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+    printf '\n# exit=%s job=%s sandbox=%s\n' "$brc" "$job_id" "$sid" >>"$blog"
+    if [ "$brc" -ne 0 ]; then
+        workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+        set +e
+        out="$("$SB_BIN" job run "$sid" -- \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+            php artisan test --compact "$test_path" 2>/dev/null)"
+        brc=$?
+        set -e
+        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+        printf '\n# retry_exit=%s job=%s\n' "$brc" "$job_id" >>"$blog"
+    fi
+    if [ "$brc" -ne 0 ]; then
+        workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
+        return 0
+    fi
+    mkdir -p "$run_dir/mutate/$safe"
+    IFS=',' read -r -a class_arr <<<"$class_csv"
+    for fqcn in "${class_arr[@]}"; do
+        [ -n "$fqcn" ] || continue
+        safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
+        mlog="$run_dir/mutate/$safe/${safe_class}.log"
+        workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
+        set +e
+        out="$("$SB_BIN" job run "$sid" -- \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+            vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
+            --class="${fqcn}" \
+            "$test_path" 2>/dev/null)"
+        mrc=$?
+        set -e
+        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$mlog"
+        printf '\n# exit=%s job=%s sandbox=%s\n' "$mrc" "$job_id" "$sid" >>"$mlog"
+    done
+}
+export -f workvm_mutation_run_file_on_sandbox
+export SB_BIN run_dir
+
+if [ "$jobs_n" -gt 1 ]; then
+    # --- warm pool: um *Test.php por sandbox, reusa slots entre ondas ---
+    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox file-parallel)"
+    pool=()
+    owned_pool=0
+    if [ -n "${WORKVM_MUTATION_SANDBOX_IDS:-}" ]; then
+        IFS=',' read -r -a pool <<<"$WORKVM_MUTATION_SANDBOX_IDS"
+    else
+        owned_pool=1
+        tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+        create_pids=()
+        for ((slot = 0; slot < jobs_n; slot++)); do
+            sid="mut-${safe_code}-${slot}"
+            pool+=("$sid")
+            (
+                # Reusa slot ready do card (warm). Só create no shortfall.
+                state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                    "$SB_BIN" destroy "$sid" 2>/dev/null || true
+                    if [ -n "$tip" ]; then
+                        "$SB_BIN" create --name "$sid" --project olie --profile mutation --from-commit "$tip" \
+                            || "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                    else
+                        "$SB_BIN" create --name "$sid" --project olie --profile mutation
+                    fi
+                fi
+                "$SB_BIN" sync "$sid" --from "$api_main" || true
+            ) &
+            create_pids+=("$!")
+        done
+        for pid in "${create_pids[@]}"; do
+            wait "$pid" || true
+        done
+    fi
+    # Sync dirty into every slot (after_sync re-patcha phpunit testing_sb_*).
+    for sid in "${pool[@]}"; do
+        "$SB_BIN" sync "$sid" --from "$api_main" || true
+    done
+
     i=0
     while [ "$i" -lt "$job_count" ]; do
-        test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
-        safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
-        class_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))[$i]['classes']))")"
+        wave_pids=()
+        slot=0
+        while [ "$slot" -lt "${#pool[@]}" ] && [ "$i" -lt "$job_count" ]; do
+            sid="${pool[$slot]}"
+            test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
+            safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
+            class_csv="$(python3 -c "import json;print(','.join(json.load(open('$jobs_json'))[$i]['classes']))")"
+            (
+                workvm_mutation_run_file_on_sandbox "$sid" "$test_path" "$safe" "$class_csv"
+            ) &
+            wave_pids+=("$!")
+            slot=$((slot + 1))
+            i=$((i + 1))
+        done
+        for pid in "${wave_pids[@]}"; do
+            wait "$pid" || true
+        done
+    done
 
-        blog="$run_dir/baseline/${safe}.log"
-        workvm_host_card_log "baseline $test_path"
-        set +e
-        docker compose --profile slim exec -T \
-            -e TMPDIR=/tmp/pest-hc \
-            -e DB_DATABASE="$testing_db" \
-            -e APP_ENV=testing \
-            -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
-            -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
-            -e PEST_TIA_LOCALLY=0 \
-            app \
-            php artisan test --compact "$test_path" \
-            >"$blog" 2>&1
-        bstatus=$?
-        set -e
-        printf '\n# exit=%s\n' "$bstatus" >>"$blog"
+    # Default KEEP=1: próxima Mutation no mesmo card já acha pool warm.
+    if [ "$owned_pool" -eq 1 ] && [ "${WORKVM_MUTATION_KEEP_POOL:-1}" = "0" ]; then
+        for sid in "${pool[@]}"; do
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+        done
+    fi
+else
+    # --- serial no host-card (forma atual) ---
+    (
+        cd "$compose_dir"
+        set -a
+        # shellcheck disable=SC1091
+        source .env
+        set +a
+        export COMPOSE_PROJECT_NAME="$pname"
+        docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
 
-        if [ "$bstatus" -ne 0 ]; then
-            workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+        if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
+            if ! docker compose --profile slim exec -T -e XDEBUG_MODE=coverage app php -m | grep -qi xdebug; then
+                workvm_host_card_log "sem PCOV/Xdebug — mutation impossível"
+                exit 1
+            fi
+            cov_env=(-e XDEBUG_MODE=coverage)
+            workvm_host_card_log "PCOV ausente; XDEBUG_MODE=coverage"
+        else
+            cov_env=()
+        fi
+
+        docker compose --profile slim exec -T app \
+            sh -c 'test -f vendor/pest-plugins.json || composer pest:dump-plugins' || true
+
+        i=0
+        while [ "$i" -lt "$job_count" ]; do
+            test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
+            safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
+            class_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))[$i]['classes']))")"
+
+            blog="$run_dir/baseline/${safe}.log"
+            workvm_host_card_log "baseline $test_path"
             set +e
             docker compose --profile slim exec -T \
                 -e TMPDIR=/tmp/pest-hc \
@@ -203,48 +353,65 @@ PY
                 -e PEST_TIA_LOCALLY=0 \
                 app \
                 php artisan test --compact "$test_path" \
-                >>"$blog" 2>&1
+                >"$blog" 2>&1
             bstatus=$?
             set -e
-            printf '\n# retry_exit=%s\n' "$bstatus" >>"$blog"
-        fi
+            printf '\n# exit=%s\n' "$bstatus" >>"$blog"
 
-        if [ "$bstatus" -ne 0 ]; then
-            workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
+            if [ "$bstatus" -ne 0 ]; then
+                workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+                set +e
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
+                    -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
+                    -e PEST_TIA_LOCALLY=0 \
+                    app \
+                    php artisan test --compact "$test_path" \
+                    >>"$blog" 2>&1
+                bstatus=$?
+                set -e
+                printf '\n# retry_exit=%s\n' "$bstatus" >>"$blog"
+            fi
+
+            if [ "$bstatus" -ne 0 ]; then
+                workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
+                i=$((i + 1))
+                continue
+            fi
+
+            mkdir -p "$run_dir/mutate/$safe"
+            j=0
+            while [ "$j" -lt "$class_count" ]; do
+                fqcn="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['classes'][$j])")"
+                safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
+                mlog="$run_dir/mutate/$safe/${safe_class}.log"
+                workvm_host_card_log "mutate --class=$fqcn $test_path"
+                set +e
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
+                    -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
+                    -e PEST_TIA_LOCALLY=0 \
+                    ${cov_env[@]+"${cov_env[@]}"} \
+                    app \
+                    vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
+                    "--class=${fqcn}" \
+                    "$test_path" \
+                    >"$mlog" 2>&1
+                mstatus=$?
+                set -e
+                printf '\n# exit=%s\n' "$mstatus" >>"$mlog"
+                j=$((j + 1))
+            done
             i=$((i + 1))
-            continue
-        fi
-
-        mkdir -p "$run_dir/mutate/$safe"
-        j=0
-        while [ "$j" -lt "$class_count" ]; do
-            fqcn="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['classes'][$j])")"
-            safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
-            mlog="$run_dir/mutate/$safe/${safe_class}.log"
-            workvm_host_card_log "mutate --class=$fqcn $test_path"
-            # Canonical quoting: single backslashes inside single-quoted --class=
-            set +e
-            docker compose --profile slim exec -T \
-                -e TMPDIR=/tmp/pest-hc \
-                -e DB_DATABASE="$testing_db" \
-                -e APP_ENV=testing \
-                -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
-                -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
-                -e PEST_TIA_LOCALLY=0 \
-                ${cov_env[@]+"${cov_env[@]}"} \
-                app \
-                vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
-                "--class=${fqcn}" \
-                "$test_path" \
-                >"$mlog" 2>&1
-            mstatus=$?
-            set -e
-            printf '\n# exit=%s\n' "$mstatus" >>"$mlog"
-            j=$((j + 1))
         done
-        i=$((i + 1))
-    done
-)
+    )
+fi
 
 workvm_host_card_log "scoring → $mut_root/latest.json"
 set +e

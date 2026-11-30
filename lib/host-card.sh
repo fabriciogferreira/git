@@ -1334,6 +1334,30 @@ PY
     fi
 }
 
+# Containers shared-data cujo NetworkID aponta para bridge já apagada.
+# Problema: docker recria `hc-*-data` com outro Id; compose up tenta startar o
+# container velho → "network … not found" e o open do card morre.
+# Uso: workvm_host_card_heal_stale_network_endpoints <net_name> <container>…
+workvm_host_card_heal_stale_network_endpoints() {
+    local net_name="$1"
+    shift
+    local live_id c stored
+    [ -n "$net_name" ] || return 0
+    live_id="$(docker network inspect "$net_name" --format '{{.Id}}' 2>/dev/null || true)"
+    for c in "$@"; do
+        [ -n "$c" ] || continue
+        docker inspect "$c" >/dev/null 2>&1 || continue
+        stored="$(
+            docker inspect "$c" --format "{{ with index .NetworkSettings.Networks \"${net_name}\" }}{{ .NetworkID }}{{ end }}" 2>/dev/null || true
+        )"
+        [ -n "$stored" ] || continue
+        if [ -z "$live_id" ] || [ "$stored" != "$live_id" ]; then
+            workvm_host_card_log "heal shared-data: $c endpoint órfão em ${net_name} — remove p/ recreate"
+            docker rm -f "$c" >/dev/null 2>&1 || true
+        fi
+    done
+}
+
 # Depois do clone/pull: se o working tree perdeu arquivos que o HEAD ainda tem
 # (ex. rm em massa com pull pulado por branch ≠ project.conf), restaura do HEAD.
 # Sem isso o Docker do Televisão (e reflink/vendor Olie) monta tree oco.

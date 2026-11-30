@@ -1,5 +1,17 @@
 # Histórico
 
+## Mutation: warm pool por arquivo (default do manager)
+
+- **problema:** `workvm-host-card-mutation` media serial no host-card; `pest --mutate --parallel` (Pest) deixa tudo UNCOVERED; dreno por arquivo em sandboxes existia só no ORCHESTRATION/chat.
+- **por que é um problema:** change-set com vários `*Test.php` demora ~N× wall; agente/manager ficam bloqueados.
+- **resolvido como:** default `--jobs auto` = pool `mut-<code>-i` (min(restantes,4)), um arquivo por slot, `KEEP_POOL=1` entre medições; `after_sync`/`before_job` re-patcham `phpunit` `testing_sb_*`; jobs com `PEST_TIA_LOCALLY=0`. Bench DOP-1136: serial 191s → warm parallel 58s (~3.3×); frio sem patch 338s (evitar). Escape: `--jobs 1`.
+
+## Shared-data: `network … not found` no open do card
+
+- **problema:** `televisao-hc-pgsql`/`redis` (e pares em outros projetos) ficavam com NetworkID de uma bridge `hc-*-data` já apagada/recriada; `docker compose up` só tentava startar o container e falhava com `network <id> not found`.
+- **por que é um problema:** open/ensure do card morria na etapa shared data; atrito recorrente após prune/recreate de rede ou reboot parcial do Docker.
+- **resolvido como:** `workvm_host_card_heal_stale_network_endpoints` remove o container órfão antes do `up` (volumes intactos); wired em todos os `*/sandbox/host-card-shared-data.sh`. Sessão TV-16: recreate manual dos containers + re-open.
+
 ## Host-card api-main: sem `git` / pint --dirty no container
 
 - **problema:** no `app` do host-card, `git` não existia (ou o worktree apontava `gitdir:` absoluto do clone que não estava montado); `vendor/bin/pint --dirty` e TIA falhavam.

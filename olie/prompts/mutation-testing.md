@@ -2,7 +2,7 @@
 
 Personal WorkVM stack for **in-scope mutation** on `api-main`. Skip when there is no backend.
 
-**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default warm pool `--jobs auto`). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
 **Do not** `@` / Read ledger stubs or `~/.local/share/project-card-manager/ledgers/olie/mutation-ledger.md` — manager upsert only. Agent source: `latest.json` only.  

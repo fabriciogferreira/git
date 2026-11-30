@@ -27,6 +27,9 @@ workvm_host_card_olie_ensure_shared_data() {
         printf 'COMPOSE_FILE=compose.yaml\n'
     } >"$data_dir/.env"
 
+    workvm_host_card_heal_stale_network_endpoints \
+        hc-olie-data olie-hc-mysql olie-hc-redis olie-hc-mongo
+
     workvm_host_card_log "shared data up (hc-olie-data → olie-hc-mysql/redis/mongo)"
     (
         cd "$data_dir"

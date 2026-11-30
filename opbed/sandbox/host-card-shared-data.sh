@@ -23,6 +23,9 @@ workvm_host_card_opbed_ensure_shared_data() {
         printf 'COMPOSE_FILE=compose.yaml\n'
     } >"$data_dir/.env"
 
+    workvm_host_card_heal_stale_network_endpoints \
+        hc-opbed-data opbed-hc-pgsql opbed-hc-redis
+
     workvm_host_card_log "shared data up (hc-opbed-data → opbed-hc-pgsql/redis)"
     (
         cd "$data_dir"

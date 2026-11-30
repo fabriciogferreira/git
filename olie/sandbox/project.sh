@@ -96,6 +96,33 @@ workvm_sandbox_project_after_up() {
     workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" || true
 }
 
+# Sync (rsync --delete) sobrescreve phpunit.xml do card → perde testing_sb_* + force.
+# Re-aplica antes de cada job (mesmo padrão Televisão) e após sync.
+workvm_sandbox_olie_repatch_phpunit() {
+    local id="$1"
+    local wt testing_db
+    workvm_sandbox_olie_shared_data_enabled || return 0
+    wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    testing_db="$(workvm_sandbox_meta_get "$id" testing_database 2>/dev/null || true)"
+    [ -n "$wt" ] || return 0
+    if [ -z "$testing_db" ]; then
+        testing_db="testing_$(workvm_sandbox_olie_db_slug "$id")"
+    fi
+    workvm_sandbox_olie_patch_phpunit_db "${wt}/api-main/phpunit.xml" "$testing_db"
+}
+
+workvm_sandbox_project_before_job() {
+    local id="$1"
+    workvm_sandbox_olie_repatch_phpunit "$id" || true
+}
+
+workvm_sandbox_project_after_sync() {
+    local id="$1"
+    # $2=repo $3=dest — só api-main precisa do patch de DB
+    [ "${2:-api-main}" = "api-main" ] || return 0
+    workvm_sandbox_olie_repatch_phpunit "$id" || true
+}
+
 # Garante olie/api-main-sandbox:latest (PCOV + git). Se a base olie/api-main:latest
 # não existir, builda via compose web do meta (mesmo caminho do smoke-case1) —
 # host-card/ensure não pode depender da host-card já ter subido o stack.

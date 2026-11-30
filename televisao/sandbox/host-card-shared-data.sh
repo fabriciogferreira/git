@@ -23,6 +23,9 @@ workvm_host_card_televisao_ensure_shared_data() {
         printf 'COMPOSE_FILE=compose.yaml\n'
     } >"$data_dir/.env"
 
+    workvm_host_card_heal_stale_network_endpoints \
+        hc-televisao-data televisao-hc-pgsql televisao-hc-redis
+
     workvm_host_card_log "shared data up (hc-televisao-data → televisao-hc-pgsql/redis)"
     (
         cd "$data_dir"
