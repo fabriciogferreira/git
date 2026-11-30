@@ -258,6 +258,8 @@ PY
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_WORKTREE=%s\n' "$wt"
         printf 'SB_API_VENDOR=%s\n' "$api_vendor"
+        # Clone .git no mesmo path absoluto dentro do container (worktree gitdir).
+        printf 'SB_API_GIT=%s\n' "${clone_root}/api-main/.git"
         printf 'SB_FRONTS=%s\n' "$fronts"
         printf 'SB_FRONT_ENV=%s\n' "$front_env"
         printf 'SB_E2E=%s\n' "$e2e_dir"

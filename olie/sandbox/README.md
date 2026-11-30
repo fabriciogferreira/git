@@ -26,9 +26,15 @@ o prompt manda **warm pool** `N = min(arquivos, 4)` (ou `2` se RAM apertada) e
 reuso de slot — ver ORCHESTRATION. Cap explícito: `WORKVM_SANDBOX_MAX=N`.
 
 Primeiro `create` / `host-card ensure` faz build de `olie/api-main-sandbox:latest`
-(PCOV). Se `olie/api-main:latest` ainda não existir, builda a base via
+(PCOV + `git`). Rebuild automático se `Dockerfile.app` mudou (label
+`workvm.dockerfile.sha`) ou a imagem não tem o binário. Se
+`olie/api-main:latest` ainda não existir, builda a base via
 `docker compose build web` em `~/git/olie` (não exige host-card já no ar). Precisa
 de acesso real a `/var/run/docker.sock` (grupo `docker` + re-login).
+
+`SB_API_GIT` monta `~/git/olie/api-main/.git` no **mesmo path absoluto** dentro
+do container — worktrees usam `gitdir:` absoluto; sem isso `git`/`pint --dirty`
+falham mesmo com o binário na imagem.
 
 ## Concorrência (resumo)
 
@@ -51,7 +57,7 @@ de acesso real a `/var/run/docker.sock` (grupo `docker` + re-login).
 - `ORCHESTRATION.md` — fan-out do colleague review
 - `compose.slim.yml` — stack slim (mysql + redis + mongo + app + http + e2e)
 - `compose.gui.yml` — publish da porta API
-- `Dockerfile.app` — `olie/api-main` + PCOV
+- `Dockerfile.app` — `olie/api-main` + PCOV + `git`
 - `mysql-init/` — cria `testing` + `api_main`
 - `project.sh` — hooks do Manager
 - `compose.e2e-host.yml` — `olie-e2e` no ensure do jarvis (`network_mode: host`, DNS do card)

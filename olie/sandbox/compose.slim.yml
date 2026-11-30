@@ -5,7 +5,8 @@
 # COMPOSE_PROJECT_NAME. Requer imagem olie/api-main-sandbox (ver Dockerfile.app).
 #
 # Profiles: tests | mutation | e2e | slim
-# Env: SB_MEM, SB_CPUS, SB_WORKTREE (dir com api-main/, e2e/)
+# Env: SB_MEM, SB_CPUS, SB_WORKTREE (dir com api-main/, e2e/),
+#      SB_API_VENDOR, SB_API_GIT (clone .git — mesmo path absoluto no container)
 
 services:
   mysql:
@@ -75,6 +76,10 @@ services:
       - ${SB_WORKTREE}/api-main:/var/www/html
       # RW: pest --mutate grava vendor/pestphp/pest/.temp (coverage cache).
       - ${SB_API_VENDOR}:/var/www/html/vendor
+      # Mesmo path absoluto host↔container: worktree .git aponta
+      # gitdir: $GIT_ROOT/olie/api-main/.git/worktrees/… — sem isso git/pint --dirty
+      # falham mesmo com o binário na imagem.
+      - ${SB_API_GIT}:${SB_API_GIT}:ro
       - sb_artifacts:/artifacts
     environment:
       APP_ENV: local
@@ -122,6 +127,7 @@ services:
     volumes:
       - ${SB_WORKTREE}/api-main:/var/www/html
       - ${SB_API_VENDOR}:/var/www/html/vendor
+      - ${SB_API_GIT}:${SB_API_GIT}:ro
     environment:
       APP_ENV: local
       DB_HOST: mysql

@@ -1,7 +1,8 @@
 # Imagem do app no sandbox Olie (Pest / mutation).
 # Problema: olie/api-main não traz PCOV; mutation no Card VM instalava
 # pecl no container compartilhado. Build local, sem alterar a imagem do desktop.
-# git: Pest TIA (PEST_TIA_LOCALLY) exige o binário — sem commit no api-main.
+# git: Pest TIA e pint --dirty precisam do binário. Worktree gitdir (path do
+# clone montado via SB_API_GIT no compose) é outro requisito — ver compose.slim.
 FROM olie/api-main:latest
 
 USER root

@@ -96,19 +96,39 @@ workvm_sandbox_project_after_up() {
     workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" || true
 }
 
-# Garante olie/api-main-sandbox:latest (PCOV). Se a base olie/api-main:latest
+# Garante olie/api-main-sandbox:latest (PCOV + git). Se a base olie/api-main:latest
 # não existir, builda via compose web do meta (mesmo caminho do smoke-case1) —
 # host-card/ensure não pode depender da host-card já ter subido o stack.
+# Rebuild quando Dockerfile.app muda (label workvm.dockerfile.sha) ou a imagem
+# não tem o binário git — senão ensure reusa latest velha e pint --dirty quebra.
 workvm_sandbox_olie_ensure_sandbox_image() {
-    local meta_repo git_root
+    local meta_repo git_root dockerfile stamp label need_build=1
     meta_repo="$(workvm_sandbox_meta_repo)"
     git_root="$(workvm_sandbox_git_root)"
+    dockerfile="${meta_repo}/olie/sandbox/Dockerfile.app"
 
     workvm_sandbox_docker_ok || return 1
 
+    stamp="$(sha256sum "$dockerfile" | awk '{print $1}')"
+
     if docker image inspect olie/api-main-sandbox:latest >/dev/null 2>&1; then
+        label="$(docker image inspect olie/api-main-sandbox:latest \
+            --format '{{index .Config.Labels "workvm.dockerfile.sha"}}' 2>/dev/null || true)"
+        if [ "$label" = "$stamp" ] \
+            && docker run --rm --entrypoint "" olie/api-main-sandbox:latest \
+                sh -c 'command -v git >/dev/null' >/dev/null 2>&1; then
+            need_build=0
+        elif [ "$label" != "$stamp" ]; then
+            workvm_sandbox_log "olie/api-main-sandbox:latest stale (Dockerfile.app) — rebuild"
+        else
+            workvm_sandbox_log "olie/api-main-sandbox:latest sem git — rebuild"
+        fi
+    fi
+
+    if [ "$need_build" -eq 0 ]; then
         return 0
     fi
+
     if ! docker image inspect olie/api-main:latest >/dev/null 2>&1; then
         if [ ! -d "${git_root}/olie/api-main" ] || [ ! -f "${git_root}/olie/docker-compose.yml" ]; then
             workvm_sandbox_log "olie/api-main:latest ausente e sem ${git_root}/olie para build (project-setup olie?)"
@@ -120,9 +140,11 @@ workvm_sandbox_olie_ensure_sandbox_image() {
             return 1
         }
     fi
-    workvm_sandbox_log "build olie/api-main-sandbox:latest (PCOV)"
-    docker build -t olie/api-main-sandbox:latest \
-        -f "${meta_repo}/olie/sandbox/Dockerfile.app" \
+    workvm_sandbox_log "build olie/api-main-sandbox:latest (PCOV + git)"
+    docker build \
+        --label "workvm.dockerfile.sha=${stamp}" \
+        -t olie/api-main-sandbox:latest \
+        -f "$dockerfile" \
         "${meta_repo}/olie/sandbox"
 }
 
@@ -385,6 +407,7 @@ workvm_sandbox_project_render_compose() {
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_WORKTREE=%s\n' "$wt"
         printf 'SB_API_VENDOR=%s\n' "$api_vendor"
+        printf 'SB_API_GIT=%s\n' "${git_root}/olie/api-main/.git"
         if [ "$shared" = "1" ]; then
             # Placeholder: slim ainda interpola SB_MYSQL_INIT no serviço mysql
             # (profile unused); path vazio quebra o compose validate.

@@ -1,5 +1,11 @@
 # Histórico
 
+## Host-card api-main: sem `git` / pint --dirty no container
+
+- **problema:** no `app` do host-card, `git` não existia (ou o worktree apontava `gitdir:` absoluto do clone que não estava montado); `vendor/bin/pint --dirty` e TIA falhavam.
+- **por que é um problema:** atrito em todo card (Pint, Mutation, agent-docker); `Dockerfile.app` já instalava git, mas o ensure reusava `olie/api-main-sandbox:latest` velha e o compose só montava o worktree.
+- **resolvido como:** ensure/rebuild da sandbox quando `Dockerfile.app` muda (label `workvm.dockerfile.sha`) ou falta o binário; `SB_API_GIT` monta `~/git/olie/api-main/.git` no mesmo path absoluto em `compose.slim.yml` (app + http); ensure/sandbox `.env` grava `SB_API_GIT`.
+
 ## fabriciogferreira Open: wait eterno por volume node_modules velho
 
 - **problema:** host-card `fabriciogferreira` subia o container mas ficava em “aguardando Next…”; `curl` via HTTP 500 (`Module not found: react-hook-form` / `@hookform/resolvers`).
