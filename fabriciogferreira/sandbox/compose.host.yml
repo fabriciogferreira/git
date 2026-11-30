@@ -3,6 +3,10 @@
 # container_name/env fixos e porta 3000. Aqui: SB_PORT_WEB namespaced.
 # Volumes nomeados + chown: nm parcial no host pulava npm ci; volume
 # Docker nasce root e `user: HOST_UID` tomava EACCES no mkdir.
+# Também: se o volume já tem `next`, `npm ci` era pulado e deps novas
+# do package-lock (ex. react-hook-form) faltavam → home 500 e o wait
+# do ensure ficava minutos em “aguardando Next”.
+# Compose interpola $VAR — use $$ para literal $ no shell.
 
 services:
   frontend:
@@ -26,7 +30,29 @@ services:
         set -e
         mkdir -p /srv/node_modules /srv/.next
         chown -R node:node /srv/node_modules /srv/.next
-        su node -s /bin/sh -c 'set -e; if [ ! -d node_modules/next ]; then npm ci --no-audit --no-fund; fi; npm run dev -- -H 0.0.0.0 -p 3000'
+        su node -s /bin/sh -c '
+          set -e
+          need_ci=0
+          if [ ! -d node_modules/next ]; then
+            need_ci=1
+          fi
+          lock_hash=""
+          if [ -f package-lock.json ]; then
+            lock_hash=$$(sha256sum package-lock.json | cut -d" " -f1)
+            stamp=node_modules/.hc-package-lock-sha
+            old=$$(cat "$$stamp" 2>/dev/null || true)
+            if [ "$$old" != "$$lock_hash" ]; then
+              need_ci=1
+            fi
+          fi
+          if [ "$$need_ci" = 1 ]; then
+            npm ci --no-audit --no-fund
+            if [ -n "$$lock_hash" ]; then
+              printf "%s\n" "$$lock_hash" > node_modules/.hc-package-lock-sha
+            fi
+          fi
+          npm run dev -- -H 0.0.0.0 -p 3000
+        '
     networks: [hc_net]
 
 networks:

@@ -116,7 +116,7 @@ PY
 workvm_host_card_fg_wait_web() {
     local compose_dir="$1"
     local pname="$2"
-    local i port running
+    local i port running logs
 
     port="$(python3 -c "import re;print(re.search(r'^SB_PORT_WEB=(\d+)', open('${compose_dir}/.env').read(), re.M).group(1))")"
     workvm_host_card_log "aguardando Next em :${port}…"
@@ -137,6 +137,19 @@ workvm_host_card_fg_wait_web() {
             ) 2>&1 | while IFS= read -r line; do
                 workvm_host_card_log "  $line"
             done
+            return 1
+        fi
+        # Volume stale / npm ci pulado → Module not found + HTTP 500; não esperar 6 min.
+        logs="$(
+            cd "$compose_dir" && COMPOSE_PROJECT_NAME="$pname" \
+                docker compose logs --tail 80 2>/dev/null || true
+        )"
+        if printf '%s\n' "$logs" | grep -qE "Module not found: Can't resolve|Cannot find module"; then
+            workvm_host_card_log "Next com Module not found (deps) — logs:"
+            printf '%s\n' "$logs" | tail -n 40 | while IFS= read -r line; do
+                workvm_host_card_log "  $line"
+            done
+            workvm_host_card_log "dica: volume node_modules desatualizado — recreate o stack / npm ci"
             return 1
         fi
         sleep 3

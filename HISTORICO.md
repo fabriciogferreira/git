@@ -1,5 +1,11 @@
 # Histórico
 
+## fabriciogferreira Open: wait eterno por volume node_modules velho
+
+- **problema:** host-card `fabriciogferreira` subia o container mas ficava em “aguardando Next…”; `curl` via HTTP 500 (`Module not found: react-hook-form` / `@hookform/resolvers`).
+- **por que é um problema:** o volume Docker `*_frontend_node_modules` já tinha `next`, então o entrypoint pulava `npm ci`; deps novas do lock não entravam e o wait (`curl -fsS`) não aceita 500 (~6 min).
+- **resolvido como:** `compose.host.yml` compara sha do `package-lock.json` com stamp em `node_modules/.hc-package-lock-sha` e re-roda `npm ci` quando diverge (mesmo padrão em `use-url-query`); wait falha cedo se o log já mostra `Module not found`. Sessão atual: recreate do volume + re-open.
+
 ## Pre-QA commitlint: captainhook sem container (cwd ≠ worktree)
 
 - **problema:** `workvm-host-card-captainhook` só resolvia o app via `cwd`/`WORKVM_HOST_CARD_APP`; o Pre-QA setava `WORKVM_HOST_CARD_API_MAIN` mas o bin ignorava, e o manager roda fora do worktree → `no running app container` e commitlint falso-vermelho (mensagem já validada no commit).

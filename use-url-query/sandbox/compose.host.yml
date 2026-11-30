@@ -122,11 +122,13 @@ services:
       - ${SB_LIB}:/app/node_modules/@fabriciogferreira/use-url-query
       - front_lib_nm_hide:/app/node_modules/@fabriciogferreira/use-url-query/node_modules
 
+    # Mesmo contrato fabriciogferreira: re-npm ci se package-lock mudou
+    # (volume nomeado com next antigo pulava install e o wait via 500).
     command:
       [
         "sh",
         "-c",
-        "mkdir -p /app/node_modules /app/.next && chown node:node /app/node_modules /app/.next && su node -s /bin/sh -c 'if [ ! -d node_modules/next ]; then npm ci --no-audit --no-fund; fi; npm run dev -- -H 0.0.0.0 -p 3000'",
+        "mkdir -p /app/node_modules /app/.next && chown node:node /app/node_modules /app/.next && su node -s /bin/sh -c 'set -e; need_ci=0; [ -d node_modules/next ] || need_ci=1; lock_hash=\"\"; if [ -f package-lock.json ]; then lock_hash=$$(sha256sum package-lock.json | awk \"{print \\$$1}\"); stamp=node_modules/.hc-package-lock-sha; old=$$(cat \"$$stamp\" 2>/dev/null || true); [ \"$$old\" = \"$$lock_hash\" ] || need_ci=1; fi; if [ \"$$need_ci\" = 1 ]; then npm ci --no-audit --no-fund; [ -n \"$$lock_hash\" ] && printf \"%s\\n\" \"$$lock_hash\" > node_modules/.hc-package-lock-sha; fi; npm run dev -- -H 0.0.0.0 -p 3000'",
       ]
     networks: [hc_net]
     depends_on:
