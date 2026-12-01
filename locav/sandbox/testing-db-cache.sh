@@ -1,10 +1,11 @@
 # Cache do schema+seed de teste Locav (db_*_test), estilo vendor.
 # Problema: o 1º Pest no sandbox gasta migrate:fresh + seed no Postgres
 # shared. Sem FastRefresh, RefreshDatabase sempre remigra — pg_dump no host,
-# import no create e patch do TestCase no worktree para pular migrate:fresh
-# quando a tabela migrations já existe.
-# Opt-out: WORKVM_LOCAV_TESTING_DB_CACHE=0
-# Sourced por locav/sandbox/project.sh (after_up).
+# import no ensure (create / após sync / antes do job) e patch do TestCase
+# no worktree para pular migrate:fresh quando a tabela migrations já existe.
+# Chave igual → reusa dump; chave nova → rebuild. Opt-out:
+# WORKVM_LOCAV_TESTING_DB_CACHE=0
+# Sourced por locav/sandbox/project.sh.
 
 workvm_locav_testing_db_cache_enabled() {
     case "${WORKVM_LOCAV_TESTING_DB_CACHE:-1}" in
@@ -15,6 +16,10 @@ workvm_locav_testing_db_cache_enabled() {
 
 workvm_locav_testing_db_cache_dir() {
     printf '%s/workvm/cache/locav-testing-db\n' "${XDG_DATA_HOME:-$HOME/.local/share}"
+}
+
+workvm_locav_testing_db_cache_applied_dir() {
+    printf '%s/applied\n' "$(workvm_locav_testing_db_cache_dir)"
 }
 
 workvm_locav_testing_db_cache_key() {
@@ -79,20 +84,52 @@ PHP
     fi
 }
 
+workvm_locav_testing_db_cache_recreate_db() {
+    local db="$1"
+    docker exec locav-hc-pgsql psql -U root -d postgres -v ON_ERROR_STOP=1 -c \
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='${db}' AND pid <> pg_backend_pid();" \
+        >/dev/null 2>&1 || true
+    docker exec locav-hc-pgsql psql -U root -d postgres -v ON_ERROR_STOP=1 -c \
+        "DROP DATABASE IF EXISTS \"${db}\";" >/dev/null || return 1
+    docker exec locav-hc-pgsql psql -U root -d postgres -v ON_ERROR_STOP=1 -c \
+        "CREATE DATABASE \"${db}\";" >/dev/null || return 1
+}
+
+# Importa dump se DB vazio OU se a chave aplicada ≠ chave atual (schema stale).
 workvm_locav_testing_db_cache_apply() {
     local db="$1"
     local dump_gz="$2"
-    local n
+    local cache_key="$3"
+    local n applied_dir keyfile need_import=0 applied=""
+
+    applied_dir="$(workvm_locav_testing_db_cache_applied_dir)"
+    mkdir -p "$applied_dir"
+    keyfile="${applied_dir}/${db}.key"
+
     n="$(docker exec locav-hc-pgsql psql -U root -d "$db" -tAc \
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public'" 2>/dev/null || echo 0)"
     n="$(printf '%s' "$n" | tr -d '[:space:]')"
-    if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
-        workvm_sandbox_log "testing-db-cache: ${db} já tem tabelas (${n}); skip import"
+    if [ -f "$keyfile" ]; then
+        applied="$(tr -d '\r\n' <"$keyfile" 2>/dev/null || true)"
+    fi
+
+    if [ "${n:-0}" -eq 0 ] 2>/dev/null; then
+        need_import=1
+    elif [ "$applied" != "$cache_key" ]; then
+        workvm_sandbox_log "testing-db-cache: ${db} chave stale (applied≠current); reimport"
+        need_import=1
+    fi
+
+    if [ "$need_import" -eq 0 ]; then
+        workvm_sandbox_log "testing-db-cache: ${db} ok (${n} tables, key hit); skip import"
         return 0
     fi
+
     workvm_sandbox_log "testing-db-cache: import → ${db}"
+    workvm_locav_testing_db_cache_recreate_db "$db" || return 1
     gunzip -c "$dump_gz" | docker exec -i locav-hc-pgsql psql -U root -d "$db" -v ON_ERROR_STOP=1 -q \
         >/dev/null || return 1
+    printf '%s' "$cache_key" >"$keyfile"
 }
 
 workvm_locav_testing_db_cache_build() {
@@ -125,6 +162,7 @@ workvm_locav_testing_db_cache_build() {
     then
         docker exec locav-hc-pgsql psql -U root -d postgres -c \
             "DROP DATABASE IF EXISTS \"${scratch}\";" >/dev/null 2>&1 || true
+        workvm_sandbox_log "testing-db-cache: ERROR build migrate:fresh+seed falhou (scratch ${scratch})"
         return 1
     fi
 
@@ -135,6 +173,7 @@ workvm_locav_testing_db_cache_build() {
         rm -f "${dump_gz}.tmp"
         docker exec locav-hc-pgsql psql -U root -d postgres -c \
             "DROP DATABASE IF EXISTS \"${scratch}\";" >/dev/null 2>&1 || true
+        workvm_sandbox_log "testing-db-cache: ERROR pg_dump falhou"
         return 1
     }
     mv -f "${dump_gz}.tmp" "$dump_gz"
@@ -144,6 +183,27 @@ workvm_locav_testing_db_cache_build() {
     workvm_sandbox_log "testing-db-cache: wrote $(basename "$dump_gz")"
 }
 
+workvm_locav_testing_db_cache_ensure_dump() {
+    local sandbox_id="$1"
+    local cache_key="$2"
+    local dump_gz="$3"
+    local api="$4"
+    local lock="${dump_gz}.lock"
+
+    mkdir -p "$(dirname "$dump_gz")"
+    # shellcheck disable=SC2094
+    (
+        flock 9
+        if [ -f "$dump_gz" ]; then
+            workvm_sandbox_log "testing-db-cache: hit $(basename "$dump_gz")"
+            exit 0
+        fi
+        WORKVM_LOCAV_API_MAIN="$api" \
+            workvm_locav_testing_db_cache_build "$sandbox_id" "$cache_key" "$dump_gz"
+    ) 9>"$lock"
+}
+
+# Hit: import+patch. Miss: build+import+patch. Falha → return 1 (não engolir Pest frio).
 workvm_locav_testing_db_cache_ensure_for_sandbox() {
     local sandbox_id="$1"
     local wt="$2"
@@ -156,34 +216,40 @@ workvm_locav_testing_db_cache_ensure_for_sandbox() {
 
     api="${wt}/LocavApi"
     [ -d "${api}/database/migrations" ] || return 0
-    docker inspect locav-hc-pgsql --format '{{.State.Running}}' 2>/dev/null | grep -q true || return 0
+    docker inspect locav-hc-pgsql --format '{{.State.Running}}' 2>/dev/null | grep -q true || {
+        workvm_sandbox_log "testing-db-cache: ERROR locav-hc-pgsql não está running"
+        return 1
+    }
 
     cache_key="$(workvm_locav_testing_db_cache_key "$api")" || {
-        workvm_sandbox_log "testing-db-cache: cache key falhou; Pest frio"
-        return 0
+        workvm_sandbox_log "testing-db-cache: ERROR cache key falhou (git tree migrations/seeders?)"
+        return 1
     }
 
     cache_dir="$(workvm_locav_testing_db_cache_dir)"
     mkdir -p "$cache_dir"
     dump_gz="${cache_dir}/${cache_key}.sql.gz"
 
-    if [ ! -f "$dump_gz" ]; then
-        WORKVM_LOCAV_API_MAIN="$api" \
-            workvm_locav_testing_db_cache_build "$sandbox_id" "$cache_key" "$dump_gz" || {
-            workvm_sandbox_log "testing-db-cache: build falhou; Pest frio"
-            return 0
-        }
-    else
-        workvm_sandbox_log "testing-db-cache: hit $(basename "$dump_gz")"
-    fi
+    workvm_locav_testing_db_cache_ensure_dump "$sandbox_id" "$cache_key" "$dump_gz" "$api" || {
+        workvm_sandbox_log "testing-db-cache: ERROR ensure dump falhou (key=${cache_key})"
+        return 1
+    }
+    [ -f "$dump_gz" ] || {
+        workvm_sandbox_log "testing-db-cache: ERROR dump ausente após ensure: $dump_gz"
+        return 1
+    }
 
-    workvm_locav_testing_db_cache_apply "$testing_db" "$dump_gz" || {
-        workvm_sandbox_log "testing-db-cache: apply testing falhou; Pest frio"
-        return 0
+    workvm_locav_testing_db_cache_apply "$testing_db" "$dump_gz" "$cache_key" || {
+        workvm_sandbox_log "testing-db-cache: ERROR apply testing falhou (${testing_db})"
+        return 1
     }
     if [ -n "$api_db" ]; then
-        workvm_locav_testing_db_cache_apply "$api_db" "$dump_gz" || true
+        workvm_locav_testing_db_cache_apply "$api_db" "$dump_gz" "$cache_key" || {
+            workvm_sandbox_log "testing-db-cache: ERROR apply api falhou (${api_db})"
+            return 1
+        }
     fi
 
     workvm_locav_testing_db_cache_patch_testcase "$api"
+    workvm_sandbox_log "testing-db-cache: ensure ok ${testing_db}${api_db:+ + $api_db} (key=${cache_key:0:12}…)"
 }

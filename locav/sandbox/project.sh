@@ -70,14 +70,18 @@ workvm_locav_load_testing_db_cache() {
     source "${meta_repo}/locav/sandbox/testing-db-cache.sh"
 }
 
-# Após compose up: pg_dump cache → testing/api DBs + patch TestCase no worktree.
-workvm_sandbox_project_after_up() {
+# create / após sync / antes do job: dump hit|rebuild + import + patch TestCase.
+workvm_sandbox_locav_ensure_testing_db_cache() {
     local id="$1"
-    local wt="$2"
+    local wt="${2:-}"
     local testing_db api_db
 
     workvm_sandbox_locav_shared_data_enabled || return 0
-    workvm_locav_load_testing_db_cache || return 0
+    workvm_locav_load_testing_db_cache || return 1
+    if [ -z "$wt" ]; then
+        wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    fi
+    [ -n "$wt" ] || return 0
     testing_db="$(workvm_sandbox_meta_get "$id" testing_database 2>/dev/null || true)"
     api_db="$(workvm_sandbox_meta_get "$id" db_database 2>/dev/null || true)"
     if [ -z "$testing_db" ]; then
@@ -86,7 +90,27 @@ workvm_sandbox_project_after_up() {
     if [ -z "$api_db" ]; then
         api_db="db_$(workvm_sandbox_locav_db_slug "$id")"
     fi
-    workvm_locav_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" || true
+    workvm_locav_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db"
+}
+
+# Após compose up: pg_dump cache → testing/api DBs + patch TestCase no worktree.
+workvm_sandbox_project_after_up() {
+    local id="$1"
+    local wt="$2"
+
+    workvm_sandbox_locav_ensure_testing_db_cache "$id" "$wt"
+}
+
+workvm_sandbox_project_before_job() {
+    local id="$1"
+    workvm_sandbox_locav_ensure_testing_db_cache "$id"
+}
+
+workvm_sandbox_project_after_sync() {
+    local id="$1"
+    # $2=repo — só LocavApi precisa do cache de DB
+    [ "${2:-LocavApi}" = "LocavApi" ] || return 0
+    workvm_sandbox_locav_ensure_testing_db_cache "$id"
 }
 
 workvm_sandbox_locav_write_env() {

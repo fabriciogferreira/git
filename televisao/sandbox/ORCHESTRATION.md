@@ -16,11 +16,12 @@ CLI / estado: `~/git/bin/workvm-sandbox`, `~/git/televisao/sandbox/README.md`.
 (`db_sb_<id>` / `db_<dns_slug>`). Exclusive continua (DBs distintos).
 Opt-out sandbox: `WORKVM_SANDBOX_SHARED_DATA=0`.
 
-**Testing DB cache:** no create, `testing-db-cache.sh` importa `pg_dump`
-(schema+`TestingSeeder`) em `db_*_test` e `db_*`, e troca o `RefreshDatabase`
-do TestCase no worktree por um trait que pula `migrate:fresh` se `migrations`
-já existe. Chave = hash dos trees `database/migrations` + `database/seeders`.
-Cache: `~/.local/share/workvm/cache/televisao-testing-db/`. Opt-out:
+**Testing DB cache:** em **create** (`after_up`), **após cada `sync`** e
+**antes de cada job**, `testing-db-cache.sh` garante dump+import+patch
+TestCase/phpunit: chave igual → reusa `pg_dump`; chave nova → rebuild (flock)
+→ import. Reimporta se `applied/<db>.key` ≠ chave (hash on-disk de
+migrations/seeders). Falha aborta create/sync/job. Cache:
+`~/.local/share/workvm/cache/televisao-testing-db/`. Opt-out:
 `WORKVM_TELEVISAO_TESTING_DB_CACHE=0`.
 
 Prompts: `colleague-review.md` (disparador) → paralelo

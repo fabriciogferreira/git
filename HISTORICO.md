@@ -4,7 +4,7 @@
 
 - **problema:** `testing-db-cache` só no `after_up`; miss/build falhava em soft-fail; `sync` mudava mtime e o FastRefresh migrava de novo; DB com tabelas de chave antiga não reimportava.
 - **por que é um problema:** Coverage/Mutation em pool quente pagavam ~84s de migrate/seed por lote (MySQL mal saturava); dois cards em paralelo pioravam.
-- **resolvido como:** ensure em `after_up` + `after_sync` + `before_job`; chave igual → dump hit, senão rebuild com flock; reimport se `applied/<db>.key` ≠ chave; restamp sempre; falha propaga (hooks sem `|| true`).
+- **resolvido como:** ensure em `after_up` + `after_sync` + `before_job`; chave igual → dump hit, senão rebuild com flock; reimport se `applied/<db>.key` ≠ chave; restamp sempre; falha propaga (hooks sem `|| true`). Mesmo padrão replicado em Locav/Televisão (`pg_dump`, soft-fail removido).
 
 ## Manager Close: stop card + Cursor + shared se último
 
