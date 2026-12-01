@@ -83,6 +83,8 @@ services:
       - sb_artifacts:/artifacts
     environment:
       APP_ENV: local
+      # FrameSeeder / getTestFrame: sem isto FastRefresh re-seed → subdomain "".
+      DEVELOPMENT_FRAME: devframe
       DB_CONNECTION: mysql
       DB_HOST: mysql
       DB_PORT: "3306"
@@ -130,6 +132,7 @@ services:
       - ${SB_API_GIT}:${SB_API_GIT}:ro
     environment:
       APP_ENV: local
+      DEVELOPMENT_FRAME: devframe
       DB_HOST: mysql
       DB_DATABASE: api_main
       DB_USERNAME: sandbox

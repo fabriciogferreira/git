@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation warm pool: baseline vazia / getTestFrame null (devframe)
+
+- **problema:** Mutation `mut-<code>-i` com `KEEP_POOL=1` gerava baseline 0-byte ou `getTestFrame() on null`. Causas em cadeia: (1) `testing-db-cache` tratava key hit + tabelas como saudável mesmo sem `frames.subdomain=devframe` (FastRefresh re-seed sem `DEVELOPMENT_FRAME` no compose slim / `.env` do sandbox → OlieDev com subdomain `""`); (2) slots em `state=failed` ainda recebiam job → `não aceita job` e log vazio; (3) `score.py` caía em “No mutate logs” em vez de apontar baseline/infra.
+- **por que é um problema:** gate Mutation `needs_work` em todo card cujo pool esquentou com seed sujo ou create falhou; parece regressão de produto (getTestFrame), é infra. Host-card Pest passava (warm com seed_ok).
+- **resolvido como:** `olie/sandbox/testing-db-cache.sh` — `seed_ok` (tester + `devframe`) força reimport; build com `-e DEVELOPMENT_FRAME=devframe` e valida o scratch; apply pós-import sem seed → **invalida o `.sql.gz` e rebuild 1×** (senão hit eterno em dump envenenado). `compose.slim.yml` + `write_env` + patch `phpunit` injetam `DEVELOPMENT_FRAME=devframe`. `bin/workvm-host-card-mutation` — prefer-meta do `workvm-sandbox`, drop de slots não-ready, recreate de `failed`, baseline explícita se recusar job. `lib/mutation/score.py` — baseline vazia / sem summary Pest → `blocked` com nota de infra. Sessão DOP-1137: dump `299e6463…` regenerado; pool `mut-dop-1137-0..3` ready; smoke `FunnelStepCrudTest` 80 passed.
+
 ## Pest warm: stamp==FastRefresh com schema short (sender_ref)
 
 - **problema:** `workvm_olie_host_card_pest_warm` tratava stamp FastRefresh + seed (`tester@olie.ai`) como prova de schema saudável. O dump do testing-db-cache já tinha `medias.sender_ref` (464 migrations), mas a base/workers do card ficavam com 461 rows e **sem** a coluna; o warm não reimportava. Pest paralelo → `Unknown column 'sender_ref'` em massa (Channel/Media/Push). Contagem estrita `rows == *.php` ainda falhava no dump bom (DB 465 com migration removida do repo, disco 464) e o rebuild via `ensure_dump` quebrava no host-card (`workvm_sandbox_container_compose` / `workvm_sandbox_log` ausentes).

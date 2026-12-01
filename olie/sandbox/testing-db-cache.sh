@@ -113,7 +113,22 @@ workvm_olie_testing_db_cache_recreate_db() {
         "DROP DATABASE IF EXISTS \`${testing_db}\`; CREATE DATABASE \`${testing_db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`${testing_db}\`.* TO 'sandbox'@'%'; FLUSH PRIVILEGES;"
 }
 
-# Importa dump se DB vazio OU se a chave aplicada ≠ chave atual (schema stale).
+# Schema+tabelas não bastam: FastRefresh re-seed sem DEVELOPMENT_FRAME cria
+# OlieDev com subdomain "" → getTestFrame() null e baseline Mutation vermelha.
+# Mesmo critério do host-card pest warm (tester + frame DEVELOPMENT_FRAME).
+workvm_olie_testing_db_cache_seed_ok() {
+    local db="$1"
+    local frame="${2:-devframe}"
+    local n
+    n="$(docker exec olie-hc-mysql mysql -uroot -psandbox -N -e \
+        "SELECT COUNT(*) FROM \`${db}\`.users u
+         JOIN \`${db}\`.frames f ON f.subdomain='${frame}'
+         WHERE u.email='tester@olie.ai'" 2>/dev/null || echo 0)"
+    [ "${n:-0}" -ge 1 ] 2>/dev/null
+}
+
+# Importa dump se DB vazio OU se a chave aplicada ≠ chave atual (schema stale)
+# OU se o seed útil sumiu (KEEP_POOL + FastRefresh reseed sujo / failed slot).
 workvm_olie_testing_db_cache_apply() {
     local testing_db="$1"
     local dump_gz="$2"
@@ -135,16 +150,24 @@ workvm_olie_testing_db_cache_apply() {
     elif [ "$applied" != "$cache_key" ]; then
         workvm_sandbox_log "testing-db-cache: ${testing_db} chave stale (applied≠current); reimport"
         need_import=1
+    elif ! workvm_olie_testing_db_cache_seed_ok "$testing_db"; then
+        workvm_sandbox_log "testing-db-cache: ${testing_db} seed unhealthy (tester@olie.ai + frames.subdomain=devframe); reimport"
+        need_import=1
     fi
 
     if [ "$need_import" -eq 0 ]; then
-        workvm_sandbox_log "testing-db-cache: ${testing_db} ok (${tables} tables, key hit); skip import"
+        workvm_sandbox_log "testing-db-cache: ${testing_db} ok (${tables} tables, key hit, seed ok); skip import"
         return 0
     fi
 
     workvm_sandbox_log "testing-db-cache: import → ${testing_db}"
     workvm_olie_testing_db_cache_recreate_db "$testing_db" || return 1
     gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || return 1
+    if ! workvm_olie_testing_db_cache_seed_ok "$testing_db"; then
+        workvm_sandbox_log "testing-db-cache: ERROR import sem seed útil (${testing_db}; dump incompleto?)"
+        rm -f "$keyfile"
+        return 1
+    fi
     printf '%s' "$cache_key" >"$keyfile"
 }
 
@@ -162,13 +185,21 @@ workvm_olie_testing_db_cache_build() {
         "DROP DATABASE IF EXISTS \`${scratch}\`; CREATE DATABASE \`${scratch}\`; GRANT ALL PRIVILEGES ON \`${scratch}\`.* TO 'sandbox'@'%'; FLUSH PRIVILEGES;" \
         || return 1
 
+    # FrameSeeder: env('DEVELOPMENT_FRAME') — sem isto o dump nasce com subdomain "".
     if ! workvm_sandbox_container_compose "$sandbox_id" exec -T \
         -e "DB_DATABASE=${scratch}" \
+        -e "DEVELOPMENT_FRAME=devframe" \
         app php artisan migrate:fresh --force --no-interaction \
         --seeder=Database\\Seeders\\TestingDatabaseSeeder --seed
     then
         docker exec olie-hc-mysql mysql -uroot -psandbox -e "DROP DATABASE IF EXISTS \`${scratch}\`;" 2>/dev/null || true
         workvm_sandbox_log "testing-db-cache: ERROR build migrate:fresh+seed falhou (scratch ${scratch})"
+        return 1
+    fi
+
+    if ! workvm_olie_testing_db_cache_seed_ok "$scratch"; then
+        docker exec olie-hc-mysql mysql -uroot -psandbox -e "DROP DATABASE IF EXISTS \`${scratch}\`;" 2>/dev/null || true
+        workvm_sandbox_log "testing-db-cache: ERROR build seed sem frames.subdomain=devframe (scratch ${scratch})"
         return 1
     fi
 
@@ -246,10 +277,20 @@ workvm_olie_testing_db_cache_ensure_for_sandbox() {
         return 1
     }
 
-    workvm_olie_testing_db_cache_apply "$testing_db" "$dump_gz" "$cache_key" || {
-        workvm_sandbox_log "testing-db-cache: ERROR apply testing falhou (${testing_db})"
-        return 1
-    }
+    # Dump antigo (build sem DEVELOPMENT_FRAME) importa tabelas mas seed_ok falha.
+    # Sem invalidar o .sql.gz o ensure_dump fica em hit eterno → create sempre red.
+    if ! workvm_olie_testing_db_cache_apply "$testing_db" "$dump_gz" "$cache_key"; then
+        workvm_sandbox_log "testing-db-cache: apply testing falhou — invalida dump e rebuild 1×"
+        rm -f "$dump_gz" "${dump_gz%.sql.gz}.key" "${dump_gz}.lock"
+        workvm_olie_testing_db_cache_ensure_dump "$sandbox_id" "$cache_key" "$dump_gz" || {
+            workvm_sandbox_log "testing-db-cache: ERROR rebuild dump falhou (key=${cache_key})"
+            return 1
+        }
+        workvm_olie_testing_db_cache_apply "$testing_db" "$dump_gz" "$cache_key" || {
+            workvm_sandbox_log "testing-db-cache: ERROR apply testing falhou após rebuild (${testing_db})"
+            return 1
+        }
+    fi
     if [ -n "$api_db" ]; then
         workvm_olie_testing_db_cache_apply "$api_db" "$dump_gz" "$cache_key" || {
             workvm_sandbox_log "testing-db-cache: ERROR apply api falhou (${api_db})"

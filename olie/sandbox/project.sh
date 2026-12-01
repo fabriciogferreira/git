@@ -221,6 +221,13 @@ workvm_sandbox_olie_patch_phpunit_db() {
     if grep -q 'name="CACHE_PREFIX"' "$phpunit"; then
         sed -i -E "s|<env name=\"CACHE_PREFIX\"[^/]*/>|<env name=\"CACHE_PREFIX\" value=\"${testing_db}_env\" force=\"true\"/>|" "$phpunit"
     fi
+    # Pest/PHPUnit força env; FrameSeeder precisa de DEVELOPMENT_FRAME mesmo
+    # quando o processo do compose ainda não injeta (sandbox frio / shared-data).
+    if grep -q 'name="DEVELOPMENT_FRAME"' "$phpunit"; then
+        sed -i -E 's|<env name="DEVELOPMENT_FRAME"[^/]*/>|<env name="DEVELOPMENT_FRAME" value="devframe" force="true"/>|' "$phpunit"
+    else
+        sed -i -E 's|(</php>)|    <env name="DEVELOPMENT_FRAME" value="devframe" force="true"/>\n\1|' "$phpunit"
+    fi
 }
 
 workvm_sandbox_olie_write_env() {
@@ -265,7 +272,8 @@ workvm_sandbox_olie_write_env() {
         "REDIS_HOST=${redis_host}" \
         REDIS_PORT=6379 \
         REDIS_PASSWORD=null \
-        "REDIS_PREFIX=${redis_prefix}"
+        "REDIS_PREFIX=${redis_prefix}" \
+        DEVELOPMENT_FRAME=devframe
     do
         val="${key#*=}"
         key="${key%%=*}"

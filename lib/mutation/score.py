@@ -280,6 +280,28 @@ def score_test_file(
     # baseline as red when Pest itself reports failures — not when the suite
     # ended with "N passed" / PASS / OK.
     baseline_clean = strip_ansi(baseline_log)
+    baseline_body = re.sub(
+        r"(?m)^# (exit|retry_exit)=.*$", "", baseline_clean
+    ).strip()
+    # Empty / refuse-job baselines (failed pool slot, before_job cache fail)
+    # used to fall through as "No mutate logs" — hide the real infra cause.
+    if classes and not baseline_body:
+        return FileResult(
+            file=test,
+            status="blocked",
+            result="—",
+            classes=classes,
+            in_scope_untested=[],
+            pest_raw_score=None,
+            sha=sha,
+            agent_action=(
+                f"Empty baseline for {test} (sandbox refused job or before_job "
+                "failed). Destroy/recreate mut pool or fix testing-db-cache, then "
+                "re-run Mutation."
+            ),
+            notes="baseline empty",
+            baseline_ok=False,
+        )
     pest_passed = bool(
         re.search(r"Tests:\s+\d+\s+passed", baseline_clean, re.I)
         or re.search(r"\bPASS\b", baseline_clean)
@@ -301,6 +323,22 @@ def score_test_file(
             sha=sha,
             agent_action=f"Baseline red for {test}; fix the test (or flake) then re-run Mutation.",
             notes="baseline failed",
+            baseline_ok=False,
+        )
+    if classes and not pest_passed and "Tests:" not in baseline_clean:
+        return FileResult(
+            file=test,
+            status="blocked",
+            result="—",
+            classes=classes,
+            in_scope_untested=[],
+            pest_raw_score=None,
+            sha=sha,
+            agent_action=(
+                f"Baseline for {test} has no Pest summary (infra/log copy). "
+                "Re-run Mutation after mut pool / testing-db-cache is healthy."
+            ),
+            notes="baseline missing pest summary",
             baseline_ok=False,
         )
 

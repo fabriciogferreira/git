@@ -78,11 +78,17 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
-# Libs de scoring = meta do card (onde o agente edita), não o ~/git do bootstrap.
+# Libs de scoring + sandbox CLI = meta do card (onde o agente edita), não o
+# ~/git do bootstrap. workvm-sandbox resolve olie/sandbox/project.sh via
+# BASH_SOURCE → testing-db-cache / DEVELOPMENT_FRAME do worktree entram no job.
 SCORE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/score.py" "$SCORE_PY")"
 SHA_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-ledger-sha.sh" "$SHA_BIN")"
+SB_BIN_DEFAULT="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
+SB_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-sandbox" "$SB_BIN_DEFAULT")"
 workvm_host_card_log "mutation score ← $SCORE_PY"
+workvm_host_card_log "mutation sandbox ← $SB_BIN"
 [ -f "$SCORE_PY" ] || { workvm_host_card_log "score ausente: $SCORE_PY"; exit 1; }
+[ -x "$SB_BIN" ] || { workvm_host_card_log "workvm-sandbox ausente: $SB_BIN"; exit 1; }
 
 compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
 pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
@@ -161,9 +167,6 @@ PY
 
 jobs_json="$run_dir/jobs.json"
 job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
-SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
-[ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
-[ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
 
 # Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
 if [ "$jobs_n" = "auto" ]; then
@@ -193,8 +196,18 @@ export -f workvm_host_card_log
 # Um arquivo (baseline + N --class) num sandbox slot.
 workvm_mutation_run_file_on_sandbox() {
     local sid="$1" test_path="$2" safe="$3" class_csv="$4"
-    local blog mlog fqcn safe_class job_id out brc=0 mrc=0
+    local blog mlog fqcn safe_class job_id out brc=0 mrc=0 state
     blog="$run_dir/baseline/${safe}.log"
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    case "$state" in
+        ready|idle|running_job) ;;
+        *)
+            workvm_host_card_log "baseline [$sid] recusado (state=$state) — $test_path"
+            printf 'sandbox %s state=%s; não aceita job\n# exit=1 job= sandbox=%s\n' \
+                "$sid" "$state" "$sid" >"$blog"
+            return 0
+            ;;
+    esac
     workvm_host_card_log "baseline [$sid] $test_path"
     set +e
     out="$("$SB_BIN" job run "$sid" -- \
@@ -259,9 +272,11 @@ if [ "$jobs_n" -gt 1 ]; then
             sid="mut-${safe_code}-${slot}"
             pool+=("$sid")
             (
-                # Reusa slot ready do card (warm). Só create no shortfall.
+                # Reusa ready/idle. failed/creating/ausente → destroy+create
+                # (senão job run recusa e baseline fica 0 bytes).
                 state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
                 if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                    workvm_host_card_log "pool slot $sid state=${state:-missing} — recreate"
                     "$SB_BIN" destroy "$sid" 2>/dev/null || true
                     if [ -n "$tip" ]; then
                         "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
@@ -279,9 +294,24 @@ if [ "$jobs_n" -gt 1 ]; then
         done
     fi
     # Sync dirty into every slot (after_sync re-patcha phpunit testing_sb_*).
+    usable_pool=()
     for sid in "${pool[@]}"; do
         "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+        state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+        case "$state" in
+            ready|idle)
+                usable_pool+=("$sid")
+                ;;
+            *)
+                workvm_host_card_log "pool: drop $sid (state=${state:-missing}) — sem baseline vazio"
+                ;;
+        esac
     done
+    if [ "${#usable_pool[@]}" -eq 0 ]; then
+        workvm_host_card_log "pool mut-${safe_code}-* sem slots ready/idle após create/sync"
+        exit 1
+    fi
+    pool=("${usable_pool[@]}")
 
     i=0
     while [ "$i" -lt "$job_count" ]; do
@@ -301,6 +331,24 @@ if [ "$jobs_n" -gt 1 ]; then
         done
         for pid in "${wave_pids[@]}"; do
             wait "$pid" || true
+        done
+        # Slot que caiu em failed no meio da onda: recreate antes da próxima.
+        for ((slot = 0; slot < ${#pool[@]}; slot++)); do
+            sid="${pool[$slot]}"
+            state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+            case "$state" in
+                ready|idle|running_job) continue ;;
+            esac
+            workvm_host_card_log "pool: $sid virou ${state:-missing} — recreate mid-run"
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+            tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+            if [ -n "$tip" ]; then
+                "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
+                    || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+            else
+                "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+            fi
+            "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
         done
     done
 
