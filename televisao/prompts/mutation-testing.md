@@ -5,7 +5,7 @@ Personal stack for **in-scope mutation** on `televisao-api`. Skip when there is 
 **You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default warm pool `--jobs auto`, N≤2). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
-**Do not** `@` / Read ledger stubs or `~/.local/share/project-card-manager/ledgers/televisao/mutation-ledger.md` — manager upsert only. Agent source: `latest.json` only.  
+**Do not** `@` / Read ledger stubs for planning — Agent source: `latest.json` only. True `equivalent`s: `workvm-host-card agent-host … -- ledger-upsert` (never sandboxed Path write to XDG).  
 Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope → `100%`. Behavior-preserving survivors → `equivalent` with mutation ids + why. Do not change production only for mutation. Do not commit temporary `mutates()` / `covers()`. Do not open a PR whose purpose is mutation testing. Pest class-wide `%` may stay below 100% — that is OK.
 
 ## What the user does

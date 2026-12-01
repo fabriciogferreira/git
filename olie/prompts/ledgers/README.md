@@ -11,6 +11,14 @@ Dados vivos (manager upsert only):
   coverage-ledger.md
 ```
 
-Bins: `workvm-host-card-mutation` / `workvm-host-card-coverage`.
-Agente: `latest.json` — nunca `@` / Read estes arquivos.
+Bins: `workvm-host-card-mutation` / `workvm-host-card-coverage` (pass upsert).
+Agente: `latest.json` — nunca `@` / Read estes arquivos para planejar.
+`equivalent` (Mutation): gravar rows num ficheiro do workspace e
+
+```bash
+workvm-host-card agent-host --project olie --code <CODE> -- \
+  ledger-upsert --project olie --kind mutation --rows-file <path>
+```
+
+(`bin/workvm-host-card-ledger-upsert` no host via bridge — Shell sandboxed não escreve XDG.)
 Stubs de prompt: `../mutation-ledger.md`, `../coverage-ledger.md`.

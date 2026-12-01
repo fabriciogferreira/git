@@ -3,7 +3,10 @@
 # migration-checksum_*.txt forçava migrate:fresh × N workers a cada gate
 # (~20 min no jarvis). FastRefresh só fica rápido quando o schema já existe
 # e o checksum em storage/app bate. Este helper carimba checksums (e importa
-# dump do testing-db-cache se o DB estiver vazio) sem dropar os DBs.
+# dump do testing-db-cache se o DB estiver vazio / checksum drift) sem dropar
+# a cada run. Drift (rebase com migrations novas + seed ainda ok) → rebuild;
+# carimbar FastRefresh novo em schema velho fazia Pest pular migrate:fresh
+# (ex.: push_subscriptions / notification_preferences.push ausentes).
 # Sourced por bin/workvm-host-card-pest.
 
 workvm_olie_host_card_pest_db_slug() {
@@ -127,17 +130,31 @@ workvm_olie_host_card_pest_prune_orphan_workers() {
     done <<<"$dbs"
 }
 
+# Stamp atual em storage/app (vazio se ainda não warmou).
+workvm_olie_host_card_pest_read_stamp() {
+    local api_main="$1"
+    local db="$2"
+    local slug file
+    slug="$(workvm_olie_host_card_pest_db_slug "$db")"
+    file="${api_main}/storage/app/migration-checksum_${slug}.txt"
+    if [ -f "$file" ]; then
+        tr -d '\r\n' <"$file"
+    fi
+}
+
 # Garante testing_<slug> + testing_<slug>_test_1..procs com schema+seed e checksum.
-# Preferência: clonar do próprio testing_<slug> se ele estiver saudável (seed ok).
-# Fallback: testing-db-cache dump. Sem fonte → não carimba (Pest migra a frio).
+# Preferência: reusar testing_<slug> só se seed ok **e** stamp == FastRefresh atual
+# (senão rebase/migrate nova carimba checksum novo em schema velho → Pest pula
+# migrate:fresh e quebra com table/column missing, ex. push_subscriptions).
+# Fallback: testing-db-cache dump (build se miss). Sem fonte → não carimba.
 workvm_olie_host_card_pest_warm() {
     local compose_dir="$1"
     local pname="$2"
     local testing_db="$3"
     local procs="$4"
     local api_main="$5"
-    local fr_sum dump_gz cache_key db
-    local cache_sh base_ok=0
+    local fr_sum dump_gz cache_key db old_stamp
+    local cache_sh base_ok=0 need_rebuild=0
 
     docker inspect olie-hc-mysql --format '{{.State.Running}}' 2>/dev/null | grep -q true || return 0
     [ -d "${api_main}/database/migrations" ] || return 0
@@ -148,31 +165,49 @@ workvm_olie_host_card_pest_warm() {
     # shellcheck source=olie/sandbox/testing-db-cache.sh
     source "$cache_sh"
 
-    dump_gz=""
-    if workvm_olie_testing_db_cache_enabled; then
-        cache_key="$(workvm_olie_testing_db_cache_key "$api_main" 2>/dev/null || true)"
-        if [ -n "${cache_key:-}" ]; then
-            dump_gz="$(workvm_olie_testing_db_cache_dir)/${cache_key}.sql.gz"
-            [ -f "$dump_gz" ] || dump_gz=""
-        fi
-    fi
-
     fr_sum="$(workvm_olie_host_card_pest_fastrefresh_checksum "$compose_dir" "$pname" "$api_main")" || {
         workvm_host_card_log "pest-db: FastRefresh checksum falhou; Pest pode migrar a frio"
         return 0
     }
 
-    if workvm_olie_host_card_pest_db_seed_ok "$testing_db"; then
+    old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$testing_db" || true)"
+    if ! workvm_olie_host_card_pest_db_seed_ok "$testing_db"; then
+        need_rebuild=1
+    elif [ -z "${old_stamp:-}" ] || [ "$old_stamp" != "$fr_sum" ]; then
+        # Seed ok mas migrations mudaram (rebase) — schema stale sob checksum novo.
+        workvm_host_card_log "pest-db: checksum drift em ${testing_db} (stamp≠FastRefresh); rebuild"
+        need_rebuild=1
+    fi
+
+    dump_gz=""
+    cache_key=""
+    if workvm_olie_testing_db_cache_enabled; then
+        cache_key="$(workvm_olie_testing_db_cache_key "$api_main" 2>/dev/null || true)"
+        if [ -n "${cache_key:-}" ]; then
+            dump_gz="$(workvm_olie_testing_db_cache_dir)/${cache_key}.sql.gz"
+            if [ ! -f "$dump_gz" ] && [ "$need_rebuild" -eq 1 ]; then
+                # sandbox_id só para logs/path scratch do build
+                workvm_olie_testing_db_cache_ensure_dump "hc-${pname}" "$cache_key" "$dump_gz" || true
+            fi
+            [ -f "$dump_gz" ] || dump_gz=""
+        fi
+    fi
+
+    if [ "$need_rebuild" -eq 1 ]; then
+        if [ -n "$dump_gz" ]; then
+            workvm_host_card_log "pest-db: reset+import cache → ${testing_db}"
+            workvm_olie_host_card_pest_db_reset_empty "$testing_db" || true
+            gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || true
+            workvm_olie_host_card_pest_db_seed_ok "$testing_db" && base_ok=1
+        fi
+    else
         base_ok=1
-    elif [ -n "$dump_gz" ]; then
-        workvm_host_card_log "pest-db: reset+import cache → ${testing_db}"
-        workvm_olie_host_card_pest_db_reset_empty "$testing_db" || true
-        gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || true
-        workvm_olie_host_card_pest_db_seed_ok "$testing_db" && base_ok=1
     fi
 
     if [ "$base_ok" -ne 1 ]; then
-        workvm_host_card_log "pest-db: base ${testing_db} sem seed; skip stamp (Pest migra a frio)"
+        workvm_host_card_log "pest-db: base ${testing_db} sem seed atual; skip stamp (Pest migra a frio)"
+        # Apaga stamp velho para não mascarar frio com checksum mentiroso.
+        rm -f "${api_main}/storage/app/migration-checksum_$(workvm_olie_host_card_pest_db_slug "$testing_db").txt"
         return 0
     fi
 
@@ -180,7 +215,8 @@ workvm_olie_host_card_pest_warm() {
 
     local need_clone=()
     for db in $(seq -f "${testing_db}_test_%g" 1 "$procs"); do
-        if workvm_olie_host_card_pest_db_seed_ok "$db"; then
+        old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$db" || true)"
+        if workvm_olie_host_card_pest_db_seed_ok "$db" && [ -n "${old_stamp:-}" ] && [ "$old_stamp" = "$fr_sum" ]; then
             workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
         else
             need_clone+=("$db")

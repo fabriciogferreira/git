@@ -21,6 +21,7 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
   list
   agent-ensure --project <…> --code <CODE>   # pedido ao bridge (sandbox-safe)
   agent-docker --project <…> --code <CODE> --container <service|name> -- <cmd>…
+  agent-host   --project <…> --code <CODE> -- <verb> [args…]  # XDG ledger etc.
   install-agent-bridge                       # copia unit + enable --now
 
 ensure é idempotente: cria ou retoma (multi-dia). open = ensure + foca/abre
@@ -36,6 +37,8 @@ agent-ensure escreve .workvm-agent-ensure-request.json no meta worktree do card
 para o serviço workvm-host-card-agent-bridge (fora do sandbox do Cursor).
 agent-docker idem para docker exec no container do card (Pest/artisan) quando
 o Shell ainda esconde docker.sock após all (silent sandbox).
+agent-host idem para verbs allowlisted no host (ledger-upsert → XDG
+project-card-manager/ledgers) quando o Shell não escreve fora do workspace.
 
 Estado: ${XDG_DATA_HOME:-~/.local/share}/workvm/host-cards/
 EOF
@@ -57,12 +60,18 @@ workvm_host_card_install_agent_bridge() {
     if [ ! -x "$ROOT/bin/workvm-host-card-agent-docker" ]; then
         chmod +x "$ROOT/bin/workvm-host-card-agent-docker" || true
     fi
+    if [ ! -x "$ROOT/bin/workvm-host-card-agent-host" ]; then
+        chmod +x "$ROOT/bin/workvm-host-card-agent-host" || true
+    fi
+    if [ ! -x "$ROOT/bin/workvm-host-card-ledger-upsert" ]; then
+        chmod +x "$ROOT/bin/workvm-host-card-ledger-upsert" || true
+    fi
     mkdir -p "$(dirname "$unit_dst")"
     ln -sfn "$unit_src" "$unit_dst"
     systemctl --user daemon-reload
     systemctl --user enable --now workvm-host-card-agent-bridge.service
     systemctl --user --no-pager --full status workvm-host-card-agent-bridge.service | head -20 || true
-    workvm_host_card_log "agent-bridge ativo (poll ensure + docker requests)"
+    workvm_host_card_log "agent-bridge ativo (poll ensure + docker + host requests)"
 }
 
 cmd="${1:-}"
@@ -82,6 +91,7 @@ case "$cmd" in
     list) workvm_host_card_list "$@" ;;
     agent-ensure) exec "$ROOT/bin/workvm-host-card-agent-ensure" "$@" ;;
     agent-docker) exec "$ROOT/bin/workvm-host-card-agent-docker" "$@" ;;
+    agent-host) exec "$ROOT/bin/workvm-host-card-agent-host" "$@" ;;
     install-agent-bridge) workvm_host_card_install_agent_bridge "$@" ;;
     *)
         workvm_host_card_log "comando desconhecido: $cmd"

@@ -1,5 +1,34 @@
 # Histórico
 
+## Host-card Pest warm: checksum drift após rebase (schema stale)
+
+- **problema:** `workvm_olie_host_card_pest_warm` só olhava seed (`tester@olie.ai`);
+  após rebase com migrations novas (`push_subscriptions`, coluna `push`) o DB
+  ainda tinha seed, então o warm **carimbava** o FastRefresh checksum novo no
+  schema velho. Pest via `--parallel` sem `--recreate-databases` pulava
+  migrate:fresh → `Table … doesn't exist` / `Unknown column 'push'`.
+- **por que é um problema:** gate Pest vermelho em todo card que rebaseia
+  develop com migrations (DOP-1138); parece falha de produto, é infra.
+- **resolvido como:** warm compara stamp × FastRefresh atual; drift ou seed
+  ausente → rebuild via testing-db-cache (ensure_dump se miss) + reclone
+  workers; nunca carimba checksum novo em schema não reconstruído.
+  `olie/sandbox/host-card-pest-db.sh`.
+
+## Silent sandbox: Mutation `equivalent` não grava XDG ledger
+
+- **problema:** ao aceitar mutantes `equivalent`, o agente escrevia
+  `~/.local/share/project-card-manager/ledgers/*/mutation-ledger.md` pelo Shell;
+  o footer continuava SANDBOXING (mesmo com `all`) → `Permission denied`.
+- **por que é um problema:** Mutation re-media os mesmos arquivos (`fail` em vez
+  de `skip_sha`); atrito em todo card que fecha com equivalents (DOP-1138).
+- **resolvido como:** bridge ganhou pedidos **host** allowlisted
+  (`ledger-upsert` → `bin/workvm-host-card-ledger-upsert` +
+  `lib/ledger/upsert_rows.py`); CLI
+  `workvm-host-card agent-host --project … --code … -- ledger-upsert …`;
+  prompts Mutation/host/stop-on-broken-tooling apontam para o bridge (nunca
+  `Path.write` XDG). Reiniciar o unit após meta pull:
+  `workvm-host-card install-agent-bridge`.
+
 ## Testing DB cache: miss silencioso → Pest frio no Coverage
 
 - **problema:** `testing-db-cache` só no `after_up`; miss/build falhava em soft-fail; `sync` mudava mtime e o FastRefresh migrava de novo; DB com tabelas de chave antiga não reimportava.

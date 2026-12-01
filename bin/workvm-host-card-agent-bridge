@@ -12,7 +12,11 @@ ENSURE_REQUEST_NAME='.workvm-agent-ensure-request.json'
 ENSURE_RESULT_NAME='.workvm-agent-ensure-result.json'
 DOCKER_REQUEST_NAME='.workvm-agent-docker-request.json'
 DOCKER_RESULT_NAME='.workvm-agent-docker-result.json'
+HOST_REQUEST_NAME='.workvm-agent-host-request.json'
+HOST_RESULT_NAME='.workvm-agent-host-result.json'
 POLL_SEC="${WORKVM_HOST_CARD_AGENT_BRIDGE_POLL_SEC:-2}"
+# Allowlisted host verbs → bin relative to ROOT (sandbox cannot write XDG ledgers).
+HOST_VERBS_LEDGER_UPSERT='ledger-upsert'
 
 log() { printf 'workvm-host-card-agent-bridge: %s\n' "$*" >&2; }
 
@@ -260,7 +264,76 @@ for k,v in env.items():
     log "docker resultado rc=$rc container=$resolved → $result"
 }
 
-log "watching ${HOST_CARD_ROOT} for ensure/docker requests (poll ${POLL_SEC}s)"
+process_host_request() {
+    local req="$1"
+    local dir result tmp project code timeout_sec argv_json verb rc=0
+    local -a cmd_argv=()
+    dir="$(dirname "$req")"
+    result="${dir}/${HOST_RESULT_NAME}"
+    tmp="$(mktemp)"
+
+    if ! python3 - "$req" >"$tmp" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = json.load(f)
+project = data.get("project") or ""
+code = data.get("code") or ""
+timeout_sec = int(data.get("timeout_sec") or 120)
+argv = data.get("argv") or []
+if not project or not code or not isinstance(argv, list) or not argv:
+    raise SystemExit("missing project/code/argv")
+if any(not isinstance(a, str) for a in argv):
+    raise SystemExit("argv must be list[str]")
+print(project)
+print(code)
+print(timeout_sec)
+print(json.dumps(argv))
+PY
+    then
+        log "pedido host inválido: $req"
+        rm -f "$tmp"
+        write_json_result "$result" 2 /dev/null '{"error":"invalid request"}' 2>/dev/null || true
+        rm -f "$req"
+        return 0
+    fi
+
+    {
+        read -r project
+        read -r code
+        read -r timeout_sec
+        read -r argv_json
+    } <"$tmp"
+    rm -f "$tmp"
+
+    mapfile -d '' -t cmd_argv < <(python3 -c 'import json,sys; [print(a, end="\0") for a in json.loads(sys.argv[1])]' "$argv_json")
+    verb="${cmd_argv[0]:-}"
+
+    case "$verb" in
+        "$HOST_VERBS_LEDGER_UPSERT")
+            if [ ! -x "$ROOT/bin/workvm-host-card-ledger-upsert" ]; then
+                chmod +x "$ROOT/bin/workvm-host-card-ledger-upsert" || true
+            fi
+            set +e
+            timeout --signal=TERM --kill-after=10 "${timeout_sec}" \
+                "$ROOT/bin/workvm-host-card-ledger-upsert" "${cmd_argv[@]:1}" \
+                >"${result}.log" 2>&1
+            rc=$?
+            set -e
+            ;;
+        *)
+            log "recusado: verb host '$verb' fora da allowlist"
+            write_json_result "$result" 2 /dev/null "{\"error\":\"verb not allowlisted\",\"verb\":\"$verb\"}" || true
+            rm -f "$req"
+            return 0
+            ;;
+    esac
+
+    write_json_result "$result" "$rc" "${result}.log" "$(python3 -c 'import json,sys; print(json.dumps({"verb": sys.argv[1]}))' "$verb")"
+    rm -f "$req"
+    log "host resultado rc=$rc verb=$verb → $result"
+}
+
+log "watching ${HOST_CARD_ROOT} for ensure/docker/host requests (poll ${POLL_SEC}s)"
 while true; do
     while IFS= read -r -d '' req; do
         process_ensure_request "$req" || log "falha ao processar ensure $req"
@@ -269,6 +342,10 @@ while true; do
     while IFS= read -r -d '' req; do
         process_docker_request "$req" || log "falha ao processar docker $req"
     done < <(find "$HOST_CARD_ROOT" -type f -name "$DOCKER_REQUEST_NAME" -print0 2>/dev/null || true)
+
+    while IFS= read -r -d '' req; do
+        process_host_request "$req" || log "falha ao processar host $req"
+    done < <(find "$HOST_CARD_ROOT" -type f -name "$HOST_REQUEST_NAME" -print0 2>/dev/null || true)
 
     sleep "$POLL_SEC"
 done

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# git wrapper for host-card api-main worktrees when Cursor agent hides docker.sock.
+# Problem: core.hooksPath often still points at live ~/git hooks; captainhook there
+# may be stale until meta pull. Prefer the card meta worktree hooks (agent-docker
+# fallback) whenever cwd is under host-cards/.../worktree/api-main.
+set -euo pipefail
+
+cwd="$(pwd -P 2>/dev/null || pwd)"
+hooks=""
+if [[ "$cwd" =~ /host-cards/[^/]+/([^/]+)/worktree/api-main ]]; then
+    card_root="${cwd%/worktree/api-main}"
+    candidate="${card_root}/worktree/git/lib/host-card-hooks/api-main"
+    if [ -x "${candidate}/prepare-commit-msg" ] \
+        && [ -x "${card_root}/worktree/git/bin/workvm-host-card-captainhook" ]; then
+        hooks="$candidate"
+    fi
+fi
+
+if [ -n "$hooks" ]; then
+    exec git -c "core.hooksPath=$hooks" "$@"
+fi
+exec git "$@"

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Upsert rows into XDG project-card-manager ledgers (mutation/coverage/pest).
+# Problema: agente sandboxed não escreve em ~/.local/share/project-card-manager/;
+# o bridge chama este bin no host. Preferir via: workvm-host-card agent-host …
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec python3 "$ROOT/lib/ledger/upsert_rows.py" "$@"

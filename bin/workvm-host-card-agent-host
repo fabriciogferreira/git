@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Drop a host-side allowlisted command for workvm-host-card-agent-bridge.
+# Problema: Shell do agente com footer SANDBOXING (mesmo após all) não escreve
+# XDG ledgers / paths fora do workspace — Mutation equivalent ficava preso.
+# Allowlist no bridge: só verbs conhecidos (hoje: ledger-upsert).
+set -euo pipefail
+
+project="" code="" timeout_sec=120
+argv=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --project) project="$2"; shift 2 ;;
+        --code) code="$2"; shift 2 ;;
+        --timeout) timeout_sec="$2"; shift 2 ;;
+        --)
+            shift
+            argv=("$@")
+            break
+            ;;
+        -h|--help)
+            cat <<'EOF' >&2
+uso: workvm-host-card-agent-host --project <…> --code <CODE> [--timeout N] -- <verb> [args…]
+
+Verbs allowlisted no bridge:
+  ledger-upsert --project <olie|locav|televisao> --kind <mutation|coverage|pest> --rows-file <path>
+EOF
+            exit 0
+            ;;
+        *)
+            echo "uso: workvm-host-card-agent-host --project <…> --code <CODE> -- <verb> [args…]" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ -z "$project" ] || [ -z "$code" ] || [ "${#argv[@]}" -eq 0 ]; then
+    echo "uso: workvm-host-card-agent-host --project <…> --code <CODE> -- <verb> [args…]" >&2
+    exit 2
+fi
+
+slug="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]')"
+id="${project}-${slug}"
+root="${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
+dir="${root}/${project}/${id}/worktree/git"
+if [ ! -d "$dir" ]; then
+    dir="${root}/${project}/${id}"
+    mkdir -p "$dir"
+fi
+
+req="${dir}/.workvm-agent-host-request.json"
+result="${dir}/.workvm-agent-host-result.json"
+rm -f "$result"
+
+python3 - "$req" "$project" "$code" "$timeout_sec" "${argv[@]}" <<'PY'
+import json, sys, datetime
+path, project, code, timeout_sec = sys.argv[1:5]
+argv = sys.argv[5:]
+payload = {
+    "project": project,
+    "code": code,
+    "timeout_sec": int(timeout_sec),
+    "argv": argv,
+    "requested_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(payload, f, indent=2)
+    f.write("\n")
+print(path)
+PY
+
+echo "workvm-host-card-agent-host: pedido → $req (aguardando bridge ≤${timeout_sec}s)" >&2
+deadline=$((SECONDS + timeout_sec + 30))
+while [ "$SECONDS" -lt "$deadline" ]; do
+    if [ -f "$result" ]; then
+        python3 - "$result" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+out = data.get("output") or data.get("log_tail") or ""
+if out:
+    sys.stdout.write(out)
+    if not out.endswith("\n"):
+        sys.stdout.write("\n")
+meta = {k: data.get(k) for k in ("ok", "exit_code", "finished_at", "verb") if k in data}
+print(json.dumps(meta, indent=2), file=sys.stderr)
+raise SystemExit(0 if data.get("ok") else int(data.get("exit_code") or 1))
+PY
+        exit $?
+    fi
+    sleep 1
+done
+echo "error: timeout aguardando bridge ($result). systemctl --user status workvm-host-card-agent-bridge" >&2
+exit 75

@@ -1,9 +1,9 @@
-# Cursor agent sandbox hides docker.sock / ~/.cursor; ensure/docker exec from
-# chat can fail even after required_permissions all is "auto-approved" without
-# elevation. This user service polls worktree request files and runs them on
-# the host (ensure + card-scoped docker exec).
+# Cursor agent sandbox hides docker.sock / ~/.cursor / XDG ledgers; ensure,
+# docker exec, and allowlisted host verbs (ledger-upsert) from chat can fail
+# even after required_permissions all is "auto-approved" without elevation.
+# This user service polls worktree request files and runs them on the host.
 [Unit]
-Description=WorkVM host-card agent bridge (ensure + docker, outside Cursor sandbox)
+Description=WorkVM host-card agent bridge (ensure + docker + host, outside Cursor sandbox)
 After=default.target
 
 [Service]

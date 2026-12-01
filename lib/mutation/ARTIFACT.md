@@ -48,5 +48,7 @@ Gates: só mutações **in-scope** (hunks do diff). Zero in-scope ou todas morta
 
 1. Usuário: manager → **Mutation**.
 2. Script: change-set → baseline → `pest --mutate --covered-only` (1 `--class` por run) → `latest.json` + upsert **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/mutation-ledger.md` (`olie`|`locav`|`televisao`).
-3. Agente: se `needs_work`, implementa kills (ou justifica equivalent); **não** sobe sandbox nem roda mutate; **não** `@` o ledger.
+3. Agente: se `needs_work`, implementa kills (ou justifica equivalent via
+   `workvm-host-card agent-host … ledger-upsert`); **não** sobe sandbox nem
+   roda mutate; **não** `@` / `Path.write` o ledger XDG pelo Shell sandboxed.
 4. Usuário re-roda Mutation até `pass`.
