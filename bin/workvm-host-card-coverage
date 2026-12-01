@@ -14,6 +14,8 @@ source "$ROOT/lib/host-card.sh"
 # shellcheck source=../olie/sandbox/host-card-pest-db.sh
 source "$ROOT/olie/sandbox/host-card-pest-db.sh"
 
+# SCORE_PY/SHA_BIN: rebind para worktree/git do card assim que --project/--code
+# existirem (ver abaixo). Bootstrap pode ser ~/git; medição usa o meta do card.
 SCORE_PY="$ROOT/lib/coverage/score.py"
 SHA_BIN="$ROOT/bin/workvm-ledger-sha.sh"
 # Pass rows live outside git (anti-@ / no SCM noise). Stubs sob */prompts/.
@@ -72,15 +74,19 @@ if [ "$jobs_n" != "auto" ]; then
     fi
 fi
 
-if [ ! -f "$SCORE_PY" ]; then
-    workvm_host_card_log "score ausente: $SCORE_PY"
-    exit 1
-fi
-
 id="$(workvm_host_card_id "$project" "$code")"
 meta="$(workvm_host_card_meta_path "$project" "$id")"
 if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
+    exit 1
+fi
+
+# Libs de scoring = meta do card (onde o agente edita), não o ~/git do bootstrap.
+SCORE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/score.py" "$SCORE_PY")"
+SHA_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-ledger-sha.sh" "$SHA_BIN")"
+workvm_host_card_log "coverage score ← $SCORE_PY"
+if [ ! -f "$SCORE_PY" ]; then
+    workvm_host_card_log "score ausente: $SCORE_PY"
     exit 1
 fi
 

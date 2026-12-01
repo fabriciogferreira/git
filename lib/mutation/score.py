@@ -276,27 +276,33 @@ def score_test_file(
     classes = list(item.get("classes") or [])
     sha = item.get("sha") or ""
 
-    if "FAIL" in strip_ansi(baseline_log) and re.search(
-        r"\bFAIL\b|FAILED|ErrorException|SQLSTATE", strip_ansi(baseline_log)
+    # App logs often contain "FAILED" (e.g. automation status). Only treat the
+    # baseline as red when Pest itself reports failures — not when the suite
+    # ended with "N passed" / PASS / OK.
+    baseline_clean = strip_ansi(baseline_log)
+    pest_passed = bool(
+        re.search(r"Tests:\s+\d+\s+passed", baseline_clean, re.I)
+        or re.search(r"\bPASS\b", baseline_clean)
+        or re.search(r"\bOK\b", baseline_clean)
+    )
+    pest_failed = bool(re.search(r"Tests:\s+\d+\s+failed", baseline_clean, re.I))
+    if pest_failed or (
+        not pest_passed
+        and "Tests:" in baseline_clean
+        and re.search(r"\bFAIL\b|FAILED|ErrorException|SQLSTATE", baseline_clean)
     ):
-        # Heuristic: artisan/pest failure before mutate
-        if re.search(r"Tests:\s+\d+\s+failed", strip_ansi(baseline_log), re.I) or (
-            "PASS" not in strip_ansi(baseline_log)
-            and "OK" not in strip_ansi(baseline_log)
-            and "Tests:" in strip_ansi(baseline_log)
-        ):
-            return FileResult(
-                file=test,
-                status="blocked",
-                result="—",
-                classes=classes,
-                in_scope_untested=[],
-                pest_raw_score=None,
-                sha=sha,
-                agent_action=f"Baseline red for {test}; fix the test (or flake) then re-run Mutation.",
-                notes="baseline failed",
-                baseline_ok=False,
-            )
+        return FileResult(
+            file=test,
+            status="blocked",
+            result="—",
+            classes=classes,
+            in_scope_untested=[],
+            pest_raw_score=None,
+            sha=sha,
+            agent_action=f"Baseline red for {test}; fix the test (or flake) then re-run Mutation.",
+            notes="baseline failed",
+            baseline_ok=False,
+        )
 
     all_untested: list[dict[str, Any]] = []
     scores: list[float] = []

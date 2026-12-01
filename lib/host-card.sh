@@ -583,6 +583,28 @@ workvm_host_card_meta_path() {
     printf '%s/meta.json\n' "$(workvm_host_card_dir "$1" "$2")"
 }
 
+# Meta-repo do card (detached). Agente edita aqui; ~/git é só runtime/bootstrap.
+workvm_host_card_meta_worktree() {
+    printf '%s/worktree/git\n' "$(workvm_host_card_dir "$1" "$2")"
+}
+
+# Prefere ficheiro versionado no worktree/git do card; senão o fallback (live).
+# Problema: Mutation/Coverage liam score.py do ROOT do bin (= ~/git) enquanto o
+# agente só pode editar o worktree → fix no card não valia na próxima medição.
+workvm_host_card_prefer_meta_file() {
+    local project="$1"
+    local id="$2"
+    local rel="$3"
+    local fallback="$4"
+    local candidate
+    candidate="$(workvm_host_card_meta_worktree "$project" "$id")/${rel}"
+    if [ -f "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+    fi
+    printf '%s\n' "$fallback"
+}
+
 workvm_host_card_port_base() {
     # Same formula as workvm_sandbox_port_base (stable 20000–29900).
     local id="$1"

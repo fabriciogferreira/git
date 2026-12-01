@@ -63,3 +63,12 @@ duplicate dirt and “still dirty in the card SCM” after push.
   *definition* that lists those clones (`project.conf`, workspace) still lives
   in the card `git/` worktree.
 - **`git -C ~/git pull --ff-only`** after a worktree push (keep live HEAD aligned).
+
+## Mutation / Coverage measurement
+
+Bins and manager actions **prefer** `score.py` / ledger-sha / the measurement
+bin from the card `worktree/git` once `--project`/`--code` resolve the card
+(`workvm_host_card_prefer_meta_file`). Do **not** copy `lib/mutation/score.py`
+(or coverage score) into bare `~/git` so a fix “takes effect” — edit the
+worktree; re-run Mutation/Coverage. The live tree only needs the prefer-meta
+*bootstrap* itself (via pull after meta push), not every score tweak.

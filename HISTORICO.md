@@ -1,5 +1,17 @@
 # Histórico
 
+## Mutation/Coverage: medição usa meta worktree do card (não só ~/git)
+
+- **problema:** manager/bins bootstrap em `$HOME/git`; `SCORE_PY`/`SHA_BIN` vinham do `ROOT` do bin. Agente edita só `…/host-cards/<project>/<id>/worktree/git` → fix de `score.py` (ou do próprio bin) no card não valia na próxima Mutation/Coverage até sync/pull do live.
+- **por que é um problema:** atrito em todo card; HISTORICO antigo pedia “precisa estar no ~/git live”; viola a regra de escrever só no worktree.
+- **resolvido como:** `workvm_host_card_meta_worktree` + `workvm_host_card_prefer_meta_file` em `lib/host-card.sh`. Bins `workvm-host-card-mutation` / `coverage` rebindam `SCORE_PY`/`SHA_BIN` para o worktree do card após `--project`/`--code`. Actions do manager preferem o bin em `worktree/git/bin/…` (via `bash -c` + helper). Bootstrap live ainda precisa da **lógica** prefer-meta uma vez (commit+`git -C ~/git pull --ff-only`, ou sync pontual desses paths); daí em diante editar `score.py` só no worktree basta. Artefatos continuam em XDG `project-card-manager/`.
+
+## Mutation score: baseline “blocked” com suite verde (log `FAILED`)
+
+- **problema:** `lib/mutation/score.py` marcava baseline `blocked` quando o log continha `FAILED` (ex.: automação `"status":"failed"`) e o Pest só imprimia `Tests: N passed` (sem `PASS`/`OK` em maiúsculas).
+- **por que é um problema:** `FireProjectStepMovedAutomationTest` (e qualquer suite que logue FAILED) pulava o mutate no artefato mesmo com exit 0; falso `needs_work` / `blocked`.
+- **resolvido como:** heurística passa a tratar `Tests: N passed` como verde; só bloqueia se Pest reporta `failed` ou se não há evidência de suite verde. Arquivo: `lib/mutation/score.py`. Com prefer-meta (entrada acima), o worktree do card é a fonte na medição — não precisa copiar o score para o live.
+
 ## Host-card Pest warm: checksum drift após rebase (schema stale)
 
 - **problema:** `workvm_olie_host_card_pest_warm` só olhava seed (`tester@olie.ai`);

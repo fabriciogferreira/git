@@ -10,6 +10,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
+# Default live; depois do CODE, rebind para worktree/git do card se existir.
 HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$HOME/git/bin/workvm-host-card-coverage}"
 
 PROJECT_MENU=$(mktemp)
@@ -32,13 +33,6 @@ fi
 if [ ! -f "$PROJECTS_FILE" ]; then
     terminal_normal
     printf "Arquivo de projetos não encontrado: %s\n" "$PROJECTS_FILE"
-    read -r _
-    exit 1
-fi
-
-if [ ! -f "$HOST_CARD_COVERAGE_CMD" ]; then
-    terminal_normal
-    printf "Wrapper Coverage não encontrado: %s\n" "$HOST_CARD_COVERAGE_CMD"
     read -r _
     exit 1
 fi
@@ -71,6 +65,29 @@ CODE="$MENU_RESULT"
 
 [ "$CODE" = "Back" ] && exit 0
 
+# Preferir bin do meta worktree do card (score.py que o agente edita).
+HOST_CARD_COVERAGE_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-coverage" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_COVERAGE_CMD"
+) || HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$HOME/git/bin/workvm-host-card-coverage}"
+
+if [ ! -f "$HOST_CARD_COVERAGE_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Coverage não encontrado: %s\n" "$HOST_CARD_COVERAGE_CMD"
+    read -r _
+    exit 1
+fi
+
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_DIR="$DATA_DIR/coverage/$PROJECT/$SAFE_CODE"
 ART_JSON="$ART_DIR/latest.json"
@@ -80,6 +97,7 @@ terminal_normal
 
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
+printf 'Bin:      %s\n' "$HOST_CARD_COVERAGE_CMD"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Medindo coverage do change-set...\n\n'
 

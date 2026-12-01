@@ -9,6 +9,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
+# Default live; depois do CODE, rebind para worktree/git do card se existir.
 HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$HOME/git/bin/workvm-host-card-mutation}"
 
 PROJECT_MENU=$(mktemp)
@@ -26,13 +27,6 @@ if [ ! -f "$CARDS_FILE" ]; then
     printf "Pressione Enter para continuar."
     read -r _
     exit 0
-fi
-
-if [ ! -f "$HOST_CARD_MUTATION_CMD" ]; then
-    terminal_normal
-    printf "Wrapper Mutation não encontrado: %s\n" "$HOST_CARD_MUTATION_CMD"
-    read -r _
-    exit 1
 fi
 
 # Mesmo escopo do bin: warm-pool Mutation em olie|locav|televisao.
@@ -63,6 +57,30 @@ CODE="$MENU_RESULT"
 
 [ "$CODE" = "Back" ] && exit 0
 
+# Preferir bin do meta worktree do card (score.py que o agente edita).
+# host-card.sh é bash — não source direto neste #!/bin/sh.
+HOST_CARD_MUTATION_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-mutation" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_MUTATION_CMD"
+) || HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$HOME/git/bin/workvm-host-card-mutation}"
+
+if [ ! -f "$HOST_CARD_MUTATION_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Mutation não encontrado: %s\n" "$HOST_CARD_MUTATION_CMD"
+    read -r _
+    exit 1
+fi
+
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_JSON="$DATA_DIR/mutation/$PROJECT/$SAFE_CODE/latest.json"
 ART_MD="$DATA_DIR/mutation/$PROJECT/$SAFE_CODE/latest.md"
@@ -71,6 +89,7 @@ terminal_normal
 
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
+printf 'Bin:      %s\n' "$HOST_CARD_MUTATION_CMD"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Medindo mutation (warm pool por arquivo; pode demorar na 1ª vez)...\n\n'
 
