@@ -1,5 +1,11 @@
 # Histórico
 
+## Pest warm: stamp==FastRefresh com schema short (sender_ref)
+
+- **problema:** `workvm_olie_host_card_pest_warm` tratava stamp FastRefresh + seed (`tester@olie.ai`) como prova de schema saudável. O dump do testing-db-cache já tinha `medias.sender_ref` (464 migrations), mas a base/workers do card ficavam com 461 rows e **sem** a coluna; o warm não reimportava. Pest paralelo → `Unknown column 'sender_ref'` em massa (Channel/Media/Push). Contagem estrita `rows == *.php` ainda falhava no dump bom (DB 465 com migration removida do repo, disco 464) e o rebuild via `ensure_dump` quebrava no host-card (`workvm_sandbox_container_compose` / `workvm_sandbox_log` ausentes).
+- **por que é um problema:** gate Pest vermelho em todo card cujo DB ficou atrás do dump/cache (rebase, import parcial, worker stamp==FR com schema velho que pulava clone). Parece bug de produto; é infra.
+- **resolvido como:** sonda **disk ⊆ DB** (cada `*.php` do worktree em `migrations`; rows a mais no dump ok). Após import, exige seed **e** essa cobertura; dump incompleto → apaga e `ensure_dump` de novo. No warm do host-card, stub de `workvm_sandbox_log` + `workvm_sandbox_container_compose` apontando ao compose do card para o build não depender de sandbox_id. Se a base rebuildou, **reclona todos** os workers. `olie/sandbox/host-card-pest-db.sh`.
+
 ## Mutation/Coverage: medição usa meta worktree do card (não só ~/git)
 
 - **problema:** manager/bins bootstrap em `$HOME/git`; `SCORE_PY`/`SHA_BIN` vinham do `ROOT` do bin. Agente edita só `…/host-cards/<project>/<id>/worktree/git` → fix de `score.py` (ou do próprio bin) no card não valia na próxima Mutation/Coverage até sync/pull do live.

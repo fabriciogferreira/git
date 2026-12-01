@@ -7,6 +7,9 @@
 # a cada run. Drift (rebase com migrations novas + seed ainda ok) → rebuild;
 # carimbar FastRefresh novo em schema velho fazia Pest pular migrate:fresh
 # (ex.: push_subscriptions / notification_preferences.push ausentes).
+# Também: stamp==FastRefresh com seed ok NÃO basta — dump bom no cache
+# podia nunca ser reimportado enquanto workers/base ficavam com N-3
+# migrations (ex.: medias.sender_ref → QueryException em massa no Pest).
 # Sourced por bin/workvm-host-card-pest.
 
 workvm_olie_host_card_pest_db_slug() {
@@ -32,6 +35,34 @@ workvm_olie_host_card_pest_db_seed_ok() {
          JOIN \`${db}\`.frames f ON f.subdomain='${frame}'
          WHERE u.email='tester@olie.ai'" 2>/dev/null || echo 0)"
     [ "${n:-0}" -ge 1 ] 2>/dev/null
+}
+
+# Schema alinhado ao worktree: cada *.php do disco aparece em `migrations`.
+# Problema: stamp FastRefresh + seed ok mas base/workers sem migrations
+# novas (dump bom no cache nunca reimportado) → Unknown column no Pest
+# (ex. medias.sender_ref). DB pode ter rows a mais (migration removida do
+# repo ainda no dump) — isso NÃO é stale; falta no disco → sim.
+workvm_olie_host_card_pest_db_migrations_ok() {
+    local db="$1"
+    local api_main="$2"
+    local disk_list db_list missing
+    disk_list="$(mktemp "${TMPDIR:-/tmp}/olie-pest-disk-migs.XXXXXX")"
+    db_list="$(mktemp "${TMPDIR:-/tmp}/olie-pest-db-migs.XXXXXX")"
+    find "${api_main}/database/migrations" -maxdepth 1 -type f -name '*.php' -printf '%f\n' 2>/dev/null \
+        | sed 's/\.php$//' | sort -u >"$disk_list"
+    if [ ! -s "$disk_list" ]; then
+        rm -f "$disk_list" "$db_list"
+        return 1
+    fi
+    docker exec olie-hc-mysql mysql -uroot -psandbox -N -e \
+        "SELECT migration FROM \`${db}\`.migrations" 2>/dev/null | tr -d '\r' | sort -u >"$db_list" || true
+    missing="$(comm -23 "$disk_list" "$db_list" | head -n 3 | tr '\n' ' ')"
+    rm -f "$disk_list" "$db_list"
+    if [ -n "${missing:-}" ]; then
+        workvm_host_card_log "pest-db: ${db} missing migrations (ex.: ${missing})"
+        return 1
+    fi
+    return 0
 }
 
 workvm_olie_host_card_pest_db_reset_empty() {
@@ -165,6 +196,23 @@ workvm_olie_host_card_pest_warm() {
     # shellcheck source=olie/sandbox/testing-db-cache.sh
     source "$cache_sh"
 
+    # testing-db-cache_build/ensure_dump esperam helpers de sandbox. No host-card
+    # não há sandbox_id — stub com o compose do card (mesmo app PHP).
+    if ! declare -F workvm_sandbox_log >/dev/null 2>&1; then
+        workvm_sandbox_log() { workvm_host_card_log "$@"; }
+    fi
+    if ! declare -F workvm_sandbox_container_compose >/dev/null 2>&1; then
+        # shellcheck disable=SC2317
+        workvm_sandbox_container_compose() {
+            local _sid="$1"
+            shift
+            (
+                cd "$compose_dir" || exit 1
+                docker compose -p "$pname" "$@"
+            )
+        }
+    fi
+
     fr_sum="$(workvm_olie_host_card_pest_fastrefresh_checksum "$compose_dir" "$pname" "$api_main")" || {
         workvm_host_card_log "pest-db: FastRefresh checksum falhou; Pest pode migrar a frio"
         return 0
@@ -177,6 +225,10 @@ workvm_olie_host_card_pest_warm() {
         # Seed ok mas migrations mudaram (rebase) — schema stale sob checksum novo.
         workvm_host_card_log "pest-db: checksum drift em ${testing_db} (stamp≠FastRefresh); rebuild"
         need_rebuild=1
+    elif ! workvm_olie_host_card_pest_db_migrations_ok "$testing_db" "$api_main"; then
+        # Stamp bateu mas faltam migrations do disco (schema stale).
+        workvm_host_card_log "pest-db: schema drift em ${testing_db} (disk migrations missing in DB); rebuild"
+        need_rebuild=1
     fi
 
     dump_gz=""
@@ -186,7 +238,7 @@ workvm_olie_host_card_pest_warm() {
         if [ -n "${cache_key:-}" ]; then
             dump_gz="$(workvm_olie_testing_db_cache_dir)/${cache_key}.sql.gz"
             if [ ! -f "$dump_gz" ] && [ "$need_rebuild" -eq 1 ]; then
-                # sandbox_id só para logs/path scratch do build
+                # sandbox_id só para logs; compose vem do stub acima
                 workvm_olie_testing_db_cache_ensure_dump "hc-${pname}" "$cache_key" "$dump_gz" || true
             fi
             [ -f "$dump_gz" ] || dump_gz=""
@@ -198,14 +250,29 @@ workvm_olie_host_card_pest_warm() {
             workvm_host_card_log "pest-db: reset+import cache → ${testing_db}"
             workvm_olie_host_card_pest_db_reset_empty "$testing_db" || true
             gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || true
-            workvm_olie_host_card_pest_db_seed_ok "$testing_db" && base_ok=1
+            if workvm_olie_host_card_pest_db_seed_ok "$testing_db" \
+                && workvm_olie_host_card_pest_db_migrations_ok "$testing_db" "$api_main"; then
+                base_ok=1
+            elif workvm_olie_host_card_pest_db_seed_ok "$testing_db"; then
+                # Dump da chave atual está incompleto — força rebuild do cache.
+                workvm_host_card_log "pest-db: dump ${cache_key:0:12}… incompleto após import; rebuild cache"
+                rm -f "$dump_gz" "${dump_gz}.key"
+                if workvm_olie_testing_db_cache_ensure_dump "hc-${pname}" "$cache_key" "$dump_gz"; then
+                    workvm_olie_host_card_pest_db_reset_empty "$testing_db" || true
+                    gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || true
+                    if workvm_olie_host_card_pest_db_seed_ok "$testing_db" \
+                        && workvm_olie_host_card_pest_db_migrations_ok "$testing_db" "$api_main"; then
+                        base_ok=1
+                    fi
+                fi
+            fi
         fi
     else
         base_ok=1
     fi
 
     if [ "$base_ok" -ne 1 ]; then
-        workvm_host_card_log "pest-db: base ${testing_db} sem seed atual; skip stamp (Pest migra a frio)"
+        workvm_host_card_log "pest-db: base ${testing_db} sem seed/schema atual; skip stamp (Pest migra a frio)"
         # Apaga stamp velho para não mascarar frio com checksum mentiroso.
         rm -f "${api_main}/storage/app/migration-checksum_$(workvm_olie_host_card_pest_db_slug "$testing_db").txt"
         return 0
@@ -216,7 +283,13 @@ workvm_olie_host_card_pest_warm() {
     local need_clone=()
     for db in $(seq -f "${testing_db}_test_%g" 1 "$procs"); do
         old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$db" || true)"
-        if workvm_olie_host_card_pest_db_seed_ok "$db" && [ -n "${old_stamp:-}" ] && [ "$old_stamp" = "$fr_sum" ]; then
+        # Base acabou de rebuildar → reclona todos os workers (stamp worker
+        # podia já ser == FR com schema velho e pular o clone para sempre).
+        if [ "$need_rebuild" -eq 1 ]; then
+            need_clone+=("$db")
+        elif workvm_olie_host_card_pest_db_seed_ok "$db" \
+            && workvm_olie_host_card_pest_db_migrations_ok "$db" "$api_main" \
+            && [ -n "${old_stamp:-}" ] && [ "$old_stamp" = "$fr_sum" ]; then
             workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
         else
             need_clone+=("$db")
