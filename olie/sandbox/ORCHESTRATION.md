@@ -63,14 +63,16 @@ próprios — reusam `hc-olie-data` (`olie-hc-*`) com DB/prefixo por id
 (`api_sb_<id>` / `testing_sb_<id>`). Exclusive continua válido (DBs
 distintos); o ganho é RAM no warm pool. Opt-out: `WORKVM_SANDBOX_SHARED_DATA=0`.
 
-**Testing DB cache (estilo vendor):** no create (após `compose up`),
-`testing-db-cache.sh` importa um `mysqldump` gzip do schema+`TestingDatabaseSeeder`
-em `testing_sb_*` **e** `api_sb_*`, e carimba `storage/app/migration-checksum_*.txt`
-para o FastRefresh pular `migrate:fresh` no 1º Pest. Chave = hash do tree
-`database/migrations` + blobs do `TestingDatabaseSeeder` e seeders que ele
-chama (User/Frame/FrameData/Permissions/System/Product). Nova migration ou
-mudança nesses seeders → miss. Cache em
-`~/.local/share/workvm/cache/olie-testing-db/`. Opt-out:
+**Testing DB cache (estilo vendor):** em **create** (`after_up`), **após cada
+`sync`** e **antes de cada job**, `testing-db-cache.sh` garante dump+import+stamp:
+chave igual → reusa `mysqldump` gzip; chave nova → rebuild (flock) → import.
+Importa em `testing_sb_*` **e** `api_sb_*`, carimba
+`storage/app/migration-checksum_*.txt` (FastRefresh pula `migrate:fresh`). Se a
+chave aplicada no DB ≠ chave atual, reimporta (schema stale). Falha de
+build/import/stamp **aborta** create/sync/job (não engole Pest frio). Chave =
+hash do tree `database/migrations` + blobs do `TestingDatabaseSeeder` e seeders
+que ele chama (User/Frame/FrameData/Permissions/System/Product). Cache em
+`~/.local/share/workvm/cache/olie-testing-db/` (+ `applied/<db>.key`). Opt-out:
 `WORKVM_OLIE_TESTING_DB_CACHE=0`.
 
 **Card DB cache (host-card ensure):** em **todo** open/ensure com banco

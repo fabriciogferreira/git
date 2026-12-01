@@ -60,7 +60,8 @@ workvm_sandbox_container_create() {
     workvm_sandbox_meta_set "$id" profile "$profile"
 
     if declare -F workvm_sandbox_project_after_up >/dev/null; then
-        workvm_sandbox_project_after_up "$id" "$wt" || true
+        # Olie testing-db-cache: falha aqui = create inválido (não engolir Pest frio).
+        workvm_sandbox_project_after_up "$id" "$wt" || return 1
     fi
 }
 

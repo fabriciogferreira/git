@@ -77,14 +77,18 @@ workvm_sandbox_olie_load_testing_db_cache() {
     source "${meta_repo}/olie/sandbox/testing-db-cache.sh"
 }
 
-# Após compose up: importa dump do testing DB (ou build no miss) + stamp FastRefresh.
-workvm_sandbox_project_after_up() {
+# create / após sync / antes do job: dump hit|rebuild + import + restamp FastRefresh.
+workvm_sandbox_olie_ensure_testing_db_cache() {
     local id="$1"
-    local wt="$2"
+    local wt="${2:-}"
     local testing_db api_db
 
     workvm_sandbox_olie_shared_data_enabled || return 0
-    workvm_sandbox_olie_load_testing_db_cache || return 0
+    workvm_sandbox_olie_load_testing_db_cache || return 1
+    if [ -z "$wt" ]; then
+        wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    fi
+    [ -n "$wt" ] || return 0
     testing_db="$(workvm_sandbox_meta_get "$id" testing_database 2>/dev/null || true)"
     api_db="$(workvm_sandbox_meta_get "$id" db_database 2>/dev/null || true)"
     if [ -z "$testing_db" ]; then
@@ -93,7 +97,15 @@ workvm_sandbox_project_after_up() {
     if [ -z "$api_db" ]; then
         api_db="api_$(workvm_sandbox_olie_db_slug "$id")"
     fi
-    workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" || true
+    workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db"
+}
+
+# Após compose up: importa dump do testing DB (ou build no miss) + stamp FastRefresh.
+workvm_sandbox_project_after_up() {
+    local id="$1"
+    local wt="$2"
+
+    workvm_sandbox_olie_ensure_testing_db_cache "$id" "$wt"
 }
 
 # Sync (rsync --delete) sobrescreve phpunit.xml do card → perde testing_sb_* + force.
@@ -114,13 +126,16 @@ workvm_sandbox_olie_repatch_phpunit() {
 workvm_sandbox_project_before_job() {
     local id="$1"
     workvm_sandbox_olie_repatch_phpunit "$id" || true
+    # Pool KEEP_POOL + sync mudam mtime → precisa ensure (hit barato / miss rebuild).
+    workvm_sandbox_olie_ensure_testing_db_cache "$id"
 }
 
 workvm_sandbox_project_after_sync() {
     local id="$1"
-    # $2=repo $3=dest — só api-main precisa do patch de DB
+    # $2=repo $3=dest — só api-main precisa do patch de DB + cache
     [ "${2:-api-main}" = "api-main" ] || return 0
     workvm_sandbox_olie_repatch_phpunit "$id" || true
+    workvm_sandbox_olie_ensure_testing_db_cache "$id"
 }
 
 # Garante olie/api-main-sandbox:latest (PCOV + git). Se a base olie/api-main:latest

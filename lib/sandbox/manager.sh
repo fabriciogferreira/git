@@ -312,7 +312,8 @@ workvm_sandbox_sync() {
     if [ -n "$project" ]; then
         workvm_sandbox_load_project "$project" || true
         if declare -F workvm_sandbox_project_after_sync >/dev/null; then
-            workvm_sandbox_project_after_sync "$id" "$repo" "$dest" || true
+            # Olie: ensure testing-db-cache pós-rsync (restamp / rebuild). Falha → sync falha.
+            workvm_sandbox_project_after_sync "$id" "$repo" "$dest" || return 1
         fi
     fi
     workvm_sandbox_log "sync ok: $id ($repo)"

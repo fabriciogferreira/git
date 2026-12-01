@@ -1,5 +1,11 @@
 # Histórico
 
+## Testing DB cache: miss silencioso → Pest frio no Coverage
+
+- **problema:** `testing-db-cache` só no `after_up`; miss/build falhava em soft-fail; `sync` mudava mtime e o FastRefresh migrava de novo; DB com tabelas de chave antiga não reimportava.
+- **por que é um problema:** Coverage/Mutation em pool quente pagavam ~84s de migrate/seed por lote (MySQL mal saturava); dois cards em paralelo pioravam.
+- **resolvido como:** ensure em `after_up` + `after_sync` + `before_job`; chave igual → dump hit, senão rebuild com flock; reimport se `applied/<db>.key` ≠ chave; restamp sempre; falha propaga (hooks sem `|| true`).
+
 ## Manager Close: stop card + Cursor + shared se último
 
 - **problema:** Stop só dava `compose stop` e deixava a janela Cursor e o `hc-*-data` ligados; Destroy apagava meta/worktree demais para “só fechar o dia”.

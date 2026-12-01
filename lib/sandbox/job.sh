@@ -101,7 +101,31 @@ PY
     if [ -n "$project" ]; then
         workvm_sandbox_load_project "$project" || true
         if declare -F workvm_sandbox_project_before_job >/dev/null; then
-            workvm_sandbox_project_before_job "$sandbox_id" || true
+            # Olie testing-db-cache: falhou ensure → não rodar Pest frio/errado.
+            if ! workvm_sandbox_project_before_job "$sandbox_id"; then
+                printf 'before_job failed (testing-db-cache / project hook)\n' >"$job_dir/stderr.log"
+                : >"$job_dir/stdout.log"
+                rc=1
+                end_epoch=$(date +%s)
+                finished="$(workvm_sandbox_now_iso)"
+                duration=$((end_epoch - start_epoch))
+                WORKVM_SB_JOB_DIR="$job_dir" WORKVM_SB_RC="$rc" \
+                    WORKVM_SB_FINISHED="$finished" WORKVM_SB_DUR="$duration" python3 - <<'PY'
+import json, os
+path = os.path.join(os.environ["WORKVM_SB_JOB_DIR"], "meta.json")
+meta = json.load(open(path))
+meta["finished_at"] = os.environ["WORKVM_SB_FINISHED"]
+meta["duration_seconds"] = int(os.environ["WORKVM_SB_DUR"])
+meta["exit_code"] = int(os.environ["WORKVM_SB_RC"])
+meta["state"] = "finished"
+json.dump(meta, open(path, "w"), indent=2)
+PY
+                workvm_sandbox_meta_set "$sandbox_id" state "idle"
+                workvm_sandbox_meta_set "$sandbox_id" updated_at "$(workvm_sandbox_now_iso)"
+                workvm_sandbox_log "job $job_id exit=$rc duration=${duration}s (before_job failed)"
+                printf '%s\n' "$job_id"
+                return "$rc"
+            fi
         fi
     fi
 

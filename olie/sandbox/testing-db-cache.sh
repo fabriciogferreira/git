@@ -2,9 +2,10 @@
 # Problema: o 1º Pest num sandbox frio gasta ~70s+ em migrate:fresh +
 # TestingDatabaseSeeder no MySQL shared. FastRefresh só pula migrate quando
 # o DB já tem schema e o checksum em storage/app bate. Este cache grava um
-# mysqldump no host e, no create, importa + carimba o checksum.
+# mysqldump no host e, no ensure (create / após sync / antes do job), importa
+# + carimba o checksum. Chave igual → reusa dump; chave nova → rebuild.
 # Opt-out: WORKVM_OLIE_TESTING_DB_CACHE=0
-# Sourced por olie/sandbox/project.sh (after_up).
+# Sourced por olie/sandbox/project.sh.
 
 workvm_olie_testing_db_cache_enabled() {
     case "${WORKVM_OLIE_TESTING_DB_CACHE:-1}" in
@@ -15,6 +16,10 @@ workvm_olie_testing_db_cache_enabled() {
 
 workvm_olie_testing_db_cache_dir() {
     printf '%s/workvm/cache/olie-testing-db\n' "${XDG_DATA_HOME:-$HOME/.local/share}"
+}
+
+workvm_olie_testing_db_cache_applied_dir() {
+    printf '%s/applied\n' "$(workvm_olie_testing_db_cache_dir)"
 }
 
 # Chave estável: tree de migrations + blobs do TestingDatabaseSeeder e dos
@@ -102,18 +107,45 @@ workvm_olie_testing_db_cache_stamp() {
     printf '%s' "$checksum" >"$file"
 }
 
+workvm_olie_testing_db_cache_recreate_db() {
+    local testing_db="$1"
+    docker exec olie-hc-mysql mysql -uroot -psandbox -e \
+        "DROP DATABASE IF EXISTS \`${testing_db}\`; CREATE DATABASE \`${testing_db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`${testing_db}\`.* TO 'sandbox'@'%'; FLUSH PRIVILEGES;"
+}
+
+# Importa dump se DB vazio OU se a chave aplicada ≠ chave atual (schema stale).
 workvm_olie_testing_db_cache_apply() {
     local testing_db="$1"
     local dump_gz="$2"
-    local tables
+    local cache_key="$3"
+    local tables applied_dir keyfile need_import=0 applied=""
+
+    applied_dir="$(workvm_olie_testing_db_cache_applied_dir)"
+    mkdir -p "$applied_dir"
+    keyfile="${applied_dir}/${testing_db}.key"
+
     tables="$(docker exec olie-hc-mysql mysql -uroot -psandbox -N -e \
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${testing_db}'" 2>/dev/null || echo 0)"
-    if [ "${tables:-0}" -gt 0 ] 2>/dev/null; then
-        workvm_sandbox_log "testing-db-cache: ${testing_db} já tem tabelas (${tables}); skip import"
+    if [ -f "$keyfile" ]; then
+        applied="$(tr -d '\r\n' <"$keyfile" 2>/dev/null || true)"
+    fi
+
+    if [ "${tables:-0}" -eq 0 ] 2>/dev/null; then
+        need_import=1
+    elif [ "$applied" != "$cache_key" ]; then
+        workvm_sandbox_log "testing-db-cache: ${testing_db} chave stale (applied≠current); reimport"
+        need_import=1
+    fi
+
+    if [ "$need_import" -eq 0 ]; then
+        workvm_sandbox_log "testing-db-cache: ${testing_db} ok (${tables} tables, key hit); skip import"
         return 0
     fi
+
     workvm_sandbox_log "testing-db-cache: import → ${testing_db}"
+    workvm_olie_testing_db_cache_recreate_db "$testing_db" || return 1
     gunzip -c "$dump_gz" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$testing_db" || return 1
+    printf '%s' "$cache_key" >"$keyfile"
 }
 
 # migrate:fresh + TestingDatabaseSeeder num DB scratch → mysqldump gzip no cache.
@@ -136,6 +168,7 @@ workvm_olie_testing_db_cache_build() {
         --seeder=Database\\Seeders\\TestingDatabaseSeeder --seed
     then
         docker exec olie-hc-mysql mysql -uroot -psandbox -e "DROP DATABASE IF EXISTS \`${scratch}\`;" 2>/dev/null || true
+        workvm_sandbox_log "testing-db-cache: ERROR build migrate:fresh+seed falhou (scratch ${scratch})"
         return 1
     fi
 
@@ -145,6 +178,7 @@ workvm_olie_testing_db_cache_build() {
         "$scratch" | gzip -c >"${dump_gz}.tmp" || {
         rm -f "${dump_gz}.tmp"
         docker exec olie-hc-mysql mysql -uroot -psandbox -e "DROP DATABASE IF EXISTS \`${scratch}\`;" 2>/dev/null || true
+        workvm_sandbox_log "testing-db-cache: ERROR mysqldump falhou"
         return 1
     }
     mv -f "${dump_gz}.tmp" "$dump_gz"
@@ -153,10 +187,30 @@ workvm_olie_testing_db_cache_build() {
     workvm_sandbox_log "testing-db-cache: wrote $(basename "$dump_gz")"
 }
 
-# Hit: import+stamp. Miss: build+import+stamp. Soft-fail → Pest frio.
+# Garante dump da chave atual (flock: N sandboxes não rebuildam em paralelo).
+workvm_olie_testing_db_cache_ensure_dump() {
+    local sandbox_id="$1"
+    local cache_key="$2"
+    local dump_gz="$3"
+    local lock="${dump_gz}.lock"
+
+    mkdir -p "$(dirname "$dump_gz")"
+    # shellcheck disable=SC2094
+    (
+        flock 9
+        if [ -f "$dump_gz" ]; then
+            workvm_sandbox_log "testing-db-cache: hit $(basename "$dump_gz")"
+            exit 0
+        fi
+        workvm_olie_testing_db_cache_build "$sandbox_id" "$cache_key" "$dump_gz"
+    ) 9>"$lock"
+}
+
+# Hit: import+stamp. Miss: build+import+stamp. Falha → return 1 (não engolir frio).
 # Importa em testing_sb_* e api_sb_*: o compose injeta DB_DATABASE=api_sb_*
 # e o Pest/FastRefresh ainda migra api_sb no 1º run (~90s) mesmo com
 # phpunit force=true em alguns boots — carimbar os dois evita o frio.
+# Sempre restampa FastRefresh (rsync muda mtime das migrations).
 workvm_olie_testing_db_cache_ensure_for_sandbox() {
     local sandbox_id="$1"
     local wt="$2"
@@ -169,43 +223,48 @@ workvm_olie_testing_db_cache_ensure_for_sandbox() {
 
     api_main="${wt}/api-main"
     [ -d "${api_main}/database/migrations" ] || return 0
-    docker inspect olie-hc-mysql --format '{{.State.Running}}' 2>/dev/null | grep -q true || return 0
+    docker inspect olie-hc-mysql --format '{{.State.Running}}' 2>/dev/null | grep -q true || {
+        workvm_sandbox_log "testing-db-cache: ERROR olie-hc-mysql não está running"
+        return 1
+    }
 
     cache_key="$(workvm_olie_testing_db_cache_key "$api_main")" || {
-        workvm_sandbox_log "testing-db-cache: cache key falhou; Pest frio"
-        return 0
+        workvm_sandbox_log "testing-db-cache: ERROR cache key falhou (git tree migrations/seeders?)"
+        return 1
     }
 
     cache_dir="$(workvm_olie_testing_db_cache_dir)"
     mkdir -p "$cache_dir"
     dump_gz="${cache_dir}/${cache_key}.sql.gz"
 
-    if [ ! -f "$dump_gz" ]; then
-        workvm_olie_testing_db_cache_build "$sandbox_id" "$cache_key" "$dump_gz" || {
-            workvm_sandbox_log "testing-db-cache: build falhou; Pest frio"
-            return 0
-        }
-    else
-        workvm_sandbox_log "testing-db-cache: hit $(basename "$dump_gz")"
-    fi
+    workvm_olie_testing_db_cache_ensure_dump "$sandbox_id" "$cache_key" "$dump_gz" || {
+        workvm_sandbox_log "testing-db-cache: ERROR ensure dump falhou (key=${cache_key})"
+        return 1
+    }
+    [ -f "$dump_gz" ] || {
+        workvm_sandbox_log "testing-db-cache: ERROR dump ausente após ensure: $dump_gz"
+        return 1
+    }
 
-    workvm_olie_testing_db_cache_apply "$testing_db" "$dump_gz" || {
-        workvm_sandbox_log "testing-db-cache: apply testing falhou; Pest frio"
-        return 0
+    workvm_olie_testing_db_cache_apply "$testing_db" "$dump_gz" "$cache_key" || {
+        workvm_sandbox_log "testing-db-cache: ERROR apply testing falhou (${testing_db})"
+        return 1
     }
     if [ -n "$api_db" ]; then
-        workvm_olie_testing_db_cache_apply "$api_db" "$dump_gz" || {
-            workvm_sandbox_log "testing-db-cache: apply api falhou (seguindo)"
+        workvm_olie_testing_db_cache_apply "$api_db" "$dump_gz" "$cache_key" || {
+            workvm_sandbox_log "testing-db-cache: ERROR apply api falhou (${api_db})"
+            return 1
         }
     fi
 
     # Carimbo = o que o FastRefresh calcula AGORA neste worktree (mtimes locais).
     fr_sum="$(workvm_olie_testing_db_cache_fastrefresh_checksum "$sandbox_id" "$api_main")" || {
-        workvm_sandbox_log "testing-db-cache: FastRefresh checksum falhou após import; Pest pode migrar"
-        return 0
+        workvm_sandbox_log "testing-db-cache: ERROR FastRefresh checksum falhou após import"
+        return 1
     }
     workvm_olie_testing_db_cache_stamp "$api_main" "$testing_db" "$fr_sum"
     if [ -n "$api_db" ]; then
         workvm_olie_testing_db_cache_stamp "$api_main" "$api_db" "$fr_sum"
     fi
+    workvm_sandbox_log "testing-db-cache: ensure ok ${testing_db}${api_db:+ + $api_db} (key=${cache_key:0:12}…)"
 }
