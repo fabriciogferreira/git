@@ -1,6 +1,6 @@
 # Colleague Card Review — coordinator
 
-Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Pest and do **not** MCP-rebuild Card Spec.
+Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec.
 
 Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
@@ -10,7 +10,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | --- | --- |
 | Host-card | Manager **Open** |
 | Card Spec | `~/git/olie/cards/{{ code }}/` — missing → **stop** |
-| Gap / Coverage / Mutation / Pest (if backend) | Manager artifacts under `~/.local/share/project-card-manager/…` |
+| Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass→Validação only when `pass`/`empty`/`skipped` (or user skips).
 
@@ -24,11 +24,11 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 
 ## 2. Product review
 
-Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Optional Gap: read manager seed only. **Forbidden:** coverage/mutation/Pest measure loops.
+Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Optional Gap: read manager seed only. **Forbidden:** coverage/mutation/Tests measure loops.
 
 ## 3–4. Gates + outcome
 
-Collect core + Gap/Coverage/Mutation/Pest (artifact or pending/skipped). Then apply **Colleague review outcome**:
+Collect core + Gap/Coverage/Mutation/Tests (artifact or pending/skipped). Then apply **Colleague review outcome**:
 
 - **Corrigir** — core (or non-test) fail  
 - **Reviewer-fix** — core Pass + personal gates open → stay QA/CR  
@@ -38,4 +38,4 @@ Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Card notes: findings 
 
 ## 5. Scoreboard
 
-Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · Gap/Coverage/Mutation/Pest status · UX/E2E/CAPTCHA · PRs · funnel · incidents.
+Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · Gap/Coverage/Mutation/Tests status · UX/E2E/CAPTCHA · PRs · funnel · incidents.

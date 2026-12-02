@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pest full-suite artifact + ledger for the project-card manager.
+"""Pest full-suite summary + ledger for the project-card manager.
 
-Problema: pest-parallel.md media no chat. Manager Pest já roda a suite; isto
-grava latest.json / XDG pest-ledger.md para o agente só consertar fails.
+Problema: o agente medindo Pest no chat. O manager Tests (lib/tests/run.py) chama
+isto para o api-main: resumo/falhas do log e linha no XDG pest-ledger.md.
 """
 
 from __future__ import annotations
@@ -210,7 +210,7 @@ def write_artifact(
         fail_s = ", ".join(failures[:8]) or "(see log)"
         action = (
             f"Fix failing Pest suite tests for {code}: {fail_s}. "
-            "Do not re-run the full suite in chat — user re-runs Pest in the manager."
+            "Do not re-run the full suite in chat — user re-runs Tests in the manager."
         )
 
     art = Artifact(

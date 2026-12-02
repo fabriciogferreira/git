@@ -1,6 +1,6 @@
 # Colleague review — core (miolo)
 
-Review card `{{ code }}` in 'QA/CR': pass/fail, e2e if needed, fail findings. Do **not** move funnel, approve PRs, or measure Coverage/Mutation/Pest — coordinator `colleague-review.md` owns that.
+Review card `{{ code }}` in 'QA/CR': pass/fail, e2e if needed, fail findings. Do **not** move funnel, approve PRs, or measure Coverage/Mutation/Tests — coordinator `colleague-review.md` owns that.
 
 If pasted alone: do the body, then tell the user to finish via `colleague-review.md` + manager gates. Tooling fail → stop + chat commands (`workflow-policy/tools.md` / `gates.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers / whole policy tree.
 

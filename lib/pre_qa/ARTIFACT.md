@@ -22,7 +22,7 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
 | `status` | `pass` \| `needs_work` \| `blocked` \| `error` |
 | `dry_run` | `true` se não escreveu board/PRs |
 | `docs_update` | `sim` \| `nao` \| `unknown` — prefer `olie/cards/<CODE>/pre-qa-docs.json` from implementation; `--docs` is fallback |
-| `gates` | Pest/Coverage/Mutation artifact status (when backend) |
+| `gates` | Tests/Coverage/Mutation artifact status (when backend) |
 | `repos[]` | Por clone: branch, commitlint, PR url/number, push |
 | `checklist` | Toggle **Pull Request criado** result |
 | `forms` | Docs form + PR URL fields written |
@@ -33,7 +33,7 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
 
 `status=needs_work` → mecânico parcial (ex.: commitlint vermelho, PR sem reviewer). Agente corrige código/mensagens; user re-roda **Pre-QA**.
 
-`status=blocked` → falta gate manager (Pest/Coverage) ou Card Spec / Open.
+`status=blocked` → falta gate manager (Tests/Coverage) ou Card Spec / Open.
 
 ## Flags do binário
 

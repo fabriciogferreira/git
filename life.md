@@ -220,7 +220,7 @@ Board: **4× M.2** (tabela abaixo). MoveSpeed no M2_1 é decisão consciente, n�
 | Onde | Papel |
 | --- | --- |
 | **Host** (`jarvis`) | Desktop Hyprland, Docker, Ollama (VLM), Cursor, browser, host-cards |
-| **Host-card** (uma por card/projeto) | Worktrees + compose namespaced + Cursor workspace; sandboxes via `bin/workvm-sandbox` |
+| **Host-card** (uma por card/projeto) | Clones do card + compose namespaced + Cursor workspace; sandboxes via `bin/workvm-sandbox` |
 | **Meta-repo** `~/git` | Projeto ativo, overlays, prompts, skills, CLI host-card |
 
 Projetos na raiz do meta-repo: `olie/`, `opbed/`, `televisao/`, `da-o-play/`, `boilerplate-laravel/`, `boilerplate-next/`, `vid2agent-code/`, `use-url-query/`.
@@ -239,7 +239,7 @@ Programação só no jarvis via `bin/workvm-host-card`. Contrato: `host-cards-no
 
 ### Host-card (quando abre um card)
 1. `~/git/bin/workvm-host-card open --project … --code …` (ou `ensure`).
-2. Cursor no `.code-workspace` da unidade; worktrees sob `~/.local/share/workvm/host-cards/…`.
+2. Cursor no `.code-workspace` da unidade; clones do card sob `~/.local/share/workvm/host-cards/…/worktree/`.
 3. Agente lê Card Spec / prompts; compose namespaced + DNS `*.{slug}.olie.localhost`.
 
 ### Checklist rápido “estou pronto?”

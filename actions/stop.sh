@@ -161,6 +161,7 @@ CONFIRM="$MENU_RESULT"
 
 # Executa o stop sem remover containers ou volumes.
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 
 printf 'Parando card %s / %s...\n' "$PROJECT" "$CODE"
 printf 'Compose project: %s\n\n' "$COMPOSE_PROJECT"

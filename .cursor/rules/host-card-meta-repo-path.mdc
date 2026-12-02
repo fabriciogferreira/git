@@ -1,14 +1,10 @@
----
-description: Host-card — edit the workspace meta worktree (git/), never bare ~/git unless the user asks
-alwaysApply: true
----
-
-# Host-card: meta-repo path (`~/git` vs worktree)
+# Host-card: meta-repo path (`~/git` vs clone do card)
 
 This window is a **host-card** workspace. The meta-repo root in the workspace is the
-folder named **`git`** (card worktree under
+folder named **`git`** (the card's meta clone under
 `~/.local/share/workvm/host-cards/<project>/<id>/worktree/git`), **not** the live
-checkout at `~/git`.
+checkout at `~/git`. The `worktree/` folder name is legacy: it holds clones of the
+card, not `git worktree`s.
 
 ## Always
 
@@ -21,32 +17,32 @@ checkout at `~/git`.
 ## Never (unless the user asks explicitly)
 
 - Do **not** edit bare `~/git/...` (or `/home/**/git/...` outside the card
-  worktree) for meta-repo content — even if the path is writable and “is the
-  live project”. That duplicates state, skips the card worktree, and often
+  clone) for meta-repo content — even if the path is writable and “is the
+  live project”. That duplicates state, skips the card clone, and often
   triggers “outside workspace” permission prompts.
-- Do **not** “sync both” (`~/git` + worktree) on your own. One write target:
-  the open workspace `git/` worktree.
+- Do **not** “sync both” (`~/git` + card clone) on your own. One write target:
+  the open workspace `git/` clone.
 
 ## Exception
 
 - Change files under bare `~/git` **only** when the user **explicitly** asks to
   edit `~/git` (or the live checkout) in that message.
 
-## Commit and push (meta) — from this worktree
+## Commit and push (meta) — from this clone
 
-The card `git/` worktree is **detached** so several cards can open without each
-checking out the live branch (Git allows a branch in only one worktree). That
-does **not** block commit/push here.
+The card `git/` clone is **detached** at the live `~/git` HEAD, so it never sits
+on the branch the live checkout uses (otherwise the live `pull --ff-only` would
+diverge). Its `origin` is the real remote, so push goes straight there:
 
 When the user asks to commit/push meta changes (or pre-QA §4.3 applies):
 
-1. Work only in the workspace `git/` worktree (stage + commit there).
+1. Work only in the workspace `git/` clone (stage + commit there).
 2. Resolve the live branch name from `git -C ~/git branch --show-current`
    (often `experiment/host-cards-no-vm`). Do **not** `git checkout` that branch
-   in the card worktree while `~/git` already has it.
-3. `git fetch origin` in the worktree; ensure the commit parent is up to date
+   in the card clone; push by refspec instead.
+3. `git fetch origin` in the clone; ensure the commit parent is up to date
    enough to push (ff-only onto the remote tip if needed — stop on divergence).
-4. `git push origin HEAD:<live-branch>` (refspec — no branch checkout required).
+4. `git push origin HEAD:<live-branch>`.
 5. Fast-forward the live checkout so scripts/GIT_ROOT stay current:
    `git -C ~/git pull --ff-only` (or fetch + ff-only merge). That pull is
    **runtime sync**, not an invitation to edit files under `~/git`.
@@ -61,14 +57,14 @@ duplicate dirt and “still dirty in the card SCM” after push.
 - **Clone** product repos into `~/git/<project>/…` when `CLONE_REPOS` /
   `project-setup` say so (clones are gitignored runtime trees). The
   *definition* that lists those clones (`project.conf`, workspace) still lives
-  in the card `git/` worktree.
-- **`git -C ~/git pull --ff-only`** after a worktree push (keep live HEAD aligned).
+  in the card `git/` clone.
+- **`git -C ~/git pull --ff-only`** after a push from the card (keep live HEAD aligned).
 
 ## Mutation / Coverage measurement
 
 Bins and manager actions **prefer** `score.py` / ledger-sha / the measurement
-bin from the card `worktree/git` once `--project`/`--code` resolve the card
+bin from the card `worktree/git` clone once `--project`/`--code` resolve the card
 (`workvm_host_card_prefer_meta_file`). Do **not** copy `lib/mutation/score.py`
 (or coverage score) into bare `~/git` so a fix “takes effect” — edit the
-worktree; re-run Mutation/Coverage. The live tree only needs the prefer-meta
+card clone; re-run Mutation/Coverage. The live tree only needs the prefer-meta
 *bootstrap* itself (via pull after meta push), not every score tweak.

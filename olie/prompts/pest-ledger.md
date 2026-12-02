@@ -4,4 +4,4 @@ Full-suite regression gate. **Agent:** do **not** `@` / Read this file or the XD
 
 Pass rows live in
 `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`
-(manager upsert only). Agent source: Pest `latest.json`.
+(manager upsert only). Agent source: Tests `latest.json` (`repos[]` → `api-main`).

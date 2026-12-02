@@ -77,6 +77,7 @@ menu "$CONFIRM_MENU" "Close card $PROJECT / $CODE?"
 [ "$MENU_RESULT" != "Yes" ] && exit 0
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 printf 'Fechando card %s / %s...\n' "$PROJECT" "$CODE"
 printf '(containers stop + Cursor; shared data só se for o último card)\n\n'
 

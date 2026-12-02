@@ -4,6 +4,16 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+. "$SCRIPT_DIR/lib/manager-projects.sh"
+. "$SCRIPT_DIR/lib/manager-context.sh"
+
+# Dentro de um card, as ações usam esse card sem perguntar (ver manager-context.sh).
+manager_context_load
+
+MAIN_TITLE="Project Card Manager"
+if [ -n "$MANAGER_CONTEXT_PROJECT" ]; then
+    MAIN_TITLE="$MAIN_TITLE | $MANAGER_CONTEXT_PROJECT / $MANAGER_CONTEXT_CODE"
+fi
 
 MAIN_MENU=$(mktemp)
 
@@ -14,27 +24,29 @@ trap 'exit 143' TERM
 terminal_init
 
 # Ordem = fluxo own-card (open → … → pre-qa) e depois close/stop/destroy/exit.
+# Card Spec: manual (o open também roda, workvm_host_card_refresh_card_spec).
 cat > "$MAIN_MENU" <<'EOF'
-Open
-Card Spec
 Gap
 Coverage
 Mutation
-Pest Changed
-Pest
+Test Changed
+Tests
 Pre-QA
 Close
 Stop
 Destroy
+Open
+Card Spec
 Exit
 EOF
 
 while true; do
-    menu "$MAIN_MENU" "Project Card Manager"
+    menu "$MAIN_MENU" "$MAIN_TITLE"
 
     case "$MENU_RESULT" in
         Open)
-            "$SCRIPT_DIR/actions/open.sh"
+            # Open serve para abrir outro card: sem contexto, escolhe na lista.
+            MANAGER_CONTEXT_PROJECT= MANAGER_CONTEXT_CODE= "$SCRIPT_DIR/actions/open.sh"
             terminal_raw
             ;;
         Close)
@@ -57,12 +69,12 @@ while true; do
             "$SCRIPT_DIR/actions/gap.sh"
             terminal_raw
             ;;
-        Pest)
-            "$SCRIPT_DIR/actions/pest.sh"
+        Tests)
+            "$SCRIPT_DIR/actions/tests.sh"
             terminal_raw
             ;;
-        "Pest Changed")
-            "$SCRIPT_DIR/actions/pest-changed.sh"
+        "Test Changed")
+            "$SCRIPT_DIR/actions/tests.sh" --changed
             terminal_raw
             ;;
         Coverage)

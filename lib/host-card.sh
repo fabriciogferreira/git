@@ -60,12 +60,13 @@ workvm_host_card_apply_compose_limits() {
     done
 }
 
-# Isolamento Olie por card: worktree de cada CLONE_REPOS + meta-repo ~/git,
+# Isolamento Olie por card: clone de cada CLONE_REPOS + meta-repo ~/git,
 # reflink/copy de vendor e node_modules a partir da base instalada.
 # Problema: só api-main isolado + clones shared no workspace era frágil (SCM
 # (shared), edição no path errado). Contrato: host-cards-no-vm.md §4.
 # Uso: prepare no ensure; remove no destroy (antes do rm -rf do state dir).
-# Código do card (ex. DOP-1273) → checkout da branch no worktree (não na base).
+# Código do card (ex. DOP-1273) → checkout da branch no clone (não na base).
+# Clones (não `git worktree`): ver workvm_host_card_clone_repo.
 
 workvm_host_card_api_src() {
     printf '%s/olie/api-main\n' "$(workvm_host_card_git_root)"
@@ -132,41 +133,45 @@ workvm_host_card_resolve_api_card_branch() {
     workvm_host_card_resolve_card_branch "$@"
 }
 
-# Checkout da branch do card num worktree já existente (não mexe na base).
-workvm_host_card_checkout_worktree_branch() {
-    local wt="$1"
+# Checkout da branch do card no clone do card (não mexe na base).
+# Ordem: branch local do clone → branch local da base (nunca deu push) → origin/<branch>.
+workvm_host_card_checkout_card_branch() {
+    local dst="$1"
     local src="$2"
     local code="$3"
     local name branch cur
 
     [ -n "$code" ] || return 0
-    if [ ! -d "$wt" ] || { [ ! -d "${wt}/.git" ] && [ ! -f "${wt}/.git" ]; }; then
+    if [ ! -d "$dst" ] || { [ ! -d "${dst}/.git" ] && [ ! -f "${dst}/.git" ]; }; then
         return 0
     fi
-    name="$(basename "$wt")"
-
-    git -C "$src" fetch origin --prune --quiet 2>/dev/null \
-        || workvm_host_card_log "fetch origin falhou em $name (refs locais)"
+    name="$(basename "$dst")"
 
     branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
     if [ -z "$branch" ]; then
-        workvm_host_card_log "$name: sem branch com $code — worktree em HEAD"
+        workvm_host_card_log "$name: sem branch com $code — clone em HEAD"
         return 0
     fi
 
-    cur="$(git -C "$wt" branch --show-current 2>/dev/null || true)"
+    cur="$(git -C "$dst" branch --show-current 2>/dev/null || true)"
     if [ "$cur" = "$branch" ]; then
-        workvm_host_card_log "$name worktree já em $branch"
+        workvm_host_card_log "$name já em $branch"
         return 0
     fi
 
-    if git -C "$src" show-ref --verify --quiet "refs/heads/${branch}"; then
-        workvm_host_card_log "$name worktree → $branch"
-        git -C "$wt" -c core.hooksPath=/dev/null checkout "$branch" \
-            || workvm_host_card_log "checkout $branch falhou em $name (dirty? branch noutro worktree?)"
-    elif git -C "$src" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-        workvm_host_card_log "$name worktree → $branch (de origin)"
-        git -C "$wt" -c core.hooksPath=/dev/null checkout -B "$branch" "origin/${branch}" \
+    if git -C "$dst" show-ref --verify --quiet "refs/heads/${branch}"; then
+        workvm_host_card_log "$name → $branch"
+        git -C "$dst" checkout "$branch" \
+            || workvm_host_card_log "checkout $branch falhou em $name (dirty?)"
+    elif git -C "$src" show-ref --verify --quiet "refs/heads/${branch}"; then
+        # Branch só local na base (nunca deu push): copia a ref para o clone.
+        workvm_host_card_log "$name → $branch (local da base)"
+        git -C "$dst" fetch --quiet "$src" "refs/heads/${branch}:refs/heads/${branch}" \
+            && git -C "$dst" checkout "$branch" \
+            || workvm_host_card_log "checkout $branch falhou em $name"
+    elif git -C "$dst" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
+        workvm_host_card_log "$name → $branch (de origin)"
+        git -C "$dst" checkout -B "$branch" "origin/${branch}" \
             || workvm_host_card_log "checkout -B $branch falhou em $name"
     else
         workvm_host_card_log "$name: branch $branch sumiu após resolve"
@@ -176,70 +181,78 @@ workvm_host_card_checkout_worktree_branch() {
 workvm_host_card_checkout_api_card_branch() {
     local dir="$1"
     local code="$2"
-    workvm_host_card_checkout_worktree_branch \
+    git -C "$(workvm_host_card_api_src)" fetch origin --prune --quiet 2>/dev/null || true
+    workvm_host_card_checkout_card_branch \
         "${dir}/worktree/api-main" "$(workvm_host_card_api_src)" "$code"
 }
 
-# Cria (ou retoma) um worktree em $wt a partir da base $src.
-# Com $code: tenta a branch do card; se estiver noutro worktree → --detach no tip.
-workvm_host_card_add_repo_worktree() {
+# Ajustes que o clone do card não herda da base: `git clone --local` copia só
+# refs/heads (vira origin/* no clone) e não o info/exclude nem o origin real.
+# origin volta para a URL real (push/pull e refspec do meta funcionam); as
+# origin/* da base são copiadas (local, sem rede) para branches só-remotas
+# acharem o checkout; info/exclude vem junto (overlay `.cursor` fica fora do status).
+workvm_host_card_seal_clone() {
     local src="$1"
-    local wt="$2"
-    local code="${3:-}"
-    local name branch
-    name="$(basename "$wt")"
+    local dst="$2"
+    local url
 
+    url="$(git -C "$src" remote get-url origin 2>/dev/null || true)"
+    if [ -n "$url" ]; then
+        git -C "$dst" remote set-url origin "$url"
+    fi
+    git -C "$dst" fetch --quiet "$src" "+refs/remotes/origin/*:refs/remotes/origin/*" 2>/dev/null || true
+    if [ -f "${src}/.git/info/exclude" ]; then
+        cp -f "${src}/.git/info/exclude" "${dst}/.git/info/exclude"
+    fi
+}
+
+# Clone do repo base $src em $dst para o card (sem `git worktree`).
+# Problema: worktree prende cada branch a um único checkout — a base não podia
+# estar na branch do card e o fallback --detach escondia isso. `git clone --local`
+# copia objetos por hardlink (disco barato) e cada clone tem branch/index próprios.
+# Com $code: checkout da branch do card (workvm_host_card_checkout_card_branch).
+# Resume: clone (ou worktree legado já criado) é mantido.
+workvm_host_card_clone_repo() {
+    local src="$1"
+    local dst="$2"
+    local code="${3:-}"
+    local name
+
+    name="$(basename "$dst")"
     if [ ! -d "${src}/.git" ] && [ ! -f "${src}/.git" ]; then
         workvm_host_card_log "base não é git, skip: $src"
         return 1
     fi
 
-    if [ -d "$wt" ] && { [ -d "${wt}/.git" ] || [ -f "${wt}/.git" ]; }; then
-        workvm_host_card_log "worktree já existe: $wt"
-        if [ -n "$code" ]; then
-            workvm_host_card_checkout_worktree_branch "$wt" "$src" "$code"
-        fi
-        return 0
-    fi
-
-    if [ -e "$wt" ]; then
-        workvm_host_card_rm_rf "$wt" || return 1
-    fi
-    mkdir -p "$(dirname "$wt")"
-    branch=""
+    # Refs do origin atualizadas na base ANTES de clonar (o clone copia refs/remotes).
     if [ -n "$code" ]; then
-        git -C "$src" fetch origin --prune --quiet 2>/dev/null || true
-        branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
+        git -C "$src" fetch origin --prune --quiet 2>/dev/null \
+            || workvm_host_card_log "fetch origin falhou em $name (refs locais)"
     fi
 
-    # Hooks do clone podem chamar docker exec olie-api-main (ausente no host).
-    if [ -n "$branch" ] && git -C "$src" show-ref --verify --quiet "refs/heads/${branch}"; then
-        if git -C "$src" -c core.hooksPath=/dev/null worktree add "$wt" "$branch" 2>/dev/null; then
-            workvm_host_card_log "worktree add $name → $branch"
-            return 0
-        fi
-        workvm_host_card_log "worktree add --detach $name @ $branch (branch noutro worktree)"
-        git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" "$branch" || return 1
+    if [ -e "${dst}/.git" ]; then
+        workvm_host_card_log "clone já existe: $dst"
+        workvm_host_card_checkout_card_branch "$dst" "$src" "$code"
         return 0
     fi
-    if [ -n "$branch" ] && git -C "$src" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-        if git -C "$src" -c core.hooksPath=/dev/null worktree add -b "$branch" "$wt" "origin/${branch}" 2>/dev/null; then
-            workvm_host_card_log "worktree add -b $name → $branch (origin)"
-            return 0
-        fi
-        workvm_host_card_log "worktree add --detach $name @ origin/$branch"
-        git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" "origin/${branch}" || return 1
-        return 0
+    if [ -e "$dst" ]; then
+        workvm_host_card_rm_rf "$dst" || return 1
     fi
+    mkdir -p "$(dirname "$dst")"
 
-    workvm_host_card_log "worktree add --detach $name (HEAD)"
-    git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" HEAD || return 1
+    if ! git clone --quiet --local -- "$src" "$dst"; then
+        workvm_host_card_log "git clone $name falhou (base: $src)"
+        return 1
+    fi
+    workvm_host_card_seal_clone "$src" "$dst"
+    workvm_host_card_log "clone $name ← $src"
+    workvm_host_card_checkout_card_branch "$dst" "$src" "$code"
 }
 
-# Alinha o meta worktree do card ao HEAD do ~/git ao vivo (detached).
+# Alinha o clone meta do card ao HEAD do ~/git ao vivo (detached).
 # Problema: open/ensure em card já criado deixava prompts/sandbox velhos no
-# worktree/git; updates no meta-repo não apareciam na janela do card.
-workvm_host_card_sync_meta_worktree() {
+# worktree/git (pasta do clone); updates no meta-repo não apareciam na janela do card.
+workvm_host_card_sync_meta_clone() {
     local dir="$1"
     local src wt live short card
     src="$(workvm_host_card_meta_repo)"
@@ -256,20 +269,23 @@ workvm_host_card_sync_meta_worktree() {
     short="$(git -C "$src" log -1 --oneline)"
     card="$(git -C "$wt" rev-parse HEAD 2>/dev/null || true)"
     if [ "$card" = "$live" ]; then
-        workvm_host_card_log "meta worktree já em $short"
+        workvm_host_card_log "meta clone já em $short"
         return 0
     fi
-    workvm_host_card_log "meta worktree → $short (sync do meta ao vivo)"
-    # reset --hard: tracked dirty no card some; untracked (rascunho e2e) fica.
-    git -C "$wt" -c core.hooksPath=/dev/null reset --hard "$live" || return 1
+    workvm_host_card_log "meta clone → $short (sync do meta ao vivo)"
+    # Objetos do commit vivo entram por fetch local; depois reset: tracked dirty
+    # no card some; untracked (rascunho e2e) fica.
+    git -C "$wt" fetch --quiet "$src" HEAD || return 1
+    git -C "$wt" -c core.hooksPath=/dev/null reset --hard FETCH_HEAD || return 1
 }
 
-# Meta-repo: sempre --detach (a branch de ~/git fica no clone “ao vivo”).
-# Todo host-card (Olie e demais): sem isto, N janelas abrem o mesmo ~/git e
-# o SCM/Explorer mostra dirty de outro card.
+# Meta-repo: sempre detached no HEAD do ~/git ao vivo (o clone do card não fica
+# na branch que o ~/git já usa). Todo host-card (Olie e demais): sem isto, N
+# janelas abrem o mesmo ~/git e o SCM/Explorer mostra dirty de outro card.
+# Push do card segue por origin (refspec HEAD:<branch-viva>), ver rule meta.
 # rm -rf que sobrevive a artefatos root/nobody (Playwright e2e antigo em 0:0).
 # Problema: `rm -rf` do usuário falha em test-results/report; open/destroy
-# deixavam worktree/git órfão e o próximo `worktree add` morria.
+# deixavam worktree/git órfão e o próximo clone/worktree morria.
 workvm_host_card_rm_rf() {
     local path="$1"
     local parent base
@@ -297,7 +313,8 @@ workvm_host_card_rm_rf() {
     return 0
 }
 
-workvm_host_card_add_meta_worktree() {
+# Clone do meta-repo deste card (detached no HEAD vivo; ver sync_meta_clone).
+workvm_host_card_ensure_meta_clone() {
     local dir="$1"
     local src wt
     src="$(workvm_host_card_meta_repo)"
@@ -307,42 +324,123 @@ workvm_host_card_add_meta_worktree() {
         workvm_host_card_log "meta-repo não é git: $src"
         return 1
     fi
-    if [ -d "$wt" ] && { [ -d "${wt}/.git" ] || [ -f "${wt}/.git" ]; }; then
-        workvm_host_card_sync_meta_worktree "$dir" || return 1
+    if [ -e "${wt}/.git" ]; then
+        workvm_host_card_sync_meta_clone "$dir" || return 1
         return 0
     fi
-    # Dir órfão (sem .git) ou lixo de e2e root — limpar antes do add.
+    # Dir órfão (sem .git) ou lixo de e2e root — limpar antes do clone.
     if [ -e "$wt" ]; then
         workvm_host_card_rm_rf "$wt" || return 1
     fi
     mkdir -p "$(dirname "$wt")"
-    workvm_host_card_log "worktree add --detach git (meta) @ HEAD"
-    git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" HEAD || return 1
+    workvm_host_card_log "clone meta (git) @ HEAD"
+    git clone --quiet --local -- "$src" "$wt" || return 1
+    git -C "$wt" checkout --quiet --detach || return 1
+    workvm_host_card_seal_clone "$src" "$wt"
 }
 
-# Remove o worktree do meta-repo deste card (idempotente).
-workvm_host_card_remove_meta_worktree() {
+# Apaga o clone de um repo do card. Worktree legado (`.git` arquivo, criado antes
+# desta mudança) sai do repo base via `worktree remove`; senão fica órfão em
+# .git/worktrees da base.
+workvm_host_card_remove_repo_dir() {
+    local src="$1"
+    local wt="$2"
+
+    if [ -f "${wt}/.git" ] && [ -e "${src}/.git" ]; then
+        git -C "$src" worktree remove --force "$wt" 2>/dev/null || true
+        git -C "$src" worktree prune 2>/dev/null || true
+    fi
+    workvm_host_card_rm_rf "$wt" || true
+}
+
+# Remove o clone do meta-repo deste card (idempotente).
+workvm_host_card_remove_meta_clone() {
     local dir="$1"
     local src wt
     src="$(workvm_host_card_meta_repo)"
     wt="${dir}/worktree/git"
 
-    if [ ! -d "$wt" ]; then
+    if [ ! -e "$wt" ]; then
         return 0
     fi
-    workvm_host_card_log "git worktree remove meta ${wt}"
-    if [ -d "${src}/.git" ] || [ -f "${src}/.git" ]; then
-        git -C "$src" worktree remove --force "$wt" 2>/dev/null \
-            || workvm_host_card_rm_rf "$wt" || true
-        git -C "$src" worktree prune 2>/dev/null || true
-    else
-        workvm_host_card_rm_rf "$wt" || true
-    fi
+    workvm_host_card_log "remove meta clone ${wt}"
+    workvm_host_card_remove_repo_dir "$src" "$wt"
 }
 
-# Point the card api-main worktree at host-card CaptainHook hooks.
-# Problem: shared .git/hooks hardcode `docker exec olie-api-main` and pass a
-# host COMMIT_EDITMSG under .git/worktrees/ that is not mounted in hc-*-app-1.
+# Espelha o Card Spec (~/git/<project>/cards/<CODE>) no clone meta do card.
+# Problema: notebook/ e *.json são gitignored, então o clone do card não traz a
+# spec completa (a janela só via README/project/media). rsync sem --delete.
+# Uso: workvm_host_card_mirror_card_spec <project> <CODE> [dir]
+workvm_host_card_mirror_card_spec() {
+    local project="$1"
+    local code="$2"
+    local dir="${3:-}"
+    local code_u src dst id
+
+    case "$project" in
+        olie|locav|televisao) ;;
+        *) return 0 ;;
+    esac
+    [ -n "$code" ] || return 0
+    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
+    src="$(workvm_host_card_git_root)/${project}/cards/${code_u}"
+    [ -d "$src" ] || return 0
+
+    if [ -z "$dir" ]; then
+        id="$(workvm_host_card_id "$project" "$code_u")"
+        dir="$(workvm_host_card_dir "$project" "$id")"
+    fi
+    [ -d "${dir}/worktree/git" ] || return 0
+
+    dst="${dir}/worktree/git/${project}/cards/${code_u}"
+    workvm_assert_safe_destructive_path "$dst" || return 1
+    mkdir -p "$dst"
+    if ! rsync -a "${src}/" "${dst}/"; then
+        workvm_host_card_log "card-spec mirror falhou: $src → $dst"
+        return 1
+    fi
+    workvm_host_card_log "card-spec mirror ${code_u} → ${dst}"
+    return 0
+}
+
+# Card Spec no open: dump (projeto + Caderno + media) → ~/git/<project>/cards/<CODE>
+# e depois o espelho no clone meta do card. Só olie/locav/televisao (têm funil).
+# Problema: abrir o card não atualizava a spec; o agente pedia MCP de novo.
+# Falha do dump não derruba o open: vira aviso com o exit code e segue com o
+# último dump que existir.
+workvm_host_card_refresh_card_spec() {
+    local project="$1"
+    local code="$2"
+    local dir="$3"
+    local code_u cards_root dump status=0
+
+    case "$project" in
+        olie|locav|televisao) ;;
+        *) return 0 ;;
+    esac
+    [ -n "$code" ] || return 0
+    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
+    cards_root="$(workvm_host_card_git_root)/${project}/cards"
+    dump="$(workvm_host_card_meta_repo)/bin/workvm-olie-card-dump"
+
+    if [ -f "$dump" ]; then
+        workvm_host_card_log "card spec ${code_u} ($project) → dump"
+        bash "$dump" --code "$code_u" --project "$project" --cards-root "$cards_root" || status=$?
+        if [ "$status" -ne 0 ]; then
+            workvm_host_card_log "aviso: card spec dump falhou (exit $status) — abrindo com o último dump; rode Card Spec no manager"
+        fi
+    else
+        workvm_host_card_log "aviso: dump ausente: $dump — card spec não atualizada"
+    fi
+
+    workvm_host_card_mirror_card_spec "$project" "$code_u" "$dir" \
+        || workvm_host_card_log "aviso: espelho do card spec falhou (${code_u})"
+    return 0
+}
+
+# Aponta o api-main do card para os hooks host-card (CaptainHook).
+# Problema: os hooks do repo base hardcodam `docker exec olie-api-main` (container
+# que não existe no host do card), e o commit-msg do host não enxerga o COMMIT_EDITMSG.
 workvm_host_card_install_api_captainhook() {
     local dir="$1"
     local api_wt hooks meta_repo
@@ -400,22 +498,22 @@ workvm_host_card_prepare_olie_isolation() {
 
     mkdir -p "$wt_root"
 
-    workvm_host_card_add_meta_worktree "$dir" || return 1
+    workvm_host_card_ensure_meta_clone "$dir" || return 1
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%% *}"
         src="${line#* }"
         if [ ! -d "$src" ]; then
-            workvm_host_card_log "clone ausente, skip worktree: $src"
+            workvm_host_card_log "clone ausente na base, skip: $src"
             continue
         fi
-        workvm_host_card_add_repo_worktree "$src" "${wt_root}/${name}" "$code" \
-            || workvm_host_card_log "worktree falhou: $name"
+        workvm_host_card_clone_repo "$src" "${wt_root}/${name}" "$code" \
+            || workvm_host_card_log "clone do card falhou: $name"
     done < <(workvm_host_card_olie_repo_bases)
 
     if [ ! -d "$wt_api" ] || { [ ! -d "${wt_api}/.git" ] && [ ! -f "${wt_api}/.git" ]; }; then
-        workvm_host_card_log "api-main worktree obrigatório ausente: $wt_api"
+        workvm_host_card_log "api-main (clone do card) obrigatório ausente: $wt_api"
         return 1
     fi
     if [ ! -f "${src_api}/vendor/autoload.php" ]; then
@@ -454,7 +552,7 @@ workvm_host_card_prepare_olie_isolation() {
         fi
     fi
 
-    # node_modules da base → worktree olie-fronts (compose monta o worktree).
+    # node_modules da base → clone olie-fronts (compose monta o worktree/).
     if [ -d "$fronts_wt" ] && [ -d "${fronts_base}/node_modules" ]; then
         workvm_host_card_copy_heavy "${fronts_base}/node_modules" "${fronts_wt}/node_modules" \
             || workvm_host_card_log "copy node_modules root falhou"
@@ -482,21 +580,16 @@ workvm_host_card_remove_olie_isolation() {
 
     wt_root="${dir}/worktree"
 
-    workvm_host_card_remove_meta_worktree "$dir"
+    workvm_host_card_remove_meta_clone "$dir"
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%% *}"
         src="${line#* }"
         wt="${wt_root}/${name}"
-        [ -d "$wt" ] || continue
-        workvm_host_card_log "git worktree remove $name"
-        if [ -d "$src" ]; then
-            git -C "$src" worktree remove --force "$wt" 2>/dev/null \
-                || workvm_host_card_rm_rf "$wt" || true
-        else
-            workvm_host_card_rm_rf "$wt" || true
-        fi
+        [ -e "$wt" ] || continue
+        workvm_host_card_log "remove clone do card: $name"
+        workvm_host_card_remove_repo_dir "$src" "$wt"
     done < <(workvm_host_card_olie_repo_bases)
 
     workvm_host_card_rm_rf "${dir}/worktree" || true
@@ -767,7 +860,7 @@ PY
     printf '%s\n' "$dest"
 }
 
-# Rule alwaysApply no meta/e2e do card: specs vão no worktree, não em ~/git/olie/olie-e2e
+# Rule alwaysApply no meta/e2e do card: specs vão no clone do card, não em ~/git/olie/olie-e2e
 # (fora do workspace → pedido de permissão). Arquivo local + exclude; sem commit.
 workvm_host_card_write_olie_e2e_path_rule() {
     local dir="$1"
@@ -785,7 +878,7 @@ alwaysApply: true
 # Host-card: olie-e2e path
 
 This window is a **host-card** workspace. The private Playwright suite is the
-workspace folder named **`olie-e2e`** (this card’s meta worktree), not
+workspace folder named **`olie-e2e`** (this card’s meta clone), not
 `~/git/olie/olie-e2e`.
 
 - Create/update specs only under that `olie-e2e` folder (e.g. `tests/features/…`).
@@ -817,7 +910,7 @@ EOF
             fi
         fi
     done
-    workvm_host_card_log "rule host-card-e2e-path → worktree olie-e2e/meta"
+    workvm_host_card_log "rule host-card-e2e-path → clone olie-e2e/meta"
 }
 
 # .code-workspace do card: meta-repo = worktree/git (nunca o ~/git ao vivo).
@@ -1245,7 +1338,7 @@ workvm_host_card_set_e2e_container() {
 }
 
 # Overlay → worktree/<repo>/.cursor (rules/skills na janela do card).
-# Problema: `git worktree add` não traz `.cursor` (gitignored); o ensure só
+# Problema: `git clone` não traz `.cursor` (gitignored); o ensure só
 # aplicava overlay nos clones ao vivo e o Cursor do card abria roots vazios.
 # Vale para todo projeto com `overlay/` (olie, locav, televisao) quando existir
 # `dir/worktree/<repo>`. MCP continua em ~/.cursor/mcp.json — stub no worktree.
@@ -1537,8 +1630,10 @@ workvm_host_card_open() {
     local id workspace wt_api dir
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
-    # Belt: ensure/olie já synca via add_meta; open em qualquer projeto com worktree/git.
-    workvm_host_card_sync_meta_worktree "$dir" || true
+    # Belt: ensure/olie já synca via ensure_meta_clone; open em qualquer projeto com worktree/git.
+    workvm_host_card_sync_meta_clone "$dir" || true
+    # Card Spec antes da janela abrir: o agente já encontra a spec atualizada.
+    workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
     workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
     wt_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
@@ -1608,7 +1703,7 @@ workvm_host_card_ensure() {
     # Clone/pull warnings are non-fatal for resume (agent sandbox often cannot FETCH_HEAD).
     if ! workvm_host_card_ensure_clones "$project"; then
         if [ "$resumed" = "1" ]; then
-            workvm_host_card_log "aviso: CLONE_REPOS falhou no resume — seguindo com worktree do card"
+            workvm_host_card_log "aviso: CLONE_REPOS falhou no resume — seguindo com os clones do card"
         else
             return 1
         fi
@@ -1624,11 +1719,11 @@ workvm_host_card_ensure() {
     workspace="$(workvm_host_card_write_workspace "$project" "$id" "$code")" || return 1
 
     workvm_host_card_meta_write "$project" "$code" "$id" "$dir" "$port_base" "$workspace" "$compose_project" || return 1
-    # Meta worktree para todo projeto (Olie também cria no prepare — idempotente).
+    # Clone meta para todo projeto (Olie também cria no prepare — idempotente).
     # Sem isto, Opbed/boilerplate/… abriam o ~/git ao vivo e dirty vazava entre janelas.
     mkdir -p "$dir"
-    if ! workvm_host_card_add_meta_worktree "$dir"; then
-        workvm_host_card_log "meta worktree falhou — workspace pode apontar ao ~/git ao vivo"
+    if ! workvm_host_card_ensure_meta_clone "$dir"; then
+        workvm_host_card_log "clone meta falhou — workspace pode apontar ao ~/git ao vivo"
     fi
     # Override de stack (Olie): --groups / WORKVM_HOST_CARD_GROUPS → meta antes do hook.
     if [ -n "$groups" ]; then
@@ -1676,7 +1771,7 @@ workvm_host_card_ensure() {
     # Rules/skills do overlay nos worktrees (depois do hook que os cria).
     workvm_host_card_apply_overlay_worktrees "$project" "$dir" || true
     # Sync de novo após o hook (Olie prepare pode ter recriado; outros só sync).
-    workvm_host_card_add_meta_worktree "$dir" || true
+    workvm_host_card_ensure_meta_clone "$dir" || true
     if ! workvm_host_card_bind_workspace_worktree "$project" "$workspace" "$dir"; then
         workvm_host_card_log "bind_workspace_worktree falhou (workspace pode ficar sem folders)"
     fi
@@ -1848,17 +1943,13 @@ workvm_host_card_destroy() {
             | while read -r net; do docker network rm "$net" >/dev/null 2>&1 || true; done || true
     fi
 
-    # Meta worktree de qualquer projeto (Olie já remove no hook — idempotente).
-    workvm_host_card_remove_meta_worktree "$dir"
+    # Clone meta de qualquer projeto (Olie já remove no hook — idempotente).
+    workvm_host_card_remove_meta_clone "$dir"
 
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
         rm -f "$workspace"
     fi
     workvm_host_card_rm_rf "$dir" || true
-    # Se o worktree remove falhou no meio, sobra entrada em .git/worktrees.
-    if [ "$project" = "olie" ] && [ -d "$(workvm_host_card_git_root)/olie/api-main/.git" ]; then
-        git -C "$(workvm_host_card_git_root)/olie/api-main" worktree prune 2>/dev/null || true
-    fi
     workvm_host_card_log "destroyed $id"
 
     # Pointers MCP não podem apontar para container já apagado.

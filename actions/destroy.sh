@@ -96,6 +96,7 @@ fi
 DESTROY_SCRIPT="$HOME/git/$PROJECT/sandbox/host-card-destroy.sh"
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 
 printf '\nDestroying %s / %s...\n\n' "$PROJECT" "$CODE"
 

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Tests do card (Olie): suite de cada repo que o card alterou, em um artefato.
+# Problema: o gate era só Pest (api-main); mudança em fronts/backoffice/landing/
+# websocket/e2e passava sem teste algum. O manager roda isto; o agente só lê
+# o artefato (lib/tests/ARTIFACT.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-tests — testes de todos os repos alterados pelo card (Olie)
+
+  workvm-host-card-tests --project olie --code <CODE> [--changed]
+
+  (sem flag)  suite completa dos repos alterados → tests/olie/<code>/latest.json (gate)
+  --changed   só o que cobre o diff           → tests/olie/<code>/changed.json (smoke)
+
+Runners: api-main=Pest, olie-fronts=yarn lint (+cockpit/ui, .test.mjs),
+backoffice=pnpm typecheck+lint, landing=pnpm typecheck+lint+vitest,
+websocket=npm lint, olie-e2e=Playwright (precisa do grupo front).
+EOF
+}
+
+project=""
+code=""
+changed=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --changed) changed=(--changed); shift ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$project" != "olie" ] || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie --code <CODE> [--changed]"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager)"
+    exit 1
+fi
+
+exec python3 "$ROOT/lib/tests/run.py" \
+    --project "$project" \
+    --code "$code" \
+    --meta "$meta" \
+    ${changed[@]+"${changed[@]}"}

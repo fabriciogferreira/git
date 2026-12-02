@@ -11,7 +11,7 @@ Do not repeat an expensive step when nothing material changed in this chat.
 | Step | Re-run only when |
 | --- | --- |
 | mutate / coverage measure | Blob/`sha:` changed, tooling fixed, or ≤1 re-measure after real assert change |
-| Full Pest | Fix after red suite, or `try again` after that fix |
+| Tests (full) | Fix after red suite, or `try again` after that fix |
 | Gap / validation | Diff/requirements changed, or `try again` after `add` / `to correct` |
 | Colleague gates | User asks to retry a failed gate — not green ones “to confirm” |
 | Pre-QA / production smoke | Code, PR, or deploy changed |
@@ -34,7 +34,7 @@ Wait for every applicable gate:
 1. **Core** (`colleague-review-core.md`) — product pass/fail  
 2. **Gap** (backend) — manager seed; agent judges  
 3. **Coverage** / **Mutation** (backend) — manager measure; agent implements `agent_action` only  
-4. Own-card order: Gap → Coverage → Mutation → Pest → `pre-qa` Phase A → manager Pre-QA → Phase B  
+4. Own-card order: Gap → Coverage → Mutation → Tests → `pre-qa` Phase A → manager Pre-QA → Phase B  
 
 **Corrigir** only if core (or non-test) failed after all gates finished.  
 **Reviewer-fix:** core Pass + gap/mutation/coverage open → stay QA/CR; fix in chat; no bounce for those alone.  
@@ -48,12 +48,12 @@ Workers never move the funnel; coordinator owns outcome.
 
 | Command | Meaning |
 | --- | --- |
-| `next prompt` | Run the next recommended prompt. Refuse if Coverage/Mutation/Pest `latest.json` is `needs_work` while backend changed. |
+| `next prompt` | Run the next recommended prompt. Refuse if Coverage/Mutation/Tests `latest.json` is `needs_work` while backend changed. |
 | `next mutation` / `correct mutations` | User runs manager Mutation; agent reads artifact / implements gaps. |
 | `next coverage` / `correct coverages` | User runs manager Coverage; agent reads artifact / implements gaps. |
 | `try again` | Resume current prompt after unblock. |
 | `add` | Implement gap **Tests to add** only. |
-| `to correct` | Fix validation / Pest failures list only. |
+| `to correct` | Fix validation / Tests failures list only. |
 | `open olie CODE` | `workvm-host-card open` (CODE required for funnel). |
 | `add front` / `add back` | `workvm-host-card add --group …` |
 | `finish card` | destroy card + main `docker compose down` (local only). |

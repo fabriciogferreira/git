@@ -71,6 +71,7 @@ case "$PROJECT" in
 esac
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 
 printf '\nOpening %s / %s...\n\n' "$PROJECT" "$CODE"
 

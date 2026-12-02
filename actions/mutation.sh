@@ -86,6 +86,7 @@ ART_JSON="$DATA_DIR/mutation/$PROJECT/$SAFE_CODE/latest.json"
 ART_MD="$DATA_DIR/mutation/$PROJECT/$SAFE_CODE/latest.md"
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"

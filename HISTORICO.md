@@ -1,5 +1,41 @@
 # Histórico
 
+## Manager: Tests / Test Changed em todos os repos do card (Olie)
+
+- **problema:** o gate de testes era só o Pest do `api-main`. Card que mexia em `olie-fronts`, `backoffice`, `landing`, `websocket` ou nos specs e2e chegava no Pre-QA sem nenhum teste/lint desses repos, e o handoff saía "verde".
+- **por que é um problema:** regressão de front/e2e só aparecia depois do PR; e o agente gravava o `pre-qa-docs.json` achando que estava tudo validado.
+- **resolvido como:** `Pest` virou **Tests** e `Pest Changed` virou **Test Changed** (`actions/tests.sh [--changed]`, `bin/workvm-host-card-tests`, `lib/tests/run.py`). Para cada repo que o card alterou (commits vs base + staged + unstaged + untracked) roda o runner: Pest no api-main, `yarn lint`/`.test.mjs` no olie-fronts, `pnpm typecheck`+`lint` no backoffice, `pnpm typecheck`+`lint`+vitest no landing, `npm run lint` no websocket, Playwright no olie-e2e (só com front alterado ou spec alterado; sem o container `front`, vira `error`, não `skipped`). Node roda em container efêmero com o uid do host (arquivo root quebraria o destroy) e cache em `~/.cache/workvm-tests`. Lint/typecheck contam como teste nos repos sem suíte. O artefato (`tests/olie/<code>/latest.json`, `repos[]`) só fecha `pass` com todos verdes; `changed.json` nunca fecha o gate. O agente só grava o `pre-qa-docs.json` com tudo verde (`tests-parallel.md`, que substitui `pest-parallel.md`) e o Pre-QA lê o gate `tests`. Isso também resolve o card sem backend: o "i run" vem do Tests. Base `origin/<branch>` (o clone do card não tem `develop` local; o Pest Changed antigo exigia). Só Olie; locav/televisao ainda não têm runners. Teste isolado com repos git temporários + docker/pest falsos (10 cenários); `corepack`/pnpm como não-root validado no `node:22-alpine`. Os runners reais (yarn/pnpm/npm install + lint, Playwright no card) não foram executados de ponta a ponta.
+
+## Pre-QA: uma execução só (docs no "i run" do Pest)
+
+- **problema:** o Pre-QA pedia "API docs update (Postman)?" com `unknown (agent)`. Essa opção pulava o docs, e o agente só gravava `pre-qa-docs.json` no fim da implementação. Resultado: rodar o Pre-QA duas vezes.
+- **por que é um problema:** atrito em todo card; o usuário precisava lembrar de rodar de novo depois do agente.
+- **resolvido como:** a pergunta saiu do menu. Quem decide o docs é o agente, no "i run" depois do Pest full com `pass` (`olie/prompts/pest-parallel.md`), e ele grava `pre-qa-docs.json` com o diff final (`implementation.md`, seção Pre-QA docs). `actions/pre-qa.sh` bloqueia com aviso se o arquivo não existir, em vez de pular o docs. Resultado: o Pre-QA roda uma vez. Sem backend, o arquivo sai logo após o checklist.
+
+## Manager: banner com o card antes de rodar
+
+- **problema:** o console mostrava o comando, mas não deixava claro em qual card/projeto ele ia rodar (o contexto automático torna isso menos visível).
+- **por que é um problema:** rodar Pest/Gap/Destroy no card errado sem perceber.
+- **resolvido como:** `manager_banner PROJECT CODE` em `lib/terminal.sh` imprime um bloco `=== Olie DOP-1182 ===` (card) ou `=== opbed ===` (projeto sem card) logo antes da execução, depois das confirmações (Close/Stop/Destroy), para que o banner não seja apagado pelo `clear` do menu. Vale para Gap, Pest, Pest Changed, Coverage, Mutation, Pre-QA, Card Spec, Open, Close, Stop e Destroy.
+
+## Manager: ações usam o card do contexto (cwd)
+
+- **problema:** Gap/Pest/Coverage/Mutation/Pre-QA/Card Spec/Close/Stop/Destroy pediam "Select project" + "Select card" toda vez, mesmo com o manager aberto dentro do card (ex.: olie/DOP-1877) ou do opbed.
+- **por que é um problema:** repetição em todo comando e risco de rodar no card errado, já que o card em que se trabalha é óbvio pelo diretório.
+- **resolvido como:** `lib/manager-context.sh` lê o cwd; se estiver sob `~/.local/share/workvm/host-cards/<project>/<id>/`, pega project/code do `meta.json` e exporta `MANAGER_CONTEXT_PROJECT/CODE` (e registra o card em `cards.tsv` se foi aberto fora do manager). O `menu` de `lib/terminal.sh` responde sozinho os menus `Select project` / `Select card` quando o contexto está entre as opções; assim nenhuma ação precisou mudar. Se a ação não lista o projeto (Pest só tem olie), o menu aparece normalmente. Confirmações de Close/Stop/Destroy continuam (No é o padrão). Open ignora o contexto (serve para abrir outro card). O título do manager mostra o contexto. Desligar: `MANAGER_CONTEXT=off ~/git/manager.sh`.
+
+## Host-card: Card Spec no `open` (espelho restaurado)
+
+- **problema:** `actions/card-spec.sh` chamava `workvm_host_card_mirror_card_spec`, mas a função tinha sumido de `lib/host-card.sh` (removida em `5e0f6ce`, 28/11), junto com as chamadas do `ensure`/`open`. A chamada tinha `|| true`, então falhava em silêncio: a janela do card só via README/project/media, sem `notebook/` nem `*.json` (gitignored).
+- **por que é um problema:** atrito em todo card: o agente parava em “Card Spec incompleto” ou pedia MCP de novo para reconstruir a spec.
+- **resolvido como:** `workvm_host_card_mirror_card_spec` restaurada (rsync `~/git/<project>/cards/<CODE>` → `worktree/git/<project>/cards/<CODE>`, sem `--delete`). Nova `workvm_host_card_refresh_card_spec` roda `bin/workvm-olie-card-dump` e depois o espelho, e é chamada no `open` antes de abrir o Cursor (só olie/locav/televisao). Falha do dump vira aviso com exit code e o open segue com o último dump. Teste isolado com dump falso: espelho inclui arquivos gitignored, dump falho não derruba o open, projetos sem funil não chamam o dump. Card Spec continua no menu principal do `manager.sh`, logo antes de Exit, para rodar à mão (o manager não tem projeto ativo, então o seletor do próprio action lista só olie/locav/televisão). O open também roda o dump para esses três.
+
+## Host-card: clones do card em vez de `git worktree`
+
+- **problema:** cada repo do card era um `git worktree` do clone vivo em `~/git/<project>/…`. Git prende uma branch a um único checkout: a base não podia estar na branch do card, e sem branch o card caía em `--detach` no HEAD. O `.git` do worktree apontava para o clone vivo (fora do container), e `destroy` precisava de `worktree remove` + `prune` com órfãos quando falhava.
+- **por que é um problema:** atrito em todo card (branch "já em outro worktree", checkout falhando, base presa em branch de card); a janela do card ficava amarrada ao estado do clone vivo.
+- **resolvido como:** `lib/host-card.sh` — `workvm_host_card_clone_repo` faz `git clone --local` da base (objetos por hardlink, disco barato), troca `origin` pela URL real (push/pull normais) e copia `info/exclude` e as `origin/*` da base (local, sem rede). Branch do card: local do clone → local da base (só não deu push) → `origin/<branch>`. Meta: `ensure_meta_clone` (detached no HEAD vivo; sync por `fetch` local + `reset`). Destroy com `remove_repo_dir`: worktree legado sai via `worktree remove`, clone via `rm -rf`. Caminhos `worktree/<repo>` não mudaram (workspace, compose e bins seguem iguais). Teste isolado com remoto bare: branch local-only e remota-only, sujeira da base não vaza, push chega no remoto, resume preserva trabalho, legado sem órfão.
+
 ## Mutation/Pest: `app` docker "unhealthy" (HEALTHCHECK nginx vs sleep infinity)
 
 - **problema:** containers `sb-mut-*-app` e `hc-*-app` (CLI `sleep infinity`, sem HTTP) herdavam o HEALTHCHECK da imagem `olie/api-main-sandbox` (curl `localhost:${NGINX_HTTP_PORT}`). Docker marcava **unhealthy** o tempo todo. No chat, `i run` sem artefato novo + `docker ps` unhealthy era lido como Mutation/infra quebrada; o pool sandbox estava `idle` e `job run` CLI ok.

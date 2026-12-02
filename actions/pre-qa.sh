@@ -12,10 +12,9 @@ HOST_CARD_PRE_QA_CMD="${HOST_CARD_PRE_QA_CMD:-$HOME/git/bin/workvm-host-card-pre
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
-DOCS_MENU=$(mktemp)
 MODE_MENU=$(mktemp)
 
-trap 'rm -f "$PROJECT_MENU" "$CARD_MENU" "$DOCS_MENU" "$MODE_MENU"; terminal_cleanup' EXIT
+trap 'rm -f "$PROJECT_MENU" "$CARD_MENU" "$MODE_MENU"; terminal_cleanup' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -58,16 +57,6 @@ menu "$CARD_MENU" "Pre-QA - Select card"
 CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
-printf 'nao\nsim\nunknown (agent)\nBack\n' > "$DOCS_MENU"
-menu "$DOCS_MENU" "API docs update (Postman)?"
-DOCS_CHOICE="$MENU_RESULT"
-[ "$DOCS_CHOICE" = "Back" ] && exit 0
-case "$DOCS_CHOICE" in
-    nao) DOCS=nao ;;
-    sim) DOCS=sim ;;
-    *) DOCS=unknown ;;
-esac
-
 printf 'Apply (PR+checklist+move)\nDry-run (plan only)\nBack\n' > "$MODE_MENU"
 menu "$MODE_MENU" "Pre-QA - Mode"
 MODE="$MENU_RESULT"
@@ -77,15 +66,30 @@ SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-'
 ART_JSON="$DATA_DIR/pre-qa/$PROJECT/$SAFE_CODE/latest.json"
 ART_MD="$DATA_DIR/pre-qa/$PROJECT/$SAFE_CODE/latest.md"
 
-EXTRA="--docs $DOCS"
+EXTRA=""
 case "$MODE" in
-    Dry-run*) EXTRA="$EXTRA --dry-run" ;;
+    Dry-run*) EXTRA="--dry-run" ;;
 esac
 
+# Docs (Postman) vêm do pre-qa-docs.json que o agente grava no "i run" do Pest
+# (olie/prompts/tests-parallel.md). Sem o arquivo o Pre-QA não roda: antes, a
+# opção "unknown" pulava o docs e obrigava a rodar o Pre-QA duas vezes.
+DOCS_FILE="$HOME/git/olie/cards/$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')/pre-qa-docs.json"
+if [ ! -f "$DOCS_FILE" ]; then
+    terminal_normal
+    printf 'pre-qa-docs.json ausente:\n  %s\n\n' "$DOCS_FILE"
+    printf 'No chat: rode Pest full e mande "i run". O agente grava o arquivo.\n'
+    printf 'Depois rode Pre-QA uma vez.\n\n'
+    printf 'Pressione Enter para continuar.'
+    read -r _
+    exit 1
+fi
+
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
-printf 'Docs:     %s\n' "$DOCS"
+printf 'Docs:     %s\n' "$DOCS_FILE"
 printf 'Mode:     %s\n' "$MODE"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Rodando Pre-QA mecânico...\n\n'

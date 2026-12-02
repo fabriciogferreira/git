@@ -844,7 +844,7 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     # Gates (backend)
-    for kind in ("pest", "coverage", "mutation", "gap"):
+    for kind in ("tests", "coverage", "mutation", "gap"):
         artifact["gates"][kind] = read_gate(data_dir, kind, args.project, code)
 
     mcp_token = load_mcp_token()
@@ -884,21 +884,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     artifact["qa_step"] = {"id": qa_step.get("id"), "name": qa_step.get("name")}
 
-    # Backend gate soft-check: if api-main in repos and pest missing/red → blocked unless dry-run note
+    # Tests gate (todos os repos alterados): vermelho/erro bloqueia; ausente só avisa.
     repos = detect_repos(args.api_worktree, branch)
-    has_api = any(r["name"] == "api-main" for r in repos)
-    if has_api:
-        pest = artifact["gates"].get("pest") or {}
-        if pest.get("status") not in ("pass", "empty", "skipped") and pest.get("status") != "missing":
-            # missing is common if user hasn't run — warn but allow with agent_action
-            pass
-        if pest.get("status") in ("needs_work", "fail", "error"):
+    if repos:
+        tests = artifact["gates"].get("tests") or {}
+        if tests.get("status") in ("needs_work", "fail", "error"):
             artifact["status"] = "blocked"
-            artifact["error"] = f"Pest gate is {pest.get('status')}; run manager Pest first"
+            artifact["error"] = f"Tests gate is {tests.get('status')}; run manager Tests first"
             write_artifact(args.out_dir, artifact)
             return 1
-        if pest.get("status") == "missing":
-            agent_actions.append("Manager Pest artifact missing — run Pest before claiming handoff complete.")
+        if tests.get("status") == "missing":
+            agent_actions.append("Manager Tests artifact missing — run Tests before claiming handoff complete.")
 
     assignees = assignee_github_hints(project)
     reviewers = reviewers_from_env(assignees)

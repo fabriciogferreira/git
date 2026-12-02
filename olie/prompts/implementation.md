@@ -49,7 +49,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Pre-QA docs answers (required):** write `~/git/olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form without asking you in the menu. Decide from the change set:
+**Pre-QA docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** `pass`/`empty` — every changed repo green, see `tests-parallel.md`), write `~/git/olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form. Manager Pre-QA refuses to run without this file. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |

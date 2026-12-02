@@ -11,7 +11,7 @@ Detalhe operacional para o agente: `olie/prompts/workflow-policy/host.md` (e esp
 | Olie, Televisão, Locav | Card (ex. `DOP-1183`) |
 | Opbed e similares | Projeto (`--code` = nome do projeto) |
 
-Estado: `~/.local/share/workvm/host-cards/<project>/<id>/` (worktree, compose namespaced, `port_base`).
+Estado: `~/.local/share/workvm/host-cards/<project>/<id>/` (clones em `worktree/`, compose namespaced, `port_base`).
 
 ## CLI
 
@@ -27,7 +27,7 @@ Shell do agente: `required_permissions: ["all"]` no ensure/destroy (grava `~/.cu
 
 ## Destroy
 
-Remove compose do card, redes/volumes desse projeto, worktree/metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards. No finalize/`finish card`, também `docker compose down` do stack principal do `project.conf` quando aplicável (`workflow-policy/host.md`).
+Remove compose do card, redes/volumes desse projeto, clones (`worktree/`) / metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards. No finalize/`finish card`, também `docker compose down` do stack principal do `project.conf` quando aplicável (`workflow-policy/host.md`).
 
 ## Sandbox filho
 

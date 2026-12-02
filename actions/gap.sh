@@ -65,6 +65,7 @@ ART_JSON="$ART_DIR/latest.json"
 ART_MD="$ART_DIR/latest.md"
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
 printf 'Artefato: %s\n\n' "$ART_JSON"

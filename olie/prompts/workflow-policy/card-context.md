@@ -18,7 +18,7 @@ Write under `olie/cards/{CODE}/` during media pass. Commit/push only at: `pre-qa
 
 | Shape | Close how |
 | --- | --- |
-| Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation→Pest when API changed): **Resolve** |
+| Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
 **Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Public close = `pre-qa.md` Phase B after manager Pre-QA. Load threads **and** reviews for correction / return to QA/CR.

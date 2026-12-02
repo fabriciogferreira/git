@@ -24,7 +24,7 @@ Cards (Olie/Locav/Televisão):
 
 ## Cursor
 
-`project-setup` / `project-start` aplicam patch local nos clones (`alwaysApply`→globs, `AGENTS.md` relocado) com `skip-worktree` — não commitar isso nos repos da empresa. Host-cards abrem um `.code-workspace` por unidade (worktrees sob `~/.local/share/workvm/host-cards/…`).
+`project-setup` / `project-start` aplicam patch local nos clones (`alwaysApply`→globs, `AGENTS.md` relocado) com `skip-worktree` — não commitar isso nos repos da empresa. Host-cards abrem um `.code-workspace` por unidade (clones do card sob `~/.local/share/workvm/host-cards/…/worktree/`).
 
 ## Layout
 

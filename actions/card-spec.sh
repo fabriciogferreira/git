@@ -83,6 +83,7 @@ CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
 OUT_DIR="$CARDS_ROOT/$CODE"
 
 terminal_normal
+manager_banner "$PROJECT" "$CODE"
 printf 'Projeto: %s\n' "$PROJECT"
 printf 'Card:    %s\n' "$CODE"
 printf 'Destino: %s\n\n' "$OUT_DIR"

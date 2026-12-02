@@ -1,6 +1,6 @@
 # Pre-QA/CR (agent)
 
-Prepare card `{{ code }}` for 'QA/CR'. After Pest (or after `implementation-validation.md` when no API gates). Own-card: gap → coverage → mutation → Pest → **this**.
+Prepare card `{{ code }}` for 'QA/CR'. After Tests (or after `implementation-validation.md` when no API gates). Own-card: gap → coverage → mutation → Tests → **this**.
 
 You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). Manager **Pre-QA** owns `gh pr`, checklist, board move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`.
 
@@ -8,7 +8,7 @@ Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` — 
 
 ## User
 
-1. Gap → Coverage → Mutation → Pest when backend changed.
+1. Gap → Coverage → Mutation when backend changed, then Tests for every changed repo.
 2. You finish **Phase A** → state **`docs: sim|nao`**.
 3. Manager → **Pre-QA** → Apply (env: `WORKVM_PR_ASSIGNEE` / `REVIEWERS` / `GITHUB_LOGIN_MAP` — see ARTIFACT).
 4. You finish **Phase B**.

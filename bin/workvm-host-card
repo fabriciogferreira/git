@@ -24,8 +24,9 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
   agent-host   --project <…> --code <CODE> -- <verb> [args…]  # XDG ledger etc.
   install-agent-bridge                       # copia unit + enable --now
 
-ensure é idempotente: cria ou retoma (multi-dia). open = ensure + foca/abre
-o .code-workspace do card (api-main = worktree do host-card, não o clone).
+ensure é idempotente: cria ou retoma (multi-dia). open = ensure + Card Spec
+(olie|locav|televisao: dump + espelho no clone meta) + foca/abre o .code-workspace
+do card (api-main = clone do host-card, não a base).
 Olie stack_groups: back=app; front=http+front-management+olie-e2e (front→back).
 Primeira abertura infere (branch no olie-fronts → front; senão back) e grava
 meta.json; reopen reusa. Override: --groups ou WORKVM_HOST_CARD_GROUPS.

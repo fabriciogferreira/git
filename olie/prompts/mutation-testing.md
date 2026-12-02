@@ -25,7 +25,7 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 ## What you do
 
 1. Open `latest.json` (only after confirming it is the new measure).
-2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Pest** (then `pre-qa.md`) when that owns the chain. Stop.
+2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Tests** (then `pre-qa.md`) when that owns the chain. Stop.
 3. If `needs_work` / `error`:
    - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving: write markdown rows (`| \`tests/…\` | \`equivalent\` | … ids + sha:… |`) and upsert via the host bridge (silent sandbox cannot write XDG):
 
@@ -43,7 +43,7 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 - `vendor/bin/pest --mutate` / host-card mutate as a substitute for the manager
 - Parallel subagent drain / “correct mutations” orchestration
 - `--everything` or whole change-set pool on every file
-- Jumping to Pest / `pre-qa.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
+- Jumping to Tests / `pre-qa.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
 
 ## Chat commands (this stack)
 
@@ -52,6 +52,6 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 | (user ran Mutation / pasted artifact) | Read `latest.json` and follow **What you do**. |
 | `try again` | After they re-ran Mutation: read the new artifact and continue. |
 | `skip mutation` | User opt-out: stop this stack. |
-| `next prompt` | Only when latest artifact is `pass`/`empty` (or skip). Then tell the user to run **Pest** in the manager (develop handoff). |
+| `next prompt` | Only when latest artifact is `pass`/`empty` (or skip). Then tell the user to run **Tests** in the manager (develop handoff). |
 
 Old commands `next mutation` / `correct mutations` mean: **user runs Mutation in the manager** (full drain). Do not re-enter the old sandbox loop.

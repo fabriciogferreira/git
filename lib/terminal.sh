@@ -25,9 +25,61 @@ terminal_cleanup() {
     terminal_normal
 }
 
+# Banner antes de rodar um comando: mostra em qual card/projeto ele vai rodar.
+# Problema: as ações rodam em card errado sem ninguém perceber, porque o
+# console só mostra o comando. Uso: manager_banner PROJECT CODE.
+# Card: "Olie DOP-1182". Projeto sem card (CODE == PROJECT): só o nome.
+manager_banner() {
+    banner_project=$1
+    banner_code=$2
+
+    if [ -n "$banner_code" ] && [ "$banner_code" != "$banner_project" ]; then
+        banner_first=${banner_project%"${banner_project#?}"}
+        banner_rest=${banner_project#?}
+        banner_label="$(printf '%s' "$banner_first" | tr '[:lower:]' '[:upper:]')$banner_rest $banner_code"
+    else
+        banner_label=$banner_project
+    fi
+
+    printf '==============================================\n'
+    printf '=========== %s ============\n' "$banner_label"
+    printf '==============================================\n\n'
+}
+
+# Contexto (lib/manager-context.sh): responde "Select project" / "Select card"
+# com o card onde o manager foi aberto, se ele estiver nas opções do menu.
+# Ação que não lista esse projeto/card (ex.: Tests só tem olie) mostra o menu.
+menu_auto_answer() {
+    case "$TITLE" in
+        *"Select project"*)
+            want="${MANAGER_CONTEXT_PROJECT:-}"
+            ;;
+        *"Select card"*)
+            [ "${PROJECT:-}" = "${MANAGER_CONTEXT_PROJECT:-}" ] || return 1
+            want="${MANAGER_CONTEXT_CODE:-}"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+
+    [ -n "$want" ] || return 1
+
+    match=$(awk -v w="$want" 'tolower($0) == tolower(w) { print; exit }' "$MENU_FILE")
+    [ -n "$match" ] || return 1
+
+    MENU_RESULT="$match"
+    clear
+    return 0
+}
+
 menu() {
     MENU_FILE="$1"
     TITLE="$2"
+
+    if menu_auto_answer; then
+        return 0
+    fi
 
     TOTAL=$(awk 'END { print NR+0 }' "$MENU_FILE")
     SELECTED=0

@@ -22,7 +22,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 | --- | --- | --- |
 | 'Não iniciado' | Tech lead places the card. You take it when it is your turn to develop. | The field 'atribuído a' says who must solve it. |
 | 'Em progresso' | You | Execute the card. |
-| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap/Coverage/Mutation/Pest when backend), then paste `colleague-review.md`: core + gap seed; measure gates from manager. Move to 'Corrigir' only on colleague-core (or non-test-gate) fail; gap/mutation/coverage alone → reviewer may fix in chat. Full pass: PRs approved and the card moves to 'Validação'. |
+| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap/Coverage/Mutation when backend, and Tests), then paste `colleague-review.md`: core + gap seed; measure gates from manager. Move to 'Corrigir' only on colleague-core (or non-test-gate) fail; gap/mutation/coverage alone → reviewer may fix in chat. Full pass: PRs approved and the card moves to 'Validação'. |
 | `changes-requested` (normally 'corrigir ou melhorar') | The person who owns the card | The review failed. Fix it. |
 | 'validação' | Tech lead | Approve or send it back. Use `~/git/olie/prompts/validation.md`. |
 | 'Revisão de Produção' | You, once the change is in production | Confirm production behavior. Local success is not enough. After the report, ask yes/no before moving to 'concluído' (pass) or 'corrigir' (fail). |
@@ -32,14 +32,14 @@ Do not start development while a card is waiting in step 1 or step 2.
 
 Review cards sitting in 'QA/CR' that belong to colleagues. Use `~/git/olie/prompts/colleague-review.md`. Do not open a pull request on a company repository for them.
 
-For each colleague card in 'QA/CR': run manager **Card Spec** (and **Gap** / **Coverage** / **Mutation** / **Pest** when backend), then paste `~/git/olie/prompts/colleague-review.md`. That coordinator:
+For each colleague card in 'QA/CR': run manager **Card Spec** (and **Gap** / **Coverage** / **Mutation** when backend, plus **Tests**), then paste `~/git/olie/prompts/colleague-review.md`. That coordinator:
 
 1. Reads the Card Spec dump (`olie/cards/<CODE>/`); does not MCP-rebuild.
 2. Runs `colleague-review-core.md` (product review + e2e). Optional gap: agent reads manager **Gap** seed.
-3. Takes Gap/Coverage/Mutation/Pest from manager artifacts (pending until you run them).
+3. Takes Gap/Coverage/Mutation/Tests from manager artifacts (pending until you run them).
 4. Prints one scoreboard and applies **Colleague review outcome** in `workflow-policy/gates.md`:
    - Move to 'Corrigir' only if colleague core failed (or failure outside personal gates).
-   - Reviewer-fix: core Pass but gap/coverage/mutation/Pest open → stay 'QA/CR'.
+   - Reviewer-fix: core Pass but gap/coverage/mutation/Tests open → stay 'QA/CR'.
    - Approve PRs and move to 'Validação' only on full pass (core + gap clean/skipped + manager gates pass/skipped).
 
 ## 2. Production review
@@ -62,10 +62,10 @@ After implementation (or correction) on the card:
 
 1. **Implementation validation** — `~/git/olie/prompts/implementation-validation.md` (reviewers only; no full suite; no PRs/forms/commits required).
 2. **Test gap analysis** (only if the card changed `api-main`) — user runs **Gap** in `~/git/manager.sh` (needs Card Spec); agent follows `~/git/olie/prompts/test-gap-analysis.md` on the seed. Skip when no backend. Close listed gaps before coverage / PRs.
-3. **Coverage testing** (personal, only if the card changed `api-main`) — user runs **Coverage** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/coverage-testing.md` on `latest.json` (implement gaps only). Skip when no backend (or no `app/` PHP). Do not open mutation / Pest parallel / pre-QA while the artifact is `needs_work`.
-4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Pest parallel / pre-QA while the artifact is `needs_work`.
-5. **Pest** (only if the card changed `api-main`) — user runs **Pest** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/pest-parallel.md` on `latest.json` / XDG pest ledger only if red.
-6. **Pre-QA** — agent judges UX/docs (`~/git/olie/prompts/pre-qa.md` Phase A); user runs manager **Pre-QA** (PRs + checklist + move); agent finishes Phase B (evidência). After validation and, when backend changed, Gap → Coverage → Mutation → Pest (manager green).
+3. **Coverage testing** (personal, only if the card changed `api-main`) — user runs **Coverage** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/coverage-testing.md` on `latest.json` (implement gaps only). Skip when no backend (or no `app/` PHP). Do not open mutation / Tests parallel / pre-QA while the artifact is `needs_work`.
+4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Tests parallel / pre-QA while the artifact is `needs_work`.
+5. **Tests** (any repo the card changed: `api-main` Pest, fronts/backoffice/landing/websocket lint+typecheck+tests, e2e) — user runs **Tests** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/tests-parallel.md` on `latest.json` only if red or on `i run`.
+6. **Pre-QA** — agent writes the docs answers (`pre-qa-docs.json`) on `i run` after the last green gate; user runs manager **Pre-QA** once (PRs + checklist + move); agent judges UX (`~/git/olie/prompts/pre-qa.md` Phase A) and finishes Phase B (evidência). After validation and, when backend changed, Gap → Coverage → Mutation → Tests (manager green).
 
 Colleague 'QA/CR' uses `~/git/olie/prompts/colleague-review.md`.
 
