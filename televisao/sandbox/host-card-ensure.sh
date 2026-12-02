@@ -171,6 +171,8 @@ PY
         docker compose down --remove-orphans 2>/dev/null || true
     ) || true
 
+    workvm_host_card_heal_card_stack_networks "$pname" hc-televisao-data || true
+
     workvm_host_card_log "compose up ($pname) — build backend se preciso"
     (
         cd "$compose_dir"

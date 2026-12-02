@@ -50,6 +50,21 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
+    # App com NetworkID de sb_net/hc-*-data já recriada → "network … not found".
+    # shellcheck source=../docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
+    WORKVM_DOCKER_HEAL_LOG=workvm_sandbox_log
+    case "$project" in
+        olie) workvm_docker_heal_compose_stack_networks "$project_name" hc-olie-data || true ;;
+        televisao) workvm_docker_heal_compose_stack_networks "$project_name" hc-televisao-data || true ;;
+        locav) workvm_docker_heal_compose_stack_networks "$project_name" hc-locav-data || true ;;
+        opbed) workvm_docker_heal_compose_stack_networks "$project_name" hc-opbed-data || true ;;
+        boilerplate-laravel)
+            workvm_docker_heal_compose_stack_networks "$project_name" hc-boilerplate-laravel-data || true
+            ;;
+        *) workvm_docker_heal_compose_stack_networks "$project_name" || true ;;
+    esac
+
     workvm_sandbox_log "compose up ($project_name profile=$profile)"
     workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans || return 1
 

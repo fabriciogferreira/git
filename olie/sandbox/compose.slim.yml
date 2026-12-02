@@ -70,6 +70,11 @@ services:
     # Sem /init do serversideup — só CLI para Pest/mutation.
     entrypoint: []
     command: ["sleep", "infinity"]
+    # Imagem serversideup traz HEALTHCHECK curl :8080 (nginx). Este serviço
+    # é sleep infinity (sem HTTP) — sem disable, docker fica "unhealthy" para
+    # sempre e o agente trata Mutation/Pest como infra quebrada (falso positivo).
+    healthcheck:
+      disable: true
     user: "1000:1000"
     volumes:
       # Worktree do card + vendor da Card VM (symlink absoluto no host não resolve no container).
@@ -125,6 +130,13 @@ services:
     working_dir: /var/www/html
     entrypoint: []
     command: ["php", "-S", "0.0.0.0:8080", "-t", "public"]
+    # Troca o HEALTHCHECK nginx da imagem pelo listener real do php -S.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
     user: "1000:1000"
     volumes:
       - ${SB_WORKTREE}/api-main:/var/www/html

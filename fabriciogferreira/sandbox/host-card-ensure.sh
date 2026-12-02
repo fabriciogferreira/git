@@ -96,6 +96,8 @@ with open(path, "w", encoding="utf-8") as f:
     f.write("\n")
 PY
 
+    workvm_host_card_heal_card_stack_networks "$pname" || true
+
     workvm_host_card_log "compose up ($pname) — Next dev"
     (
         cd "$compose_dir"

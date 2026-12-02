@@ -366,6 +366,10 @@ PY
     # Outros cards: e2e não pode ficar Up se o app deles morreu.
     workvm_host_card_olie_stop_orphan_e2e || true
 
+    # App/http/front com NetworkID de sb_net/hc-olie-data já recriada →
+    # "network … not found" no up (mesmo heal do shared-data; DOP-1138).
+    workvm_host_card_heal_card_stack_networks "$pname" hc-olie-data || true
+
     # back=app; front=+http+front-management+olie-e2e (front implica back).
     local -a up_services=(app)
     if [ "$want_front" = 1 ]; then

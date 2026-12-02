@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation/Pest: `app` docker "unhealthy" (HEALTHCHECK nginx vs sleep infinity)
+
+- **problema:** containers `sb-mut-*-app` e `hc-*-app` (CLI `sleep infinity`, sem HTTP) herdavam o HEALTHCHECK da imagem `olie/api-main-sandbox` (curl `localhost:${NGINX_HTTP_PORT}`). Docker marcava **unhealthy** o tempo todo. No chat, `i run` sem artefato novo + `docker ps` unhealthy era lido como Mutation/infra quebrada; o pool sandbox estava `idle` e `job run` CLI ok.
+- **por que é um problema:** atrito em todo card Mutation/Coverage/Pest — falso positivo de stop-on-broken-tooling; agente remedia o artefato antigo ou pede `resolva` à toa.
+- **resolvido como:** `olie/sandbox/compose.slim.yml` — `healthcheck: disable: true` no serviço `app`; no `http` (php -S :8080) HEALTHCHECK próprio `curl 127.0.0.1:8080`. `mutation-testing.md` exige confirmar `measured_at`/novo `YYYYMMDD-*` após `i run`. Recreate dos slots/app aplica o compose.
+
 ## Mutation warm pool: baseline vazia / getTestFrame null (devframe)
 
 - **problema:** Mutation `mut-<code>-i` com `KEEP_POOL=1` gerava baseline 0-byte ou `getTestFrame() on null`. Causas em cadeia: (1) `testing-db-cache` tratava key hit + tabelas como saudável mesmo sem `frames.subdomain=devframe` (FastRefresh re-seed sem `DEVELOPMENT_FRAME` no compose slim / `.env` do sandbox → OlieDev com subdomain `""`); (2) slots em `state=failed` ainda recebiam job → `não aceita job` e log vazio; (3) `score.py` caía em “No mutate logs” em vez de apontar baseline/infra.
@@ -88,6 +94,12 @@
 - **problema:** `televisao-hc-pgsql`/`redis` (e pares em outros projetos) ficavam com NetworkID de uma bridge `hc-*-data` já apagada/recriada; `docker compose up` só tentava startar o container e falhava com `network <id> not found`.
 - **por que é um problema:** open/ensure do card morria na etapa shared data; atrito recorrente após prune/recreate de rede ou reboot parcial do Docker.
 - **resolvido como:** `workvm_host_card_heal_stale_network_endpoints` remove o container órfão antes do `up` (volumes intactos); wired em todos os `*/sandbox/host-card-shared-data.sh`. Sessão TV-16: recreate manual dos containers + re-open.
+
+## Card/sandbox stack: `network … not found` no compose up (app)
+
+- **problema:** depois de recreate da bridge `${COMPOSE_PROJECT_NAME}_sb_net` (ou attach a `hc-*-data` recriada), containers do card (`hc-*-app-1`, http, front, e2e) e do sandbox (`sb-mut-*-app-1`) guardavam NetworkID velho; `compose up` só dava start → `network <id> not found`. Heal existia só no shared-data, não no ensure/sandbox create. DOP-1138: shared-data ok, falha no up do app.
+- **por que é um problema:** open do card e create do pool Mutation/Coverage quebram após prune/recreate de rede mesmo com volumes/DB intactos; atrito em todo card.
+- **resolvido como:** `lib/docker-stale-network.sh` (`workvm_docker_heal_compose_stack_networks`) remove containers com endpoint órfão em `${pname}_sb_net` + shared nets; wrappers em `host-card.sh`; chamado antes do `compose up` em `*/sandbox/host-card-ensure.sh` (olie/tv/opbed/bl/fg/uuq) e em `lib/sandbox/backend-container.sh`. Sessão: rm `hc-olie-dop-1138-app-1` + re-open.
 
 ## Host-card api-main: sem `git` / pint --dirty no container
 

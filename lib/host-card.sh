@@ -1425,28 +1425,20 @@ PY
     fi
 }
 
-# Containers shared-data cujo NetworkID aponta para bridge já apagada.
-# Problema: docker recria `hc-*-data` com outro Id; compose up tenta startar o
-# container velho → "network … not found" e o open do card morre.
+# Shared heal (card + sandbox). Prefer workvm_host_card_log when available.
+# shellcheck source=docker-stale-network.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/docker-stale-network.sh"
+WORKVM_DOCKER_HEAL_LOG=workvm_host_card_log
+
+# Wrappers estáveis (shared-data e ensure hooks).
 # Uso: workvm_host_card_heal_stale_network_endpoints <net_name> <container>…
 workvm_host_card_heal_stale_network_endpoints() {
-    local net_name="$1"
-    shift
-    local live_id c stored
-    [ -n "$net_name" ] || return 0
-    live_id="$(docker network inspect "$net_name" --format '{{.Id}}' 2>/dev/null || true)"
-    for c in "$@"; do
-        [ -n "$c" ] || continue
-        docker inspect "$c" >/dev/null 2>&1 || continue
-        stored="$(
-            docker inspect "$c" --format "{{ with index .NetworkSettings.Networks \"${net_name}\" }}{{ .NetworkID }}{{ end }}" 2>/dev/null || true
-        )"
-        [ -n "$stored" ] || continue
-        if [ -z "$live_id" ] || [ "$stored" != "$live_id" ]; then
-            workvm_host_card_log "heal shared-data: $c endpoint órfão em ${net_name} — remove p/ recreate"
-            docker rm -f "$c" >/dev/null 2>&1 || true
-        fi
-    done
+    workvm_docker_heal_stale_network_endpoints "$@"
+}
+
+# Uso: workvm_host_card_heal_card_stack_networks <compose_project> [shared_net…]
+workvm_host_card_heal_card_stack_networks() {
+    workvm_docker_heal_compose_stack_networks "$@"
 }
 
 # Depois do clone/pull: se o working tree perdeu arquivos que o HEAD ainda tem

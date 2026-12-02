@@ -20,9 +20,11 @@ Default artifact:
 ~/.local/share/project-card-manager/mutation/olie/<code-lower>/latest.json
 ```
 
+After the user says they ran Mutation (`i run` / pasted path): **confirm a new run** before remediating — `measured_at` / a newer `YYYYMMDD-HHMMSS/` under that folder must be fresher than the previous artifact. Same `measured_at` + no new dir = measure did not start (manager aborted or was not started); do not treat docker `unhealthy` on mut `app` (`sleep infinity`) as the blocker — that was image HEALTHCHECK noise (fixed in `olie/sandbox/compose.slim.yml`).
+
 ## What you do
 
-1. Open `latest.json`.
+1. Open `latest.json` (only after confirming it is the new measure).
 2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Pest** (then `pre-qa.md`) when that owns the chain. Stop.
 3. If `needs_work` / `error`:
    - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving: write markdown rows (`| \`tests/…\` | \`equivalent\` | … ids + sha:… |`) and upsert via the host bridge (silent sandbox cannot write XDG):

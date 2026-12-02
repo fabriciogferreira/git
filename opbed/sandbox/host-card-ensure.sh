@@ -119,6 +119,8 @@ with open(path, "w", encoding="utf-8") as f:
     f.write("\n")
 PY
 
+    workvm_host_card_heal_card_stack_networks "$pname" hc-opbed-data || true
+
     workvm_host_card_log "compose up ($pname) — build se preciso"
     (
         cd "$compose_dir"
