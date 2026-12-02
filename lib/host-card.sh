@@ -1028,11 +1028,37 @@ settings["scm.repositories.visible"] = 20
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
 # Terminal novo abre no meta worktree (onde roda o manager.sh), não na 1ª pasta
-# do multi-root (api-main).
-if any(f["name"] == "git" for f in folders):
+# do multi-root (api-main). Ao abrir a janela, uma tarefa já abre o manager
+# nesse terminal (só a tarefa com este label é gerida; as outras ficam).
+manager_label = "Project Card Manager"
+has_meta = any(f["name"] == "git" for f in folders)
+if has_meta:
     settings["terminal.integrated.cwd"] = "${workspaceFolder:git}"
 else:
     settings.pop("terminal.integrated.cwd", None)
+tasks = raw.get("tasks") if isinstance(raw.get("tasks"), dict) else {}
+others = [t for t in tasks.get("tasks", []) if t.get("label") != manager_label]
+if has_meta:
+    others.append({
+        "label": manager_label,
+        "type": "shell",
+        "command": "./manager.sh",
+        "options": {"cwd": "${workspaceFolder:git}"},
+        "runOptions": {"runOn": "folderOpen"},
+        "presentation": {
+            "reveal": "always",
+            "panel": "dedicated",
+            "focus": True,
+            "showReuseMessage": False,
+        },
+        "problemMatcher": [],
+    })
+if others:
+    tasks["version"] = tasks.get("version", "2.0.0")
+    tasks["tasks"] = others
+    raw["tasks"] = tasks
+else:
+    raw.pop("tasks", None)
 text = json.dumps(raw, indent=2) + "\n"
 old = ws.read_text(encoding="utf-8") if ws.is_file() else None
 if old == text:

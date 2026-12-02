@@ -4,9 +4,9 @@ Problema resolvido entra aqui.
 
 ## Host-card: terminal do Cursor abria em `api-main`, não onde roda o manager
 
-- **problema:** a janela do card (multi-root) abria o terminal integrado na primeira pasta do `.code-workspace` (`api-main`). O `manager.sh` e as `actions/` ficam no meta worktree (`worktree/git`), então rodar o manager ali exigia `cd` manual.
+- **problema:** a janela do card (multi-root) abria o terminal integrado na primeira pasta do `.code-workspace` (`api-main`). O `manager.sh` e as `actions/` ficam no meta worktree (`worktree/git`), então rodar o manager ali exigia `cd` manual e digitar o comando.
 - **por que é um problema:** atrito em todo card, em toda máquina; um atalho no `~/.bashrc` resolveria só neste computador e sumiria ao trocar de máquina.
-- **resolvido como:** `workvm_host_card_bind_workspace_worktree` (`lib/host-card.sh`) grava `terminal.integrated.cwd = "${workspaceFolder:git}"` nas settings do `.code-workspace` quando o meta worktree está entre os folders (e remove a chave se não estiver). Vale para qualquer máquina e para cards novos; um card já aberto pega a mudança quando o workspace é regerado (Open).
+- **resolvido como:** `workvm_host_card_bind_workspace_worktree` (`lib/host-card.sh`) grava no `.code-workspace`, quando o meta worktree está entre os folders: `terminal.integrated.cwd = "${workspaceFolder:git}"` e a tarefa `Project Card Manager` (`./manager.sh`, `runOn: folderOpen`, painel dedicado), assim o menu já abre com a janela. Só a tarefa com esse label é gerida; outras do workspace ficam. Sem meta worktree, as duas chaves são removidas. Vale para qualquer máquina e card novo; card já aberto pega quando o workspace é regerado (Open). O Cursor pergunta uma vez por workspace se permite tarefas automáticas; `"task.allowAutomaticTasks": "on"` nas settings do usuário evita a pergunta.
 
 ## Host-card ensure: Auto-review aprova Shell sem elevar `all`
 
