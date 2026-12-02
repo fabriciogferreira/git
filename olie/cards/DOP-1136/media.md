@@ -1,6 +1,90 @@
 # Media — DOP-1136
 
-_filter=default · 42 items_
+_filter=default · 50 items_
+
+## 01a2377b-63a0-7223-9928-a357892f438e
+
+- at: `2026-12-02T15:59:23.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a232a4-c0ff-7349-9333-c2b7c848aecf
+
+- at: `2026-12-01T17:26:27.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e56-6dda-723c-af59-2030c836ae91
+
+- at: `2026-11-30T21:22:25.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> acho que vc esqueceu de fazer o commit
+
+## 01a22e07-5d2a-70d0-929e-685af952a87a
+
+- at: `2026-11-30T19:56:04.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: d1536afa..c51c264d (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | ok |
+| mutation | 100% no diff; meta 1 pp: n/a |
+| coverage | 100% no diff; meta 1 pp: n/a |
+| all test | 13222 passed / 8 skipped |
+
+## 01a22e06-8dba-7037-a8bd-fb9fccfbadd1
+
+- at: `2026-11-30T19:55:11.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a22e03-724c-70dd-be37-20bf8496d5ab
+
+- at: `2026-11-30T19:51:47.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a22e03-7120-72f5-998f-2ded4e081513
+
+- at: `2026-11-30T19:51:47.000000Z`
+- by: —
+- type: `1`
+
+Desmarcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a22c64-18de-71dc-91bf-59e48199b599
+
+- at: `2026-11-30T12:18:07.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: 0b2c8f77..97ba7b27 + working tree (correção sem commit)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | 34 passed (GetProjectFunnelTest + ArchiveRestoreRestTest + RestoreProjectFunnelToolTest) |
 
 ## 01a22c50-505b-729c-a6e4-5344167957ed
 

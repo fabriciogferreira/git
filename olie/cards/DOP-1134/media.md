@@ -1,6 +1,54 @@
 # Media — DOP-1134
 
-_filter=default · 27 items_
+_filter=default · 33 items_
+
+## 01a23383-51ff-7286-9d13-d300bab52259
+
+- at: `2026-12-01T21:29:33.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.13 Assistentes da etapa</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e5b-cf28-71b6-ab88-e8817e04773a
+
+- at: `2026-11-30T21:28:18.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.12 Modelos de projeto do funil</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e5b-b660-7102-98aa-0c8d0a6076d5
+
+- at: `2026-11-30T21:28:12.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.11 Acesso ao funil</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e5b-88a3-727c-97b7-217a6fbae484
+
+- at: `2026-11-30T21:28:00.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.10 Anexos do funil</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e5b-7257-72e2-8193-ea7dbad32a8b
+
+- at: `2026-11-30T21:27:54.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.9 Anexos da etapa</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22e5b-5bbd-73e0-8ecf-31ca36045c00
+
+- at: `2026-11-30T21:27:48.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.8 Checklists da etapa</b> vinculado. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
 
 ## 01a20f25-0c70-704f-adcd-6386c7a9c0f4
 

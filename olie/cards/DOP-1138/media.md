@@ -1,6 +1,205 @@
 # Media — DOP-1138
 
-_filter=default · 16 items_
+_filter=default · 33 items_
+
+## 01a232a2-8e3e-70cb-928d-047e2e570bb1
+
+- at: `2026-12-01T17:24:03.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [feat(funnel): status, etiquetas e bloqueios por etapa (DOP-1138)](https://github.com/olie-ai/api-main/pull/759) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a232a2-8d1f-70f9-92d1-9376e911d11c
+
+- at: `2026-12-01T17:24:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a2328f-3b3c-70b6-99f3-a5dd3cb358f6
+
+- at: `2026-12-01T17:02:57.000000Z`
+- by: —
+- type: `1`
+
+Desmarcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2328f-38e8-72df-aa20-3c85d0e2c484
+
+- at: `2026-12-01T17:02:56.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Adicione informações sobre o que precisa ser atualizado</b> alterada de <s>vazio</s> para <b>## Novas rotas REST aninhadas em `project-funnels/{project_funnel}` (management)
+
+Prefixo: `/api/management/project-funnels/{project_funnel}`
+
+### Etiquetas (funnel tags)
+- `GET /tags` — listar
+- `POST /tags` — criar (`name`, `color` hex)
+- `GET /tags/{funnel_tag}` — detalhe
+- `PATCH /tags/{funnel_tag}` — atualização parcial
+- `DELETE /tags/{funnel_tag}` — soft-delete (bloqueado se em uso: projetos, step restrictions, automações); remove `FunnelStepBlocking` próprios no sucesso
+- `POST /tags/{funnel_tag_id}/restore` — restaurar soft-deleted
+
+### Status (funnel statuses)
+- `GET /statuses` — listar
+- `POST /statuses` — criar (`name`, `color` hex, `is_conclusive`)
+- `GET /statuses/{funnel_status}` — detalhe
+- `PATCH /statuses/{funnel_status}` — atualização parcial
+- `DELETE /statuses/{funnel_status}` — soft-delete (mesma regra de uso)
+- `POST /statuses/{funnel_status_id}/restore` — restaurar
+
+### Bloqueios por etapa (step-blockings)
+- `GET|POST /tags/{funnel_tag}/step-blockings`
+- `DELETE /tags/{funnel_tag}/step-blockings/{funnel_step_blocking}` (hard delete)
+- `GET|POST /statuses/{funnel_status}/step-blockings`
+- `DELETE /statuses/{funnel_status}/step-blockings/{funnel_step_blocking}` (hard delete)
+
+Body de create blocking: `funnel_step_id` (mesmo funil), `automation_bypass` opcional.
+
+### Notas
+- Param de rota de tag é `{funnel_tag}` (não `{tag}` — binding global de `Tag`).
+- Sem rotas de reorder (sem coluna `order`).
+- Permissões: reutiliza `project_funnels.view*` / `project_funnels.edit.{id}`.
+- MCP: tools equivalentes registrados no `ManagementServer` (mesmos services).</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2328d-9692-7332-91b1-3670f81c0464
+
+- at: `2026-12-01T17:01:09.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2328d-9545-722f-a517-fbe1bf804e78
+
+- at: `2026-12-01T17:01:09.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a231ab-d7f5-70fc-addd-b6ab366ee86a
+
+- at: `2026-12-01T12:54:35.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: 3c705d2b..HEAD (correção MCP; sem Pint no diff de %)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | 15 passed / FunnelTagStatusBlockingToolsTest |
+
+## 01a231a0-6a77-72e8-b36e-93216ac18293
+
+- at: `2026-12-01T12:42:06.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a22c6c-5e31-731d-b89e-4cf8ec982dcd
+
+- at: `2026-11-30T12:27:09.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a22c6c-3b98-731b-9143-c75a374cbbed
+
+- at: `2026-11-30T12:27:00.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+### Bloqueantes
+
+1. Maturidade (MCP — null em opcional)—`EditFunnelTagTool.php:31-34`+`:58-63`,`EditFunnelStatusTool.php:31-35`+`:59-67`,`CreateFunnelStatusTool.php:63-65`,`CreateFunnelStepBlockingTool.php:65-67`. Schema anuncia`nullable`; tools não usam`HasNullableOptionalArguments`/`KeepsNullOptionalArguments`(padrão de`EditCustomerTool`).`null`cai em`sometimes|required|boolean`→`validation_errors`. Agente preenche opcional com`null`e quebra o fluxo. Sem teste de`null`por campo em`FunnelTagStatusBlockingToolsTest.php`. Corrigir: trait + dropar`null`como “não informado” + testes.
+2. Maturidade (MCP — paridade tool↔HTTP)—`FunnelTagStatusBlockingToolsTest.php`(arquivo inteiro). Caderno: mesmas rules/services. Repo já tem`ProjectExecutionToolsParityTest.php`. Aqui não há caso que compare tool e rota no mesmo estado (create/list,`funnel_tag_in_use`, step de outro funil). Corrigir: pelo menos 1–2 testes de paridade (payload feliz + slug de domínio).
+3. Maturidade (MCP — permissão)— Tools descrevem`project_funnels.edit.{id}`/ view; HTTP testa 403 (`FunnelTagCrudTest.php:200-209`,`:327-359`). Nenhum caso MCP de permissão recusada em`FunnelTagStatusBlockingToolsTest.php`. Corrigir: revoke da permissão vizinha mantendo a outra + assert do erro na tool.
+
+### Observações
+
+- Soft-delete da tag/status apaga blockings; restore não os traz de volta (1A) — ok se documentado para o agente; vale uma linha na descrição das tools de restore.
+
+## 01a22c6b-98b1-71de-99b0-c56e929b2eb0
+
+- at: `2026-11-30T12:26:18.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Vinicius Cruz</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
+
+## 01a22491-cff1-72d7-8482-8628d718c2e3
+
+- at: `2026-11-28T23:51:05.000000Z`
+- by: —
+- type: `1`
+
+Desmarcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a22491-674c-71c2-a17f-9f828a4b3e9d
+
+- at: `2026-11-28T23:50:38.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ feature/DOP-1138-funnel-status-tags-step-blocking] [feat(funnel): status, etiquetas e bloqueios por etapa (DOP-1138)](https://github.com/olie-ai/api-main/pull/759) foi aberto no GitHub pelo usuário [@fabriciogferreira](https://github.com/fabriciogferreira) no repositório [api-main](https://github.com/olie-ai/api-main)
+
+
+Conteúdo: ## Summary
+- CRUD REST aninhado em `project-funnels/{id}` para etiquetas, status e step-blockings (com restore e bloqueio de delete quando em uso).
+- Tools MCP equivalentes no ManagementServer.
+- Nomes de rota `project-funnels.tags.*` / `project-funnels.statuses.*` para não colidir com `tags.*` global.
+
+## Test plan
+- [x] Pest feature/CRUD + MCP + usages
+- [x] Coverage / Mutation / Pest full suite no manager
+- [ ] Smoke manual: criar/editar/remover tag e status; step-blocking; delete em uso → 422
+
+## 01a22491-66ab-7216-a082-173b7e6e5d20
+
+- at: `2026-11-28T23:50:38.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>vazio</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/759 |</b>. Ação de: Aplicação n8n olietech
+
+## 01a2248f-ac41-73a4-b9a9-1a97acbb9173
+
+- at: `2026-11-28T23:48:45.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2248f-aae1-7328-b103-42cab6991542
+
+- at: `2026-11-28T23:48:44.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2248f-a9c5-7160-9143-21b794476f5d
+
+- at: `2026-11-28T23:48:44.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Precisa atualizar a documentação do api-main no Postman?</b> alterada de <s>vazio</s> para <b>Sim</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a218fd-16e5-7191-9ffb-dfa12ac99035
 
