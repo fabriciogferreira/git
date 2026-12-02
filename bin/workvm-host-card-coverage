@@ -220,12 +220,14 @@ elif [ "$jobs_n" -gt 1 ]; then
             return 0
         fi
         workvm_host_card_log "pest --coverage [$sid] ${vias[*]}"
+        workvm_host_card_heartbeat_start "pest --coverage [$sid] ($base)"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
             env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
             vendor/bin/pest --coverage --compact "${vias[@]}" 2>/dev/null)"
         status=$?
         set -e
+        workvm_host_card_heartbeat_stop
         job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
         workvm_coverage_copy_sb_job_log "$sid" "$job_id" "$log"
         printf '\n# exit=%s job=%s sandbox=%s\n' "$status" "$job_id" "$sid" >>"$log"
@@ -358,8 +360,8 @@ else
                 ${cov_env[@]+"${cov_env[@]}"} \
                 app \
                 vendor/bin/pest --coverage --compact "${vias[@]}" \
-                >"$log" 2>&1
-            status=$?
+                2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
             set -e
             printf '\n# exit=%s\n' "$status" >>"$log"
             if [ "$status" -ne 0 ]; then

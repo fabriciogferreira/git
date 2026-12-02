@@ -17,11 +17,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -169,16 +171,78 @@ def build_node(kind: str, name: str, repo_dir: Path, paths: list[str], mode: str
     return None
 
 
-def run_logged(argv: list[str], log_path: Path) -> int:
+HEARTBEAT_S = int(os.environ.get("WORKVM_TESTS_HEARTBEAT_S", "30"))
+
+
+def run_logged(argv: list[str], log_path: Path, heartbeat_s: int = HEARTBEAT_S) -> int:
+    """Roda `argv` mostrando a saída no terminal e gravando em `log_path`.
+
+    Problema: a saída ia só para o arquivo de log, então o gerenciador ficava
+    mudo de "rodando" até o fim e uma suíte de vários minutos parecia travada.
+    Aqui cada pedaço de saída vai para o log e para o terminal; se passarem
+    `heartbeat_s` segundos sem saída, imprime um batimento com o tempo decorrido
+    e a última linha vista (o batimento não entra no log).
+    """
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("w", encoding="utf-8") as fh:
-        fh.write("$ " + " ".join(shlex.quote(a) for a in argv) + "\n\n")
+    header = ("$ " + " ".join(shlex.quote(a) for a in argv) + "\n\n").encode("utf-8")
+    with log_path.open("wb") as fh:
+        fh.write(header)
         fh.flush()
+        sys.stdout.write(header.decode("utf-8"))
+        sys.stdout.flush()
         try:
-            return subprocess.run(argv, stdout=fh, stderr=subprocess.STDOUT).returncode
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except FileNotFoundError as e:
-            fh.write(f"\ncomando ausente: {e}\n")
+            msg = f"\ncomando ausente: {e}\n"
+            fh.write(msg.encode("utf-8"))
+            sys.stdout.write(msg)
+            sys.stdout.flush()
             return 127
+
+        chunks: queue.Queue[bytes | None] = queue.Queue()
+
+        def pump() -> None:
+            # read1 devolve assim que chega dado, sem esperar quebra de linha
+            # (Pest compact escreve pontos sem \n por longos trechos).
+            assert proc.stdout is not None
+            while True:
+                chunk = proc.stdout.read1(65536)
+                if not chunk:
+                    break
+                chunks.put(chunk)
+            chunks.put(None)
+
+        threading.Thread(target=pump, daemon=True).start()
+        started = time.monotonic()
+        last_output = started
+        last_line = ""
+        try:
+            while True:
+                try:
+                    chunk = chunks.get(timeout=1.0)
+                except queue.Empty:
+                    now = time.monotonic()
+                    if heartbeat_s and now - last_output >= heartbeat_s:
+                        minutes, seconds = divmod(int(now - started), 60)
+                        log(f"workvm-tests: ainda rodando ({minutes}m{seconds:02d}s) — última saída: "
+                            f"{last_line or '(sem saída ainda)'}")
+                        last_output = now
+                    continue
+                if chunk is None:
+                    break
+                fh.write(chunk)
+                fh.flush()
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.flush()
+                last_output = time.monotonic()
+                text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", chunk.decode("utf-8", errors="replace"))
+                parts = [p.strip() for p in text.splitlines() if p.strip()]
+                if parts:
+                    last_line = parts[-1][:160]
+        except KeyboardInterrupt:
+            proc.terminate()
+            raise
+        return proc.wait()
 
 
 def tail(path: Path, n: int = 25) -> list[str]:

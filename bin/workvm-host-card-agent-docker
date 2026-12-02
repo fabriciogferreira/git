@@ -85,7 +85,15 @@ PY
 
 echo "workvm-host-card-agent-docker: pedido → $req (aguardando bridge ≤${timeout_sec}s)" >&2
 deadline=$((SECONDS + timeout_sec + 30))
+wait_started=$SECONDS
+last_beat=$SECONDS
+# Problema: o bridge só devolve a saída no fim, então esperar um Pest longo
+# parecia travado. Avisa a cada 30s que ainda está aguardando.
 while [ "$SECONDS" -lt "$deadline" ]; do
+    if [ $((SECONDS - last_beat)) -ge 30 ] && [ ! -f "$result" ]; then
+        echo "workvm-host-card-agent-docker: ainda aguardando bridge ($((SECONDS - wait_started))s)" >&2
+        last_beat=$SECONDS
+    fi
     if [ -f "$result" ]; then
         python3 - "$result" <<'PY'
 import json, sys

@@ -209,23 +209,27 @@ workvm_mutation_run_file_on_sandbox() {
             ;;
     esac
     workvm_host_card_log "baseline [$sid] $test_path"
+    workvm_host_card_heartbeat_start "baseline [$sid] $test_path"
     set +e
     out="$("$SB_BIN" job run "$sid" -- \
         env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
         php artisan test --compact "$test_path" 2>/dev/null)"
     brc=$?
     set -e
+    workvm_host_card_heartbeat_stop
     job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
     workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
     printf '\n# exit=%s job=%s sandbox=%s\n' "$brc" "$job_id" "$sid" >>"$blog"
     if [ "$brc" -ne 0 ]; then
         workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+        workvm_host_card_heartbeat_start "baseline retry [$sid] $test_path"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
             env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
             php artisan test --compact "$test_path" 2>/dev/null)"
         brc=$?
         set -e
+        workvm_host_card_heartbeat_stop
         job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
         workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
         printf '\n# retry_exit=%s job=%s\n' "$brc" "$job_id" >>"$blog"
@@ -241,6 +245,7 @@ workvm_mutation_run_file_on_sandbox() {
         safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
         mlog="$run_dir/mutate/$safe/${safe_class}.log"
         workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
+        workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
             env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
@@ -249,6 +254,7 @@ workvm_mutation_run_file_on_sandbox() {
             "$test_path" 2>/dev/null)"
         mrc=$?
         set -e
+        workvm_host_card_heartbeat_stop
         job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
         workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$mlog"
         printf '\n# exit=%s job=%s sandbox=%s\n' "$mrc" "$job_id" "$sid" >>"$mlog"
@@ -418,8 +424,8 @@ else
                 -e PEST_TIA_LOCALLY=0 \
                 app \
                 php artisan test --compact "$test_path" \
-                >"$blog" 2>&1
-            bstatus=$?
+                2>&1 | tee "$blog"
+            bstatus=${PIPESTATUS[0]}
             set -e
             printf '\n# exit=%s\n' "$bstatus" >>"$blog"
 
@@ -434,8 +440,8 @@ else
                     -e PEST_TIA_LOCALLY=0 \
                     app \
                     php artisan test --compact "$test_path" \
-                    >>"$blog" 2>&1
-                bstatus=$?
+                    2>&1 | tee -a "$blog"
+                bstatus=${PIPESTATUS[0]}
                 set -e
                 printf '\n# retry_exit=%s\n' "$bstatus" >>"$blog"
             fi
@@ -465,8 +471,8 @@ else
                     vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
                     "--class=${fqcn}" \
                     "$test_path" \
-                    >"$mlog" 2>&1
-                mstatus=$?
+                    2>&1 | tee "$mlog"
+                mstatus=${PIPESTATUS[0]}
                 set -e
                 printf '\n# exit=%s\n' "$mstatus" >>"$mlog"
                 j=$((j + 1))

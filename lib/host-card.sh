@@ -24,6 +24,26 @@ workvm_host_card_log() {
     printf 'workvm-host-card: %s\n' "$*" >&2
 }
 
+# Batimento enquanto um comando bloqueante roda (job de sandbox só devolve a
+# saída no fim). Problema: mutation/coverage ficavam mudos por minutos e
+# pareciam travados. Uso: start "rótulo" … comando … stop.
+workvm_host_card_heartbeat_start() {
+    local label="$1" every="${WORKVM_HEARTBEAT_S:-30}" t0=$SECONDS
+    (
+        while sleep "$every"; do
+            workvm_host_card_log "ainda rodando ($((SECONDS - t0))s): $label"
+        done
+    ) &
+    WORKVM_HEARTBEAT_PID=$!
+}
+
+workvm_host_card_heartbeat_stop() {
+    [ -n "${WORKVM_HEARTBEAT_PID:-}" ] || return 0
+    kill "$WORKVM_HEARTBEAT_PID" 2>/dev/null || true
+    wait "$WORKVM_HEARTBEAT_PID" 2>/dev/null || true
+    WORKVM_HEARTBEAT_PID=""
+}
+
 # Escreve SB_MEM/SB_CPUS no .env do compose e, por padrão, tira cpus/mem_limit
 # dos YAMLs do card. Problema: default 1 CPU/1G por serviço fazia Pest disputar
 # mal e o MySQL bater no teto enquanto o host ainda tinha folga; host-card deve
