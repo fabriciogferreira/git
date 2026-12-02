@@ -1027,6 +1027,12 @@ settings["scm.alwaysShowRepositories"] = True
 settings["scm.repositories.visible"] = 20
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
+# Terminal novo abre no meta worktree (onde roda o manager.sh), não na 1ª pasta
+# do multi-root (api-main).
+if any(f["name"] == "git" for f in folders):
+    settings["terminal.integrated.cwd"] = "${workspaceFolder:git}"
+else:
+    settings.pop("terminal.integrated.cwd", None)
 text = json.dumps(raw, indent=2) + "\n"
 old = ws.read_text(encoding="utf-8") if ws.is_file() else None
 if old == text:

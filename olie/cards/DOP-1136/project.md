@@ -1,6 +1,6 @@
 # DOP-1136 — [Config IA] 1.2 Funil: criar, editar, arquivar e reordenar
 
-_Dumped at 2026-12-02T19:53:08-03:00_
+_Dumped at 2026-12-02T20:35:03-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

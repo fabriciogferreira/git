@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: terminal do Cursor abria em `api-main`, não onde roda o manager
+
+- **problema:** a janela do card (multi-root) abria o terminal integrado na primeira pasta do `.code-workspace` (`api-main`). O `manager.sh` e as `actions/` ficam no meta worktree (`worktree/git`), então rodar o manager ali exigia `cd` manual.
+- **por que é um problema:** atrito em todo card, em toda máquina; um atalho no `~/.bashrc` resolveria só neste computador e sumiria ao trocar de máquina.
+- **resolvido como:** `workvm_host_card_bind_workspace_worktree` (`lib/host-card.sh`) grava `terminal.integrated.cwd = "${workspaceFolder:git}"` nas settings do `.code-workspace` quando o meta worktree está entre os folders (e remove a chave se não estiver). Vale para qualquer máquina e para cards novos; um card já aberto pega a mudança quando o workspace é regerado (Open).
+
 ## Host-card ensure: Auto-review aprova Shell sem elevar `all`
 
 - **problema:** no colleague review (DOP-1257) o agente pedia `required_permissions: ["all"]` (e `request_smart_mode_approval`); o Shell rodava mesmo assim no sandbox padrão — `Permission denied` em `~/.cursor/mcp.json`, `/var/run/docker.sock` ausente enquanto `dockerd` estava vivo, DNS/`FETCH_HEAD` falsos. O ensure abortava no merge MCP antes do compose.
