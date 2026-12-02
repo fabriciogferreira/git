@@ -11,7 +11,7 @@ PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 
-HOST_CARD_CMD="${HOST_CARD_CMD:-$HOME/git/bin/workvm-host-card}"
+HOST_CARD_CMD="${HOST_CARD_CMD:-$SCRIPT_DIR/bin/workvm-host-card}"
 
 PROJECTS_TMP=$(mktemp)
 CARDS_TMP=$(mktemp)

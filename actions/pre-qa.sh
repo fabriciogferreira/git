@@ -8,7 +8,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
-HOST_CARD_PRE_QA_CMD="${HOST_CARD_PRE_QA_CMD:-$HOME/git/bin/workvm-host-card-pre-qa}"
+HOST_CARD_PRE_QA_CMD="${HOST_CARD_PRE_QA_CMD:-$SCRIPT_DIR/bin/workvm-host-card-pre-qa}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)

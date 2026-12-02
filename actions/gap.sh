@@ -8,7 +8,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
-HOST_CARD_GAP_CMD="${HOST_CARD_GAP_CMD:-$HOME/git/bin/workvm-host-card-gap}"
+HOST_CARD_GAP_CMD="${HOST_CARD_GAP_CMD:-$SCRIPT_DIR/bin/workvm-host-card-gap}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)

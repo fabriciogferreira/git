@@ -11,7 +11,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
-DUMP_CMD="${DUMP_CMD:-$HOME/git/bin/workvm-olie-card-dump}"
+DUMP_CMD="${DUMP_CMD:-$SCRIPT_DIR/bin/workvm-olie-card-dump}"
 GIT_ROOT="${GIT_ROOT:-$HOME/git}"
 
 PROJECT_MENU=$(mktemp)

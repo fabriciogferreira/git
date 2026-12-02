@@ -11,7 +11,7 @@ PROJECTS_FILE="$SCRIPT_DIR/config/projects.conf"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 # Default live; depois do CODE, rebind para worktree/git do card se existir.
-HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$HOME/git/bin/workvm-host-card-coverage}"
+HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$SCRIPT_DIR/bin/workvm-host-card-coverage}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
@@ -79,7 +79,7 @@ HOST_CARD_COVERAGE_CMD=$(
         workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
             "bin/workvm-host-card-coverage" "$FALLBACK"
     ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_COVERAGE_CMD"
-) || HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$HOME/git/bin/workvm-host-card-coverage}"
+) || HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$SCRIPT_DIR/bin/workvm-host-card-coverage}"
 
 if [ ! -f "$HOST_CARD_COVERAGE_CMD" ]; then
     terminal_normal

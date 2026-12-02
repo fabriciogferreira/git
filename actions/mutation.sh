@@ -10,7 +10,7 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 # Default live; depois do CODE, rebind para worktree/git do card se existir.
-HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$HOME/git/bin/workvm-host-card-mutation}"
+HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$SCRIPT_DIR/bin/workvm-host-card-mutation}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
@@ -72,7 +72,7 @@ HOST_CARD_MUTATION_CMD=$(
         workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
             "bin/workvm-host-card-mutation" "$FALLBACK"
     ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_MUTATION_CMD"
-) || HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$HOME/git/bin/workvm-host-card-mutation}"
+) || HOST_CARD_MUTATION_CMD="${HOST_CARD_MUTATION_CMD:-$SCRIPT_DIR/bin/workvm-host-card-mutation}"
 
 if [ ! -f "$HOST_CARD_MUTATION_CMD" ]; then
     terminal_normal

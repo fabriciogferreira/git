@@ -22,7 +22,7 @@ fi
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
-HOST_CARD_TESTS_CMD="${HOST_CARD_TESTS_CMD:-$HOME/git/bin/workvm-host-card-tests}"
+HOST_CARD_TESTS_CMD="${HOST_CARD_TESTS_CMD:-$SCRIPT_DIR/bin/workvm-host-card-tests}"
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
