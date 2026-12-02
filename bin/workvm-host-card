@@ -12,21 +12,6 @@ usage() {
     cat <<'EOF'
 workvm-host-card — unidade card/projeto no host (sem WorkVM)
 
-<<<<<<< HEAD
-  ensure  --project <olie|locav|televisao|opbed> --code <CODE>
-  open    --project <…> --code <CODE>
-  status  --project <…> --code <CODE>
-  destroy --project <…> --code <CODE>
-  list
-  agent-ensure --project <…> --code <CODE>   # pedido ao bridge (sandbox-safe)
-  install-agent-bridge                       # copia unit + enable --now
-
-ensure é idempotente: cria ou retoma (multi-dia). open = ensure + foca/abre
-o .code-workspace do card (api-main = worktree do host-card, não o clone).
-destroy limpa estado, workspace gerado e containers com label compose do card.
-agent-ensure escreve .workvm-agent-ensure-request.json no meta worktree do card
-para o serviço workvm-host-card-agent-bridge (fora do sandbox do Cursor).
-=======
   ensure  --project <olie|locav|televisao|opbed|boilerplate-laravel|boilerplate-next|use-url-query|fabriciogferreira> --code <CODE> [--groups back|front|back,front]
   open    --project <…> --code <CODE> [--groups …]
   add     --project olie --code <CODE> --group front|back
@@ -55,7 +40,6 @@ agent-docker idem para docker exec no container do card (Pest/artisan) quando
 o Shell ainda esconde docker.sock após all (silent sandbox).
 agent-host idem para verbs allowlisted no host (ledger-upsert → XDG
 project-card-manager/ledgers) quando o Shell não escreve fora do workspace.
->>>>>>> experiment/host-cards-no-vm
 
 Estado: ${XDG_DATA_HOME:-~/.local/share}/workvm/host-cards/
 EOF
@@ -74,8 +58,6 @@ workvm_host_card_install_agent_bridge() {
     if [ ! -x "$ROOT/bin/workvm-host-card-agent-ensure" ]; then
         chmod +x "$ROOT/bin/workvm-host-card-agent-ensure" || true
     fi
-<<<<<<< HEAD
-=======
     if [ ! -x "$ROOT/bin/workvm-host-card-agent-docker" ]; then
         chmod +x "$ROOT/bin/workvm-host-card-agent-docker" || true
     fi
@@ -85,17 +67,12 @@ workvm_host_card_install_agent_bridge() {
     if [ ! -x "$ROOT/bin/workvm-host-card-ledger-upsert" ]; then
         chmod +x "$ROOT/bin/workvm-host-card-ledger-upsert" || true
     fi
->>>>>>> experiment/host-cards-no-vm
     mkdir -p "$(dirname "$unit_dst")"
     ln -sfn "$unit_src" "$unit_dst"
     systemctl --user daemon-reload
     systemctl --user enable --now workvm-host-card-agent-bridge.service
     systemctl --user --no-pager --full status workvm-host-card-agent-bridge.service | head -20 || true
-<<<<<<< HEAD
-    workvm_host_card_log "agent-bridge ativo (poll ensure requests)"
-=======
     workvm_host_card_log "agent-bridge ativo (poll ensure + docker + host requests)"
->>>>>>> experiment/host-cards-no-vm
 }
 
 cmd="${1:-}"
@@ -108,12 +85,6 @@ shift || true
 case "$cmd" in
     ensure) workvm_host_card_ensure "$@" ;;
     open) workvm_host_card_open "$@" ;;
-<<<<<<< HEAD
-    status) workvm_host_card_status "$@" ;;
-    destroy) workvm_host_card_destroy "$@" ;;
-    list) workvm_host_card_list "$@" ;;
-    agent-ensure) exec "$ROOT/bin/workvm-host-card-agent-ensure" "$@" ;;
-=======
     add) workvm_host_card_add "$@" ;;
     status) workvm_host_card_status "$@" ;;
     close) workvm_host_card_close "$@" ;;
@@ -122,7 +93,6 @@ case "$cmd" in
     agent-ensure) exec "$ROOT/bin/workvm-host-card-agent-ensure" "$@" ;;
     agent-docker) exec "$ROOT/bin/workvm-host-card-agent-docker" "$@" ;;
     agent-host) exec "$ROOT/bin/workvm-host-card-agent-host" "$@" ;;
->>>>>>> experiment/host-cards-no-vm
     install-agent-bridge) workvm_host_card_install_agent_bridge "$@" ;;
     *)
         workvm_host_card_log "comando desconhecido: $cmd"

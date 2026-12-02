@@ -59,11 +59,6 @@ alwaysApply: false
 | `bin/workvm-primevue-mcp.sh` | `command: npx` no mcp.json quebra com shim mise incompleto. Garante node e chama `@primevue/mcp` com npx absoluto sob `installs/node`. |
 | `bin/workvm-olie-mcp-proxy.py` | O Cursor ignora o Bearer do `olie-flow-ai` porque `api.olie.ai` publica OAuth. O agente do prompt fica `needsAuth` com o desktop já autenticado. Em `127.0.0.1:47331` responde 404 na descoberta e encaminha o MCP com o token. |
 | `bin/workvm-olie-management-read.sh` | Fallback HTTP do Caderno quando MCP notebook está `needsAuth`/401. Preferir `get-notebook-tool` + `read-notebook-page-tool`. Card/funil: MCP. |
-<<<<<<< HEAD
-| `.cursor/permissions.json` | Classificador Auto-review trata token+rede como risco alto. Fonte versionado (blob HEAD); `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `vm-setup` / `project-setup` / `project-start`. Ensure/sandbox: **block** pede `all` (não allow sandboxed). |
-| `bin/workvm-host-card-agent-bridge` + `systemd/workvm-host-card-agent-bridge.service` | Shell do agente pode “aprovar” ensure sem elevar `all` (sock oculto). Bridge no user systemd processa `.workvm-agent-ensure-request.json` no meta worktree. |
-| `bin/workvm-host-card-agent-ensure` / `workvm-host-card agent-ensure` | Agente sandboxed grava o pedido e espera o resultado do bridge. |
-=======
 | `.cursor/permissions.json` | Classificador Auto-review trata token+rede como risco alto. Fonte versionado (blob HEAD); `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `project-setup` / `project-start`. Ensure/sandbox: **block** pede `all` (não allow sandboxed). |
 | `manager.sh` / `actions/` / `lib/manager-context.sh` | Menu TUI (Open→…→Pre-QA, Close/Stop/Destroy). Dentro de um card (cwd), as ações usam esse card sem perguntar. Close: para containers + Cursor; shared `hc-*-data` só se for o último card. |
 | `bin/workvm-olie-card-dump` / `lib/olie_card_dump.py` | Spec do card (project + Caderno + media) → `<olie|locav|televisao>/cards/<CODE>/*.md`. Implementation/correction lê o dump; não refaz MCP get-project/notebook/media. |
@@ -76,7 +71,6 @@ alwaysApply: false
 | `bin/workvm-host-card-agent-bridge` + `systemd/workvm-host-card-agent-bridge.service` | Shell do agente pode “aprovar” ensure/exec sem elevar `all` (sock oculto). Bridge no user systemd processa pedidos no meta do card (`worktree/git`). |
 | `bin/workvm-host-card-agent-ensure` / `workvm-host-card agent-ensure` | Agente sandboxed grava o pedido e espera o resultado do bridge. |
 | `bin/workvm-host-card-agent-docker` / `workvm-host-card agent-docker` | Depois do ensure, `docker exec` no container do card via bridge quando o Shell ainda esconde `docker.sock`. |
->>>>>>> experiment/host-cards-no-vm
 | `systemd/workvm-olie-mcp-proxy.service` | Sem o proxy no login o Cursor abre a URL local e o MCP não conecta. `WantedBy=default.target`, só com `MCP=olie`. |
 | `lib/safe-fs.sh` | `rm`/`rsync` com dest vazio ou `$HOME` apagam o sistema. Allowlist antes de destrutivo (workvm / `.sandboxes`). |
 | `HISTORICO.md` | Problema resolvido: o que era, por que doía, como foi feito. |

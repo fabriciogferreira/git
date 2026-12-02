@@ -6,11 +6,7 @@ alwaysApply: true
 # Host-card: olie-e2e path
 
 This window is a **host-card** workspace. The private Playwright suite is the
-<<<<<<< HEAD
-workspace folder named **`olie-e2e`** (this card’s meta worktree), not
-=======
 workspace folder named **`olie-e2e`** (this card’s meta clone), not
->>>>>>> experiment/host-cards-no-vm
 `~/git/olie/olie-e2e`.
 
 - Create/update specs only under that `olie-e2e` folder (e.g. `tests/features/…`).

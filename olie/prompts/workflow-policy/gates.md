@@ -42,6 +42,10 @@ Wait for every applicable gate:
 
 **Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
 
+**Author reproduce-handoff (HARD RULE):** a comment like “não consegui reproduzir”, “não reproduzi”, “vou deixar em QA/CR pra você tentar”, “dá uma olhada pra ver se consegue reproduzir”, or “could not reproduce” is a **handoff to the reviewer**, never clearance. Force `bounce=yes`, quote the comment, and try the bounce scenario. Ignoring it and passing is a failed review. Local miss does not override unrebutted post-deploy media that still shows the defect.
+
+**Refuse Pass** when `bounce=yes` (or handoff present) and the packet lacks the triad: (1) quoted handoff or “none”, (2) bounce scenario tried, (3) each post-deploy media id disposed (reproduced / could not reproduce / newer fix landed). Missing triad → back to core as Fail; do not move to Validação. Scoreboard: `Author reproduce-handoff: yes/no`.
+
 Workers never move the funnel; coordinator owns outcome.
 
 ## Chat commands

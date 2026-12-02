@@ -10,6 +10,13 @@ BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$BIN_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
+# Marcadores de merge commitados: o script quebra com `syntax error near
+# unexpected token '<<<'` e o host-card nem abre. Pega antes do shellcheck.
+if git grep -n -E '^(<<<<<<< |=======$|>>>>>>> )' -- . >&2; then
+    echo "error: marcadores de conflito de merge no repositório (acima)" >&2
+    exit 1
+fi
+
 if ! command -v shellcheck >/dev/null 2>&1; then
     echo "error: shellcheck ausente. sudo pacman -S shellcheck" >&2
     exit 1

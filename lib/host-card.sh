@@ -1,18 +1,11 @@
-<<<<<<< HEAD
-# Host card unit (no WorkVM): state, workspace, ensure/destroy.
-=======
 # Host card unit: state, workspace, ensure/destroy (jarvis; no libvirt guest).
->>>>>>> experiment/host-cards-no-vm
 # Problema: N cards no jarvis colidem sem id/porta/workspace próprios; a domain
 # libvirt fazia isso de graça. Este helper é o contrato mínimo do
 # host-cards-no-vm.md até o compose namespaced estar completo por projeto.
 
-<<<<<<< HEAD
-=======
 # shellcheck source=safe-fs.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/safe-fs.sh"
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_root() {
     printf '%s\n' "${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
 }
@@ -67,21 +60,13 @@ workvm_host_card_apply_compose_limits() {
     done
 }
 
-<<<<<<< HEAD
-# Isolamento Olie por card: worktree de cada CLONE_REPOS + meta-repo ~/git,
-=======
 # Isolamento Olie por card: clone de cada CLONE_REPOS + meta-repo ~/git,
->>>>>>> experiment/host-cards-no-vm
 # reflink/copy de vendor e node_modules a partir da base instalada.
 # Problema: só api-main isolado + clones shared no workspace era frágil (SCM
 # (shared), edição no path errado). Contrato: host-cards-no-vm.md §4.
 # Uso: prepare no ensure; remove no destroy (antes do rm -rf do state dir).
-<<<<<<< HEAD
-# Código do card (ex. DOP-1273) → checkout da branch no worktree (não na base).
-=======
 # Código do card (ex. DOP-1273) → checkout da branch no clone (não na base).
 # Clones (não `git worktree`): ver workvm_host_card_clone_repo.
->>>>>>> experiment/host-cards-no-vm
 
 workvm_host_card_api_src() {
     printf '%s/olie/api-main\n' "$(workvm_host_card_git_root)"
@@ -96,10 +81,7 @@ workvm_host_card_copy_heavy() {
     if [ ! -d "$src" ]; then
         return 1
     fi
-<<<<<<< HEAD
-=======
     workvm_assert_safe_destructive_path "$dst" || return 1
->>>>>>> experiment/host-cards-no-vm
     if [ -d "$dst" ] && [ -n "$(ls -A "$dst" 2>/dev/null || true)" ]; then
         workvm_host_card_log "heavy já existe: $dst"
         return 0
@@ -151,50 +133,15 @@ workvm_host_card_resolve_api_card_branch() {
     workvm_host_card_resolve_card_branch "$@"
 }
 
-<<<<<<< HEAD
-# Checkout da branch do card num worktree já existente (não mexe na base).
-workvm_host_card_checkout_worktree_branch() {
-    local wt="$1"
-=======
 # Checkout da branch do card no clone do card (não mexe na base).
 # Ordem: branch local do clone → branch local da base (nunca deu push) → origin/<branch>.
 workvm_host_card_checkout_card_branch() {
     local dst="$1"
->>>>>>> experiment/host-cards-no-vm
     local src="$2"
     local code="$3"
     local name branch cur
 
     [ -n "$code" ] || return 0
-<<<<<<< HEAD
-    if [ ! -d "$wt" ] || { [ ! -d "${wt}/.git" ] && [ ! -f "${wt}/.git" ]; }; then
-        return 0
-    fi
-    name="$(basename "$wt")"
-
-    git -C "$src" fetch origin --prune --quiet 2>/dev/null \
-        || workvm_host_card_log "fetch origin falhou em $name (refs locais)"
-
-    branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
-    if [ -z "$branch" ]; then
-        workvm_host_card_log "$name: sem branch com $code — worktree em HEAD"
-        return 0
-    fi
-
-    cur="$(git -C "$wt" branch --show-current 2>/dev/null || true)"
-    if [ "$cur" = "$branch" ]; then
-        workvm_host_card_log "$name worktree já em $branch"
-        return 0
-    fi
-
-    if git -C "$src" show-ref --verify --quiet "refs/heads/${branch}"; then
-        workvm_host_card_log "$name worktree → $branch"
-        git -C "$wt" -c core.hooksPath=/dev/null checkout "$branch" \
-            || workvm_host_card_log "checkout $branch falhou em $name (dirty? branch noutro worktree?)"
-    elif git -C "$src" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-        workvm_host_card_log "$name worktree → $branch (de origin)"
-        git -C "$wt" -c core.hooksPath=/dev/null checkout -B "$branch" "origin/${branch}" \
-=======
     if [ ! -d "$dst" ] || { [ ! -d "${dst}/.git" ] && [ ! -f "${dst}/.git" ]; }; then
         return 0
     fi
@@ -225,7 +172,6 @@ workvm_host_card_checkout_card_branch() {
     elif git -C "$dst" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
         workvm_host_card_log "$name → $branch (de origin)"
         git -C "$dst" checkout -B "$branch" "origin/${branch}" \
->>>>>>> experiment/host-cards-no-vm
             || workvm_host_card_log "checkout -B $branch falhou em $name"
     else
         workvm_host_card_log "$name: branch $branch sumiu após resolve"
@@ -235,21 +181,6 @@ workvm_host_card_checkout_card_branch() {
 workvm_host_card_checkout_api_card_branch() {
     local dir="$1"
     local code="$2"
-<<<<<<< HEAD
-    workvm_host_card_checkout_worktree_branch \
-        "${dir}/worktree/api-main" "$(workvm_host_card_api_src)" "$code"
-}
-
-# Cria (ou retoma) um worktree em $wt a partir da base $src.
-# Com $code: tenta a branch do card; se estiver noutro worktree → --detach no tip.
-workvm_host_card_add_repo_worktree() {
-    local src="$1"
-    local wt="$2"
-    local code="${3:-}"
-    local name branch
-    name="$(basename "$wt")"
-
-=======
     git -C "$(workvm_host_card_api_src)" fetch origin --prune --quiet 2>/dev/null || true
     workvm_host_card_checkout_card_branch \
         "${dir}/worktree/api-main" "$(workvm_host_card_api_src)" "$code"
@@ -288,56 +219,11 @@ workvm_host_card_clone_repo() {
     local name
 
     name="$(basename "$dst")"
->>>>>>> experiment/host-cards-no-vm
     if [ ! -d "${src}/.git" ] && [ ! -f "${src}/.git" ]; then
         workvm_host_card_log "base não é git, skip: $src"
         return 1
     fi
 
-<<<<<<< HEAD
-    if [ -d "$wt" ] && { [ -d "${wt}/.git" ] || [ -f "${wt}/.git" ]; }; then
-        workvm_host_card_log "worktree já existe: $wt"
-        if [ -n "$code" ]; then
-            workvm_host_card_checkout_worktree_branch "$wt" "$src" "$code"
-        fi
-        return 0
-    fi
-
-    rm -rf "$wt"
-    mkdir -p "$(dirname "$wt")"
-    branch=""
-    if [ -n "$code" ]; then
-        git -C "$src" fetch origin --prune --quiet 2>/dev/null || true
-        branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
-    fi
-
-    # Hooks do clone podem chamar docker exec olie-api-main (ausente no host).
-    if [ -n "$branch" ] && git -C "$src" show-ref --verify --quiet "refs/heads/${branch}"; then
-        if git -C "$src" -c core.hooksPath=/dev/null worktree add "$wt" "$branch" 2>/dev/null; then
-            workvm_host_card_log "worktree add $name → $branch"
-            return 0
-        fi
-        workvm_host_card_log "worktree add --detach $name @ $branch (branch noutro worktree)"
-        git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" "$branch" || return 1
-        return 0
-    fi
-    if [ -n "$branch" ] && git -C "$src" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-        if git -C "$src" -c core.hooksPath=/dev/null worktree add -b "$branch" "$wt" "origin/${branch}" 2>/dev/null; then
-            workvm_host_card_log "worktree add -b $name → $branch (origin)"
-            return 0
-        fi
-        workvm_host_card_log "worktree add --detach $name @ origin/$branch"
-        git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" "origin/${branch}" || return 1
-        return 0
-    fi
-
-    workvm_host_card_log "worktree add --detach $name (HEAD)"
-    git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" HEAD || return 1
-}
-
-# Meta-repo: sempre --detach (a branch de ~/git fica no clone “ao vivo”).
-workvm_host_card_add_meta_worktree() {
-=======
     # Refs do origin atualizadas na base ANTES de clonar (o clone copia refs/remotes).
     if [ -n "$code" ]; then
         git -C "$src" fetch origin --prune --quiet 2>/dev/null \
@@ -429,7 +315,6 @@ workvm_host_card_rm_rf() {
 
 # Clone do meta-repo deste card (detached no HEAD vivo; ver sync_meta_clone).
 workvm_host_card_ensure_meta_clone() {
->>>>>>> experiment/host-cards-no-vm
     local dir="$1"
     local src wt
     src="$(workvm_host_card_meta_repo)"
@@ -439,16 +324,6 @@ workvm_host_card_ensure_meta_clone() {
         workvm_host_card_log "meta-repo não é git: $src"
         return 1
     fi
-<<<<<<< HEAD
-    if [ -d "$wt" ] && { [ -d "${wt}/.git" ] || [ -f "${wt}/.git" ]; }; then
-        workvm_host_card_log "meta worktree já existe: $wt"
-        return 0
-    fi
-    rm -rf "$wt"
-    mkdir -p "$(dirname "$wt")"
-    workvm_host_card_log "worktree add --detach git (meta) @ HEAD"
-    git -C "$src" -c core.hooksPath=/dev/null worktree add --detach "$wt" HEAD || return 1
-=======
     if [ -e "${wt}/.git" ]; then
         workvm_host_card_sync_meta_clone "$dir" || return 1
         return 0
@@ -587,7 +462,6 @@ workvm_host_card_install_api_captainhook() {
 
     git -C "$api_wt" config core.hooksPath "$hooks"
     workvm_host_card_log "api-main core.hooksPath → $hooks"
->>>>>>> experiment/host-cards-no-vm
 }
 
 # Lista "basename src_abs" dos CLONE_REPOS do project.conf Olie (+ meta).
@@ -624,28 +498,13 @@ workvm_host_card_prepare_olie_isolation() {
 
     mkdir -p "$wt_root"
 
-<<<<<<< HEAD
-    workvm_host_card_add_meta_worktree "$dir" || return 1
-=======
     workvm_host_card_ensure_meta_clone "$dir" || return 1
->>>>>>> experiment/host-cards-no-vm
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%% *}"
         src="${line#* }"
         if [ ! -d "$src" ]; then
-<<<<<<< HEAD
-            workvm_host_card_log "clone ausente, skip worktree: $src"
-            continue
-        fi
-        workvm_host_card_add_repo_worktree "$src" "${wt_root}/${name}" "$code" \
-            || workvm_host_card_log "worktree falhou: $name"
-    done < <(workvm_host_card_olie_repo_bases)
-
-    if [ ! -d "$wt_api" ] || { [ ! -d "${wt_api}/.git" ] && [ ! -f "${wt_api}/.git" ]; }; then
-        workvm_host_card_log "api-main worktree obrigatório ausente: $wt_api"
-=======
             workvm_host_card_log "clone ausente na base, skip: $src"
             continue
         fi
@@ -655,7 +514,6 @@ workvm_host_card_prepare_olie_isolation() {
 
     if [ ! -d "$wt_api" ] || { [ ! -d "${wt_api}/.git" ] && [ ! -f "${wt_api}/.git" ]; }; then
         workvm_host_card_log "api-main (clone do card) obrigatório ausente: $wt_api"
->>>>>>> experiment/host-cards-no-vm
         return 1
     fi
     if [ ! -f "${src_api}/vendor/autoload.php" ]; then
@@ -694,11 +552,7 @@ workvm_host_card_prepare_olie_isolation() {
         fi
     fi
 
-<<<<<<< HEAD
-    # node_modules da base → worktree olie-fronts (compose monta o worktree).
-=======
     # node_modules da base → clone olie-fronts (compose monta o worktree/).
->>>>>>> experiment/host-cards-no-vm
     if [ -d "$fronts_wt" ] && [ -d "${fronts_base}/node_modules" ]; then
         workvm_host_card_copy_heavy "${fronts_base}/node_modules" "${fronts_wt}/node_modules" \
             || workvm_host_card_log "copy node_modules root falhou"
@@ -711,11 +565,8 @@ workvm_host_card_prepare_olie_isolation() {
                 || workvm_host_card_log "copy $nm_dst falhou"
         done
     fi
-<<<<<<< HEAD
-=======
 
     workvm_host_card_install_api_captainhook "$dir" || true
->>>>>>> experiment/host-cards-no-vm
 }
 
 # Compat nome antigo (destroy hook / ensure).
@@ -725,42 +576,17 @@ workvm_host_card_prepare_api_isolation() {
 
 workvm_host_card_remove_olie_isolation() {
     local dir="$1"
-<<<<<<< HEAD
-    local wt_root meta_src line name src wt
-
-    wt_root="${dir}/worktree"
-    meta_src="$(workvm_host_card_meta_repo)"
-
-    if [ -d "${wt_root}/git" ]; then
-        workvm_host_card_log "git worktree remove meta ${wt_root}/git"
-        git -C "$meta_src" worktree remove --force "${wt_root}/git" 2>/dev/null \
-            || rm -rf "${wt_root}/git"
-    fi
-=======
     local wt_root line name src wt
 
     wt_root="${dir}/worktree"
 
     workvm_host_card_remove_meta_clone "$dir"
->>>>>>> experiment/host-cards-no-vm
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%% *}"
         src="${line#* }"
         wt="${wt_root}/${name}"
-<<<<<<< HEAD
-        [ -d "$wt" ] || continue
-        workvm_host_card_log "git worktree remove $name"
-        if [ -d "$src" ]; then
-            git -C "$src" worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"
-        else
-            rm -rf "$wt"
-        fi
-    done < <(workvm_host_card_olie_repo_bases)
-
-    rm -rf "${dir}/worktree" "${dir}/vendor"
-=======
         [ -e "$wt" ] || continue
         workvm_host_card_log "remove clone do card: $name"
         workvm_host_card_remove_repo_dir "$src" "$wt"
@@ -768,7 +594,6 @@ workvm_host_card_remove_olie_isolation() {
 
     workvm_host_card_rm_rf "${dir}/worktree" || true
     workvm_host_card_rm_rf "${dir}/vendor" || true
->>>>>>> experiment/host-cards-no-vm
 }
 
 workvm_host_card_remove_api_isolation() {
@@ -780,8 +605,6 @@ workvm_host_card_normalize_code() {
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed -E 's/-+/-/g; s/^-//; s/-$//'
 }
 
-<<<<<<< HEAD
-=======
 # Card Spec dumps to UPPERCASE dirs (actions/card-spec.sh). Menu/Open may store
 # lowercase in cards.tsv — canonicalize so Gap/Pre-QA find the dump.
 workvm_host_card_board_code() {
@@ -835,7 +658,6 @@ workvm_host_card_resolve_spec_dir() {
     printf '%s/%s\n' "${1:-.}" "$upper"
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_id() {
     local project="$1"
     local code="$2"
@@ -854,8 +676,6 @@ workvm_host_card_meta_path() {
     printf '%s/meta.json\n' "$(workvm_host_card_dir "$1" "$2")"
 }
 
-<<<<<<< HEAD
-=======
 # Meta-repo do card (detached). Agente edita aqui; ~/git é só runtime/bootstrap.
 workvm_host_card_meta_worktree() {
     printf '%s/worktree/git\n' "$(workvm_host_card_dir "$1" "$2")"
@@ -878,7 +698,6 @@ workvm_host_card_prefer_meta_file() {
     printf '%s\n' "$fallback"
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_port_base() {
     # Same formula as workvm_sandbox_port_base (stable 20000–29900).
     local id="$1"
@@ -889,17 +708,11 @@ workvm_host_card_port_base() {
 
 workvm_host_card_project_ok() {
     case "$1" in
-<<<<<<< HEAD
-        olie|locav|televisao|opbed) return 0 ;;
-=======
         olie|locav|televisao|opbed|boilerplate-laravel|boilerplate-next|use-url-query|fabriciogferreira) return 0 ;;
->>>>>>> experiment/host-cards-no-vm
         *) return 1 ;;
     esac
 }
 
-<<<<<<< HEAD
-=======
 # Funnel projects that use manager Mutation/Coverage (warm-pool bins).
 workvm_host_card_mutation_coverage_project_ok() {
     case "$1" in
@@ -969,7 +782,6 @@ workvm_host_card_resolve_api_main() {
     export WORKVM_HC_API_MAIN WORKVM_HC_API_REPO
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_workspace_src() {
     local project="$1"
     printf '%s/%s/workspace.code-workspace\n' "$(workvm_host_card_meta_repo)" "$project"
@@ -1002,13 +814,9 @@ if not dest.is_file():
         "folders": [],
         "settings": {
             "git.detectWorktrees": False,
-<<<<<<< HEAD
-            "git.autoRepositoryDetection": False,
-=======
             "git.autoRepositoryDetection": True,
             "scm.alwaysShowRepositories": True,
             "scm.repositories.visible": 20,
->>>>>>> experiment/host-cards-no-vm
         },
     }
     dest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
@@ -1039,14 +847,8 @@ for ent in raw.get("folders", []):
     if not target.exists():
         continue
     clones.append({"name": name, "path": rel})
-<<<<<<< HEAD
-prompts = project_dir / "prompts"
-if prompts.is_dir():
-    clones.append({"name": "prompts", "path": "prompts"})
-=======
 # prompts ficam sob o meta worktree `git/<project>/prompts` no bind —
 # não viram root separado (Explorer duplicava a pasta).
->>>>>>> experiment/host-cards-no-vm
 raw["folders"] = clones
 raw.setdefault("settings", {})
 text = json.dumps(raw, indent=2) + "\n"
@@ -1058,11 +860,7 @@ PY
     printf '%s\n' "$dest"
 }
 
-<<<<<<< HEAD
-# Rule alwaysApply no meta/e2e do card: specs vão no worktree, não em ~/git/olie/olie-e2e
-=======
 # Rule alwaysApply no meta/e2e do card: specs vão no clone do card, não em ~/git/olie/olie-e2e
->>>>>>> experiment/host-cards-no-vm
 # (fora do workspace → pedido de permissão). Arquivo local + exclude; sem commit.
 workvm_host_card_write_olie_e2e_path_rule() {
     local dir="$1"
@@ -1080,11 +878,7 @@ alwaysApply: true
 # Host-card: olie-e2e path
 
 This window is a **host-card** workspace. The private Playwright suite is the
-<<<<<<< HEAD
-workspace folder named **`olie-e2e`** (this card’s meta worktree), not
-=======
 workspace folder named **`olie-e2e`** (this card’s meta clone), not
->>>>>>> experiment/host-cards-no-vm
 `~/git/olie/olie-e2e`.
 
 - Create/update specs only under that `olie-e2e` folder (e.g. `tests/features/…`).
@@ -1116,34 +910,16 @@ EOF
             fi
         fi
     done
-<<<<<<< HEAD
-    workvm_host_card_log "rule host-card-e2e-path → worktree olie-e2e/meta"
-}
-
-# Olie: .code-workspace = só worktrees do card (CLONE_REPOS + meta + e2e).
-# Sem clones shared e sem pasta api-main (shared).
-=======
     workvm_host_card_log "rule host-card-e2e-path → clone olie-e2e/meta"
 }
 
 # .code-workspace do card: meta-repo = worktree/git (nunca o ~/git ao vivo).
 # Olie: só worktrees do card (CLONE_REPOS + meta + e2e).
 # Outros: clones do projeto (shared) + prompts no meta worktree + git.
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_bind_workspace_worktree() {
     local project="$1"
     local workspace="$2"
     local dir="$3"
-<<<<<<< HEAD
-    local wt_root
-
-    [ "$project" = "olie" ] || return 0
-    [ -f "$workspace" ] || return 0
-    wt_root="${dir}/worktree"
-    [ -d "$wt_root" ] || return 0
-
-    WORKVM_HC_WS="$workspace" WORKVM_HC_WT_ROOT="$wt_root" python3 <<'PY'
-=======
     local wt_root project_dir
 
     [ -f "$workspace" ] || return 0
@@ -1154,42 +930,10 @@ workvm_host_card_bind_workspace_worktree() {
     WORKVM_HC_WS="$workspace" WORKVM_HC_WT_ROOT="$wt_root" \
         WORKVM_HC_PROJECT="$project" WORKVM_HC_PROJECT_DIR="$project_dir" \
         python3 <<'PY'
->>>>>>> experiment/host-cards-no-vm
 import json, os
 from pathlib import Path
 ws = Path(os.environ["WORKVM_HC_WS"])
 root = Path(os.environ["WORKVM_HC_WT_ROOT"]).resolve()
-<<<<<<< HEAD
-# Ordem estável: produto primeiro; meta-repo por último (não roubar o foco).
-order = [
-    "api-main",
-    "olie-fronts",
-    "backoffice",
-    "landing",
-    "docker-workspace",
-    "websocket",
-    "docs",
-]
-folders = []
-seen = set()
-for name in order:
-    p = root / name
-    if p.is_dir() and ((p / ".git").exists()):
-        folders.append({"name": name, "path": str(p)})
-        seen.add(name)
-e2e = root / "git" / "olie" / "olie-e2e"
-if e2e.is_dir():
-    folders.append({"name": "olie-e2e", "path": str(e2e)})
-meta = root / "git"
-if meta.is_dir() and ((meta / ".git").exists()):
-    folders.append({"name": "git", "path": str(meta)})
-# Qualquer outro worktree sob root/ (futuro).
-for p in sorted(root.iterdir()):
-    if not p.is_dir() or p.name in seen or p.name == "git":
-        continue
-    if (p / ".git").exists():
-        folders.append({"name": p.name, "path": str(p)})
-=======
 project = os.environ["WORKVM_HC_PROJECT"]
 project_dir = Path(os.environ["WORKVM_HC_PROJECT_DIR"]).resolve()
 meta = root / "git"
@@ -1248,7 +992,6 @@ else:
 if meta.is_dir() and ((meta / ".git").exists()):
     folders.append({"name": "git", "path": str(meta)})
 
->>>>>>> experiment/host-cards-no-vm
 raw = {}
 if ws.is_file():
     try:
@@ -1257,35 +1000,16 @@ if ws.is_file():
         raw = {}
 raw["folders"] = folders
 settings = raw.setdefault("settings", {})
-<<<<<<< HEAD
-settings["git.detectWorktrees"] = False
-settings["git.autoRepositoryDetection"] = False
-=======
 # Multi-root: mostrar a lista de repos no SCM (não só o "ativo").
 settings["git.detectWorktrees"] = False
 settings["git.autoRepositoryDetection"] = True
 settings["scm.alwaysShowRepositories"] = True
 settings["scm.repositories.visible"] = 20
->>>>>>> experiment/host-cards-no-vm
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
 text = json.dumps(raw, indent=2) + "\n"
 old = ws.read_text(encoding="utf-8") if ws.is_file() else None
 if old == text:
-<<<<<<< HEAD
-    print(f"workvm-host-card: workspace já é só worktrees em {root}", file=__import__("sys").stderr, flush=True)
-else:
-    ws.write_text(text, encoding="utf-8")
-    print(f"workvm-host-card: workspace → {len(folders)} worktrees em {root}", file=__import__("sys").stderr, flush=True)
-PY
-}
-
-# Garante que o worktree api-main aparece no Source Control.
-# Problema: ao trocar a pasta do clone compartilhado pelo worktree, o Cursor
-# mantinha scm:view:visibleRepositories sem o índice 0 (worktree) — Explorer
-# listava a pasta, SCM não. Chamar com a janela do card fechada (senão o WAL
-# do state.vscdb pode ignorar o write).
-=======
     print(f"workvm-host-card: workspace já com meta worktree em {meta}", file=__import__("sys").stderr, flush=True)
 else:
     ws.write_text(text, encoding="utf-8")
@@ -1298,7 +1022,6 @@ PY
 # (ex. só meta `git`, ou sem o worktree api-main). Em use-url-query o SCM
 # omitia lib/demo-web/demo-api. Chamar com a janela do card fechada (senão
 # o WAL do state.vscdb pode ignorar o write).
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_ensure_scm_repos_visible() {
     local workspace="${1:-}"
     local wt_api="${2:-}"
@@ -1318,12 +1041,7 @@ root = Path(sys.argv[1])
 ws = Path(os.environ["WORKVM_HC_WS"]).resolve()
 wt = (os.environ.get("WORKVM_HC_WT_API") or "").strip()
 ws_uri = "file://" + str(ws)
-<<<<<<< HEAD
-wt_uri = ("file://" + wt) if wt else ""
-want_key = f"git:Git:{wt_uri}" if wt_uri else ""
-=======
 want_key = f"git:Git:file://{wt}" if wt else ""
->>>>>>> experiment/host-cards-no-vm
 
 def find_storage():
     for d in root.iterdir():
@@ -1342,15 +1060,12 @@ def find_storage():
                 return d
     return None
 
-<<<<<<< HEAD
-=======
 def git_key(path: Path):
     p = path.resolve()
     if not ((p / ".git").exists() or (p / ".git").is_file()):
         return None
     return f"git:Git:file://{p}"
 
->>>>>>> experiment/host-cards-no-vm
 d = find_storage()
 if d is None:
     sys.exit(0)
@@ -1358,8 +1073,6 @@ db = d / "state.vscdb"
 if not db.is_file():
     sys.exit(0)
 
-<<<<<<< HEAD
-=======
 # Fonte da verdade: folders do .code-workspace (multi-root).
 all_repos = []
 seen = set()
@@ -1392,7 +1105,6 @@ if want_key:
         or not (r.endswith(shared_suffix) or r.endswith(shared_suffix + "/"))
     ]
 
->>>>>>> experiment/host-cards-no-vm
 con = sqlite3.connect(str(db), timeout=5)
 cur = con.cursor()
 # Sem isto o WAL da sessão anterior (isHidden=true) sobrescreve o write no reopen.
@@ -1400,70 +1112,6 @@ try:
     cur.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 except Exception:
     pass
-<<<<<<< HEAD
-changed = False
-row = cur.execute(
-    "SELECT value FROM ItemTable WHERE key = ?",
-    ("scm:view:visibleRepositories",),
-).fetchone()
-if row:
-    try:
-        data = json.loads(row[0])
-    except Exception:
-        data = None
-    if isinstance(data, dict):
-        all_repos = list(data.get("all") or [])
-        # Tirar o clone compartilhado ~/git/olie/api-main (segundo "api-main").
-        shared_suffix = "/olie/api-main"
-        all_repos = [
-            r
-            for r in all_repos
-            if not (
-                r.endswith(shared_suffix)
-                or r.endswith(shared_suffix + "/")
-            )
-            or (want_key and r == want_key)
-        ]
-        if want_key and want_key not in all_repos:
-            all_repos.insert(0, want_key)
-        # Mostrar todos os restantes — o bug era o worktree fora de visible.
-        visible = list(range(len(all_repos)))
-        new = {
-            "all": all_repos,
-            "sortKey": data.get("sortKey") or "discoveryTime",
-            "visible": visible,
-        }
-        if new != data:
-            cur.execute(
-                "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
-                ("scm:view:visibleRepositories", json.dumps(new, separators=(",", ":"))),
-            )
-            changed = True
-else:
-    if want_key:
-        new = {
-            "all": [want_key],
-            "sortKey": "discoveryTime",
-            "visible": [0],
-        }
-        cur.execute(
-            "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
-            ("scm:view:visibleRepositories", json.dumps(new, separators=(",", ":"))),
-        )
-        changed = True
-
-# Painel SCM vazio: após close/reopen o Cursor grava workbench.scm* com
-# isHidden=true. Apagar o state faz o default (views visíveis); só setar
-# isHidden=false era revertido no startup.
-cur.execute(
-    "DELETE FROM ItemTable WHERE key IN (?, ?, ?, ?)",
-    (
-        "workbench.scm.views.state",
-        "workbench.view.scm.numberOfVisibleViews",
-        "scm.viewState2",
-        "workbench.panel.hidden",
-    ),
-=======
 
 changed = False
 if all_repos:
@@ -1517,7 +1165,6 @@ cur.execute(
 cur.execute(
     "DELETE FROM ItemTable WHERE key IN (?, ?)",
     ("scm.viewState2", "workbench.panel.hidden"),
->>>>>>> experiment/host-cards-no-vm
 )
 cur.execute(
     "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
@@ -1536,11 +1183,7 @@ if changed:
     except Exception:
         pass
     print(
-<<<<<<< HEAD
-        f"workvm-host-card: SCM visible + views unhide → worktree api-main ({d.name})",
-=======
         f"workvm-host-card: SCM visible + views unhide → {len(all_repos)} repos ({d.name})",
->>>>>>> experiment/host-cards-no-vm
         file=sys.stderr,
         flush=True,
     )
@@ -1548,8 +1191,6 @@ con.close()
 PY
 }
 
-<<<<<<< HEAD
-=======
 # Lê se workbench.scm.repositories está isHidden no state.vscdb do workspace.
 workvm_host_card_scm_repos_hidden() {
     local workspace="${1:-}"
@@ -1624,7 +1265,6 @@ workvm_host_card_reapply_scm_repos_visible() {
     return 0
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_meta_write() {
     local project="$1"
     local code="$2"
@@ -1656,13 +1296,10 @@ if os.path.isfile(path):
     with open(path, encoding="utf-8") as f:
         old = json.load(f)
     meta["created_at"] = old.get("created_at", meta["created_at"])
-<<<<<<< HEAD
-=======
     # Preserve hook fields (stack_groups, compose_dir, dns, …) across resume.
     for k, v in old.items():
         if k not in meta:
             meta[k] = v
->>>>>>> experiment/host-cards-no-vm
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")
@@ -1700,9 +1337,6 @@ workvm_host_card_set_e2e_container() {
     printf 'hc-%s-olie-e2e-1\n' "$id" >"$pointer"
 }
 
-<<<<<<< HEAD
-# MCP no jarvis (igual ao login da WorkVM): olie-flow-ai + Boost + playwright.
-=======
 # Overlay → worktree/<repo>/.cursor (rules/skills na janela do card).
 # Problema: `git clone` não traz `.cursor` (gitignored); o ensure só
 # aplicava overlay nos clones ao vivo e o Cursor do card abria roots vazios.
@@ -1757,17 +1391,12 @@ workvm_host_card_apply_overlay_worktrees() {
 }
 
 # MCP no jarvis (igual ao project-start do login): olie-flow-ai + Boost + playwright.
->>>>>>> experiment/host-cards-no-vm
 # Problema: host-card não roda project-start — sem overlay/`mcp.json` + proxy
 # o colleague review para e o Laravel Boost não aparece.
 workvm_host_card_ensure_olie_mcp() {
     local project="$1"
     local id="${2:-}"
-<<<<<<< HEAD
-    local meta_repo conf project_dir dest
-=======
     local meta_repo conf project_dir dest stack_groups want_e2e
->>>>>>> experiment/host-cards-no-vm
     meta_repo="$(workvm_host_card_meta_repo)"
     conf="${meta_repo}/${project}/project.conf"
     project_dir="${meta_repo}/${project}"
@@ -1794,14 +1423,11 @@ workvm_host_card_ensure_olie_mcp() {
     workvm_host_card_log "overlay → clones (MCP Boost/Playwright)"
     workvm_apply_files "$project_dir" "$project" || true
 
-<<<<<<< HEAD
-=======
     # PrimeVue MCP: npx via mise — repara install lazy quebrado antes do merge.
     if [ -x "${meta_repo}/bin/workvm-ensure-mise-node.sh" ]; then
         "${meta_repo}/bin/workvm-ensure-mise-node.sh" || true
     fi
 
->>>>>>> experiment/host-cards-no-vm
     workvm_host_card_log "MCP → ~/.cursor/mcp.json + proxy :47331"
     workvm_apply_cursor_permissions "$meta_repo" || true
     # Resume + agent sandbox: MCP merge may fail writing ~/.cursor while olie-flow-ai
@@ -1830,13 +1456,6 @@ PY
         fi
     fi
 
-<<<<<<< HEAD
-    # WorkVM: Boost→olie-api-main, Playwright→olie-e2e. Host-card: wrappers.
-    if [ "$project" = "olie" ] && [ -f "$dest" ]; then
-        WORKVM_HC_MCP_DEST="$dest" \
-            WORKVM_HC_BOOST_WRAPPER="${meta_repo}/bin/workvm-host-card-boost-mcp.sh" \
-            WORKVM_HC_PW_WRAPPER="${meta_repo}/bin/workvm-host-card-playwright-mcp.sh" \
-=======
     # Login stack: Boost→olie-api-main, Playwright→olie-e2e. Host-card: wrappers.
     # Playwright só com front no stack (sobe olie-e2e); back-only → omitir do
     # mcp.json (senão Cursor fica em loading 180s num container que não existe).
@@ -1855,18 +1474,14 @@ PY
             WORKVM_HC_PW_WRAPPER="${meta_repo}/bin/workvm-host-card-playwright-mcp.sh" \
             WORKVM_HC_PV_WRAPPER="${meta_repo}/bin/workvm-primevue-mcp.sh" \
             WORKVM_HC_WANT_E2E="$want_e2e" \
->>>>>>> experiment/host-cards-no-vm
             python3 <<'PY'
 import json, os
 from pathlib import Path
 dest = Path(os.environ["WORKVM_HC_MCP_DEST"])
 boost_w = os.environ["WORKVM_HC_BOOST_WRAPPER"]
 pw_w = os.environ["WORKVM_HC_PW_WRAPPER"]
-<<<<<<< HEAD
-=======
 pv_w = os.environ["WORKVM_HC_PV_WRAPPER"]
 want_e2e = os.environ.get("WORKVM_HC_WANT_E2E", "0") == "1"
->>>>>>> experiment/host-cards-no-vm
 data = json.loads(dest.read_text(encoding="utf-8"))
 servers = data.setdefault("mcpServers", {})
 boost = servers.get("laravel-boost")
@@ -1874,14 +1489,6 @@ if isinstance(boost, dict):
     boost["command"] = boost_w
     boost["args"] = []
     servers["laravel-boost"] = boost
-<<<<<<< HEAD
-pw = servers.get("playwright")
-if isinstance(pw, dict):
-    # Container olie-e2e do card (pointer); wrapper = workvm-playwright-mcp
-    pw["command"] = pw_w
-    pw["args"] = []
-    servers["playwright"] = pw
-=======
 pv = servers.get("primevue")
 if isinstance(pv, dict) or pv is None:
     servers["primevue"] = {"command": pv_w, "args": []}
@@ -1895,16 +1502,10 @@ if want_e2e:
         servers["playwright"] = {"command": pw_w, "args": []}
 else:
     servers.pop("playwright", None)
->>>>>>> experiment/host-cards-no-vm
 dest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
         if [ -n "$id" ]; then
             workvm_host_card_set_boost_container "$id"
-<<<<<<< HEAD
-            workvm_host_card_set_e2e_container "$id"
-            workvm_host_card_log "laravel-boost → hc-${id}-app-1"
-            workvm_host_card_log "playwright → hc-${id}-olie-e2e-1"
-=======
             workvm_host_card_log "laravel-boost → hc-${id}-app-1"
             if [ "$want_e2e" -eq 1 ]; then
                 workvm_host_card_set_e2e_container "$id"
@@ -1913,14 +1514,10 @@ PY
                 workvm_host_card_log "playwright omitido (stack back-only; add --group front)"
             fi
             workvm_host_card_log "primevue → workvm-primevue-mcp.sh"
->>>>>>> experiment/host-cards-no-vm
         fi
     fi
 }
 
-<<<<<<< HEAD
-# Clone/pull CLONE_REPOS do project.conf (mesmo conjunto da WorkVM).
-=======
 # Shared heal (card + sandbox). Prefer workvm_host_card_log when available.
 # shellcheck source=docker-stale-network.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/docker-stale-network.sh"
@@ -1986,7 +1583,6 @@ workvm_host_card_heal_clone_trees() {
 }
 
 # Clone/pull CLONE_REPOS do project.conf (mesmo conjunto do project-setup).
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_ensure_clones() {
     local project="$1"
     local meta_repo conf
@@ -2004,49 +1600,26 @@ workvm_host_card_ensure_clones() {
         return 0
     fi
     export GIT_ROOT="$(workvm_host_card_git_root)"
-<<<<<<< HEAD
-    workvm_host_card_log "CLONE_REPOS ($project) — clone/pull como na WorkVM"
-    workvm_clone_project_repos "${CLONE_REPOS[@]}"
-=======
     workvm_host_card_log "CLONE_REPOS ($project) — clone/pull como no project-setup"
     workvm_clone_project_repos "${CLONE_REPOS[@]}"
     workvm_host_card_heal_clone_trees "$project"
->>>>>>> experiment/host-cards-no-vm
 }
 
 # open PROJECT CODE: ensure + foca/abre o .code-workspace do card (não o clone ~/git/olie/api-main).
 workvm_host_card_open() {
-<<<<<<< HEAD
-    local project="" code=""
-=======
     local project="" code="" groups=""
->>>>>>> experiment/host-cards-no-vm
     while [ $# -gt 0 ]; do
         case "$1" in
             --project) project="$2"; shift 2 ;;
             --code) code="$2"; shift 2 ;;
-<<<<<<< HEAD
-            *)
-                workvm_host_card_log "uso: open --project <…> --code <CODE>"
-=======
             --groups) groups="$2"; shift 2 ;;
             *)
                 workvm_host_card_log "uso: open --project <…> --code <CODE> [--groups back|front|back,front]"
->>>>>>> experiment/host-cards-no-vm
                 return 2
                 ;;
         esac
     done
     [ -n "$project" ] && [ -n "$code" ] || {
-<<<<<<< HEAD
-        workvm_host_card_log "uso: open --project <…> --code <CODE>"
-        return 2
-    }
-    # ensure sem Cursor: fecha → conserta SCM visible → abre uma vez (evita 2× --new-window).
-    WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" || return $?
-    local id workspace wt_api
-    id="$(workvm_host_card_id "$project" "$code")"
-=======
         workvm_host_card_log "uso: open --project <…> --code <CODE> [--groups back|front|back,front]"
         return 2
     }
@@ -2061,7 +1634,6 @@ workvm_host_card_open() {
     workvm_host_card_sync_meta_clone "$dir" || true
     # Card Spec antes da janela abrir: o agente já encontra a spec atualizada.
     workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
->>>>>>> experiment/host-cards-no-vm
     workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
     wt_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
@@ -2083,30 +1655,20 @@ workvm_host_card_open() {
             workvm_host_card_set_e2e_container "$id" 2>/dev/null || true
         fi
         workvm_open_cursor "$workspace" --new-window || true
-<<<<<<< HEAD
-=======
         # Startup do Cursor esconde workbench.scm.repositories; reaplicar ao vivo.
         workvm_host_card_reapply_scm_repos_visible "$workspace" "${wt_api:+$wt_api/api-main}"
->>>>>>> experiment/host-cards-no-vm
         printf 'workspace=%s\n' "$workspace"
         printf 'api_worktree=%s\n' "${wt_api}"
     fi
 }
 
 workvm_host_card_ensure() {
-<<<<<<< HEAD
-    local project="" code=""
-=======
     local project="" code="" groups=""
->>>>>>> experiment/host-cards-no-vm
     while [ $# -gt 0 ]; do
         case "$1" in
             --project) project="$2"; shift 2 ;;
             --code) code="$2"; shift 2 ;;
-<<<<<<< HEAD
-=======
             --groups) groups="$2"; shift 2 ;;
->>>>>>> experiment/host-cards-no-vm
             *)
                 workvm_host_card_log "flag desconhecida: $1"
                 return 2
@@ -2114,11 +1676,7 @@ workvm_host_card_ensure() {
         esac
     done
     if [ -z "$project" ] || [ -z "$code" ]; then
-<<<<<<< HEAD
-        workvm_host_card_log "uso: ensure --project <olie|locav|televisao|opbed> --code <CODE>"
-=======
         workvm_host_card_log "uso: ensure --project <olie|locav|televisao|opbed|boilerplate-laravel|boilerplate-next|use-url-query|fabriciogferreira> --code <CODE> [--groups back|front|back,front]"
->>>>>>> experiment/host-cards-no-vm
         return 2
     fi
     if ! workvm_host_card_project_ok "$project"; then
@@ -2141,19 +1699,11 @@ workvm_host_card_ensure() {
         workvm_host_card_log "create $id (port_base=$port_base)"
     fi
 
-<<<<<<< HEAD
-    # Same clones as WorkVM project-setup (olie-fronts, backoffice, …).
-    # Clone/pull warnings are non-fatal for resume (agent sandbox often cannot FETCH_HEAD).
-    if ! workvm_host_card_ensure_clones "$project"; then
-        if [ "$resumed" = "1" ]; then
-            workvm_host_card_log "aviso: CLONE_REPOS falhou no resume — seguindo com worktree do card"
-=======
     # Same clones as project-setup (olie-fronts, backoffice, …).
     # Clone/pull warnings are non-fatal for resume (agent sandbox often cannot FETCH_HEAD).
     if ! workvm_host_card_ensure_clones "$project"; then
         if [ "$resumed" = "1" ]; then
             workvm_host_card_log "aviso: CLONE_REPOS falhou no resume — seguindo com os clones do card"
->>>>>>> experiment/host-cards-no-vm
         else
             return 1
         fi
@@ -2169,9 +1719,6 @@ workvm_host_card_ensure() {
     workspace="$(workvm_host_card_write_workspace "$project" "$id" "$code")" || return 1
 
     workvm_host_card_meta_write "$project" "$code" "$id" "$dir" "$port_base" "$workspace" "$compose_project" || return 1
-<<<<<<< HEAD
-    # Compose/hook needs docker.sock. Agent sandbox hides it → clear signal for bridge.
-=======
     # Clone meta para todo projeto (Olie também cria no prepare — idempotente).
     # Sem isto, Opbed/boilerplate/… abriam o ~/git ao vivo e dirty vazava entre janelas.
     mkdir -p "$dir"
@@ -2197,7 +1744,6 @@ workvm_host_card_ensure() {
         workvm_host_card_log "sem acesso a /var/run/docker.sock (fora do grupo docker?). sudo usermod -aG docker \"\$USER\" e re-login"
         return 1
     fi
->>>>>>> experiment/host-cards-no-vm
     if ! workvm_host_card_run_hook "$project" ensure "$id" "$dir"; then
         if [ ! -S /var/run/docker.sock ] && pgrep -x dockerd >/dev/null 2>&1; then
             workvm_host_card_log "WORKVM_AGENT_SANDBOX=1 docker.sock oculto (dockerd vivo) — use required_permissions all ou workvm-host-card-agent-ensure"
@@ -2206,8 +1752,6 @@ workvm_host_card_ensure() {
         return 1
     fi
 
-<<<<<<< HEAD
-=======
     # Hook persiste stack_groups (add --group front). Reaplica MCP para
     # registrar Playwright só depois do e2e existir no meta — o merge cedo
     # acima ainda via meta antigo (back-only) e omitia o server.
@@ -2215,7 +1759,6 @@ workvm_host_card_ensure() {
         workvm_host_card_log "aviso: MCP pós-hook falhou — Playwright pode ficar omitido"
     fi
 
->>>>>>> experiment/host-cards-no-vm
     # Re-read compose_project after hook (olie/televisao may rewrite it).
     if [ -f "$(workvm_host_card_meta_path "$project" "$id")" ]; then
         compose_project="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('compose_project','$compose_project'))")"
@@ -2225,13 +1768,10 @@ workvm_host_card_ensure() {
     if [ "$project" = "olie" ]; then
         workvm_host_card_write_olie_e2e_path_rule "$dir" || true
     fi
-<<<<<<< HEAD
-=======
     # Rules/skills do overlay nos worktrees (depois do hook que os cria).
     workvm_host_card_apply_overlay_worktrees "$project" "$dir" || true
     # Sync de novo após o hook (Olie prepare pode ter recriado; outros só sync).
     workvm_host_card_ensure_meta_clone "$dir" || true
->>>>>>> experiment/host-cards-no-vm
     if ! workvm_host_card_bind_workspace_worktree "$project" "$workspace" "$dir"; then
         workvm_host_card_log "bind_workspace_worktree falhou (workspace pode ficar sem folders)"
     fi
@@ -2260,10 +1800,7 @@ workvm_host_card_ensure() {
             # --new-window: two cards share front clones; without -n Cursor reuses one window.
             workvm_open_cursor "$workspace" --new-window \
                 || workvm_host_card_log "Cursor não abriu (sem sessão gráfica?); workspace=$workspace"
-<<<<<<< HEAD
-=======
             workvm_host_card_reapply_scm_repos_visible "$workspace" "${dir}/worktree/api-main"
->>>>>>> experiment/host-cards-no-vm
         fi
     fi
 
@@ -2277,12 +1814,9 @@ workvm_host_card_ensure() {
     api_dns="http://api.${dns_slug}.olie.localhost"
     front_dns="http://devframe.${dns_slug}.olie.localhost"
 
-<<<<<<< HEAD
-=======
     local stack_groups_out
     stack_groups_out="$(python3 -c "import json;print(' '.join(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('stack_groups') or []))" 2>/dev/null || true)"
 
->>>>>>> experiment/host-cards-no-vm
     printf 'id=%s\n' "$id"
     printf 'project=%s\n' "$project"
     printf 'code=%s\n' "$code"
@@ -2295,11 +1829,6 @@ workvm_host_card_ensure() {
     printf 'front_dns=%s\n' "$front_dns"
     printf 'workspace=%s\n' "$workspace"
     printf 'compose_project=%s\n' "$compose_project"
-<<<<<<< HEAD
-    printf 'state_dir=%s\n' "$dir"
-}
-
-=======
     printf 'stack_groups=%s\n' "${stack_groups_out:-}"
     printf 'state_dir=%s\n' "$dir"
 }
@@ -2350,7 +1879,6 @@ workvm_host_card_add() {
     WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" --groups "$merged"
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_status() {
     local project="" code=""
     while [ $# -gt 0 ]; do
@@ -2415,16 +1943,6 @@ workvm_host_card_destroy() {
             | while read -r net; do docker network rm "$net" >/dev/null 2>&1 || true; done || true
     fi
 
-<<<<<<< HEAD
-    if [ -n "$workspace" ] && [ -f "$workspace" ]; then
-        rm -f "$workspace"
-    fi
-    rm -rf "$dir"
-    # Se o worktree remove falhou no meio, sobra entrada em .git/worktrees.
-    if [ "$project" = "olie" ] && [ -d "$(workvm_host_card_git_root)/olie/api-main/.git" ]; then
-        git -C "$(workvm_host_card_git_root)/olie/api-main" worktree prune 2>/dev/null || true
-    fi
-=======
     # Clone meta de qualquer projeto (Olie já remove no hook — idempotente).
     workvm_host_card_remove_meta_clone "$dir"
 
@@ -2432,7 +1950,6 @@ workvm_host_card_destroy() {
         rm -f "$workspace"
     fi
     workvm_host_card_rm_rf "$dir" || true
->>>>>>> experiment/host-cards-no-vm
     workvm_host_card_log "destroyed $id"
 
     # Pointers MCP não podem apontar para container já apagado.
@@ -2570,8 +2087,6 @@ for d in root.iterdir():
 PY
 }
 
-<<<<<<< HEAD
-=======
 # Quantos host-cards (meta.json) existem neste projeto.
 workvm_host_card_count_project_metas() {
     local project="$1"
@@ -2711,7 +2226,6 @@ workvm_host_card_close() {
     printf 'cursor_closed=%s\n' "$([ -n "$workspace" ] && echo 1 || echo 0)"
 }
 
->>>>>>> experiment/host-cards-no-vm
 workvm_host_card_list() {
     local root
     root="$(workvm_host_card_root)"

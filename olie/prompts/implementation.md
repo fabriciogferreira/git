@@ -25,18 +25,7 @@ Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisio
 
 ### 1. Stage
 
-<<<<<<< HEAD
-1. `git pull` the meta-repo if needed, then list media via MCP `get-project-media-tool` with **`filter: "default"`** (required — see **Project media** in `workflow-policy.md`; do not use the tool default `content`).
-2. For each image, video, or audio item that belongs to this card and is part of the specification (or is cited by the description):
-   - If `~/git/olie/cards/{CARD_CODE}/{MEDIA_ID}.md` exists and is non-empty → **Read** it. Do not re-analyze.
-   - If that file is **missing** → analyze now: `olie-project-image-analysis` for images, `olie-project-video-conversion` for video (API first; agent-local fallback when vid2agent is unreachable). Write the `.md` under `~/git/olie/cards/{CARD_CODE}/`.
-3. Re-analyze or call vid2agent again **only** when the user asks to redo a specific media id (overwrite that file).
-4. Use those analyses in the plan and checklist. Cite the media id when a requirement comes from a screenshot or screencast.
-5. **Never** post image, video, or audio analysis to project content (`save-media-tool` or any MCP write of that markdown).
-6. After writing **new** analysis files, commit and push them on the meta-repo `~/git` when you finish this media pass (or when the user asks).
-=======
 MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. No project execution.
->>>>>>> experiment/host-cards-no-vm
 
 ### 2. Git
 

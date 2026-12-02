@@ -1,34 +1,13 @@
 #!/usr/bin/env bash
-<<<<<<< HEAD
-# Poll host-card worktrees for agent ensure requests and run ensure outside the
-# Cursor agent sandbox (which hides docker.sock and blocks ~/.cursor writes).
-# Problema: Auto-review podia auto-aprovar o Shell do ensure sem conceder
-# required_permissions all → ensure falhava no cluster de sandbox e o card
-# ficava sem compose. Este serviço roda no user systemd (host real).
-=======
 # Poll host-card worktrees for agent requests and run them outside the Cursor
 # agent sandbox (which hides docker.sock and blocks ~/.cursor writes).
 # Problema: Auto-review podia auto-aprovar o Shell sem conceder
 # required_permissions all → ensure/docker exec falhavam no cluster de sandbox.
 # Este serviço roda no user systemd (host real).
->>>>>>> experiment/host-cards-no-vm
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST_CARD_ROOT="${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
-<<<<<<< HEAD
-REQUEST_NAME='.workvm-agent-ensure-request.json'
-RESULT_NAME='.workvm-agent-ensure-result.json'
-POLL_SEC="${WORKVM_HOST_CARD_AGENT_BRIDGE_POLL_SEC:-2}"
-
-log() { printf 'workvm-host-card-agent-bridge: %s\n' "$*" >&2; }
-
-process_request() {
-    local req="$1"
-    local dir project code open_cursor result tmp rc=0
-    dir="$(dirname "$req")"
-    result="${dir}/${RESULT_NAME}"
-=======
 ENSURE_REQUEST_NAME='.workvm-agent-ensure-request.json'
 ENSURE_RESULT_NAME='.workvm-agent-ensure-result.json'
 DOCKER_REQUEST_NAME='.workvm-agent-docker-request.json'
@@ -73,7 +52,6 @@ process_ensure_request() {
     local dir project code open_cursor result tmp rc=0
     dir="$(dirname "$req")"
     result="${dir}/${ENSURE_RESULT_NAME}"
->>>>>>> experiment/host-cards-no-vm
     tmp="$(mktemp)"
 
     if ! python3 - "$req" >"$tmp" <<'PY'
@@ -91,11 +69,7 @@ print(code)
 print(0 if open_cursor in (0, "0", False, None) else 1)
 PY
     then
-<<<<<<< HEAD
-        log "pedido inválido: $req"
-=======
         log "pedido ensure inválido: $req"
->>>>>>> experiment/host-cards-no-vm
         rm -f "$tmp"
         rm -f "$req"
         return 0
@@ -122,32 +96,6 @@ PY
     fi
     set -e
 
-<<<<<<< HEAD
-    python3 - "$result" "$rc" "${result}.log" <<'PY'
-import json, sys, pathlib, datetime
-out, rc, log_path = sys.argv[1], int(sys.argv[2]), pathlib.Path(sys.argv[3])
-tail = ""
-if log_path.is_file():
-    text = log_path.read_text(encoding="utf-8", errors="replace")
-    tail = text[-8000:]
-payload = {
-    "ok": rc == 0,
-    "exit_code": rc,
-    "finished_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "log_tail": tail,
-}
-pathlib.Path(out).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-PY
-    rm -f "$req"
-    log "resultado rc=$rc → $result"
-}
-
-log "watching ${HOST_CARD_ROOT} for ${REQUEST_NAME} (poll ${POLL_SEC}s)"
-while true; do
-    while IFS= read -r -d '' req; do
-        process_request "$req" || log "falha ao processar $req"
-    done < <(find "$HOST_CARD_ROOT" -type f -name "$REQUEST_NAME" -print0 2>/dev/null || true)
-=======
     write_json_result "$result" "$rc" "${result}.log"
     rm -f "$req"
     log "ensure resultado rc=$rc → $result"
@@ -399,6 +347,5 @@ while true; do
         process_host_request "$req" || log "falha ao processar host $req"
     done < <(find "$HOST_CARD_ROOT" -type f -name "$HOST_REQUEST_NAME" -print0 2>/dev/null || true)
 
->>>>>>> experiment/host-cards-no-vm
     sleep "$POLL_SEC"
 done
