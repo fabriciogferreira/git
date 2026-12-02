@@ -19,6 +19,9 @@ vm.local.conf
 !bin/**
 !lib/
 !lib/**
+# !lib/** reabre bytecode; volta a ignorar (senão __pycache__ vaza no status)
+lib/**/__pycache__/
+lib/**/*.pyc
 !projects/
 !projects/**
 !systemd/
