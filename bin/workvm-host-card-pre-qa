@@ -79,6 +79,17 @@ if [ -z "$api_worktree" ]; then
     api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
 fi
 
+# Card Spec vive no clone meta do card (refresh_card_spec no open), não no ~/git ao vivo.
+# Problema: o pre-qa lia ~/git/olie/cards e não achava o pre-qa-docs.json do card.
+card_spec_root="$(workvm_host_card_dir "$project" "$id")/worktree/git/olie/cards"
+cards_root_given=0
+for a in "${extra[@]+"${extra[@]}"}"; do
+    [ "$a" = "--cards-root" ] && cards_root_given=1
+done
+if [ "$cards_root_given" -eq 0 ] && [ -d "$card_spec_root" ]; then
+    extra+=(--cards-root "$card_spec_root")
+fi
+
 safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
 out_dir="$DATA_DIR/pre-qa/$project/$safe_code"
 mkdir -p "$out_dir"

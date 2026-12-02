@@ -387,45 +387,11 @@ workvm_host_card_remove_meta_clone() {
     workvm_host_card_remove_repo_dir "$src" "$wt"
 }
 
-# Espelha o Card Spec (~/git/<project>/cards/<CODE>) no clone meta do card.
-# Problema: notebook/ e *.json são gitignored, então o clone do card não traz a
-# spec completa (a janela só via README/project/media). rsync sem --delete.
-# Uso: workvm_host_card_mirror_card_spec <project> <CODE> [dir]
-workvm_host_card_mirror_card_spec() {
-    local project="$1"
-    local code="$2"
-    local dir="${3:-}"
-    local code_u src dst id
-
-    case "$project" in
-        olie|locav|televisao) ;;
-        *) return 0 ;;
-    esac
-    [ -n "$code" ] || return 0
-    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
-    src="$(workvm_host_card_git_root)/${project}/cards/${code_u}"
-    [ -d "$src" ] || return 0
-
-    if [ -z "$dir" ]; then
-        id="$(workvm_host_card_id "$project" "$code_u")"
-        dir="$(workvm_host_card_dir "$project" "$id")"
-    fi
-    [ -d "${dir}/worktree/git" ] || return 0
-
-    dst="${dir}/worktree/git/${project}/cards/${code_u}"
-    workvm_assert_safe_destructive_path "$dst" || return 1
-    mkdir -p "$dst"
-    if ! rsync -a "${src}/" "${dst}/"; then
-        workvm_host_card_log "card-spec mirror falhou: $src → $dst"
-        return 1
-    fi
-    workvm_host_card_log "card-spec mirror ${code_u} → ${dst}"
-    return 0
-}
-
-# Card Spec no open: dump (projeto + Caderno + media) → ~/git/<project>/cards/<CODE>
-# e depois o espelho no clone meta do card. Só olie/locav/televisao (têm funil).
-# Problema: abrir o card não atualizava a spec; o agente pedia MCP de novo.
+# Card Spec no open: dump (projeto + Caderno + media) direto no clone meta do card
+# (<dir>/worktree/git/<project>/cards/<CODE>). Só olie/locav/televisao (têm funil).
+# Problema: o dump gravava em ~/git/<project>/cards (meta vivo) e depois copiava
+# para o card, então README/project.md ficavam M no ~/git e no card a cada open.
+# Sem worktree/git do card cai no ~/git (comportamento antigo).
 # Falha do dump não derruba o open: vira aviso com o exit code e segue com o
 # último dump que existir.
 workvm_host_card_refresh_card_spec() {
@@ -440,7 +406,11 @@ workvm_host_card_refresh_card_spec() {
     esac
     [ -n "$code" ] || return 0
     code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
-    cards_root="$(workvm_host_card_git_root)/${project}/cards"
+    if [ -n "$dir" ] && [ -d "${dir}/worktree/git" ]; then
+        cards_root="${dir}/worktree/git/${project}/cards"
+    else
+        cards_root="$(workvm_host_card_git_root)/${project}/cards"
+    fi
     dump="$(workvm_host_card_meta_repo)/bin/workvm-olie-card-dump"
 
     if [ -f "$dump" ]; then
@@ -453,8 +423,6 @@ workvm_host_card_refresh_card_spec() {
         workvm_host_card_log "aviso: dump ausente: $dump — card spec não atualizada"
     fi
 
-    workvm_host_card_mirror_card_spec "$project" "$code_u" "$dir" \
-        || workvm_host_card_log "aviso: espelho do card spec falhou (${code_u})"
     return 0
 }
 
