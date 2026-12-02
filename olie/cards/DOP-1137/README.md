@@ -1,6 +1,6 @@
 # Card dump — DOP-1137
 
-_Generated 2026-12-01T16:36:28-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-02T17:06:21-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 

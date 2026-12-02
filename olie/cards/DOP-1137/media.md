@@ -1,6 +1,70 @@
 # Media — DOP-1137
 
-_filter=default · 37 items_
+_filter=default · 45 items_
+
+## 01a237ae-b2de-702b-b5a9-3d158a2597d3
+
+- at: `2026-12-02T16:55:25.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2379d-972c-7073-b6f6-cc897d27ad91
+
+- at: `2026-12-02T16:36:44.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2379d-709b-700a-b6bd-47ea62048a48
+
+- at: `2026-12-02T16:36:34.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+O card voltou por causa de um flaky test, eu resolvi corrigir ele
+
+## 01a236ad-8339-720f-8a8a-3e16c9d41de3
+
+- at: `2026-12-02T12:14:30.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **Validação** e voltou para **Corrigir** automaticamente, porque a action [Tests](https://github.com/olie-ai/api-main/actions/runs/46877427745) **falhou** no PR [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/api-main/pull/751) do **api-main**. Corrija e devolva o card para QA/CR.
+
+## 01a236ad-8256-7184-8c0e-af61840ea29e
+
+- at: `2026-12-02T12:14:30.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a236a5-ef24-72a1-af18-e519c2a2ae81
+
+- at: `2026-12-02T12:06:14.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23323-2a2e-726c-bd01-14b24235e494
+
+- at: `2026-12-01T19:44:32.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23323-25c9-7224-b995-bc8746d5aedf
+
+- at: `2026-12-01T19:44:31.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a23319-172b-70fc-8c71-9915cb9f0720
 
