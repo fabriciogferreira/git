@@ -1,0 +1,495 @@
+# Media — DOP-1137
+
+_filter=default · 45 items_
+
+## 01a237ae-b2de-702b-b5a9-3d158a2597d3
+
+- at: `2026-12-02T16:55:25.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2379d-972c-7073-b6f6-cc897d27ad91
+
+- at: `2026-12-02T16:36:44.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2379d-709b-700a-b6bd-47ea62048a48
+
+- at: `2026-12-02T16:36:34.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+O card voltou por causa de um flaky test, eu resolvi corrigir ele
+
+## 01a236ad-8339-720f-8a8a-3e16c9d41de3
+
+- at: `2026-12-02T12:14:30.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **Validação** e voltou para **Corrigir** automaticamente, porque a action [Tests](https://github.com/olie-ai/api-main/actions/runs/46877427745) **falhou** no PR [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/api-main/pull/751) do **api-main**. Corrija e devolva o card para QA/CR.
+
+## 01a236ad-8256-7184-8c0e-af61840ea29e
+
+- at: `2026-12-02T12:14:30.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a236a5-ef24-72a1-af18-e519c2a2ae81
+
+- at: `2026-12-02T12:06:14.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23323-2a2e-726c-bd01-14b24235e494
+
+- at: `2026-12-01T19:44:32.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23323-25c9-7224-b995-bc8746d5aedf
+
+- at: `2026-12-01T19:44:31.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23319-172b-70fc-8c71-9915cb9f0720
+
+- at: `2026-12-01T19:33:32.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a21df2-e63b-7170-8080-6746384423a2
+
+- at: `2026-11-27T16:59:47.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a21cee-b70a-7253-a315-27ad112f7fc0
+
+- at: `2026-11-27T12:15:36.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+Blz, vou seguir por esse caminho então
+
+## 01a21918-3b42-72d5-ad63-ebd9ab5b381e
+
+- at: `2026-11-26T18:22:28.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+Me menciona novamente aqui dizendo se ficou claro o que eu trouxe de contra proposta para ter certeza de que ficou claro, pra seguirmos no mesmo caminho, se não a gente se fala na call pra esclarecer.
+
+## 01a21915-9acf-717f-bc23-fa0178dab0f4
+
+- at: `2026-11-26T18:19:36.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz> faz sentido o que você falou: do jeito que está no #747 (DOP-1136), o funil nasce sem etapa, então travar só o DELETE ficaria pela metade mesmo. Mas acho que o caminho é o contrário: em vez de liberar funil sem etapa, a gente garante que ele sempre tenha pelo menos uma.
+
+Por quê:
+- Hoje essa regra já existe em produção. O save antigo exige `steps`, então nunca tivemos funil sem etapa. O REST estaria criando um estado que o sistema nunca teve.
+- Funil sem etapa não serve pra nada. Vincular projeto já falha com `project_funnel_has_no_steps`.
+- Com agente de IA isso piora: se ele cria o funil e falha antes de criar as etapas, sobra um funil quebrado na tela do cliente.
+- Assim fica uma regra só, "funil tem no mínimo 1 etapa", valendo igual na criação e na exclusão. Resolve a simetria que você apontou.
+
+Proposta:
+- No DOP-1136 (#747), o `POST /project-funnels` passa a receber `steps[]` (min 1) e cria as etapas na mesma transação, reaproveitando o `StoreFunnelStep`. Depois disso, mexer em etapa continua separado, em `/project-funnels/{funnel}/steps`.
+- Aqui no DOP-1137, o DELETE recusa a última etapa com 422, slug `funnel_last_step_delete_blocked` e uma mensagem do tipo "Um funil precisa de pelo menos uma etapa; para removê-lo, exclua o funil".
+
+Pensei em apagar o funil junto quando tentarem apagar a última etapa, pra facilitar, mas não vale:
+- Foge do REST: o DELETE da etapa tem que mexer só na etapa.
+- Um agente que só queria tirar uma etapa acabaria apagando o funil inteiro, com projetos, automações e acessos.
+- A permissão de editar o funil viraria permissão de excluir o funil.
+Com o 422 e a mensagem clara, quem chama entende na hora e faz o `DELETE /project-funnels/{funnel}`, que é o caminho explícito.
+
+## 01a218ca-13b2-7350-b030-a57bd3467dec
+
+- at: `2026-11-26T16:57:06.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+<u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva> Sobre permitir o funil sem nenhuma etapa, essa foi uma decisão minha mesmo.
+
+A criação do funil já é independente da criação das etapas. Então, quando um funil é criado, ele naturalmente começa sem nenhuma etapa. Não existe a possibilidade de criar os dois juntos.
+
+Por isso, achei que bloquear o DELETE da última etapa não faria muito sentido. Na criação, o funil pode ficar sem etapas, mas na exclusão não poderia. Acabaríamos tendo duas regras diferentes para a mesma situação.
+
+Posso manter assim?
+
+## 01a218b4-3e6d-7353-8a45-5b5acdd569a7
+
+- at: `2026-11-26T16:33:15.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2189b-2a4a-7287-acb1-344dd09ec68e
+
+- at: `2026-11-26T16:05:51.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a2189b-27eb-705b-ac53-02bf2ef77419
+
+- at: `2026-11-26T16:05:51.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, a entrega está boa, mas voltou para correção por causa do DELETE de etapa. Talvez esses casos não estivessem mapeados no card. Já vamos corrigir:
+
+- Excluir uma etapa encerra as metas dela sem avisar. Metas precisam entrar como impedimento.
+- O DELETE permite excluir a última etapa, e o funil fica sem etapas, sem conseguir vincular projetos.
+- `sort_config` sem `arguments` causa erro 500 ao mover card para a etapa.
+
+Detalhes no review: [https://github.com/olie-ai/api-main/pull/751](https://github.com/olie-ai/api-main/pull/751)
+
+## 01a2189b-2151-72e7-ad24-5e5d2851307a
+
+- at: `2026-11-26T16:05:49.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/api-main/pull/751) recebeu uma revisão 
+
+A entrega está boa. Os requisitos estão atendidos, o escopo por frame e as permissões estão corretos e o CI está verde. Voltando para correção por causa de dois efeitos do DELETE e de um erro 500. Talvez esses casos não estivessem mapeados no card, mas já vamos corrigir agora.
+
+## Bloqueantes
+
+### 1. Excluir etapa encerra as metas dela sem avisar
+`FunnelStepObserver::deleted` chama `CompleteGoalsOnFunnelStepDelete`. Esse service marca como `COMPLETED` toda `Goal` da etapa e zera o `funnel_step_id`. `DeleteFunnelStep::collectImpediments` não verifica metas.
+
+**Cenário:** uma etapa sem cards, mas com meta ativa. O `DELETE` sem `force` passa e a meta é encerrada sem que ninguém saiba.
+
+**Por que bloqueia:** o card promete excluir "com segurança, sem apagar nada por acidente". Encerrar meta é um efeito colateral sobre dado do cliente.
+
+**Sugestão:** contar as metas ativas da etapa como impedimento (`goals`, com ids). Com `force`, manter o comportamento atual. Adicionar teste para os dois caminhos.
+
+### 2. O DELETE permite excluir a última etapa do funil
+Nada impede excluir a única etapa. O save antigo nunca chega nesse estado, porque exige `steps` `required|array`. Com o funil sem etapas, vincular qualquer projeto falha com `project_funnel_has_no_steps` (`ToggleProjectFunnelLink.php:137`).
+
+**Cenário:** um funil tem 1 etapa e o agente ou a API a exclui. O funil fica inutilizável para vincular projetos.
+
+**Sugestão:** recusar a exclusão da última etapa com uma exceção própria, inclusive com `force`. Adicionar teste.
+
+### 3. `sort_config` sem `arguments` causa erro 500
+`StoreFunnelStepRequest.php:241` aceita `sort_config` sem `arguments`. Já `ProjectStepOrderUpdate.php:42` lê `$funnelStep->sort_config['arguments']` sem valor padrão.
+
+- No PATCH, o erro acontece na hora.
+- No POST, a etapa é gravada e o erro aparece depois, em todo `LinkProjectToFunnelStep` para essa etapa (`LinkProjectToFunnelStep.php:161`). Ou seja, mover qualquer card para ela dá 500.
+
+**Sugestão:** exigir `arguments` (ou aplicar um padrão) e validar `sort_config.field` contra os campos aceitos pelo `ProjectQuerying` na escrita. Hoje um `field` inválido também é aceito no POST e só falha ao mover projeto (`SorterTrait.php:42`).
+
+## 01a2182a-b159-7240-8499-5827ea5b28a8
+
+- at: `2026-11-26T14:03:00.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Changelog (IA)</b> alterada de <s>vazio</s> para <b>As etapas do funil podem ser criadas em qualquer posição. Agora é possível alterar o nome, texto de ajuda e formulário de uma etapa. Também é possível reordenar as etapas. As etapas só podem ser excluídas se não houver projetos, regras ou automações vinculadas a elas.</b>. Ação de: Sistema
+
+## 01a2182a-a311-7374-a220-86018faeb4cc
+
+- at: `2026-11-26T14:02:57.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a21824-6235-72f7-9976-75ef5629101c
+
+- at: `2026-11-26T13:56:07.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
+
+## 01a213b0-8aa0-72b4-8ba2-50b0e4cfda57
+
+- at: `2026-11-25T17:11:06.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a21380-eaa5-7216-bf6f-6fa133d5ad75
+
+- at: `2026-11-25T16:19:05.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ feature/DOP-1137-manage-steps] [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/olie-fronts/pull/826) foi aberto no GitHub pelo usuário [@viniciusrvcruz](https://github.com/viniciusrvcruz) no repositório [olie-fronts](https://github.com/olie-ai/olie-fronts)
+
+
+Conteúdo: N/A
+
+## 01a21380-e9b7-73a0-a5a2-cd411c2cc75e
+
+- at: `2026-11-25T16:19:05.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/751 |</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/751 |
+| olie-fronts | https://github.com/olie-ai/olie-fronts/pull/826 |</b>. Ação de: Aplicação n8n olietech
+
+## 01a2137a-0e1b-73bf-87df-bdf782652157
+
+- at: `2026-11-25T16:11:35.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Precisa atualizar a documentação do api-main no Postman?</b> alterada de <s>vazio</s> para <b>Sim</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a21379-c1b6-7266-a85c-e625c68bd165
+
+- at: `2026-11-25T16:11:16.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2130d-c89a-70c8-8ee8-a274c477b0e9
+
+- at: `2026-11-25T14:13:20.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ feature/DOP-1137-manage-steps] [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/api-main/pull/751) foi aberto no GitHub pelo usuário [@viniciusrvcruz](https://github.com/viniciusrvcruz) no repositório [api-main](https://github.com/olie-ai/api-main)
+
+
+Conteúdo: Added functionality for managing funnel steps, including creating, updating, deleting, and reordering steps within a project funnel. Introduced new exceptions for handling deletion impediments and implemented request validation for funnel step operations. Also added necessary tools for integration with the MCP server.
+
+## 01a2130d-c1a3-70bd-aae4-acce556598d7
+
+- at: `2026-11-25T14:13:18.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>vazio</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/751 |</b>. Ação de: Aplicação n8n olietech
+
+## 01a21306-1c81-7167-b455-22d4b017d950
+
+- at: `2026-11-25T14:04:57.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+### Decisões de implementação que estavam em aberto
+
+- POST cria com`order`e empurra as demais etapas (≥).
+- Resource = campos da`FunnelStep`(sem checklist/anexo/assistente).
+- Checklists, anexos e assistentes fora deste card.
+- DELETE: sem`force`→ recusa listando impedimentos; com`force`→ soft delete + desvínculo de projeto do funil como hoje (não limpa automação/assistente/checklist/anexo/forward-backward).
+
+## 01a20fd7-c69c-72cd-8728-0d512c06c1fe
+
+- at: `2026-11-24T23:15:29.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a20f25-8d99-71e4-b772-a70d2de248cb
+
+- at: `2026-11-24T20:00:49.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+Ajuste de escopo 24/11 (padrão REST do épico DOP-1134) no Caderno, página "Padrão REST (ajuste 24/11)": rotas aninhadas em project-funnels/{funnel}/steps, incluindo GET de lista e item, e respostas via FunnelStepResource.
+
+## 01a20846-ab10-73d5-af91-5925dfffa917
+
+- at: `2026-11-23T11:59:38.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Branch</b> alterada de <s>vazio</s> para <b>feature/DOP-1137-manage-steps</b>. Ação de: Sistema
+
+## 01a20846-aac6-7359-89c9-5422aaf79799
+
+- at: `2026-11-23T11:59:38.000000Z`
+- by: —
+- type: `1`
+
+[Gerador de branch] feature/DOP-1137-manage-steps
+
+## 01a20846-67a3-701d-909c-27f5902d2d01
+
+- at: `2026-11-23T11:59:21.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 77</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>. Automação: #453 - [OLIE DEV] entrada em não iniciado
+
+## 01a20846-6777-71d0-af87-31ad3a394a86
+
+- at: `2026-11-23T11:59:21.000000Z`
+- by: —
+- type: `1`
+
+Projeto atualizado, disponível em registro de alterações. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>. Automação: #453 - [OLIE DEV] entrada em não iniciado
+
+## 01a20846-6750-7162-9ef7-831f8bb65e9e
+
+- at: `2026-11-23T11:59:21.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Não iniciado</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a20846-4b99-71c0-bf2d-59738270b2e3
+
+- at: `2026-11-23T11:59:14.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Story Point</b> alterada de <s>vazio</s> para <b>3</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a18cba-c39d-7192-9a75-e601db6431a7
+
+- at: `2026-10-30T12:13:32.000000Z`
+- by: —
+- type: `1`
+
+Projeto atualizado, disponível em registro de alterações. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6ac-fc55-72f5-bf68-34100a5c1f19
+
+- at: `2026-09-15T20:05:49.000000Z`
+- by: —
+- type: `1`
+
+Projeto atualizado, disponível em registro de alterações. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6a7-5307-71f5-a0db-2c8d1a292df8
+
+- at: `2026-09-15T19:59:38.000000Z`
+- by: —
+- type: `1`
+
+Projeto atualizado, disponível em registro de alterações. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6a6-176b-7076-a8b9-607232f6ba32
+
+- at: `2026-09-15T19:58:17.000000Z`
+- by: —
+- type: `1`
+
+Projeto atualizado, disponível em registro de alterações. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6a6-1747-70b8-a2eb-92f7626358cb
+
+- at: `2026-09-15T19:58:17.000000Z`
+- by: —
+- type: `1`
+
+Projeto pai <b>Agentes de IA configurando a Olie via MCP: funis e automações</b> vinculado. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6a5-d3ab-72eb-a54e-4ed491ac1d34
+
+- at: `2026-09-15T19:58:00.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+# DOP-1137 — Etapas: criar, editar, reordenar e excluir com segurança
+
+> Conteúdo consolidado do card (negócio + técnico). Substitui o anexo técnico anterior deste card.
+
+Entrega da fase 1 do épico DOP-1134 (Agentes de IA configurando a Olie via MCP).
+
+**O que é:** permite mexer em uma etapa do funil de forma isolada, pela API e por um agente de IA via MCP, sem precisar reenviar o funil inteiro.
+
+**Por que importa:** hoje, para renomear uma única etapa, é preciso mandar o funil completo. A etapa que ficar de fora é excluída e, se algum card estava só nela, esse card sai do funil sem aviso. Um agente com uma visão parcial do funil poderia causar isso sem perceber.
+
+**O que entrega:**
+- Criar uma etapa já na posição desejada.
+- Alterar só o que mudou numa etapa (nome, texto de ajuda, próxima etapa e anterior, formulário vinculado, ordenação dos cards e demais opções).
+- Reordenar as etapas.
+- Excluir uma etapa com proteção: se houver cards nela, ou outras regras e automações dependendo dela, a exclusão é recusada com a explicação do motivo.
+- Tudo disponível para o agente via MCP, respeitando as mesmas permissões do usuário.
+
+**Fora desta entrega:** checklists, anexos e assistentes de etapa.
+
+**Depende de:** DOP-1135 (fundação).
+
+## Detalhes técnicos
+
+Levantamento de 15/09/2026 sobre o `develop` do api-main.
+
+### Estado atual
+- **Onde vive:** `FunnelStep` só via `steps[]` do `FunnelController::CreateProjectFunnel` (`app/Http/Controllers/FunnelController.php:236-529`). Sem endpoint por etapa.
+- **Ordem:** `order = index + 1` (`:257`); não é aceita como campo.
+- **Exclusão por omissão** (`:505-528`): soft delete da etapa. Se era a única etapa do projeto no funil, `ToggleProjectFunnelLink` **desvincula o projeto do funil inteiro**. Sem bloqueio nem erro.
+- **Assistentes e automações da etapa** apagados com `Gate::check('delete', ...)` item a item (`:376-378`, `:481-493`). Os não autorizados são ignorados em silêncio.
+- **Nome único** só dentro do payload (`distinct:ignore_case`, `:81`). Reenviar sem `id` duplica.
+- **Referência quebrável:** nada impede excluir a etapa que é `target_step_id` de restrição de outra etapa.
+- **Permissão:** sem Policy de `FunnelStep`; herda do funil pai.
+- **Não confundir:** reordenar cards dentro da etapa já é service (`app/Services/ProjectFunnel/SortProjectFunnelStep.php`).
+
+### Escopo
+1. **Criar etapa** em posição (`position`/`after_step_id`) com:
+   - `name`, `help_text`, `sensation_amount`;
+   - `step_forward_id`/`step_backward_id` (mesmo funil);
+   - `allow_execution`, `form_id` (`existsRule`), `sort_config`;
+   - flags de form de cliente/contato.
+2. **PATCH parcial.**
+3. **Reordenar** com endpoint dedicado (lista completa de ids do funil; rejeitar ids faltando ou de outro funil).
+4. **Excluir com trava explícita:** exceção de domínio (factory + `additionalData`) listando os impedimentos:
+   - projetos na etapa;
+   - restrições com `target_step_id`;
+   - `step_forward_id`/`step_backward_id` de outras etapas;
+   - automações e assistentes ligados.
+
+   Resolução só por flag explícita, nunca por padrão.
+5. **Nome único no funil** validado no service.
+6. **Tools MCP** equivalentes (`IsDestructive` no excluir).
+7. **Testes:**
+   - happy path;
+   - sem permissão, cross-frame e etapa de outro funil na rota;
+   - `step_forward_id` de outro funil;
+   - cada impedimento de exclusão;
+   - reordenação inválida;
+   - nome duplicado.
+
+## 01a0a6a1-7e36-73f9-bbae-1c3164614355
+
+- at: `2026-09-15T19:53:16.000000Z`
+- by: —
+- type: `1`
+
+Adicionada a etiqueta <b>História</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a0a6a1-70ee-70a8-90ff-e6caefd815cb
+
+- at: `2026-09-15T19:53:13.000000Z`
+- by: —
+- type: `1`
+
+Vinculado ao funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>

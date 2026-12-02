@@ -1,0 +1,11 @@
+# Card dump — DOP-1183
+
+_Generated 2026-12-01T09:45:22-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+
+Agent: read these files instead of calling get-project / notebook / media MCP.
+
+- [project.slim.json](./project.slim.json) — **slim** board identity (id, code, name, description, parent_id, current step, docs form)
+- [project.md](./project.md) — human view of the slim payload
+- [notebook/index.md](./notebook/index.md) — Caderno tree + pages
+- [media.md](./media.md) — timeline (`filter=default`)
+- `pre-qa-docs.json` — written by **implementation** before manager Pre-QA (answers for form 762)

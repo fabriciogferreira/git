@@ -1,19 +1,18 @@
 # Ciclo de vida do Sandbox (create/list/status/destroy).
 # Problema: create e destroy precisavam ser idempotentes e respeitar teto
-# de RAM na guest (Televisão 8 GiB → poucos sandboxes slim).
+# de RAM no host (poucos sandboxes slim em paralelo).
 
 # shellcheck source=common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 # shellcheck source=backend-container.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backend-container.sh"
-# shellcheck source=backend-vm.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backend-vm.sh"
 
 workvm_sandbox_default_max() {
     local project="$1"
     case "$project" in
-        televisao) printf '2\n' ;;
-        olie) printf '3\n' ;;
+        televisao|opbed|locav|boilerplate-laravel|use-url-query|fabriciogferreira) printf '2\n' ;;
+        # 0 = sem teto (igual olie/sandbox/project.sh).
+        olie) printf '0\n' ;;
         *) printf '%s\n' "${WORKVM_SANDBOX_MAX:-3}" ;;
     esac
 }
@@ -39,7 +38,7 @@ workvm_sandbox_create() {
     done
 
     if [ -z "$id" ]; then
-        workvm_sandbox_log "uso: create --name <id> [--project olie|televisao] [--profile tests|mutation|e2e] [--from-commit SHA] [--backend container|vm]"
+                workvm_sandbox_log "uso: create --name <id> [--project olie|televisao|locav|opbed|boilerplate-laravel|use-url-query|fabriciogferreira] [--profile tests|mutation|e2e] [--from-commit SHA] [--backend container]"
         return 2
     fi
     if ! workvm_sandbox_id_ok "$id"; then
@@ -59,9 +58,9 @@ workvm_sandbox_create() {
             ;;
     esac
     case "$backend" in
-        container|vm) ;;
+        container) ;;
         *)
-            workvm_sandbox_log "backend inválido: $backend"
+            workvm_sandbox_log "backend inválido: $backend (só container)"
             return 2
             ;;
     esac
@@ -76,7 +75,8 @@ workvm_sandbox_create() {
     fi
     local count
     count="$(workvm_sandbox_count)"
-    if [ "$count" -ge "$max" ]; then
+    # max=0 → sem teto (Olie default). Só bloqueia com max > 0.
+    if [ "$max" -gt 0 ] && [ "$count" -ge "$max" ]; then
         workvm_sandbox_log "teto de sandboxes atingido ($count/$max). destroy um antes ou WORKVM_SANDBOX_MAX=…"
         return 1
     fi
@@ -114,14 +114,7 @@ PY
 )"
 
     local rc=0
-    case "$backend" in
-        container)
-            workvm_sandbox_container_create "$id" "$project" "$profile" "$from_commit" "$mem_limit" "$cpus" || rc=$?
-            ;;
-        vm)
-            workvm_sandbox_vm_create "$id" "$project" "$profile" "$from_commit" || rc=$?
-            ;;
-    esac
+    workvm_sandbox_container_create "$id" "$project" "$profile" "$from_commit" "$mem_limit" "$cpus" || rc=$?
 
     if [ "$rc" -ne 0 ]; then
         workvm_sandbox_meta_set "$id" state "failed"
@@ -154,13 +147,16 @@ workvm_sandbox_destroy() {
     local backend
     backend="$(workvm_sandbox_meta_get "$id" backend 2>/dev/null || printf 'container')"
 
-    case "$backend" in
-        container) workvm_sandbox_container_destroy "$id" || true ;;
-        vm) workvm_sandbox_vm_destroy "$id" || true ;;
-        *) workvm_sandbox_container_destroy "$id" || true ;;
-    esac
+    workvm_sandbox_container_destroy "$id" || true
 
-    rm -rf "$(workvm_sandbox_dir "$id")"
+    local sb_dir
+    sb_dir="$(workvm_sandbox_dir "$id")"
+    if workvm_assert_safe_destructive_path "$sb_dir"; then
+        rm -rf "$sb_dir"
+    else
+        workvm_sandbox_log "skip rm meta dir: path inseguro ($sb_dir)"
+        return 1
+    fi
     workvm_sandbox_log "sandbox destruído: $id"
 }
 
@@ -188,4 +184,137 @@ workvm_sandbox_list() {
         backend="$(workvm_sandbox_meta_get "$id" backend 2>/dev/null || echo '?')"
         printf '%-20s %-12s %-12s %-10s %-10s\n' "$id" "$state" "$project" "$profile" "$backend"
     done < <(workvm_sandbox_list_ids)
+}
+
+# Resolve sandbox worktree path for a repo (default api-main). Prints absolute path.
+# Problema: agentes inventavam `workvm-sandbox path` / fallbacks e rsync iam para dest vazio → `/`.
+workvm_sandbox_path() {
+    local id="${1:-}"
+    local repo="api-main"
+    shift || true
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --repo) repo="$2"; shift 2 ;;
+            *)
+                workvm_sandbox_log "uso: path <id> [--repo api-main|olie-fronts|…]"
+                return 2
+                ;;
+        esac
+    done
+    if [ -z "$id" ]; then
+        workvm_sandbox_log "uso: path <id> [--repo api-main]"
+        return 2
+    fi
+    if ! workvm_sandbox_meta_exists "$id"; then
+        workvm_sandbox_log "sandbox ausente: $id"
+        return 1
+    fi
+    local wt dest
+    wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    if [ -z "$wt" ]; then
+        workvm_sandbox_log "meta worktrees vazio para $id"
+        return 1
+    fi
+    dest="${wt}/${repo}"
+    if [ ! -d "$dest" ]; then
+        workvm_sandbox_log "repo ausente no sandbox: $dest"
+        return 1
+    fi
+    printf '%s\n' "$dest"
+}
+
+# Refuse catastrophic rsync destinations (empty, /, $HOME, fora de .sandboxes/).
+workvm_sandbox_assert_safe_sync_dest() {
+    local dest="${1:-}"
+    local wt="${2:-}"
+    local dest_real wt_real
+    workvm_assert_safe_destructive_path "$dest" || return 1
+    if [ -z "$wt" ] || [ ! -d "$wt" ]; then
+        workvm_sandbox_log "recusado: worktrees do sandbox inválido: ${wt:-∅}"
+        return 1
+    fi
+    workvm_assert_safe_destructive_path "$wt" || return 1
+    dest_real="$(realpath -m "$dest")"
+    wt_real="$(realpath -m "$wt")"
+    case "$dest_real" in
+        "$wt_real"|"$wt_real"/*) ;;
+        *)
+            workvm_sandbox_log "recusado: dest fora do worktrees do sandbox ($dest_real ⊄ $wt_real)"
+            return 1
+            ;;
+    esac
+    case "$dest_real" in
+        */.sandboxes/*) ;;
+        *)
+            workvm_sandbox_log "recusado: dest não está sob .sandboxes/: $dest_real"
+            return 1
+            ;;
+    esac
+}
+
+# Sync dirty card tree → sandbox repo worktree (safe rsync --delete).
+# Uso: sync <id> --from /path/to/card/api-main [--repo api-main]
+workvm_sandbox_sync() {
+    local id="" from="" repo="api-main"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --from) from="$2"; shift 2 ;;
+            --repo) repo="$2"; shift 2 ;;
+            -*)
+                workvm_sandbox_log "flag desconhecida: $1"
+                return 2
+                ;;
+            *)
+                if [ -z "$id" ]; then
+                    id="$1"
+                    shift
+                else
+                    workvm_sandbox_log "uso: sync <id> --from <src-dir> [--repo api-main]"
+                    return 2
+                fi
+                ;;
+        esac
+    done
+    if [ -z "$id" ] || [ -z "$from" ]; then
+        workvm_sandbox_log "uso: sync <id> --from <src-dir> [--repo api-main]"
+        return 2
+    fi
+    if ! workvm_sandbox_meta_exists "$id"; then
+        workvm_sandbox_log "sandbox ausente: $id"
+        return 1
+    fi
+    if [ ! -d "$from" ]; then
+        workvm_sandbox_log "origem ausente: $from"
+        return 1
+    fi
+    # api-main / televisao-api markers
+    if [ ! -f "$from/artisan" ] && [ ! -f "$from/composer.json" ] && [ ! -f "$from/package.json" ]; then
+        workvm_sandbox_log "origem não parece um tree de app (sem artisan/composer.json/package.json): $from"
+        return 1
+    fi
+    local wt dest
+    wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    dest="${wt}/${repo}"
+    workvm_sandbox_assert_safe_sync_dest "$dest" "$wt" || return 1
+    mkdir -p "$dest"
+    workvm_sandbox_log "sync $from/ → $dest/"
+    rsync -a --delete \
+        --exclude .git \
+        --exclude vendor \
+        --exclude node_modules \
+        --exclude storage/logs \
+        --exclude storage/framework \
+        --exclude bootstrap/cache \
+        "${from}/" "${dest}/"
+    # Projeto pode re-patchar phpunit/env após rsync (Olie: testing_sb_* + force).
+    local project
+    project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
+    if [ -n "$project" ]; then
+        workvm_sandbox_load_project "$project" || true
+        if declare -F workvm_sandbox_project_after_sync >/dev/null; then
+            # Olie: ensure testing-db-cache pós-rsync (restamp / rebuild). Falha → sync falha.
+            workvm_sandbox_project_after_sync "$id" "$repo" "$dest" || return 1
+        fi
+    fi
+    workvm_sandbox_log "sync ok: $id ($repo)"
 }

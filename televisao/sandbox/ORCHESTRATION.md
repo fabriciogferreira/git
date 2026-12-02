@@ -4,17 +4,30 @@ Problema: o stack de revisão de colegas era **sequencial e manual** — paste
 `colleague-review` → paste `test-gap-analysis` → paste `mutation-testing` →
 vários `next mutation`. Cada passo esperava o anterior.
 
-Objetivo: manter os **gates** (veredito + gap + mutation + testes), mas
-disparar tudo a partir de **um** paste (`colleague-review.md` = dispatcher) e
-rodar o que for **exclusive** em sandboxes paralelos **dentro** da WorkVM
+Objetivo: manter os **gates** (veredito + gap + mutation + coverage + testes),
+mas disparar tudo a partir de **um** paste (`colleague-review.md` = dispatcher)
+e rodar o que for **exclusive** em sandboxes paralelos **dentro** da host
 do Card (`televisao-{code}`), sem clonar outra VM.
 
 CLI / estado: `~/git/bin/workvm-sandbox`, `~/git/televisao/sandbox/README.md`.
 
+**Data compartilhada:** sandboxes e host-cards reusam `hc-televisao-data`
+(`televisao-hc-pgsql` / `televisao-hc-redis`) com DB/prefixo por id
+(`db_sb_<id>` / `db_<dns_slug>`). Exclusive continua (DBs distintos).
+Opt-out sandbox: `WORKVM_SANDBOX_SHARED_DATA=0`.
+
+**Testing DB cache:** em **create** (`after_up`), **após cada `sync`** e
+**antes de cada job**, `testing-db-cache.sh` garante dump+import+patch
+TestCase/phpunit: chave igual → reusa `pg_dump`; chave nova → rebuild (flock)
+→ import. Reimporta se `applied/<db>.key` ≠ chave (hash on-disk de
+migrations/seeders). Falha aborta create/sync/job. Cache:
+`~/.local/share/workvm/cache/televisao-testing-db/`. Opt-out:
+`WORKVM_TELEVISAO_TESTING_DB_CACHE=0`.
+
 Prompts: `colleague-review.md` (disparador) → paralelo
-`colleague-review-core.md` + `test-gap-analysis.md` + `mutation-testing.md`
-(quando há backend). Scoreboard + **Colleague review outcome** no fim do
-dispatcher.
+`colleague-review-core.md` + `test-gap-analysis.md` + `mutation-testing.md` +
+`coverage-testing.md` (quando há backend). Scoreboard + **Colleague review
+outcome** no fim do dispatcher.
 
 ---
 
@@ -22,7 +35,7 @@ dispatcher.
 
 ### Compatible (podem coexistir)
 
-Não brigam por worktree / DB / Redis / cobertura. Rodam na **própria Card VM**
+Não brigam por worktree / DB / Redis / cobertura. Rodam na **própria host-card**
 ou no **mesmo** sandbox.
 
 Exemplos:
@@ -58,18 +71,21 @@ paste colleague-review.md          # dispatcher
   bootstrap (card, branches, backend?)
   ├── Task: colleague-review-core.md
   ├── Task: test-gap-analysis.md   # se backend
-  └── Task: mutation-testing.md    # se backend; drena todos os *Test.php
+  ├── Task: mutation-testing.md    # se backend; drena todos os *Test.php
+  └── Task: coverage-testing.md    # se backend; drena todos os app/**/*.php
   wait → scoreboard → Colleague review outcome
 ```
 
-Mutation em modo dispatcher processa **todos** os arquivos restantes do
-change-set nesta corrida (não um `next mutation` por paste). Own-card
-develop handoff continua um arquivo por paste.
+Mutation/coverage em modo dispatcher processam **todos** os arquivos
+restantes do change-set nesta corrida. Own-card develop handoff: default
+também é **`correct mutations`** / **`correct coverages`** (dreno paralelo);
+`next mutation` / `next coverage` = opt-in um arquivo. Mutation × coverage
+no **mesmo** sandbox **não**.
 
-### Alvo — fan-out de sandboxes no mesmo Card VM
+### Alvo — fan-out de sandboxes no mesmo host-card
 
 ```text
-televisao-{code}                         # WorkVM do Card
+televisao-{code}                         # host do Card
 │
 ├── (na VM — compatible; disparados pelo colleague-review.md)
 │   ├── colleague-review-core
@@ -87,22 +103,31 @@ televisao-{code}                         # WorkVM do Card
 ```
 
 Gates do funil (**Colleague review outcome** em `workflow-policy.md`)
-continuam válidos: não marcar 'Revisado' / merge enquanto gap+mutation
-aplicáveis não terminarem. O que muda é **como** mutation/testes correm
-(paralelo em sandboxes), não a regra de outcome.
+continuam válidos: não marcar 'Revisado' / merge enquanto gap+mutation+
+coverage aplicáveis não terminarem. O que muda é **como** mutation/
+coverage/testes correm (paralelo em sandboxes), não a regra de outcome.
 
 ---
 
-## Mutation: shard por arquivo
+## Mutation / Coverage: warm pool (manager)
 
-No dispatcher colleague, o prompt manda drenar o change-set. Com sandbox:
+O manager (`workvm-host-card-mutation` / `workvm-host-card-coverage`, default
+`--jobs auto`) espelha o padrão Olie no projeto `televisao`:
 
-1. Lista os `*Test.php` do change-set (mesma regra do prompt).
-2. Cria até `WORKVM_SANDBOX_MAX` sandboxes `profile=mutation` (padrão Televisão: 2).
-3. Atribui **um arquivo por sandbox**; quando um termina, pega o próximo da fila.
-4. Agrega ledger / findings; o dispatcher só então libera o outcome combinado.
+- Mutation: pool `mut-<code>-i`, um `*Test.php` por slot, `KEEP_POOL=1`,
+  `N = min(restantes, WORKVM_MUTATION_JOBS|2)` (teto sandbox TV = 2).
+- Coverage: pool `cov-<code>-i` (profile `mutation`/PCOV), um lote Via por
+  slot, `N = min(lotes, WORKVM_COVERAGE_JOBS|2)`.
+- Sync: `--project televisao --repo televisao-api` a partir do clone/card API.
+- Escape: `--jobs 1` = serial no compose do host-card (quando existir).
 
-N sandboxes de mutation (arquivos distintos) **podem** rodar juntos.
+Colleague review ainda pode citar sandboxes no chat; a medição own-card é do
+manager (agente só lê `latest.json`).
+
+**Flake / deadlock:** 1 retry do mesmo comando no mesmo slot antes de Blocked (`mutation-testing.md`).
+
+**Watchdog de shard:** baseline **> 15 min** sem exit ou mutate **> 45 min** sem exit (ou stdout parado > 10 min) → Blocked (timeout), libera o slot. Opcional: `timeout 900` / `timeout 2700` em volta do `job run`.
+
 Mutation × `artisan test` no **mesmo** sandbox **não**.
 
 ---
@@ -127,8 +152,8 @@ com shards de mutation (desde que o teto de sandboxes comporte — senão fila).
 
 | Camada | Papel |
 | --- | --- |
-| Host libvirt | Uma domain `televisao-{code}` por Card |
-| Card VM | Compatible + orquestração (`colleague-review.md`) + desktop/agente |
+| Host-card | Uma domain `televisao-{code}` por Card |
+| host-card | Compatible + orquestração (`colleague-review.md`) + desktop/agente |
 | Sandbox (Docker na guest) | Exclusive: mutation shard, pest, e2e, … |
 
 Sandboxes **não** são VMs novas.

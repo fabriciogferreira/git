@@ -1,0 +1,497 @@
+#!/usr/bin/env bash
+# Mede mutation do change-set no host-card e grava artefato para o agente.
+# Problema: mutation-testing.md media + implementava no chat (sandbox/mutate/ledger)
+# e consumia tokens. Manager roda isto; o agente só lê latest.json e aperta asserts
+# (lib/mutation/ARTIFACT.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+# shellcheck source=../olie/sandbox/host-card-pest-db.sh
+source "$ROOT/olie/sandbox/host-card-pest-db.sh"
+
+# SCORE_PY/SHA_BIN: rebind para worktree/git do card assim que --project/--code
+# existirem (ver abaixo). Bootstrap pode ser ~/git; medição usa o meta do card.
+SCORE_PY="$ROOT/lib/mutation/score.py"
+SHA_BIN="$ROOT/bin/workvm-ledger-sha.sh"
+# Pass rows live outside git (anti-@ / no SCM noise). Stubs sob */prompts/.
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao)
+
+  workvm-host-card-mutation --project <olie|locav|televisao> --code <CODE> [--jobs N|auto]
+
+  Default: warm pool de sandboxes, N = min(restantes, WORKVM_MUTATION_JOBS|default)
+  (olie default 4; locav/televisao default 2 = sandbox project_max). Pool
+  mut-<code>-i fica vivo entre medições (WORKVM_MUTATION_KEEP_POOL=1); destroy
+  só com WORKVM_MUTATION_KEEP_POOL=0. --jobs 1 = serial no container do host-card
+  (Olie; Locav sem compose namespaced → use auto). WORKVM_MUTATION_SANDBOX_IDS=
+  id1,id2,… reusa pool externo. PEST_TIA_LOCALLY=0. Sync --repo = api-main|
+  LocavApi|televisao-api.
+
+Saída:
+  ~/.local/share/project-card-manager/mutation/<project>/<CODE>/latest.json
+  ~/.local/share/project-card-manager/mutation/<project>/<CODE>/latest.md
+
+Gates: lib/mutation/ARTIFACT.md + <project>/prompts/mutation-testing.md
+EOF
+}
+
+project=""
+code=""
+jobs_n="auto"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --jobs) jobs_n="${2:-auto}"; shift 2 ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto]"
+    exit 1
+fi
+if [ "$jobs_n" != "auto" ]; then
+    case "$jobs_n" in
+        ''|*[!0-9]*) workvm_host_card_log "--jobs deve ser inteiro ≥1 ou auto"; exit 2 ;;
+    esac
+    if [ "$jobs_n" -lt 1 ]; then
+        workvm_host_card_log "--jobs deve ser ≥1"
+        exit 2
+    fi
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
+    exit 1
+fi
+
+# Libs de scoring + sandbox CLI = meta do card (onde o agente edita), não o
+# ~/git do bootstrap. workvm-sandbox resolve olie/sandbox/project.sh via
+# BASH_SOURCE → testing-db-cache / DEVELOPMENT_FRAME do worktree entram no job.
+SCORE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/score.py" "$SCORE_PY")"
+SHA_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-ledger-sha.sh" "$SHA_BIN")"
+SB_BIN_DEFAULT="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
+SB_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-sandbox" "$SB_BIN_DEFAULT")"
+workvm_host_card_log "mutation score ← $SCORE_PY"
+workvm_host_card_log "mutation sandbox ← $SB_BIN"
+[ -f "$SCORE_PY" ] || { workvm_host_card_log "score ausente: $SCORE_PY"; exit 1; }
+[ -x "$SB_BIN" ] || { workvm_host_card_log "workvm-sandbox ausente: $SB_BIN"; exit 1; }
+
+compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
+pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
+testing_db="$(python3 -c "import json;print(json.load(open('$meta')).get('testing_database') or '')")"
+if [ -z "$compose_dir" ] || [ ! -d "$compose_dir" ]; then
+    compose_dir="$(workvm_host_card_dir "$project" "$id")/compose"
+fi
+[ -n "$pname" ] || pname="hc-${id}"
+[ -n "$testing_db" ] || testing_db="testing"
+workvm_host_card_resolve_api_main "$project" "$id" || exit 1
+api_main="$WORKVM_HC_API_MAIN"
+api_repo="$WORKVM_HC_API_REPO"
+
+ledger="$DATA_DIR/ledgers/$project/mutation-ledger.md"
+mkdir -p "$(dirname "$ledger")"
+if [ ! -f "$ledger" ]; then
+    cat >"$ledger" <<'EOF'
+# Mutation ledger (machine)
+
+Manager upsert only. Agent reads `latest.json` — do not `@` this file.
+
+| Test file | Result | Notes |
+| --- | --- | --- |
+EOF
+fi
+
+safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+mut_root="$DATA_DIR/mutation/$project/$safe_code"
+ts="$(date '+%Y%m%d-%H%M%S')"
+run_dir="$mut_root/$ts"
+mkdir -p "$run_dir/baseline" "$run_dir/mutate" "$mut_root"
+
+plan_json="$run_dir/plan.json"
+workvm_host_card_log "plan $id → $api_main"
+python3 "$SCORE_PY" plan \
+    --api-main "$api_main" \
+    --code "$code" \
+    --ledger "$ledger" \
+    --sha-bin "$SHA_BIN" \
+    --out "$plan_json"
+
+remaining_n="$(python3 -c "import json;print(len(json.load(open('$plan_json')).get('remaining') or []))")"
+tests_n="$(python3 -c "import json;print(len(json.load(open('$plan_json')).get('tests') or []))")"
+skip_n="$(python3 -c "import json;print(len(json.load(open('$plan_json')).get('skipped_sha') or []))")"
+workvm_host_card_log "tests=$tests_n remaining=$remaining_n skipped_sha=$skip_n"
+
+if [ "$remaining_n" -eq 0 ]; then
+    python3 "$SCORE_PY" artifact \
+        --project "$project" \
+        --code "$code" \
+        --api-main "$api_main" \
+        --ledger "$ledger" \
+        --plan "$plan_json" \
+        --run-dir "$run_dir" \
+        --out-dir "$mut_root" \
+        --update-ledger || true
+    cp -f "$mut_root/latest.json" "$run_dir/latest.json" 2>/dev/null || true
+    cp -f "$mut_root/latest.md" "$run_dir/latest.md" 2>/dev/null || true
+    printf 'artifact=%s\n' "$mut_root/latest.json"
+    exit 0
+fi
+
+python3 - "$plan_json" "$run_dir" <<'PY'
+import json, re, sys
+from pathlib import Path
+plan = json.loads(Path(sys.argv[1]).read_text())
+run_dir = Path(sys.argv[2])
+jobs = []
+for item in plan.get("remaining") or []:
+    test = item["file"]
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", test)
+    classes = [c["fqcn"] for c in (item.get("classes") or [])]
+    jobs.append({"test": test, "safe": safe, "classes": classes})
+(run_dir / "jobs.json").write_text(json.dumps(jobs, indent=2) + "\n")
+PY
+
+jobs_json="$run_dir/jobs.json"
+job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
+
+# Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
+if [ "$jobs_n" = "auto" ]; then
+    jobs_n="${WORKVM_MUTATION_JOBS:-$(workvm_host_card_mutation_coverage_default_jobs "$project")}"
+    case "$jobs_n" in
+        ''|*[!0-9]*) jobs_n="$(workvm_host_card_mutation_coverage_default_jobs "$project")" ;;
+    esac
+    if [ "$job_count" -lt "$jobs_n" ]; then
+        jobs_n="$job_count"
+    fi
+    if [ "$jobs_n" -lt 1 ]; then
+        jobs_n=1
+    fi
+fi
+
+# Copia stdout/stderr de um job sandbox → log do run_dir.
+workvm_mutation_copy_sb_job_log() {
+    local sid="$1" job_id="$2" dest="$3"
+    local jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
+    : >"$dest"
+    [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
+    [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
+}
+export -f workvm_mutation_copy_sb_job_log
+export -f workvm_host_card_log
+
+# Um arquivo (baseline + N --class) num sandbox slot.
+workvm_mutation_run_file_on_sandbox() {
+    local sid="$1" test_path="$2" safe="$3" class_csv="$4"
+    local blog mlog fqcn safe_class job_id out brc=0 mrc=0 state
+    blog="$run_dir/baseline/${safe}.log"
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    case "$state" in
+        ready|idle|running_job) ;;
+        *)
+            workvm_host_card_log "baseline [$sid] recusado (state=$state) — $test_path"
+            printf 'sandbox %s state=%s; não aceita job\n# exit=1 job= sandbox=%s\n' \
+                "$sid" "$state" "$sid" >"$blog"
+            return 0
+            ;;
+    esac
+    workvm_host_card_log "baseline [$sid] $test_path"
+    set +e
+    out="$("$SB_BIN" job run "$sid" -- \
+        env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+        php artisan test --compact "$test_path" 2>/dev/null)"
+    brc=$?
+    set -e
+    job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+    workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+    printf '\n# exit=%s job=%s sandbox=%s\n' "$brc" "$job_id" "$sid" >>"$blog"
+    if [ "$brc" -ne 0 ]; then
+        workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+        set +e
+        out="$("$SB_BIN" job run "$sid" -- \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+            php artisan test --compact "$test_path" 2>/dev/null)"
+        brc=$?
+        set -e
+        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+        printf '\n# retry_exit=%s job=%s\n' "$brc" "$job_id" >>"$blog"
+    fi
+    if [ "$brc" -ne 0 ]; then
+        workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
+        return 0
+    fi
+    mkdir -p "$run_dir/mutate/$safe"
+    IFS=',' read -r -a class_arr <<<"$class_csv"
+    for fqcn in "${class_arr[@]}"; do
+        [ -n "$fqcn" ] || continue
+        safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
+        mlog="$run_dir/mutate/$safe/${safe_class}.log"
+        workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
+        set +e
+        out="$("$SB_BIN" job run "$sid" -- \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+            vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
+            --class="${fqcn}" \
+            "$test_path" 2>/dev/null)"
+        mrc=$?
+        set -e
+        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$mlog"
+        printf '\n# exit=%s job=%s sandbox=%s\n' "$mrc" "$job_id" "$sid" >>"$mlog"
+    done
+}
+export -f workvm_mutation_run_file_on_sandbox
+export SB_BIN run_dir
+
+if [ "$jobs_n" -gt 1 ]; then
+    # --- warm pool: um *Test.php por sandbox, reusa slots entre ondas ---
+    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox file-parallel)"
+    pool=()
+    owned_pool=0
+    if [ -n "${WORKVM_MUTATION_SANDBOX_IDS:-}" ]; then
+        IFS=',' read -r -a pool <<<"$WORKVM_MUTATION_SANDBOX_IDS"
+    else
+        owned_pool=1
+        tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+        create_pids=()
+        for ((slot = 0; slot < jobs_n; slot++)); do
+            sid="mut-${safe_code}-${slot}"
+            pool+=("$sid")
+            (
+                # Reusa ready/idle. failed/creating/ausente → destroy+create
+                # (senão job run recusa e baseline fica 0 bytes).
+                state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                    workvm_host_card_log "pool slot $sid state=${state:-missing} — recreate"
+                    "$SB_BIN" destroy "$sid" 2>/dev/null || true
+                    if [ -n "$tip" ]; then
+                        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
+                            || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
+                    else
+                        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
+                    fi
+                fi
+                "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+            ) &
+            create_pids+=("$!")
+        done
+        for pid in "${create_pids[@]}"; do
+            wait "$pid" || true
+        done
+    fi
+    # Sync dirty into every slot (after_sync re-patcha phpunit testing_sb_*).
+    usable_pool=()
+    for sid in "${pool[@]}"; do
+        "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+        state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+        case "$state" in
+            ready|idle)
+                usable_pool+=("$sid")
+                ;;
+            *)
+                workvm_host_card_log "pool: drop $sid (state=${state:-missing}) — sem baseline vazio"
+                ;;
+        esac
+    done
+    if [ "${#usable_pool[@]}" -eq 0 ]; then
+        workvm_host_card_log "pool mut-${safe_code}-* sem slots ready/idle após create/sync"
+        exit 1
+    fi
+    pool=("${usable_pool[@]}")
+
+    i=0
+    while [ "$i" -lt "$job_count" ]; do
+        wave_pids=()
+        slot=0
+        while [ "$slot" -lt "${#pool[@]}" ] && [ "$i" -lt "$job_count" ]; do
+            sid="${pool[$slot]}"
+            test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
+            safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
+            class_csv="$(python3 -c "import json;print(','.join(json.load(open('$jobs_json'))[$i]['classes']))")"
+            (
+                workvm_mutation_run_file_on_sandbox "$sid" "$test_path" "$safe" "$class_csv"
+            ) &
+            wave_pids+=("$!")
+            slot=$((slot + 1))
+            i=$((i + 1))
+        done
+        for pid in "${wave_pids[@]}"; do
+            wait "$pid" || true
+        done
+        # Slot que caiu em failed no meio da onda: recreate antes da próxima.
+        for ((slot = 0; slot < ${#pool[@]}; slot++)); do
+            sid="${pool[$slot]}"
+            state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+            case "$state" in
+                ready|idle|running_job) continue ;;
+            esac
+            workvm_host_card_log "pool: $sid virou ${state:-missing} — recreate mid-run"
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+            tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+            if [ -n "$tip" ]; then
+                "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
+                    || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+            else
+                "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+            fi
+            "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+        done
+    done
+
+    # Default KEEP=1: próxima Mutation no mesmo card já acha pool warm.
+    if [ "$owned_pool" -eq 1 ] && [ "${WORKVM_MUTATION_KEEP_POOL:-1}" = "0" ]; then
+        for sid in "${pool[@]}"; do
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+        done
+    fi
+else
+    # --- serial no host-card (Olie; TV se compose app existir) ---
+    if [ ! -d "$compose_dir" ] \
+        || { [ ! -f "$compose_dir/compose.yaml" ] && [ ! -f "$compose_dir/compose.yml" ] \
+            && [ ! -f "$compose_dir/docker-compose.yml" ] && [ ! -f "$compose_dir/compose.slim.yml" ]; }; then
+        # Locav host-card ainda é shared-data-only.
+        workvm_host_card_log "jobs=1 precisa de compose app no host-card ($project). Use --jobs auto (sandbox)."
+        exit 1
+    fi
+    (
+        cd "$compose_dir"
+        set -a
+        # shellcheck disable=SC1091
+        source .env
+        set +a
+        export COMPOSE_PROJECT_NAME="$pname"
+        docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+        if [ "$project" = "olie" ]; then
+            workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
+        fi
+
+        if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
+            if ! docker compose --profile slim exec -T -e XDEBUG_MODE=coverage app php -m | grep -qi xdebug; then
+                workvm_host_card_log "sem PCOV/Xdebug — mutation impossível"
+                exit 1
+            fi
+            cov_env=(-e XDEBUG_MODE=coverage)
+            workvm_host_card_log "PCOV ausente; XDEBUG_MODE=coverage"
+        else
+            cov_env=()
+        fi
+
+        docker compose --profile slim exec -T app \
+            sh -c 'test -f vendor/pest-plugins.json || composer pest:dump-plugins' || true
+
+        olie_env=()
+        if [ "$project" = "olie" ]; then
+            olie_env=(
+                -e MANAGEMENT_URL='http://{subdomain}.olie.localhost'
+                -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens'
+            )
+        fi
+
+        i=0
+        while [ "$i" -lt "$job_count" ]; do
+            test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
+            safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
+            class_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))[$i]['classes']))")"
+
+            blog="$run_dir/baseline/${safe}.log"
+            workvm_host_card_log "baseline $test_path"
+            set +e
+            docker compose --profile slim exec -T \
+                -e TMPDIR=/tmp/pest-hc \
+                -e DB_DATABASE="$testing_db" \
+                -e APP_ENV=testing \
+                ${olie_env[@]+"${olie_env[@]}"} \
+                -e PEST_TIA_LOCALLY=0 \
+                app \
+                php artisan test --compact "$test_path" \
+                >"$blog" 2>&1
+            bstatus=$?
+            set -e
+            printf '\n# exit=%s\n' "$bstatus" >>"$blog"
+
+            if [ "$bstatus" -ne 0 ]; then
+                workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+                set +e
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    ${olie_env[@]+"${olie_env[@]}"} \
+                    -e PEST_TIA_LOCALLY=0 \
+                    app \
+                    php artisan test --compact "$test_path" \
+                    >>"$blog" 2>&1
+                bstatus=$?
+                set -e
+                printf '\n# retry_exit=%s\n' "$bstatus" >>"$blog"
+            fi
+
+            if [ "$bstatus" -ne 0 ]; then
+                workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
+                i=$((i + 1))
+                continue
+            fi
+
+            mkdir -p "$run_dir/mutate/$safe"
+            j=0
+            while [ "$j" -lt "$class_count" ]; do
+                fqcn="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['classes'][$j])")"
+                safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
+                mlog="$run_dir/mutate/$safe/${safe_class}.log"
+                workvm_host_card_log "mutate --class=$fqcn $test_path"
+                set +e
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    ${olie_env[@]+"${olie_env[@]}"} \
+                    -e PEST_TIA_LOCALLY=0 \
+                    ${cov_env[@]+"${cov_env[@]}"} \
+                    app \
+                    vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
+                    "--class=${fqcn}" \
+                    "$test_path" \
+                    >"$mlog" 2>&1
+                mstatus=$?
+                set -e
+                printf '\n# exit=%s\n' "$mstatus" >>"$mlog"
+                j=$((j + 1))
+            done
+            i=$((i + 1))
+        done
+    )
+fi
+
+workvm_host_card_log "scoring → $mut_root/latest.json"
+set +e
+python3 "$SCORE_PY" artifact \
+    --project "$project" \
+    --code "$code" \
+    --api-main "$api_main" \
+    --ledger "$ledger" \
+    --plan "$plan_json" \
+    --run-dir "$run_dir" \
+    --out-dir "$mut_root" \
+    --update-ledger
+art_status=$?
+set -e
+
+cp -f "$mut_root/latest.json" "$run_dir/latest.json"
+cp -f "$mut_root/latest.md" "$run_dir/latest.md"
+printf 'artifact=%s\n' "$mut_root/latest.json"
+printf 'summary=%s\n' "$mut_root/latest.md"
+exit "$art_status"

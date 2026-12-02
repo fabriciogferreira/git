@@ -1,0 +1,110 @@
+#!/bin/sh
+# Menu Card Spec: dump project/Caderno/media → <project>/cards/<CODE>/
+# Problema: agente gastava tokens em MCP get-project/notebook/media no implementation.
+# Olie / Locav / Televisão usam o mesmo management MCP; só muda o cards-root.
+
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+
+. "$SCRIPT_DIR/lib/terminal.sh"
+# shellcheck source=../lib/host-card.sh
+. "$SCRIPT_DIR/lib/host-card.sh"
+
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
+CARDS_FILE="$DATA_DIR/cards.tsv"
+DUMP_CMD="${DUMP_CMD:-$HOME/git/bin/workvm-olie-card-dump}"
+GIT_ROOT="${GIT_ROOT:-$HOME/git}"
+
+PROJECT_MENU=$(mktemp)
+CARD_MENU=$(mktemp)
+
+trap 'rm -f "$PROJECT_MENU" "$CARD_MENU"; terminal_cleanup' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+terminal_init
+
+if [ ! -f "$CARDS_FILE" ]; then
+    terminal_normal
+    printf "Nenhum card registrado.\n"
+    printf "Pressione Enter para continuar."
+    read -r _
+    exit 0
+fi
+
+if [ ! -x "$DUMP_CMD" ] && [ ! -f "$DUMP_CMD" ]; then
+    terminal_normal
+    printf "Dump não encontrado: %s\n" "$DUMP_CMD"
+    read -r _
+    exit 1
+fi
+
+# Projetos com funil no board Olie (mesmo MCP; pasta cards por produto).
+{
+    printf 'olie\n'
+    printf 'locav\n'
+    printf 'televisao\n'
+    printf 'Back\n'
+} > "$PROJECT_MENU"
+menu "$PROJECT_MENU" "Card Spec - Select project"
+PROJECT="$MENU_RESULT"
+[ "$PROJECT" = "Back" ] && exit 0
+
+case "$PROJECT" in
+    olie|locav|televisao) ;;
+    *)
+        terminal_normal
+        printf "Projeto sem Card Spec: %s\n" "$PROJECT"
+        read -r _
+        exit 1
+        ;;
+esac
+
+CARDS_ROOT="$GIT_ROOT/$PROJECT/cards"
+
+awk -F '\t' -v project="$PROJECT" '
+    $1 == project && $2 != "" { print $2 }
+' "$CARDS_FILE" > "$CARD_MENU"
+
+if [ ! -s "$CARD_MENU" ]; then
+    terminal_normal
+    printf "Nenhum card registrado para %s.\n" "$PROJECT"
+    printf "(Open o card no manager antes, ou rode o dump com --code à mão.)\n"
+    printf "Pressione Enter para continuar."
+    read -r _
+    exit 0
+fi
+
+printf 'Back\n' >> "$CARD_MENU"
+menu "$CARD_MENU" "Card Spec - Select card"
+CODE="$MENU_RESULT"
+[ "$CODE" = "Back" ] && exit 0
+
+CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+OUT_DIR="$CARDS_ROOT/$CODE"
+
+terminal_normal
+manager_banner "$PROJECT" "$CODE"
+printf 'Projeto: %s\n' "$PROJECT"
+printf 'Card:    %s\n' "$CODE"
+printf 'Destino: %s\n\n' "$OUT_DIR"
+printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
+
+bash "$DUMP_CMD" --code "$CODE" --cards-root "$CARDS_ROOT"
+STATUS=$?
+
+# notebook/slim são gitignored — espelha no worktree se o host-card estiver aberto.
+if [ "$STATUS" -eq 0 ]; then
+    workvm_host_card_mirror_card_spec "$PROJECT" "$CODE" || true
+fi
+
+printf '\n========================================\n'
+if [ "$STATUS" -eq 0 ]; then
+    printf 'Card Spec OK.\n'
+    printf 'Abra: %s/README.md\n' "$OUT_DIR"
+else
+    printf 'Card Spec falhou (exit %s).\n' "$STATUS"
+fi
+printf '========================================\n\n'
+printf 'Pressione Enter para continuar.'
+read -r _
+exit 0

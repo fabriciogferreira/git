@@ -26,7 +26,7 @@ Com N arquivos de mutation > teto, fila (ver ORCHESTRATION).
 
 | Tipo | Onde | Exemplo |
 | --- | --- | --- |
-| **Compatible** | Card VM ou mesmo sandbox | gap analysis + miolo do colleague review |
+| **Compatible** | host-card ou mesmo sandbox | gap analysis + miolo do colleague review |
 | **Exclusive** | Sandbox dedicado (ou fila) | mutation × artisan test; 1 arquivo mutate por sandbox |
 
 ## O que isola
@@ -34,15 +34,21 @@ Com N arquivos de mutation > teto, fila (ver ORCHESTRATION).
 | Recurso | Como |
 | --- | --- |
 | Código | worktree sob `~/git/televisao/.sandboxes/<id>/` |
-| DB / Redis | instâncias + volumes por `COMPOSE_PROJECT_NAME` |
-| Rede | bridge `sb-<id>_sb_net` (e2e **sem** `network_mode: host`) |
+| DB / Redis | stack compartilhado `hc-televisao-data` (mesmo dos host-cards); por sandbox: `db_sb_<id>` / `db_sb_<id>_test` + `REDIS_PREFIX`. O serviço `app` exporta **`SB_TESTING_DATABASE`** (Pest; Docker env vence PHPUnit force). Opt-out: `WORKVM_SANDBOX_SHARED_DATA=0` |
+| Rede | bridge `sb-<id>_sb_net` + externa `hc-televisao-data` (e2e **sem** `network_mode: host`) |
 | Portas host | só após `gui attach` (`compose.gui.yml`) |
 
 ## Arquivos
 
 - `ORCHESTRATION.md` — fan-out do colleague review / economia vs pastes sequenciais
-- `compose.slim.yml` — stack slim (piloto; TV real usa pgsql — slim ainda traz mysql ocioso a cortar)
+- `compose.host-data.yml` / `host-card-shared-data.sh` — shared pgsql+redis
+- `compose.slim.yml` + `compose.sandbox-shared-data.yml` — sandbox (mysql local fica unused com shared)
+- `Dockerfile.app` — `televisao/api-sandbox:latest` (PHP 8.4 + pdo_pgsql + PCOV + git); build no primeiro `create` (ou quando o Dockerfile muda)
+- `compose.host.yml` + `compose.host-shared-data.yml` — host-card
 - `compose.gui.yml` — publish da porta API
 - `project.sh` — hooks do Manager
+
+`job run` no profile `mutation`/`tests` usa `working_dir=/work/televisao-api` e monta
+`SB_API_VENDOR` do clone `~/git/televisao/televisao-api/vendor`.
 
 O compose do clone (`televisao-api`) continua para o desktop interativo da VM.

@@ -1,6 +1,6 @@
-# Mutation ledger
+# Mutation ledger (stub)
 
-Personal stack for `~/git/locav/prompts/mutation-testing.md`. One row per test file in `~/git/locav/LocavApi/tests` after that file has been mutation-tested on this VM. Not part of the Locav test suite.
+**Agent:** do **not** `@` / Read this file or the XDG table.
 
-| Test file | Result | Notes |
-| --- | --- | --- |
+Pass rows: `~/.local/share/project-card-manager/ledgers/locav/mutation-ledger.md`
+— manager **Mutation** upsert only. Agent source: `latest.json`.

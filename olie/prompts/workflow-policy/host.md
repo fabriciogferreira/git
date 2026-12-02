@@ -1,0 +1,64 @@
+# Olie Workflow Policy — Host-card & env
+
+Load for host-card, CAPTCHA, payments, production URL, private e2e, language/formatting.
+
+Index: `~/git/olie/prompts/workflow-policy.md`
+
+## Host card environment
+
+CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
+
+```bash
+~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'
+~/git/bin/workvm-host-card open --project olie --code '{{ code }}'   # ensure + focus workspace
+~/git/bin/workvm-host-card destroy --project olie --code '{{ code }}'
+```
+
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
+
+**Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on `~/.local/share/project-card-manager/ledgers`**) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (allowlisted host verbs: `ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
+
+**Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/olie/api-main`. DNS: `http://devframe.{slug}.olie.localhost` / `http://api.{slug}.olie.localhost`.
+
+**Destroy** only on `finish card` / production Pass→done after user confirms. Then also:
+`docker compose -f ~/git/olie/docker-compose.yml down`
+Do **not** destroy on QA/CR / Validação / Corrigir / end of implement paste. Do not tear down `hc-olie-data` while other cards need it.
+
+**Several cards:** one ensure/workspace per CODE. No project-execution from this chat.
+
+## Temporary E2E CAPTCHA
+
+Env only (Google test pair). Never stub API / comment out captcha / commit `.env`.
+
+| Side | Where | Value |
+| --- | --- | --- |
+| Secret | `api-main` `.env` `RECAPTCHA_SECRET` | `6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe` |
+| Site key | `packages/management/.env.development.local` `VITE_APP_RECAPTCHA_SITE_KEY` | `6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI` |
+
+Backup prior secrets under `~/.config/workvm/`; `config:clear` / restart management. Rule `local-recaptcha-bypass` applies when needed.
+
+## Payment test cards
+
+| Number | Result |
+| --- | --- |
+| `4000000000000010` | Success |
+| `4000000000000028` | Not authorized |
+| `4000000000000036` | Processing → success |
+| `4000000000000044` | Processing → failure |
+
+## Production verification URL
+
+**gui1** only: `https://gui1.olie.ai/auth/login` (accounts in `production-review.md`). Not `*.olie.localhost` / esolie.
+
+## Olie docs — never touch
+
+Clone `~/git/olie/docs` out of scope (rule `olie-docs-hands-off`).
+
+## Private E2E suites
+
+Writable root: workspace folder `olie-e2e` if present, else in-workspace path — never outside-workspace `~/git/olie/olie-e2e` (permission prompts). Chat may mention results; **never** cite `olie-e2e` / Playwright meta on card, Caderno, company repos, or PR bodies.
+
+## Language / Formatting
+
+- UI / card notes: pt-BR. Commits / PR titles+bodies: English. `pt-br.json` only (no `en.json`).
+- No Pint in implementation unless asked. Pre-QA: Pint on touched PHP; formatting-only commit if needed.

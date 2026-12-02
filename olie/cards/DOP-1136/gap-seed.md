@@ -1,0 +1,348 @@
+# Gap seed — DOP-1136
+
+- status: `ready`
+- measured_at: 2026-11-30T09:21:05
+- tip: `97ba7b27e579540e9ed1494a2b397825542bafc6`
+- api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1136/worktree/api-main`
+- spec_dir: `/home/fabricio/git/olie/cards/DOP-1136`
+
+**agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[]. Report exactly one exit: **No tests to add** or **Tests to add** (title + description each). Do not MCP-rebuild the card. Do not implement unless user sends `add`.
+
+## App files (change-set)
+
+- `app/Exceptions/Services/ProjectFunnel/ArchiveProjectFunnelException.php`
+- `app/Http/Controllers/FunnelController.php`
+- `app/Http/Controllers/ProjectFunnelController.php`
+- `app/Http/Requests/ProjectFunnelRequest.php`
+- `app/Http/Requests/StoreProjectFunnelRequest.php`
+- `app/Http/Resources/FunnelStepResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelAccessResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelAttachmentResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelStatusResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelStepBlockingResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelTagResource.php`
+- `app/Http/Resources/ProjectFunnel/FunnelViewConfigResource.php`
+- `app/Http/Resources/ProjectFunnel/StepAssistantResource.php`
+- `app/Http/Resources/ProjectFunnel/StepAttachmentResource.php`
+- `app/Http/Resources/ProjectFunnel/StepChecklistResource.php`
+- `app/Http/Resources/ProjectFunnel/StepRestrictionResource.php`
+- `app/Http/Resources/ProjectFunnel/TemplateProjectResource.php`
+- `app/Http/Resources/ProjectFunnelResource.php`
+- `app/Mcp/Servers/ManagementServer.php`
+- `app/Mcp/Tools/ArchiveProjectFunnelTool.php`
+- `app/Mcp/Tools/CreateProjectFunnelTool.php`
+- `app/Mcp/Tools/EditProjectFunnelTool.php`
+- `app/Mcp/Tools/ReorderProjectFunnelsTool.php`
+- `app/Mcp/Tools/RestoreProjectFunnelTool.php`
+- `app/Services/ProjectFunnel/ArchiveProjectFunnel.php`
+- `app/Services/ProjectFunnel/GetProjectFunnel.php`
+- `app/Services/ProjectFunnel/GetProjectFunnelConfiguration.php`
+- `app/Services/ProjectFunnel/ReorderProjectFunnels.php`
+- `app/Services/ProjectFunnel/RestoreProjectFunnel.php`
+- `app/Services/ProjectFunnel/StoreProjectFunnel.php`
+- `app/Services/ProjectFunnel/UpdateProjectFunnel.php`
+
+## Tests (change-set)
+
+### `tests/Feature/Mcp/Tools/ArchiveProjectFunnelHttpParityTest.php`
+- **describe:** archive MCP ↔ HTTP parity
+- **it:** mirrors the archive happy path on both the MCP tool and the REST route
+- **it:** mirrors the archive-with-projects domain error on both the MCP tool and the REST route
+
+### `tests/Feature/Mcp/Tools/ArchiveProjectFunnelToolTest.php`
+- **describe:** archive-project-funnel-tool
+- **it:** archives an empty project funnel of the current frame
+- **it:** rejects archive when the funnel still has linked projects
+- **it:** defines hasLinkedProjects with slug and HTTP 422
+- **it:** does not archive a funnel from another frame
+- **it:** denies archive without project_funnels.edit on the funnel
+- **it:** rejects a missing project_funnel_id payload
+- **it:** rejects a non-integer project_funnel_id payload
+- **it:** exposes project_funnel_id in failureContext
+- **it:** declares input schema for archive
+- **it:** validates frame_id and project_funnel_id in ArchiveProjectFunnel rules
+- **it:** requires valid input when archiving via the service
+- **it:** archives via ArchiveProjectFunnel service directly
+
+### `tests/Feature/Mcp/Tools/CreateProjectFunnelToolTest.php`
+- **describe:** create-project-funnel-tool
+- **it:** applies default boolean flags when optional booleans are omitted
+- **it:** generates a unique prefix from the name when prefix is omitted
+- **it:** suffixes the generated prefix when the same name already exists in the frame
+- **it:** persists an explicit prefix that differs from the acronym generated from the name
+- **it:** appends the funnel at the end of the frame order list
+- **it:** creates a scalar funnel in the current frame
+- **it:** creates with optional scalar flags and frame-scoped foreign keys
+- **it:** still creates an inactive funnel when the active usage limit is full
+- **it:** returns usage limit error when active create exceeds quota
+- **it:** denies create without project_funnels.create
+- **it:** rejects foreign-frame form_id and business_area_id
+- **it:** rejects a missing name payload
+- **it:** rejects a prefix longer than ten characters
+- **it:** rejects invalid prefix, condition, and typed optional fields
+- **it:** ignores hostile steps in the MCP payload
+- **it:** exposes name in failureContext
+- **it:** accepts null for optional scalar fields
+- **it:** declares input schema properties for create
+
+### `tests/Feature/Mcp/Tools/EditProjectFunnelToolTest.php`
+- **describe:** edit-project-funnel-tool
+- **it:** partially updates scalars on a funnel in the current frame
+- **it:** clears nullable scalars when null is sent
+- **it:** accepts null for boolean flags and keeps current values
+- **it:** updates prefix and echoes it in the structured response
+- **it:** updates boolean flags and project term in the current frame
+- **it:** deactivates the funnel when condition is set to inactive
+- **it:** keeps the edited funnel own prefix when re-saving the same acronym
+- **it:** uniquifies prefix when another funnel already uses the same acronym
+- **it:** updates funnel_config_template_id belonging to the funnel
+- **it:** rejects funnel_config_template_id that belongs to another funnel
+- **it:** returns usage limit error when activating exceeds quota
+- **it:** denies edit without project_funnels.edit.{id}
+- **it:** returns not found for a funnel from another frame
+- **it:** rejects foreign-frame form_id and business_area_id
+- **it:** rejects a missing project_funnel_id
+- **it:** rejects a non-integer project_funnel_id payload
+- **it:** rejects an empty name when name is present
+- **it:** rejects invalid prefix, condition, and typed optional fields
+- **it:** exposes project_funnel_id in failureContext
+- **it:** declares input schema properties for edit
+
+### `tests/Feature/Mcp/Tools/ReorderProjectFunnelsToolTest.php`
+- **describe:** reorder-project-funnels-tool
+- **it:** reorders project funnels of the current frame
+- **it:** ignores foreign-frame ids and still reorders local ones
+- **it:** denies reorder without project_funnels.edit on a listed funnel
+- **it:** rejects a missing project_funnel_ids payload
+- **it:** rejects a non-array project_funnel_ids payload
+- **it:** rejects non-integer entries in project_funnel_ids
+- **it:** returns project_funnel_ids as a zero-indexed list
+- **it:** declares input schema for reorder
+- **it:** validates frame_id and project_funnel_ids in ReorderProjectFunnels rules
+- **it:** requires valid input when reordering via the service
+- **it:** reorders soft-deleted funnels via the service
+- **it:** casts list indexes to integers when persisting order
+
+### `tests/Feature/Mcp/Tools/RestoreProjectFunnelToolTest.php`
+- **describe:** restore-project-funnel-tool
+- **it:** restores a soft-deleted project funnel of the current frame
+- **it:** does not restore a funnel from another frame
+- **it:** denies restore without project_funnels.edit on the funnel
+- **it:** returns usage limit error when restoring an active funnel at quota
+- **it:** is a no-op when restoring an already active funnel at quota
+- **it:** rejects a missing project_funnel_id payload
+- **it:** rejects a non-integer project_funnel_id payload
+- **it:** exposes project_funnel_id in failureContext
+- **it:** declares input schema for restore
+- **it:** validates frame_id and project_funnel_id in RestoreProjectFunnel rules
+- **it:** requires valid input when restoring via the service
+- **it:** restores via RestoreProjectFunnel service directly
+
+### `tests/Feature/Mcp/Tools/ToolAnnotationsTest.php`
+- **describe:** mcp tool contract
+- **it:** builds every registered tool on the shared BaseTool
+- **describe:** mcp tool annotations
+- **it:** declares every behavior hint explicitly on all management server tools
+- **it:** annotates each tool consistently with its actual behavior
+
+### `tests/Feature/ProjectFunnel/ArchiveRestoreRestTest.php`
+- **describe:** REST archive / restore project funnel
+- **it:** archives a funnel through POST /api/management/project-funnels/{funnel}/archive
+- **it:** rejects archive when the funnel still has linked projects
+- **it:** returns 404 for a funnel from another frame and leaves it active
+- **it:** restores a soft-deleted funnel through POST /api/management/project-funnels/{funnel}/restore
+- **it:** is a no-op when restoring an already active funnel
+- **it:** returns 404 for a soft-deleted funnel from another frame and leaves it trashed
+
+### `tests/Feature/ProjectFunnel/CreateProjectFunnelCharacterizationTest.php`
+- **describe:** create project funnel characterization (monolith POST /project-funnel)
+- **it:** creates an active funnel in the current frame with the standard envelope
+- **it:** creates an inactive funnel and reports objects_above_limit when the usage limit is reached
+- **it:** rejects create when the user lacks project_funnels.create
+- **it:** requires authentication
+- **it:** fails validation when name or steps are missing
+
+### `tests/Feature/ProjectFunnel/DeleteFunnelTest.php`
+- **describe:** delete / archive project funnel
+- **it:** soft-deletes an empty funnel and returns the project_funnel payload
+- **it:** rejects archive when the funnel still has linked projects
+- **it:** fails validation when project_funnel_id is missing or not an integer
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown funnel id
+- **it:** returns 404 when the funnel is already soft-deleted
+- **it:** rejects archive when the user lacks project_funnels.edit on the funnel
+- **it:** requires authentication
+- **it:** defines ArchiveProjectFunnel validation rules for frame and funnel id
+- **it:** rejects invalid ArchiveProjectFunnel execute payloads before archiving
+
+### `tests/Feature/ProjectFunnel/GetProjectFunnelTest.php`
+- **describe:** GET project funnel (POST /api/management/get-project-funnels)
+- **describe:** access field
+- **it:** returns users who have the view permission with correct permission flags
+- **it:** does not include users without the view permission in access
+- **it:** returns multiple users in access when multiple have view permission
+- **it:** returns role_based_view_all correctly for users with projects.index_all role permission
+- **describe:** include_automations
+- **it:** returns automations grouped by step when include_automations is true
+- **it:** returns empty automation array for steps without automations
+- **it:** returns empty automations for all steps when user lacks automations.index permission
+- **it:** does not return automations when include_automations is false
+- **describe:** REST resource (GET /api/management/project-funnels/{funnel})
+- **it:** returns the full funnel configuration for the funnel
+- **it:** serializes the full funnel graph through API resources
+- **it:** serializes chained steps and forms without missing attributes
+- **it:** serializes automations through resources on the full read
+- **it:** uses the same project_funnel representation on read and write
+- **it:** returns 404 for a funnel from another frame
+- **it:** prevents unauthorized users from viewing a funnel
+- **it:** authorizes before loading the full funnel configuration
+
+### `tests/Feature/ProjectFunnel/GetProjectFunnelsTest.php`
+- **describe:** get project funnels
+- **it:** retrieves active project funnels
+- **it:** filters by name
+- **it:** filters by condition (active)
+- **it:** filters by condition (inactive)
+- **it:** filters by condition (active and inactive)
+- **it:** filters by business_area.id
+- **it:** includes trashed records when filtering
+- **it:** filters only trashed records
+- **it:** prevents unauthorized users from get project funnels
+- **it:** filters by permissions for viewing specific funnel
+- **describe:** REST resource (GET /api/management/project-funnels)
+- **it:** retrieves the first paginated page of frame funnels through the api resource
+- **it:** paginates the frame funnels with page and perPage
+- **it:** counts only viewable funnels in meta after permission scoping
+- **it:** prevents unauthorized users from listing funnels
+
+### `tests/Feature/ProjectFunnel/ReorderFunnelsTest.php`
+- **describe:** reorder project funnels
+- **it:** should reorder project funnels based on the given IDs
+- **it:** should fail validation if project_funnel_ids is missing or invalid
+- **it:** rejects an empty project_funnel_ids array
+- **it:** only updates funnels present in the payload and leaves others untouched
+- **it:** does not change the order of a funnel from another frame
+- **it:** reorders soft-deleted funnels in the same frame
+- **it:** ignores unknown funnel ids and still reorders known ones
+- **it:** rejects reorder when the user lacks project_funnels.edit on a funnel in the list
+- **it:** does not partially reorder when permission is missing on a later funnel
+- **it:** requires authentication
+- **it:** rejects invalid ReorderProjectFunnels execute payloads before reordering
+- **it:** validates frame_id and project_funnel_ids in ReorderProjectFunnels rules
+
+### `tests/Feature/ProjectFunnel/RestoreFunnelTest.php`
+- **describe:** restore project funnel
+- **it:** restores a soft-deleted funnel and returns the project_funnel payload
+- **it:** still returns 200 when restoring an already active funnel
+- **it:** fails validation when project_funnel_id is missing or not an integer
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown funnel id
+- **it:** rejects restore when the user lacks project_funnels.edit on the funnel
+- **it:** requires authentication
+- **it:** returns 402 when restoring an active funnel would exceed the usage limit
+- **it:** restores an inactive archived funnel even when the active usage limit is full
+- **it:** defines RestoreProjectFunnel validation rules for frame and funnel id
+- **it:** rejects invalid RestoreProjectFunnel execute payloads before restoring
+
+### `tests/Feature/ProjectFunnel/StoreProjectFunnelTest.php`
+- **describe:** POST /api/management/project-funnels (StoreProjectFunnel)
+- **it:** creates an active funnel with scalars only and a generated prefix
+- **it:** returns the created funnel through the resource shape
+- **it:** applies persisted defaults when optional booleans and project_term are omitted
+- **it:** persists project_term when provided
+- **it:** assigns order to the frame funnel count before insert
+- **it:** scopes auto prefix collision handling to the current frame
+- **it:** accepts an explicit prefix and frame-scoped foreign keys
+- **it:** returns 402 when an active create would exceed the usage limit
+- **it:** still creates an inactive funnel when the active usage limit is full
+- **it:** rejects create without project_funnels.create
+- **it:** requires authentication
+- **it:** fails validation when name is missing
+- **it:** rejects html in the funnel name
+- **it:** rejects invalid optional field types and condition values
+- **it:** rejects foreign-frame business_area_id and form_id
+- **it:** ignores hostile children keys and still creates only scalars
+- **it:** rejects an invalid prefix
+- **describe:** monolith POST /project-funnel still silent-inactive on limit
+- **it:** keeps CreateProjectFunnel catching the limit as INACTIVE
+
+### `tests/Feature/ProjectFunnel/UpdateProjectFunnelTest.php`
+- **describe:** PUT /api/management/project-funnels/{id} (UpdateProjectFunnel)
+- **it:** should update funnel_config_template_id
+- **it:** returns the updated funnel through the resource shape
+- **it:** should unset funnel_config_template_id
+- **it:** accepts PATCH with the same template_id contract
+- **it:** no-ops successfully when funnel_config_template_id is omitted
+- **it:** should fail when funnel_config_template_id does not belong to project_funnel
+- **it:** fails validation for a non-integer funnel_config_template_id
+- **it:** fails validation for an unknown funnel_config_template_id
+- **it:** fails validation when funnel_config_template_id is 0
+- **it:** prevents unauthorized users from updating project funnel
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown project funnel id
+- **it:** requires authentication
+- **it:** updates scalar name and boolean flags without touching omitted fields
+- **it:** updates prefix via GenerateFunnelAcronym when provided
+- **it:** passes frame context and exclude id into GenerateFunnelAcronym when setting prefix
+- **it:** updates project_term, show_cost_info, and allow_execution
+- **it:** rejects an invalid prefix and keeps the previous value
+- **it:** ignores hostile steps and tags and only applies scalar changes
+- **it:** accepts frame-scoped business_area_id and form_id
+- **it:** rejects foreign-frame business_area_id and form_id
+- **it:** returns 402 when activating a funnel would exceed the usage limit
+- **it:** deactivates without hitting the usage limit
+- **describe:** step
+- **describe:** sort_config
+- **it:** should update from x to y
+- **it:** should call the service 
+- **it:** shouldn't call the service 
+- **it:** fails because validations
+- **describe:** ProjectFunnelRequest funnel_config_template_id closure
+- **it:** returns early when the custom rule receives null
+
+## Notebook titles
+
+- Caderno — index
+- notebook_id: `01a20f24-a1bc-7045-8f79-6bdce73fd5ad`
+- default_page_id: `11595`
+- pages: **2**
+- [Página principal](./11595-p-gina-principal.md) (`11595`)
+- [Padrão REST (ajuste 24/11)](./11596-padr-o-rest-ajuste-24-11.md) (`11596`)
+
+## project.md excerpt
+
+```markdown
+# DOP-1136 — [Config IA] 1.2 Funil: criar, editar, arquivar e reordenar
+
+_Dumped at 2026-11-30T08:59:41-03:00_
+
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+
+## Meta
+
+- id: `01a0a6a1-05d6-73b8-bf5d-30901df08f36`
+- code: `DOP-1136`
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- funnel: `286` Dev - Olie Principal
+
+## Description
+
+Permite criar, editar, arquivar e reordenar funis individualmente, pela API e pelo MCP.
+
+## Current funnel step
+
+- `1450` Em progresso (catalog: **Em progresso**)
+
+## Docs form (Pre-QA)
+
+### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
+
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): Documentar no Postman/API docs: POST /management/project-funnels (criar funil); PATCH/update existente; endpoints/fluxos de arquivar, restaurar e reordenar; e as tools MCP Create/Edit/Archive/Restore/ReorderProjectFunnel (inputs, erros de frame, permissão e validação).
+
+## Parent
+
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- Card Spec also dumps the parent folder when `--with-parent` (default).
+```
+

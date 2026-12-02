@@ -1,0 +1,63 @@
+# Olie Workflow Policy — Gates & chat commands
+
+Load for re-run budget, change-set, colleague outcome, develop chat commands.
+
+Index: `~/git/olie/prompts/workflow-policy.md`
+
+## Expensive re-run budget
+
+Do not repeat an expensive step when nothing material changed in this chat.
+
+| Step | Re-run only when |
+| --- | --- |
+| mutate / coverage measure | Blob/`sha:` changed, tooling fixed, or ≤1 re-measure after real assert change |
+| Tests (full) | Fix after red suite, or `try again` after that fix |
+| Gap / validation | Diff/requirements changed, or `try again` after `add` / `to correct` |
+| Colleague gates | User asks to retry a failed gate — not green ones “to confirm” |
+| Pre-QA / production smoke | Code, PR, or deploy changed |
+| Correction verify | Only what this correction changed |
+
+`try again` = after a real change/unblock — not the same measurement twice.
+
+## Pest TIA (meta only)
+
+Do not edit company `tests/Pest.php`. Sandbox may use `PEST_TIA_LOCALLY=1`. Regression (`workvm-host-card-pest`) forces TIA off / no `--ci` on artisan.
+
+## Backend change-set
+
+Trust manager Gap/Coverage/Mutation artifacts (`app_files[]` / `tests[]`). Do not re-derive git recipes when a fresh seed exists. Empty `develop...HEAD` alone ≠ “no backend” if the card says api-main changed — re-run the manager gate.
+
+## Colleague review outcome
+
+Wait for every applicable gate:
+
+1. **Core** (`colleague-review-core.md`) — product pass/fail  
+2. **Gap** (backend) — manager seed; agent judges  
+3. **Coverage** / **Mutation** (backend) — manager measure; agent implements `agent_action` only  
+4. Own-card order: Gap → Coverage → Mutation → Tests → `pre-qa` Phase A → manager Pre-QA → Phase B  
+
+**Corrigir** only if core (or non-test) failed after all gates finished.  
+**Reviewer-fix:** core Pass + gap/mutation/coverage open → stay QA/CR; fix in chat; no bounce for those alone.  
+**Pass:** approve PRs + move Validação when core Pass and test gates clean/skipped.
+
+**Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
+
+Workers never move the funnel; coordinator owns outcome.
+
+## Chat commands
+
+| Command | Meaning |
+| --- | --- |
+| `next prompt` | Run the next recommended prompt. Refuse if Coverage/Mutation/Tests `latest.json` is `needs_work` while backend changed. |
+| `next mutation` / `correct mutations` | User runs manager Mutation; agent reads artifact / implements gaps. |
+| `next coverage` / `correct coverages` | User runs manager Coverage; agent reads artifact / implements gaps. |
+| `try again` | Resume current prompt after unblock. |
+| `add` | Implement gap **Tests to add** only. |
+| `to correct` | Fix validation / Tests failures list only. |
+| `open olie CODE` | `workvm-host-card open` (CODE required for funnel). |
+| `add front` / `add back` | `workvm-host-card add --group …` |
+| `finish card` | destroy card + main `docker compose down` (local only). |
+| `colleague review CODE` / `run prompt NAME CODE` | Load template; substitute CODE **in memory**; never write the file. |
+| `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). |
+
+**Do not** `@`-attach ledgers or the whole `workflow-policy/` tree — Read **one** module path when needed.

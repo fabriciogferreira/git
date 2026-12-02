@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Wayland, Docker, sshd da VM (o chat do card entra por SSH) e abertura do
-# Cursor e do Brave na instalação do projeto.
+# Wayland, Docker e abertura do Cursor e do Brave na instalação do projeto.
 # Problema: a espera da sessão estava no mesmo arquivo que clone e patch.
 # Carregado por common.sh. Não dê source neste arquivo sozinho.
 
@@ -157,6 +156,13 @@ workvm_load_environment_d() {
 # api.olie.ai publishes OAuth discovery, so Cursor drops the Bearer header and
 # the prompt agent sees needsAuth. The proxy on 127.0.0.1:47331 answers 404
 # there and adds the token. Only MCP=olie keeps the unit.
+#
+# Já em :47331 (processo manual / unit antiga) → sucesso sem restart.
+# systemd start-limit / Address already in use não pode derrubar o ensure.
+workvm_olie_mcp_proxy_listening() {
+    (echo >/dev/tcp/127.0.0.1/47331) >/dev/null 2>&1
+}
+
 workvm_sync_olie_mcp_proxy() {
     local repo_root="${1:-}"
     local systemd_user="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
@@ -184,12 +190,35 @@ workvm_sync_olie_mcp_proxy() {
 
     mkdir -p "$systemd_user"
     ln -sfn "$unit_src" "$unit_dst"
-    systemctl --user daemon-reload || return 1
-    systemctl --user enable --now workvm-olie-mcp-proxy.service || return 1
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+
+    if workvm_olie_mcp_proxy_listening; then
+        systemctl --user enable workvm-olie-mcp-proxy.service >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    systemctl --user reset-failed workvm-olie-mcp-proxy.service >/dev/null 2>&1 || true
+    if ! systemctl --user enable --now workvm-olie-mcp-proxy.service >/dev/null 2>&1; then
+        systemctl --user reset-failed workvm-olie-mcp-proxy.service >/dev/null 2>&1 || true
+        systemctl --user start workvm-olie-mcp-proxy.service >/dev/null 2>&1 || true
+    fi
 
     attempt=0
-    while [ "$attempt" -lt 10 ]; do
-        if (echo >/dev/tcp/127.0.0.1/47331) >/dev/null 2>&1; then
+    while [ "$attempt" -lt 15 ]; do
+        if workvm_olie_mcp_proxy_listening; then
+            return 0
+        fi
+        attempt=$((attempt + 1))
+        sleep 0.2
+    done
+
+    # Fallback: unit preso em start-limit; sobe o script direto.
+    echo "workvm: unit proxy falhou — fallback nohup workvm-olie-mcp-proxy.py" >&2
+    nohup "$repo_root/bin/workvm-olie-mcp-proxy.py" \
+        >/tmp/workvm-olie-mcp-proxy.log 2>&1 &
+    attempt=0
+    while [ "$attempt" -lt 15 ]; do
+        if workvm_olie_mcp_proxy_listening; then
             return 0
         fi
         attempt=$((attempt + 1))
@@ -200,9 +229,49 @@ workvm_sync_olie_mcp_proxy() {
     return 1
 }
 
+# True se já existe janela Cursor para este .code-workspace (Hyprland title).
+workvm_cursor_workspace_open() {
+    local workspace="${1:-}"
+    local needle
+    [ -n "$workspace" ] || return 1
+    needle="$(basename "$workspace")"
+    needle="${needle%.code-workspace}"
+    [ -n "$needle" ] || return 1
+    command -v hyprctl >/dev/null 2>&1 || return 1
+    workvm_ensure_session_env
+    # Env no python (não no hyprctl): pipe não herda o prefixo do lado esquerdo.
+    hyprctl clients -j 2>/dev/null | WORKVM_HC_NEEDLE="$needle" python3 -c '
+import json, os, sys
+needle = os.environ["WORKVM_HC_NEEDLE"]
+markers = (f"{needle} (Workspace)", f"{needle}.code-workspace")
+try:
+    clients = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for c in clients:
+    title = c.get("title") or ""
+    cls = (c.get("class") or "").lower()
+    if "cursor" not in cls and "cursor" not in title.lower():
+        continue
+    if any(m in title for m in markers):
+        sys.exit(0)
+sys.exit(1)
+'
+}
+
 workvm_open_cursor() {
     local workspace="$1"
+    shift || true
+    local extra_args=("$@")
     local pid
+    local new_window=0
+    local arg
+
+    for arg in "${extra_args[@]+"${extra_args[@]}"}"; do
+        case "$arg" in
+            -n|--new-window) new_window=1 ;;
+        esac
+    done
 
     if [ ! -f "$workspace" ]; then
         echo "workvm: workspace not found: $workspace" >&2
@@ -219,8 +288,17 @@ workvm_open_cursor() {
         return 1
     fi
 
-    if pgrep -f "cursor\\.mjs ${workspace}" >/dev/null 2>&1; then
-        echo "workvm: Cursor already open for $workspace" >&2
+    # Já aberto: não reabra (ensure do pest-parallel etc. resetava a janela).
+    # Ainda assim **foca** a janela — open/ensure no chat do meta-repo deixava
+    # o usuário olhando `~/git` enquanto o card já existia em background.
+    if workvm_cursor_workspace_open "$workspace"; then
+        workvm_focus_cursor_workspace "$workspace" || true
+        echo "workvm: Cursor já aberto para $(basename "$workspace") — focus" >&2
+        return 0
+    fi
+    if [ "$new_window" -eq 0 ] && pgrep -f "cursor\\.mjs ${workspace}" >/dev/null 2>&1; then
+        workvm_focus_cursor_workspace "$workspace" || true
+        echo "workvm: Cursor already open for $workspace — focus" >&2
         return 0
     fi
 
@@ -230,10 +308,136 @@ workvm_open_cursor() {
     # systemd has no graphical env; force Wayland so Electron ignores a wrong DISPLAY.
     export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-wayland}"
 
-    setsid cursor "$workspace" </dev/null >/tmp/workvm-cursor.log 2>&1 &
+    setsid cursor "${extra_args[@]+"${extra_args[@]}"}" "$workspace" </dev/null >/tmp/workvm-cursor.log 2>&1 &
     pid=$!
     echo "$pid" >/tmp/workvm-cursor.pid
-    echo "workvm: Cursor pid $pid → $workspace (log /tmp/workvm-cursor.log)" >&2
+    echo "workvm: Cursor pid $pid → $workspace ${extra_args[*]+(${extra_args[*]})} (log /tmp/workvm-cursor.log)" >&2
+}
+
+# Traz a janela Cursor deste .code-workspace para frente (Hyprland).
+# Problema: ensure/open “já aberto — skip” deixava o usuário no chat do meta-repo.
+workvm_focus_cursor_workspace() {
+    local workspace="${1:-}"
+    local needle addr selector
+
+    [ -n "$workspace" ] || return 1
+    needle="$(basename "$workspace")"
+    needle="${needle%.code-workspace}"
+    [ -n "$needle" ] || return 1
+    command -v hyprctl >/dev/null 2>&1 || return 1
+
+    workvm_ensure_session_env
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}/hypr" ]; then
+        HYPRLAND_INSTANCE_SIGNATURE="$(find "${XDG_RUNTIME_DIR}/hypr" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | head -n1 || true)"
+        export HYPRLAND_INSTANCE_SIGNATURE
+    fi
+
+    addr="$(
+        hyprctl clients -j 2>/dev/null | WORKVM_HC_NEEDLE="$needle" python3 -c '
+import json, os, sys
+needle = os.environ["WORKVM_HC_NEEDLE"]
+markers = (f"{needle} (Workspace)", f"{needle}.code-workspace")
+try:
+    clients = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for c in clients:
+    title = c.get("title") or ""
+    cls = (c.get("class") or "").lower()
+    if "cursor" not in cls and "cursor" not in title.lower():
+        continue
+    if not any(m in title for m in markers):
+        continue
+    addr = c.get("address") or ""
+    if addr:
+        print(addr)
+        break
+'
+    )"
+    [ -n "$addr" ] || return 1
+    case "$addr" in
+        address:*) selector="$addr" ;;
+        *) selector="address:$addr" ;;
+    esac
+    # Hyprland 0.56 (Lua): `dispatch focuswindow address:…` quebra como o closewindow;
+    # usar hl.dsp.focus({ window = "address:…" }).
+    if ! hyprctl dispatch "hl.dsp.focus({ window = \"${selector}\" })" >/dev/null 2>&1; then
+        return 1
+    fi
+    echo "workvm: foquei Cursor ($needle) ${selector}" >&2
+}
+
+# Fecha só a janela Cursor do host-card (Hyprland), não o processo nem outras apps.
+# Problema: finish/destroy limpava o stack e a janela do card ficava aberta.
+# Hyprland 0.56 (Lua): `dispatch closewindow address:…` quebra; sem `window=`
+# o `hl.dsp.window.close()` fecha a janela ativa (ou pior). Sempre passar address.
+# Título típico: "… - olie-dop-1285 (Workspace) - … Cursor"
+workvm_close_cursor_workspace() {
+    local workspace="${1:-}"
+    local needle closed addr selector
+
+    if [ -z "$workspace" ]; then
+        return 0
+    fi
+    needle="$(basename "$workspace")"
+    needle="${needle%.code-workspace}"
+    if [ -z "$needle" ]; then
+        return 0
+    fi
+
+    if ! command -v hyprctl >/dev/null 2>&1; then
+        echo "workvm: hyprctl ausente — não fechei a janela Cursor ($needle)" >&2
+        return 0
+    fi
+
+    workvm_ensure_session_env
+    # hyprctl precisa da instance da sessão gráfica (agent/SSH costuma não ter).
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}/hypr" ]; then
+        HYPRLAND_INSTANCE_SIGNATURE="$(find "${XDG_RUNTIME_DIR}/hypr" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | head -n1 || true)"
+        export HYPRLAND_INSTANCE_SIGNATURE
+    fi
+
+    closed="$(
+        hyprctl clients -j 2>/dev/null | WORKVM_HC_NEEDLE="$needle" python3 -c '
+import json, os, sys
+needle = os.environ["WORKVM_HC_NEEDLE"]
+# Prefer "id (Workspace)" so we do not close a random title that mentions the id.
+markers = (f"{needle} (Workspace)", f"{needle}.code-workspace")
+try:
+    clients = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for c in clients:
+    title = c.get("title") or ""
+    cls = (c.get("class") or "").lower()
+    if "cursor" not in cls and "cursor" not in title.lower():
+        continue
+    if not any(m in title for m in markers):
+        continue
+    addr = c.get("address") or ""
+    if addr:
+        print(addr)
+'
+    )"
+
+    if [ -z "$closed" ]; then
+        echo "workvm: nenhuma janela Cursor para $needle" >&2
+        return 0
+    fi
+
+    while IFS= read -r addr; do
+        [ -n "$addr" ] || continue
+        # Nunca chamar hl.dsp.window.close() sem window — fecha a ativa.
+        case "$addr" in
+            address:*) selector="$addr" ;;
+            *) selector="address:$addr" ;;
+        esac
+        if hyprctl dispatch "hl.dsp.window.close({ window = \"${selector}\" })" >/dev/null 2>&1; then
+            echo "workvm: fechei Cursor ($needle) ${selector}" >&2
+        else
+            echo "workvm: falha ao fechar Cursor ${selector}" >&2
+        fi
+    done <<<"$closed"
 }
 
 workvm_open_chromium() {
@@ -248,7 +452,7 @@ workvm_open_chromium() {
     elif command -v brave-browser >/dev/null 2>&1; then
         browser=brave-browser
     else
-        echo "workvm: brave not found in PATH (installe via vm-setup / brave-bin)" >&2
+        echo "workvm: brave not found in PATH (installe brave-bin)" >&2
         return 1
     fi
 
@@ -295,39 +499,4 @@ workvm_docker_compose_up() {
     fi
 
     (cd "$compose_dir" && docker compose up -d)
-}
-
-# Arch installs openssh with sshd disabled. The card chat SSHs to the guest;
-# with the unit down, port 22 answers connection refused.
-workvm_enable_sshd() {
-    if [ ! -f /usr/lib/systemd/system/sshd.service ]; then
-        return 0
-    fi
-
-    sudo systemctl enable --now sshd.service || return 0
-}
-
-# The site holds the private key. Guests only need this public key.
-workvm_authorize_workvm_ssh() {
-    local pub="$1"
-    local keys line
-
-    if [ ! -f "$pub" ]; then
-        return 0
-    fi
-
-    keys="${HOME}/.ssh/authorized_keys"
-    mkdir -p "${HOME}/.ssh"
-    chmod 700 "${HOME}/.ssh"
-    touch "$keys"
-    chmod 600 "$keys"
-    line=$(tr -d '\n' < "$pub")
-
-    if [ -z "$line" ]; then
-        return 0
-    fi
-
-    if ! grep -qxF "$line" "$keys"; then
-        printf '%s\n' "$line" >> "$keys"
-    fi
 }

@@ -1,6 +1,6 @@
 # Related Improvements Discovery
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy/tools.md`.
 
 ## 1. Objective
 
@@ -10,13 +10,13 @@ The goal is to avoid creating future cards for closely related changes that can 
 
 ## 2. Gather Context
 
-1. Retrieve the card's complete context using the MCP OlieFlowAi by searching for the card code `{{ code }}`.
-2. Identify the card's requirements, business rules, acceptance criteria, and intended behavior.
-3. Inspect the relevant code, tests, dependencies, and related implementations to understand the existing behavior.
+1. **Card Spec** at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/`. Do not MCP-rebuild.
+2. Identify requirements, business rules, acceptance criteria, and intended behavior from that dump.
+3. Inspect the relevant code, tests, dependencies, and related implementations.
 4. Trace the affected functionality far enough to identify equivalent components, related endpoints, shared flows, and adjacent business rules.
-5. Base suggestions on actual findings in the card and codebase. Do not invent missing requirements or assume that an implementation is defective without supporting evidence.
+5. Base suggestions on actual findings in the card and codebase. Do not invent missing requirements.
 
-Do not modify any code or implement suggestions during this analysis. The objective is to identify and evaluate opportunities, not to execute them.
+Do not modify any code or implement suggestions during this analysis.
 
 ## 3. Rules for Identifying Improvements
 

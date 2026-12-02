@@ -1,104 +1,29 @@
 # Colleague Card Review
 
-Review card {{ code }} while it sits in 'QA/CR'. This is a review of someone else's card, not preparation of your own (pre-QA).
+Review card `{{ code }}` in 'QA/CR' (someone else’s card — not your pre-QA).
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/locav/prompts/workflow-policy.md`.
+Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. Host-card sandbox → **Shell permissions** in `workflow-policy/host.md`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
+
+## 0. Card Spec
+
+Assume host-card already **open** (no re-`ensure` / no destroy). Dump at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild.
 
 ## 1. Objective
 
-Decide whether the implementation does what the card requested. Report the result. Do not implement the card.
+Does the change match the dump? Read `project.md`, `media.md`, `notebook/`. Re-run budget: one Pass/Fail per branches unless user retries (`workflow-policy/gates.md`).
 
-The card's requirements, acceptance criteria, and the latest version of every project thread are the source of truth. Read the threads with **Reading the project notebook** in `~/git/locav/prompts/workflow-policy.md`. A change that works but does not match the card is not a pass.
+## 2. Context + media
 
-## 2. Context
-
-Load the card through `mcp olie-flow-ai`. Read:
-
-- The description, requirements, and acceptance criteria.
-- The repositories and branches the author changed.
-- The pull requests and the commits on those branches.
-- Comments, attachments, and test notes.
-- **Project media** (`get-project-media-tool`): screenshots, screencasts, and other image/video/audio that define expected behavior or show a defect.
-
-Do not review from the card title alone.
-
-### Card media review (required before the verdict)
-
-Before deciding pass or fail, **review the card's media**. Do not judge from text alone when images or videos show the expected or broken behavior.
-
-1. `git pull` the meta-repo if needed, then list media via MCP.
-2. For each image, video, or audio item that belongs to this card and supports the requirements or a finding:
-   - If `~/git/locav/cards/{CARD_CODE}/{MEDIA_ID}.md` exists and is non-empty → **Read** it. Do not re-analyze.
-   - If that file is **missing** → analyze now: `locav-project-image-analysis` for images, `locav-project-video-conversion` for video (API first; agent-local fallback when vid2agent is unreachable). Write the `.md` under `~/git/locav/cards/{CARD_CODE}/`.
-3. Re-analyze or call vid2agent again **only** when the user asks to redo a specific media id (overwrite that file).
-4. Use those analyses when checking acceptance criteria. Cite the media id in the report when evidence comes from media.
-5. **Never** post image, video, or audio analysis to project content.
-6. After writing **new** analysis files, commit and push them on the meta-repo `~/git` when you finish this media pass (or when the user asks).
+Dump + live PRs as needed. Before verdict: `media.md` + `locav/cards/{CODE}/{MEDIA_ID}.md` (analyze missing via skills). Never post analysis to card; no commit mid-media-pass.
 
 ## 3. What you may change
 
-Do not edit product repositories. That includes `LocavApi` and `locav-front`.
+No product repos (`LocavApi`, `locav-front`). Cypress lives **in** `locav-front` on the company branch — author owns specs; do **not** edit Cypress yourself; missing front coverage → Fail. Findings on card: product behavior only (**Card content vs chat**). Closing meta: commit new media analyses if any.
 
-Cypress lives inside `locav-front` (`cypress/e2e`) on the company remote. The **author** must create or edit those specs on their card branch. During this review, do **not** add or change Cypress (or any other product files) yourself. If frontend coverage is missing, that is a failed review — report the gap; do not open a PR on their behalf.
+## 4. Branches / checks
 
-Do not commit product code, secrets, or `.env` files. Do not open a pull request on a company repository.
+Prefer Open checkout; else author card branch; never commit on it. Match card + edges. UX when UI changed (`evidence.md`). Locav may cite Cypress in company/PR/card (EnterScience exception).
 
-Never stage, commit, or push a prompt file under `~/git/*/prompts/` where `{{ code }}` (or any other `{{ … }}` paste placeholder) was replaced by a real card code. Those placeholders stay in the repo; only the chat paste uses the card code. If a prompt is dirty with a substituted code, restore it (`git checkout -- path`) before any meta-repo commit — see **Prompt templates** in `workflow-policy.md`.
+## 5. Outcome
 
-You may update the card content through OlieFlowAi to record the findings of this review; that is not a product edit and does not replace the author's own product fix. Card notes must follow **Card content vs chat (private prompts)** in `~/git/locav/prompts/workflow-policy.md` — never recommend prompt paths there.
-
-## 4. Branches to test
-
-On each company repository the card touches:
-
-1. Find the branch the author created.
-2. Check it out so you can run the feature.
-3. If that branch does not exist yet, create the name from **Card branch name** in `~/git/locav/prompts/workflow-policy.md`, from the repository base in `~/git/locav/prompts/project.md` (`preview`).
-4. Do not rename their branch and do not commit on it.
-
-Leave unrelated local changes untouched. If a checkout would overwrite them, stop and report the blocker.
-
-## 5. What to verify
-
-- The behavior matches the card, including the edge cases the card states.
-- The pull request contains that behavior and does not smuggle unrelated changes.
-- Light and dark theme text contrast both hold on the screens the card changes.
-
-If `locav-front` changed, the author's branch must create or edit Cypress specs under `cypress/e2e` for the requested frontend behavior. Missing coverage is a failed review, unless you state which case could not be automated and why. Do not add the specs yourself; they belong on that branch.
-
-If `LocavApi` tests were added or edited, those files are Pest 4. A new PHPUnit test class, or a PHPUnit file the card edited and left as PHPUnit, is a failed review. Untouched PHPUnit files are not a defect. Do not convert them yourself.
-
-## 6. Out of scope
-
-- Do not fix the author's code.
-- The board move follows **Outcome** and **Colleague review outcome** in `~/git/locav/prompts/workflow-policy.md`. When the change set touched `LocavApi` and/or `locav-front`, do **not** approve/merge PRs or set 'Revisado' / move to 'Corrigir' in this paste — leave the card in 'QA/CR' until `test-gap-analysis.md` finishes and, if `LocavApi` changed, `mutation-testing.md` finishes (or the user explicitly skips that stack).
-- Do not treat a local-only success as the production check. That check is 'Revisão em Produção'.
-- Do not search for related improvements in this pass. This is a review only.
-
-## 7. Report
-
-- Card {{ code }}.
-- Assigned owner(s) from the card ('atribuído a').
-- Repositories and branches reviewed.
-- Whether the implementation matches the card, with the requirement that failed or passed.
-- Pull request outcome: which PRs were approved, which were merged, and which were not approved (when a PR failed or had comments).
-- Contrast result for light and dark themes.
-- If `locav-front` changed, whether the branch created or edited Cypress specs under `cypress/e2e` for that behavior, or which case could not be automated and why.
-- If `LocavApi` tests changed, whether new or edited files are Pest 4, or which edited file is still PHPUnit.
-- Checks that did not run, and why.
-
-A failed requirement is a failed review. Do not call the card ready for 'Validação' while one remains open.
-
-## 8. Outcome
-
-Follow **Colleague review outcome** in `~/git/locav/prompts/workflow-policy.md`. Do not invent a third path.
-
-1. **Record the colleague verdict** — Pass or fail. If fail, write the findings into the card content through OlieFlowAi (findings only; no prompt paths — see **Card content vs chat** in `workflow-policy.md`). In chat, the author later fixes via `~/git/locav/prompts/correction.md`. Do **not** approve or merge PRs on a fail.
-
-2. **Gap / mutation stack still required** — If the change set touched `LocavApi` and/or `locav-front`, leave the card in 'QA/CR'. In the **Cursor chat** only, recommend `~/git/locav/prompts/test-gap-analysis.md` as the next paste (`next prompt`). If `LocavApi` also changed, follow with `mutation-testing.md` (personal stack: one changed test file per paste, `next mutation` while the ledger has files left). Do **not** put those paths on the card. Do **not** move to 'Corrigir' and do **not** mark 'Revisado' / approve / merge yet. The combined funnel outcome happens only after that stack finishes (or the user explicitly skips it).
-
-3. **No gap/mutation stack** — When neither `LocavApi` nor `locav-front` changed, apply the funnel move now:
-   - Fail → live step 'Corrigir'.
-   - Pass → approve each passed PR (`pull_request_review_write`, event `APPROVE`); if only some passed, mark only those; if none passed, mark 'request changes'; if all approved, merge them (`merge_pull_request`); set funnel status 'Revisado' via MCP: `index-project-funnels-tool` → `funnel_status[]` by name → `edit-project-tool` with `funnel_status`. Never hard-code the status id. If there is no 'Revisado' status, use the move procedure in `~/git/locav/prompts/workflow-policy.md`.
-
-4. **After gap analysis (+ mutation when LocavApi)** — When that stack finishes in a later paste, apply the combined rule: move to 'Corrigir' only if the colleague review failed **or** test-gap-analysis reported missing cases **or** mutation reported fixes to write; approve / merge / 'Revisado' only if colleague passed, gaps were clean/skipped, and mutation passed or was skipped (no `LocavApi`).
+Apply **Colleague review outcome** in `workflow-policy/gates.md` (gap → coverage → mutation when `LocavApi`; Cypress gaps in chat). Corrigir vs reviewer-fix vs Pass. Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Scoreboard: card · owners · Pass/Fail · gates · PRs · funnel.

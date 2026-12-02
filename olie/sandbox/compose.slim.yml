@@ -5,7 +5,8 @@
 # COMPOSE_PROJECT_NAME. Requer imagem olie/api-main-sandbox (ver Dockerfile.app).
 #
 # Profiles: tests | mutation | e2e | slim
-# Env: SB_MEM, SB_CPUS, SB_WORKTREE (dir com api-main/, e2e/)
+# Env: SB_MEM, SB_CPUS, SB_WORKTREE (dir com api-main/, e2e/),
+#      SB_API_VENDOR, SB_API_GIT (clone .git — mesmo path absoluto no container)
 
 services:
   mysql:
@@ -69,15 +70,26 @@ services:
     # Sem /init do serversideup — só CLI para Pest/mutation.
     entrypoint: []
     command: ["sleep", "infinity"]
+    # Imagem serversideup traz HEALTHCHECK curl :8080 (nginx). Este serviço
+    # é sleep infinity (sem HTTP) — sem disable, docker fica "unhealthy" para
+    # sempre e o agente trata Mutation/Pest como infra quebrada (falso positivo).
+    healthcheck:
+      disable: true
     user: "1000:1000"
     volumes:
       # Worktree do card + vendor da Card VM (symlink absoluto no host não resolve no container).
       - ${SB_WORKTREE}/api-main:/var/www/html
       # RW: pest --mutate grava vendor/pestphp/pest/.temp (coverage cache).
       - ${SB_API_VENDOR}:/var/www/html/vendor
+      # Mesmo path absoluto host↔container: worktree .git aponta
+      # gitdir: $GIT_ROOT/olie/api-main/.git/worktrees/… — sem isso git/pint --dirty
+      # falham mesmo com o binário na imagem.
+      - ${SB_API_GIT}:${SB_API_GIT}:ro
       - sb_artifacts:/artifacts
     environment:
       APP_ENV: local
+      # FrameSeeder / getTestFrame: sem isto FastRefresh re-seed → subdomain "".
+      DEVELOPMENT_FRAME: devframe
       DB_CONNECTION: mysql
       DB_HOST: mysql
       DB_PORT: "3306"
@@ -95,6 +107,10 @@ services:
       CACHE_DRIVER: array
       QUEUE_CONNECTION: sync
       TELESCOPE_ENABLED: "false"
+      # Pest TIA sem tocar Pest.php do api-main (meta only).
+      # Regressão host-card: workvm-host-card-pest força PEST_TIA_LOCALLY=0 no
+      # exec (artisan não aceita --ci). Path-scoped / sandbox: env fica 1.
+      PEST_TIA_LOCALLY: "1"
     networks: [sb_net]
     mem_limit: ${SB_MEM:-1g}
     cpus: ${SB_CPUS:-1.0}
@@ -106,19 +122,29 @@ services:
       mongo:
         condition: service_healthy
 
-  # HTTP só na rede do sandbox (sem publish). GUI attach usa compose.gui.yml.
+  # HTTP só para e2e/slim/gui — mutation/tests são CLI no `app` (sem php -S).
+  # Host-card usa profile slim (precisa da API no browser).
   http:
     image: olie/api-main-sandbox:latest
-    profiles: ["tests", "mutation", "e2e", "slim"]
+    profiles: ["e2e", "slim"]
     working_dir: /var/www/html
     entrypoint: []
     command: ["php", "-S", "0.0.0.0:8080", "-t", "public"]
+    # Troca o HEALTHCHECK nginx da imagem pelo listener real do php -S.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
     user: "1000:1000"
     volumes:
       - ${SB_WORKTREE}/api-main:/var/www/html
       - ${SB_API_VENDOR}:/var/www/html/vendor
+      - ${SB_API_GIT}:${SB_API_GIT}:ro
     environment:
       APP_ENV: local
+      DEVELOPMENT_FRAME: devframe
       DB_HOST: mysql
       DB_DATABASE: api_main
       DB_USERNAME: sandbox

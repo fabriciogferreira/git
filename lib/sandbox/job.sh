@@ -95,6 +95,40 @@ PY
     start_epoch=$(date +%s)
     export WORKVM_SANDBOX_SERVICE="$service"
 
+    # Optional project hook (ex.: Televisão re-patch phpunit/TestCase after rsync).
+    local project
+    project="$(workvm_sandbox_meta_get "$sandbox_id" project 2>/dev/null || true)"
+    if [ -n "$project" ]; then
+        workvm_sandbox_load_project "$project" || true
+        if declare -F workvm_sandbox_project_before_job >/dev/null; then
+            # Olie testing-db-cache: falhou ensure → não rodar Pest frio/errado.
+            if ! workvm_sandbox_project_before_job "$sandbox_id"; then
+                printf 'before_job failed (testing-db-cache / project hook)\n' >"$job_dir/stderr.log"
+                : >"$job_dir/stdout.log"
+                rc=1
+                end_epoch=$(date +%s)
+                finished="$(workvm_sandbox_now_iso)"
+                duration=$((end_epoch - start_epoch))
+                WORKVM_SB_JOB_DIR="$job_dir" WORKVM_SB_RC="$rc" \
+                    WORKVM_SB_FINISHED="$finished" WORKVM_SB_DUR="$duration" python3 - <<'PY'
+import json, os
+path = os.path.join(os.environ["WORKVM_SB_JOB_DIR"], "meta.json")
+meta = json.load(open(path))
+meta["finished_at"] = os.environ["WORKVM_SB_FINISHED"]
+meta["duration_seconds"] = int(os.environ["WORKVM_SB_DUR"])
+meta["exit_code"] = int(os.environ["WORKVM_SB_RC"])
+meta["state"] = "finished"
+json.dump(meta, open(path, "w"), indent=2)
+PY
+                workvm_sandbox_meta_set "$sandbox_id" state "idle"
+                workvm_sandbox_meta_set "$sandbox_id" updated_at "$(workvm_sandbox_now_iso)"
+                workvm_sandbox_log "job $job_id exit=$rc duration=${duration}s (before_job failed)"
+                printf '%s\n' "$job_id"
+                return "$rc"
+            fi
+        fi
+    fi
+
     set +e
     workvm_sandbox_container_exec "$sandbox_id" "${cmd[@]}" \
         >"$job_dir/stdout.log" 2>"$job_dir/stderr.log"
@@ -125,6 +159,7 @@ PY
         local cand
         for cand in \
             "$wt/televisao-api/storage/logs" \
+            "$wt/LocavApi/storage/logs" \
             "$wt/api-main/storage/logs" \
             "$wt/../televisao-front-e2e/test-results" \
             "$wt/e2e/test-results" \

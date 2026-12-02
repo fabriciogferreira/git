@@ -1,0 +1,47 @@
+# Olie Workflow Policy — Card context
+
+Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-policy.md`.
+
+## Caderno / media (Card Spec)
+
+Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
+
+## Prompt templates
+
+Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` / `workvm-paste-prompt`). Never commit a substituted template — `git checkout -- path` if dirty. Rule: `prompt-templates-hands-off`.
+
+## Card media analyses
+
+Write under `olie/cards/{CODE}/` during media pass. Commit/push only at: `pre-qa` handoff (if dirty), or closing meta of colleague/production review — not mid-impl/correction.
+
+## Closing PR review feedback
+
+| Shape | Close how |
+| --- | --- |
+| Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
+| Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
+
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Public close = `pre-qa.md` Phase B after manager Pre-QA. Load threads **and** reviews for correction / return to QA/CR.
+
+## PR links on the card
+
+Manager Pre-QA writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.
+
+## Deferred decisions
+
+Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork (not “email or phone required”).
+
+1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
+2. User chooses → record escolha + motivo curto no plan.
+3. At `pre-qa`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+
+| Trigger | Heading |
+| --- | --- |
+| Implementation | `### Decisões — Implementation` |
+| Correção | `### Decisões — {N}º Correção` |
+
+Columns: `decisão` \| `opções` \| `escolha` \| `motivo`. Never description/Caderno/PR.
+
+## Card content vs chat
+
+`~/git/olie/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. Gap/mutation/coverage lists stay in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before Pre-QA.

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Coverage ledger
 
 Personal stack for `~/git/televisao/prompts/coverage-testing.md`. One row per production file under `~/git/televisao/televisao-api/app` after **in-scope (diff) coverage** plus the progressive **file ratchet** on this VM. Not part of the Televisão test suite / CI.
@@ -26,3 +27,11 @@ Cross-chat skip: done row + matching `sha:<fp>` in Notes (`workvm-ledger-sha.sh`
 | `app/Http/Resources/SupportChat/SupportChatResource.php` | `2026-11-17 14:50 -03` | `100%` | `—` | `100.0%` | `tests/Unit/SupportChat/SupportChatModelAndResourceCoverageTest.php` | `App\Http\Resources\SupportChat\SupportChatResource`; small-file 100%; hunk `loadMissing`; removed dead `clinic === null` inside `whenLoaded`; `sha:3101ee6fec41` |
 | `app/Models/SupportChat.php` | `2026-11-17 14:50 -03` | `100%` | `—` | `100.0%` | `tests/Unit/SupportChat/SupportChatModelAndResourceCoverageTest.php` | `App\Models\SupportChat`; small-file 100%; hunks `lastMessage` + `latestMessage` early return; `sha:f57e6e0e2b57` |
 | `app/Services/SupportChatService.php` | `2026-11-17 14:50 -03` | `100%` | `—` | `88.5%` | `tests/Unit/SupportChat/SupportChatLoadLastMessagesTest.php`, `tests/Feature/SupportChat` | `App\Services\SupportChatService`; large; first row (baseline raw 88.5%); in-scope `loadLastMessages` + `withTrashed` mark-read; `sha:a50b5cbfc21e`; PCOV host-card |
+=======
+# Coverage ledger (stub)
+
+**Agent:** do **not** `@` / Read this file or the XDG table.
+
+Pass rows: `~/.local/share/project-card-manager/ledgers/televisao/coverage-ledger.md`
+— manager **Coverage** upsert only. Agent source: `latest.json`.
+>>>>>>> experiment/host-cards-no-vm

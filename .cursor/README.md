@@ -1,14 +1,39 @@
 # `.cursor` deste meta-repo
 
-Contexto do agente quando o workspace é `~/git`. Uma rule por assunto.
+Contexto do agente quando o workspace é `~/git` (ou o `git/` do host-card).
+
+**alwaysApply** = entra em todo chat. O resto só com `globs` (arquivo no contexto) ou descrição (agent-requested).
+
+## alwaysApply (manter curto)
 
 | Rule | Problema que evita |
 | --- | --- |
-| `rules/purpose.mdc` | Tratar este repo como app, ou aplicar rules de Olie/Laravel ao editar a VM |
-| `rules/why-it-exists.mdc` | Mudança sem o motivo — o relato fica em `HISTORICO.md` |
-| `rules/layout.mdc` | Não saber por que uma pasta ou script foi parar aqui |
-| `rules/shell.mdc` | Script sem cabeçalho, ou host e guest no mesmo arquivo |
-| `rules/overlays.mdc` | Commit de secret, ou overlay aplicado no remoto da empresa |
-| `rules/meta-repo.mdc` | Não saber qual projeto está ativo, nem como o MCP e o patch dos clones entram na janela |
+| `purpose.mdc` | Tratar este repo como app / misturar rules de produto no meta |
+| `why-it-exists.mdc` | Mudança sem o motivo (`HISTORICO.md`) |
+| `stop-on-broken-tooling.mdc` | Engolir falha de tooling / atrito recorrente |
+| `host-card-open-code-required.mdc` | `open olie` sem CODE / não rodar o CLI |
+| `host-card-meta-repo-path.mdc` | Editar `~/git` bare em vez do worktree do card |
+| `prompt-templates-hands-off.mdc` | Suajar `{{ code }}` nos templates |
+| `olie-docs-hands-off.mdc` | Mexer em `olie/docs` |
+| `commit-push-no-edit.mdc` | Editar/replicar antes de “só comitar” |
 
-`permissions.json` (neste diretório) é a fonte versionada. `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `vm-setup` / `project-setup` / `project-start` — o classificador Auto-review usa o user-level. Libera leituras (MCP/GitHub read + helper de fórum + docker local do projeto); pede OK em escrita (merge, approve, edit, push). Não define `terminalAllowlist` — isso substituiria a allowlist da UI.
+## Situacionais (`alwaysApply: false`)
+
+| Rule | Quando carrega |
+| --- | --- |
+| `layout.mdc` | `bin/` `lib/` `systemd/` `actions/` `mcps/` `project.conf` … |
+| `meta-repo.mdc` | bootstrap MCP/cursor/patch (`lib/cursor.sh`, `mcps/`, `project-setup`, …) |
+| `local-recaptcha-bypass.mdc` | e2e / `.env` api-main / `host.md` CAPTCHA |
+| `olie-dev-funnel-steps.mdc` | board/funnel DOP, cards, pre-qa |
+| `host-card-e2e-path.mdc` | `olie-e2e` / prompts e2e |
+| `shell.mdc` | `**/*.sh` |
+| `overlays.mdc` | `*/overlay` / `.config` |
+| `opbed-prompts.mdc` | prompts olie/locav/tv/opbed |
+
+## Skills
+
+`skills/sync-git-dotconfig` — espelhar `~/.config` ↔ `~/git/.config` (Hyprland, etc.).
+
+## permissions.json
+
+Fonte versionada. `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `project-setup` / `project-start`.

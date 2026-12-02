@@ -1,9 +1,10 @@
-# Colleague Card Review — dispatcher
+# Colleague Card Review — coordinator
 
-Review card {{ code }} while it sits in 'QA/CR'. This paste is **only a dispatcher**: bootstrap shared context, launch the gate prompts **in parallel**, wait for every applicable gate, apply **Colleague review outcome**, then print one scoreboard.
+Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec.
 
-This is a review of someone else's card, not preparation of your own (pre-QA). Do not implement the card in this paste.
+Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
+<<<<<<< HEAD
 If MCP (any configured server), requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: **stop this prompt**, report the objective error, and offer **`resolva` / `documente` / `resolva permanentemente`** (see **Chat commands** / **Tooling failures** in `workflow-policy.md`) and wait. Do not silently work around it, swap tools to hide the break, or keep reviewing. If the failure looks like a wrong assumption in this prompt (bad command or missing step), also say that **this prompt may need updating**. Exceptions: (1) `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** — do not call `mcp_auth` and do not ask the user to sign in again. (2) **Host-card sandbox cluster** (`Permission denied` on `~/.cursor/mcp.json`, fake DNS/`gh`/`docker.sock` failures) — follow **Shell permissions** under **Host card environment** in `~/git/olie/prompts/workflow-policy.md` (first call with `all`; approval card if Auto-review blocks). Do **not** treat that cluster as a broken host or ask for chmod/DNS/`gh auth` until unrestricted ensure has actually failed.
 
 Contract for parallel work: `~/git/olie/sandbox/ORCHESTRATION.md`. Shared outcome rules: **Colleague review outcome** in `~/git/olie/prompts/workflow-policy.md`.
@@ -90,7 +91,40 @@ Print one table (or equivalent bullets) covering **everything that ran**. Includ
 | PRs | approved / not approved / deferred reason (already merged is normal on bounce) |
 | Funnel | stayed 'QA/CR' (reviewer-fix) / moved 'Corrigir' / moved 'Validação' |
 | Incidents | tooling failures, restarts, skips |
+=======
+## 0. Preconditions (user / manager)
 
-Also list checks that did **not** run and why.
+| Need | Source |
+| --- | --- |
+| Host-card | Manager **Open** |
+| Card Spec | `~/git/olie/cards/{{ code }}/` — missing → **stop** |
+| Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
+>>>>>>> experiment/host-cards-no-vm
 
-Do not call the card ready for 'Validação' while any failed gate remains open.
+Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass→Validação only when `pass`/`empty`/`skipped` (or user skips).
+
+## 1. Bootstrap
+
+1. Read dump: `project.md`, `media.md`, `notebook/`.
+2. Confirm 'QA/CR' (dump; MCP details only if user asked to refresh board).
+3. Classify bounce from `media.md` logs (`workflow-policy/gates.md`). Record `bounce=yes/no`.
+4. Backend touch from dump/PRs — empty three-dot alone ≠ no backend.
+5. Prefer Open checkout; no destroy at end. Record `started_at` UTC.
+
+## 2. Product review
+
+Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Optional Gap: read manager seed only. **Forbidden:** coverage/mutation/Tests measure loops.
+
+## 3–4. Gates + outcome
+
+Collect core + Gap/Coverage/Mutation/Tests (artifact or pending/skipped). Then apply **Colleague review outcome**:
+
+- **Corrigir** — core (or non-test) fail  
+- **Reviewer-fix** — core Pass + personal gates open → stay QA/CR  
+- **Pass** — core Pass + gates clean/skipped → approve PRs + move Validação  
+
+Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Card notes: findings only (**Card content vs chat**).
+
+## 5. Scoreboard
+
+Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · Gap/Coverage/Mutation/Tests status · UX/E2E/CAPTCHA · PRs · funnel · incidents.

@@ -1,7 +1,8 @@
-# Mutation ledger
+# Mutation ledger (stub)
 
-Personal stack for `~/git/televisao/prompts/mutation-testing.md`. One row per test file in `~/git/televisao/televisao-api/tests` after that file has been mutation-tested on this VM. Not part of the Televisão test suite.
+**Agent:** do **not** `@` / Read this file or the XDG table.
 
+<<<<<<< HEAD
 Cross-chat skip: done row + matching `sha:<fp>` in Notes (`workvm-ledger-sha.sh`) — see `mutation-testing.md`. Missing `sha:` → re-run once and stamp.
 
 | Test file | Result | Notes |
@@ -24,3 +25,7 @@ Cross-chat skip: done row + matching `sha:<fp>` in Notes (`workvm-ledger-sha.sh`
 | `tests/Unit/SupportChat/SupportChatLoadLastMessagesTest.php` | `equivalent` | `--class` `SupportChatService` (`loadLastMessages` hunk). Pest raw 80%; killed filter/empty/paginator/profilePicture paths. Remaining ≡ `3743d51f0ce6cb7a`/`d06f303e6d8ca2c2` array_fill start (implode ignores keys), `ef081bca820db70d` sender column list ≡ nested `profilePicture` eager. `sha:a50b5cbfc21e+0a16313732a8` |
 | `tests/Unit/SupportChat/SupportChatModelAndResourceCoverageTest.php` | `equivalent` | `--class` `SupportChat` + `SupportChatResource`. Model in-scope `lastMessage` early-return 100% (L83–84 tested); out-of-scope casts/messages-sort ≡. Resource in-scope `loadMissing` RemoveMethodCall tested; remaining `4449420cad5a4c4d` sender column RemoveArrayItem ≡ nested load; payload key/status nullsafe out-of-scope ≡. Pest raw Resource 81.8%. Dead `clinic===null` inside `whenLoaded` removed in production. `sha:3101ee6fec41+f57e6e0e2b57+67d601fa1d12` |
 | `tests/Unit/SupportChat/SupportChatScribeRequestParamsTest.php` | `equivalent` | `--class` five SupportChat FormRequests. In-scope `queryParameters`/`bodyParameters` description/example/parent-merge killed. Remaining untested only out-of-scope `rules()` RemoveArrayItem / RequiredIf casts (HTTP covers elsewhere). MessageIndex L36 concat variants under `toContain(MESSAGES_PER_PAGE)` ≡. `sha:8ec2c28afad7+937afa722a62+4ffe29d3c82f+e26be5acb3c5+4b04e3183e0c+e2eb1a528d3c` |
+=======
+Pass rows: `~/.local/share/project-card-manager/ledgers/televisao/mutation-ledger.md`
+— manager **Mutation** upsert only. Agent source: `latest.json`.
+>>>>>>> experiment/host-cards-no-vm

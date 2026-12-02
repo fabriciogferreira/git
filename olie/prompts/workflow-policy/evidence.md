@@ -1,0 +1,60 @@
+# Olie Workflow Policy — Evidence tables
+
+Load only when posting Decisões/Evidência to card content.
+
+Index: `~/git/olie/prompts/workflow-policy.md`
+
+## Evidence table on project content
+
+Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On `pre-qa.md`, Decisões first (if any) then Evidência (`card-context.md`).
+
+| Trigger | Heading |
+| --- | --- |
+| Implementation handoff (`pre-qa`) | `### Evidência — Implementation` |
+| Correction (and refresh on following pre-qa) | `### Evidência — {N}º Correção` |
+| Colleague Pass or Corrigir | `### Evidência — {N}º QA/CR pelo {Nome}` |
+| Production review | `### Evidência — {N}º Revisão produção` |
+
+`{N}` = count of same heading kind in Card Spec `media.md` + 1 (reuse same `###` to refresh a round). No sandbox/ledger/prompt paths in values. E2E: `verificado localmente (ok)` etc. — never name `olie-e2e` (**Private E2E** in `host.md`).
+
+**Diff for % rows:** `A..B` = merge-base..last non-formatting commit. State `diff: A..B` under the heading when Back % rows apply.
+
+Omit Front or Back section if that surface was not touched. UX rows when UI touched: contraste (claro+escuro, padrão Olie — no axe gate), feedback (loading/erro API), comportamento (aceite/overlay/clicável).
+
+### JS→TS / Options→Composition (Implementation / Correção, Olie fronts only)
+
+When front JS/Vue touched, after Front table add non-empty tables only:
+
+- Arquivos mexidos mas não convertidos para TypeScript | motivo  
+- Novos arquivos que nasceram em JavaScript | motivo  
+- Vue mexidos mas não convertidos para Composition | motivo  
+- Novos Vue em Options API | motivo  
+
+Omit empty tables. Converted / new TS / Composition need no success table on the card.
+
+### Template
+
+```markdown
+### Evidência — Implementation
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | ok / falhou / n/a |
+| e2e | verificado localmente (ok) / falhou / n/a |
+| tsc | ok / falhou / n/a |
+| lint | ok / falhou / n/a |
+| contraste | ok claro+escuro / falhou / n/a |
+| feedback | loading+erro API ok / falhou / n/a |
+| comportamento | aceite+overlay+clicável ok / falhou / n/a |
+
+**Back**
+diff: abc1234..def5678 (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | ok / n/a |
+| phpstan | ok / falhou / n/a |
+| mutation | X% no diff; meta 1 pp: sim/não/n/a |
+| coverage | X% no diff; meta 1 pp: sim/não/n/a |
+| all test | N passed / M total |
+```

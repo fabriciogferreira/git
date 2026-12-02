@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ---
 description: Host-card — edit meta-repo (prompts/HISTORICO/overlay) in workspace git/, never ~/git
 alwaysApply: true
@@ -37,3 +38,75 @@ Absolute form to avoid: `/home/**/git/olie/prompts/…`, `/home/**/git/locav/…
 
 Same idea as **host-card-e2e-path** (private e2e under workspace `olie-e2e`, not
 `~/git/olie/olie-e2e`).
+=======
+# Host-card: meta-repo path (`~/git` vs clone do card)
+
+This window is a **host-card** workspace. The meta-repo root in the workspace is the
+folder named **`git`** (the card's meta clone under
+`~/.local/share/workvm/host-cards/<project>/<id>/worktree/git`), **not** the live
+checkout at `~/git`. The `worktree/` folder name is legacy: it holds clones of the
+card, not `git worktree`s.
+
+## Always
+
+- Create/update/delete versioned meta-repo files **only** under that workspace
+  `git/` tree (`project.conf`, `workspace.code-workspace`, `*/prompts/`,
+  `.cursor/rules`, `HISTORICO.md`, overlay, sandbox defs, layout rules, …).
+- When a prompt or habit says `~/git/...`, **resolve** it to the same path under
+  the open workspace `git/` folder (same idea as `host-card-e2e-path` for e2e).
+
+## Never (unless the user asks explicitly)
+
+- Do **not** edit bare `~/git/...` (or `/home/**/git/...` outside the card
+  clone) for meta-repo content — even if the path is writable and “is the
+  live project”. That duplicates state, skips the card clone, and often
+  triggers “outside workspace” permission prompts.
+- Do **not** “sync both” (`~/git` + card clone) on your own. One write target:
+  the open workspace `git/` clone.
+
+## Exception
+
+- Change files under bare `~/git` **only** when the user **explicitly** asks to
+  edit `~/git` (or the live checkout) in that message.
+
+## Commit and push (meta) — from this clone
+
+The card `git/` clone is **detached** at the live `~/git` HEAD, so it never sits
+on the branch the live checkout uses (otherwise the live `pull --ff-only` would
+diverge). Its `origin` is the real remote, so push goes straight there:
+
+When the user asks to commit/push meta changes (or pre-QA §4.3 applies):
+
+1. Work only in the workspace `git/` clone (stage + commit there).
+2. Resolve the live branch name from `git -C ~/git branch --show-current`
+   (often `experiment/host-cards-no-vm`). Do **not** `git checkout` that branch
+   in the card clone; push by refspec instead.
+3. `git fetch origin` in the clone; ensure the commit parent is up to date
+   enough to push (ff-only onto the remote tip if needed — stop on divergence).
+4. `git push origin HEAD:<live-branch>`.
+5. Fast-forward the live checkout so scripts/GIT_ROOT stay current:
+   `git -C ~/git pull --ff-only` (or fetch + ff-only merge). That pull is
+   **runtime sync**, not an invitation to edit files under `~/git`.
+
+Do **not** copy dirty paths into `~/git` and commit there. That old habit caused
+duplicate dirt and “still dirty in the card SCM” after push.
+
+## Still OK without the edit exception
+
+- **Run** scripts/binaries from `~/git/bin/…` / `workvm-host-card` / compose that
+  already expect `GIT_ROOT=~/git`.
+- **Clone** product repos into `~/git/<project>/…` when `CLONE_REPOS` /
+  `project-setup` say so (clones are gitignored runtime trees). The
+  *definition* that lists those clones (`project.conf`, workspace) still lives
+  in the card `git/` clone.
+- **`git -C ~/git pull --ff-only`** after a push from the card (keep live HEAD aligned).
+
+## Mutation / Coverage measurement
+
+Bins and manager actions **prefer** `score.py` / ledger-sha / the measurement
+bin from the card `worktree/git` clone once `--project`/`--code` resolve the card
+(`workvm_host_card_prefer_meta_file`). Do **not** copy `lib/mutation/score.py`
+(or coverage score) into bare `~/git` so a fix “takes effect” — edit the
+card clone; re-run Mutation/Coverage. The live tree only needs the prefer-meta
+*bootstrap* itself (via pull after meta push), not every score tweak.
+>>>>>>> experiment/host-cards-no-vm

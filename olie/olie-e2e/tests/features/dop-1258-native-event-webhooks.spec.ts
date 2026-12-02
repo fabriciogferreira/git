@@ -13,11 +13,10 @@ import {
  * DOP-1258 — native event webhooks (Integrações → API → Webhooks).
  *
  * Covers the management UI the card asked for: list/empty state, create with
- * secret reveal, details + deliveries tab. Skips when Pennant `webhook` is off
- * on the frame under test (coming-soon card).
+ * secret reveal, details + deliveries tab, helper-copy contrast. Skips when
+ * the create CTA is missing (old coming-soon front or no `webhooks.index`).
  *
- * Uses the seeded `tester@olie.ai` / `devframe` session. Activate the flag on
- * that frame before expecting the suite to run (not the coming-soon path).
+ * Uses the seeded `tester@olie.ai` session on the frame under test.
  */
 test.describe('DOP-1258 native event webhooks', () => {
     test.describe.configure({ timeout: 180_000 })
@@ -30,6 +29,10 @@ test.describe('DOP-1258 native event webhooks', () => {
     test('shows empty state and opens the create dialog', async ({ page }) => {
         // Empty or populated both expose Novo webhook; empty copy is optional.
         await expect(webhookCreateButton(page).first()).toBeVisible()
+        // Wait for the list to settle (rows or empty copy) before branching on count.
+        await expect(
+            page.locator('.webhook-row').first().or(webhookEmptyTitle(page))
+        ).toBeVisible({ timeout: 15_000 })
 
         if ((await page.locator('.webhook-row').count()) === 0) {
             await expect(webhookEmptyTitle(page)).toBeVisible()
@@ -50,6 +53,43 @@ test.describe('DOP-1258 native event webhooks', () => {
                 /Tudo o que acontecer nesta conta|Everything that happens in this account/i
             )
         ).toBeVisible()
+    })
+
+    test('asks for an HTTPS destination and rejects http URLs', async ({ page }) => {
+        await webhookCreateButton(page).first().click()
+        await expect(
+            page.getByRole('heading', { name: /Novo webhook|New webhook/i })
+        ).toBeVisible({ timeout: 15_000 })
+
+        await expect(
+            page.getByText(/URL pública em HTTPS|public HTTPS URL/i)
+        ).toBeVisible()
+
+        await page
+            .getByLabel(/URL de destino|Destination URL/i)
+            .fill('http://example.com/olie-e2e-webhooks/plain-http')
+
+        const rejected = page.waitForResponse(
+            r =>
+                /\/webhooks\/?$/.test(new URL(r.url()).pathname) &&
+                r.request().method() === 'POST',
+            { timeout: 30_000 }
+        )
+
+        await page
+            .getByRole('button', { name: /^Criar webhook$|^Create webhook$/i })
+            .click()
+
+        expect((await rejected).status()).toBe(422)
+        // The validation alert is shown and nothing was created: no secret reveal.
+        const alert = page.getByRole('dialog').filter({
+            hasText: /erros de validação|validation errors/i,
+        })
+        await expect(alert).toBeVisible({ timeout: 10_000 })
+        await alert.getByRole('button', { name: /^OK$/i }).click()
+        await expect(
+            page.getByText(/Guarde o secret agora|Save the secret now/i)
+        ).toHaveCount(0)
     })
 
     test('creates a webhook, shows the secret once, then opens details and deliveries', async ({
@@ -112,17 +152,21 @@ test.describe('DOP-1258 native event webhooks', () => {
 
         // Soft-delete via management API so the shared frame stays tidy.
         const webhookId = page.url().split('/').pop()!
-        await page.evaluate(async id => {
-            const token = localStorage.getItem('token')
-            await fetch(`http://api.olie.localhost/api/management/webhooks/${id}`, {
-                method: 'DELETE',
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    Origin: location.origin,
-                },
-            })
-        }, webhookId)
+        const apiBase = process.env.E2E_API_URL || 'http://api.olie.localhost'
+        await page.evaluate(
+            async ({ id, apiBase }) => {
+                const token = localStorage.getItem('token')
+                await fetch(`${apiBase}/api/management/webhooks/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        Accept: 'application/json',
+                        Authorization: `Bearer ${token}`,
+                        Origin: location.origin,
+                    },
+                })
+            },
+            { id: webhookId, apiBase }
+        )
     })
 
     test('helper copy meets WCAG AA contrast in light and dark', async ({ page }) => {

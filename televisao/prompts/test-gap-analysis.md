@@ -5,25 +5,25 @@ Review card {{ code }}. Compare the card’s requirements with the tests already
 This prompt has **exactly two exits**:
 
 1. **No tests to add** — every card-related use case already has automated coverage in the change set.
-2. **Tests to add** — a list of missing tests, each with a **title** and a **description** (Brazilian Portuguese; no prompt paths — **Card content vs chat** in `~/git/televisao/prompts/workflow-policy.md`).
+2. **Tests to add** — a list of missing tests, each with a **title** and a **description** (Brazilian Portuguese; no prompt paths — **Card content vs chat** in `~/git/televisao/prompts/workflow-policy/card-context.md`).
 
 **Where the list goes** depends on the entry point:
 
 - **Own card (develop handoff)** — chat only. Do **not** write the list into the project/card content. The author closes those gaps in the same handoff before `pre-qa.md` / pull requests.
-- **Colleague stack** — also write that same list into the card content through OlieFlowAi (titles and descriptions only).
+- **Colleague stack** — Cursor chat / scoreboard only by default. Write into the project/card **only** when **Colleague review outcome** moves to 'Corrigir' for a failure outside gap/mutation/coverage (see **Project content (gap / mutation / coverage)** in `workflow-policy/gates.md`).
 
 Do **not** invent a third exit. Do **not** implement the missing tests in this paste unless the user explicitly asks. Do not run mutation testing here.
 
-Run this **before** `~/git/televisao/prompts/mutation-testing.md` when that step applies.
+Run this **before** `~/git/televisao/prompts/coverage-testing.md` when that step applies (own-card: gap → coverage → mutation → Pest parallel → pre-qa).
 
 Two entry points:
 
-1. **Own card (develop handoff)** — after `~/git/televisao/prompts/implementation-validation.md` passes and the change set touched `~/git/televisao/televisao-api` (reached via the `implementation.md` handoff chain). Next paste: `mutation-testing.md` (then `pre-qa.md`). If there is no backend change, skip this prompt. Gaps stay in chat; fix them before opening PRs.
-2. **Colleague card in 'QA/CR'** — after `~/git/televisao/prompts/colleague-review.md`, when the change set touched `televisao-api`, **before** mutation. Leave the card in 'QA/CR' until the remaining stack (this prompt + mutation when applicable) finishes. Gaps reported here count as “fixes for the author” in **Colleague review outcome** (`~/git/televisao/prompts/workflow-policy.md`) and are written into the card.
+1. **Own card (develop handoff)** — after `~/git/televisao/prompts/implementation-validation.md` passes and the change set touched `~/git/televisao/televisao-api`. Next paste: `coverage-testing.md` → `mutation-testing.md` → `pest-parallel.md` → `pre-qa.md`. Gaps stay in chat; close them before coverage / PRs.
+2. **Colleague card in 'QA/CR'** — after `~/git/televisao/prompts/colleague-review.md`, when the change set touched `televisao-api`, **before** mutation. Leave the card in 'QA/CR' until the remaining stack (this prompt + mutation when applicable) finishes. Gaps reported here feed the colleague scoreboard; **Colleague review outcome** decides Corrigir vs **reviewer-fix** (gap/mutation/coverage alone do not bounce the author).
 
-Chat commands: `~/git/televisao/prompts/workflow-policy.md` → **Chat commands**.
+Chat commands: `~/git/televisao/prompts/workflow-policy/gates.md` → **Chat commands**.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 ## Scope (Televisão)
 
@@ -31,14 +31,13 @@ If MCP, requests, shell, Docker, or other tooling this prompt assumes will work 
 
 Skip entirely when the change set has no `televisao-api` paths.
 
+**Re-run budget:** if this pass already reported No tests to add / Tests to add for the current diff in this chat, do not re-derive the matrix until requirements or tests change. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
+
 ## 1. Load the card and requirements
 
-Follow **Tool preference** in `~/git/televisao/prompts/workflow-policy.md` (MCP → `gh` → curl).
-
-1. Load the card via MCP `olie-flow-ai` (`get-project-details-tool` / search).
-2. Read every project thread (**Reading the project forum** in `workflow-policy.md`) — latest version of each thread.
-3. Read acceptance criteria, description, comments, and **project media** when they define expected behavior.
-4. List repositories/branches and open PRs for this card when present.
+1. **Card Spec** at `~/git/televisao/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild Caderno/media.
+2. Read `project.md`, `notebook/`, and `media.md` for requirements and behavior.
+3. List repositories/branches and open PRs (from `project.md` / GitHub MCP).
 
 Do not judge from the title alone.
 
@@ -46,7 +45,7 @@ Do not judge from the title alone.
 
 On `~/git/televisao/televisao-api` (checked-out card branch):
 
-1. List added/modified test files: `*Test.php` under `tests/` in the diff vs the repository base (`preview` in `~/git/televisao/prompts/project.md`), including uncommitted local edits.
+1. Build the change-set with **Backend change-set** in `~/git/televisao/prompts/workflow-policy/gates.md` (dirty + `<base>...HEAD`; if three-dot empty after merge, merge-parent / `--grep=<CODE>`). Keep added/modified `*Test.php` under `tests/`. Do **not** conclude “no tests” from empty three-dot alone when the card has backend.
 2. Skim those files (and only neighboring helpers they use) for scenarios covered: happy path, auth/forbidden, validation, edge cases named in the card.
 3. Optionally run the touched files: `docker exec -w /srv televisao-backend php artisan test --compact <paths>`. If they fail, stop and report; do not invent coverage from red tests.
 
@@ -71,9 +70,9 @@ For every **missing** test, draft one list item:
 
 ## 5. Outcome (two exits only)
 
-1. **No tests to add** — Say so. In the **Cursor chat** only, recommend `~/git/televisao/prompts/mutation-testing.md` as the next paste when backend mutation still applies; otherwise follow the handoff already in progress (`pre-qa.md` on own card, or **Colleague review outcome** when mutation was skipped).
+1. **No tests to add** — Say so. In the **Cursor chat** only, recommend `~/git/televisao/prompts/coverage-testing.md` when backend coverage still applies; otherwise follow the handoff (`pre-qa.md` or colleague rules).
 2. **Tests to add** — In the chat report, list each missing test as **title** + **description**. Do **not** approve/merge and do **not** move the funnel in this paste.
    - **Own-card:** chat only — do **not** write into the card. Still recommend mutation next in chat when backend applies; do not open `pre-qa.md` from this prompt. Close the gaps (or have the author close them) before pre-QA / PRs.
-   - **Colleague stack:** **also** write that same list into the card content through OlieFlowAi (Brazilian Portuguese; no prompt paths). Leave 'QA/CR' and continue to `mutation-testing.md` if it still applies; the combined outcome after that stack treats these items like mutation-reported fixes (Corrigir if tests-to-add or mutation fixes remain; Revisado only if colleague passed **and** no tests-to-add **and** mutation clean/skipped).
+   - **Colleague stack:** leave 'QA/CR' and continue to `mutation-testing.md` if it still applies. Keep the list in Cursor chat for the scoreboard / **reviewer-fix** path. Write into the card only when the combined outcome moves to 'Corrigir' (colleague core fail) and the author still needs those tests.
 
-Never invent a third exit or funnel path. Shared rules: `~/git/televisao/prompts/workflow-policy.md`.
+Never invent a third exit or funnel path. Shared rules: `workflow-policy.md` index + modules.

@@ -6,15 +6,22 @@
 !README.md
 !HISTORICO.md
 !project-setup.sh
-!vm-setup.sh
 !vm.local.conf.example
 !.shellcheckrc
+__pycache__/
+*.pyc
+# Folder ~/git: SCM só o meta-repo (não clones olie/televisao/…).
+!.vscode/
+!.vscode/settings.json
 # Nome e e-mail desta máquina — não versionar
 vm.local.conf
 !bin/
 !bin/**
 !lib/
 !lib/**
+# !lib/** reabre bytecode; volta a ignorar (senão __pycache__ vaza no status)
+lib/**/__pycache__/
+lib/**/*.pyc
 !projects/
 !projects/**
 !systemd/
@@ -29,6 +36,12 @@ vm.local.conf
 !mcps/**
 !life.md
 !host-setup.md
+!host-cards-no-vm.md
+!manager.sh
+!config/
+!config/**
+!actions/
+!actions/**
 # Secrets locais de sessão (OLIE_FLOW_AI_MCP_TOKEN, OLIE_MANAGEMENT_TOKEN etc.) — nunca versionar
 .config/environment.d/*.conf
 # Local compose secrets / machine-specific overrides
@@ -60,7 +73,6 @@ olie/*
 !olie/prompts/**
 !olie/sandbox/
 !olie/sandbox/**
-!olie/config-vm.xml
 olie/**/.env
 olie/**/.cursor/mcp.workvm-user
 olie/.sandboxes/
@@ -82,6 +94,12 @@ opbed/*
 !opbed/project.conf
 !opbed/post-clone.sh
 !opbed/workspace.code-workspace
+!opbed/sandbox/
+!opbed/sandbox/**
+!opbed/prompts/
+!opbed/prompts/**
+opbed/**/.env
+opbed/**/.cursor/mcp.workvm-user
 
 # televisao: definição + e2e; clones televisao-api|front|meet-* ficam fora.
 !televisao/
@@ -90,7 +108,6 @@ televisao/*
 !televisao/project.conf
 !televisao/post-clone.sh
 !televisao/workspace.code-workspace
-!televisao/config-vm.xml
 !televisao/prompts/
 !televisao/prompts/**
 !televisao/cards/
@@ -116,7 +133,7 @@ da-o-play/*
 !da-o-play/post-clone.sh
 !da-o-play/workspace.code-workspace
 
-# locav: definição + prompts + overlay; clones LocavApi / locav-front ficam fora.
+# locav: definição + prompts + overlay + sandbox; clones LocavApi / locav-front ficam fora.
 !locav/
 locav/*
 !locav/README.md
@@ -124,11 +141,12 @@ locav/*
 !locav/post-clone.sh
 !locav/start.hook.sh
 !locav/workspace.code-workspace
-!locav/config-vm.xml
 !locav/prompts/
 !locav/prompts/**
 !locav/overlay/
 !locav/overlay/**
+!locav/sandbox/
+!locav/sandbox/**
 !locav/cards/
 !locav/cards/*/
 !locav/cards/*/*.md
@@ -140,6 +158,10 @@ boilerplate-laravel/*
 !boilerplate-laravel/project.conf
 !boilerplate-laravel/post-clone.sh
 !boilerplate-laravel/workspace.code-workspace
+!boilerplate-laravel/sandbox/
+!boilerplate-laravel/sandbox/**
+!boilerplate-laravel/prompts/
+!boilerplate-laravel/prompts/**
 
 # boilerplate-next: definição; clone em boilerplate-next/boilerplate-next/ fica fora.
 !boilerplate-next/
@@ -154,6 +176,22 @@ use-url-query/*
 !use-url-query/README.md
 !use-url-query/project.conf
 !use-url-query/workspace.code-workspace
+!use-url-query/sandbox/
+!use-url-query/sandbox/**
+!use-url-query/prompts/
+!use-url-query/prompts/**
+
+# fabriciogferreira: portfólio Next; clone em fabriciogferreira/fabriciogferreira/ fica fora.
+!fabriciogferreira/
+fabriciogferreira/*
+!fabriciogferreira/README.md
+!fabriciogferreira/project.conf
+!fabriciogferreira/post-clone.sh
+!fabriciogferreira/workspace.code-workspace
+!fabriciogferreira/sandbox/
+!fabriciogferreira/sandbox/**
+!fabriciogferreira/prompts/
+!fabriciogferreira/prompts/**
 
 # Gerado por project-setup (projeto desta VM); não versionar
 .cursor/rules/workvm-project.mdc

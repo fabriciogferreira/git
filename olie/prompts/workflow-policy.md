@@ -1,7 +1,8 @@
 # Olie Workflow Policy
 
-Use this file when another Olie prompt needs a shared workflow decision. It prevents the same policy from diverging across card-development, review, and handoff prompts.
+Shared Olie rules split so agents **open only the module the current prompt needs** — do not load every file under `workflow-policy/`.
 
+<<<<<<< HEAD
 ## Tool preference
 
 When more than one tool can do the same job, use this order (do not skip ahead to avoid a prompt):
@@ -178,14 +179,21 @@ Do not start or end a project execution. Do not POST `project-executions` and do
 The card from MCP is not the whole spec. Before deciding what to implement, correct, or review, also read **every page** on that project's notebook and the Markdown of each page. Older prompts called this the project **forum** / **threads** — same object, new MCP name.
 
 | Older (management HTTP / UI habit) | MCP `olie-flow-ai` |
+=======
+| Module | When to open |
+>>>>>>> experiment/host-cards-no-vm
 | --- | --- |
-| forum | notebook (Caderno) |
-| thread / sub-thread | page / nested page (`pages[].children`) |
-| `get-forum` (list) | `get-notebook-tool` (full page tree) |
-| `get-thread-data` (latest TipTap) | `read-notebook-page-tool` |
+| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference, GitHub MCP vs `gh`, MCP auth, tokens, tooling failures / `resolva` |
+| [`workflow-policy/gates.md`](./workflow-policy/gates.md) | Re-run budget, Pest TIA, backend change-set, colleague review outcome, chat commands |
+| [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, agent MCP moves, bans on hand checklist/curl (QA/CR handoff = manager Pre-QA) |
+| [`workflow-policy/funnel-dev-olie-principal.md`](./workflow-policy/funnel-dev-olie-principal.md) | Ids estáveis das etapas do funil **Dev - Olie Principal** (286) — move por nome → `funnel_step_id` |
+| [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, CAPTCHA, payment cards, production URL, docs ban, private e2e, language/formatting |
+| [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, project media, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback/links |
+| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`save-media-tool`) |
 
-There is **one notebook per project**. **`get-notebook-tool` is the list-all tool**: it returns `pages` plus nested `children`. There is no separate "list forums" MCP tool — walk that tree. Do not stop at `default_page_id`.
+Prompts should cite the **section name** and the **module path** (e.g. **Host card environment** in `workflow-policy/host.md`). Legacy references to this file alone still mean: open the matching module above — not the whole tree.
 
+<<<<<<< HEAD
 1. Call MCP `get-notebook-tool` with `model_type` `project` and `model_id` the card code or UUID (e.g. `DOP-1274` or `CARD_PROJECT_ID` from `get-project-details-tool`).
 2. If `notebook` is `null`, the project has no Caderno yet — note that and continue from card media/description only (not a tooling failure).
 3. Walk every entry in `pages` and every nested `children` array. Collect each page's `id` and `name`, including the default page.
@@ -467,3 +475,14 @@ Report:
 5. The three commands (`resolva` / `documente` / `resolva permanentemente`) and that you are waiting
 
 Expected failures of the current task (e.g. testing an error path) can be reported and continued when that still makes sense.
+=======
+**Never `@`-attach** in chat:
+
+- this index, every file under `workflow-policy/`, or a “policy dump”
+- `mutation-ledger.md` / `coverage-ledger.md` / XDG `ledgers/olie/*` (manager tables — agent uses `latest.json`)
+- fat Card Spec trees beyond the card you are on
+
+Use **Read** on **one** module path when the paste needs it.
+
+Not usually pasted alone; other Olie prompts pull the slice they need.
+>>>>>>> experiment/host-cards-no-vm

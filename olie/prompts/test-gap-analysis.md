@@ -1,78 +1,74 @@
-# Test gap analysis
+# Test gap analysis (agent)
 
 Review card {{ code }}. Compare the card’s requirements with the tests already written for this change set.
+
+**You do not collect the seed.** The user runs **Gap** in `~/git/manager.sh` (→ `actions/gap.sh` → `bin/workvm-host-card-gap`). That needs **Open** + **Card Spec** first. You only **read** the artifact and report one of two exits.
+
+Contract: `~/git/lib/gap/ARTIFACT.md`
 
 This prompt has **exactly two exits**:
 
 1. **No tests to add** — every card-related use case already has automated coverage in the change set.
-2. **Tests to add** — a list of missing tests, each with a **title** and a **description** (Brazilian Portuguese; no prompt paths — **Card content vs chat** in `~/git/olie/prompts/workflow-policy.md`).
+2. **Tests to add** — a list of missing tests, each with a **title** and a **description** (Brazilian Portuguese; no prompt paths — **Card content vs chat** in `~/git/olie/prompts/workflow-policy/card-context.md`).
 
 **Where the list goes** depends on the entry point:
 
 - **Own card (develop handoff)** — chat only. Do **not** write the list into the project/card content. The author closes those gaps in the same handoff before `pre-qa.md` / pull requests.
-- **Colleague stack** — also write that same list into the card content through OlieFlowAi (titles and descriptions only).
+- **Colleague stack** — Cursor chat / scoreboard only by default. Write into the project/card **only** when **Colleague review outcome** moves to 'Corrigir' for a failure outside gap/mutation/coverage (see **Project content (gap / mutation / coverage)** in `workflow-policy/gates.md`).
 
-Do **not** invent a third exit. Do **not** implement the missing tests in this paste unless the user explicitly asks. Do not run mutation testing here.
+Do **not** invent a third exit. Do **not** implement the missing tests in this paste unless the user explicitly asks (`add`). Do not run mutation / coverage measure here.
 
-Run this **before** `~/git/olie/prompts/mutation-testing.md` when that step applies.
+## What the user does
 
-Two entry points:
+1. Manager → **Card Spec** (if missing) → **Gap** → project `olie` → card.
+2. Script writes change-set tests + `project.md` excerpt.
+3. User pastes the path to `latest.json` / `latest.md` (or asks you to open it).
 
-1. **Own card (develop handoff)** — after `~/git/olie/prompts/implementation-validation.md` passes and the change set touched `~/git/olie/api-main` (reached via the `implementation.md` handoff chain). Next paste: `mutation-testing.md`, then `coverage-testing.md`, then `pre-qa.md`. If there is no backend change, skip this prompt. Gaps stay in chat; fix them before opening PRs.
-2. **Colleague card in 'QA/CR'** — after `~/git/olie/prompts/colleague-review.md`, when the change set touched `api-main`, **before** mutation. Leave the card in 'QA/CR' until the remaining stack finishes. Gaps reported here count as “fixes for the author” for the colleague follow-up loop in `~/git/olie/prompts/workflow-policy.md` / `colleague-review.md` and are written into the card.
+Default paths:
 
-Chat commands: `~/git/olie/prompts/workflow-policy.md` → **Chat commands**.
+```
+~/.local/share/project-card-manager/gap/olie/<code-lower>/latest.json
+~/git/olie/cards/{{ code }}/gap-seed.md
+```
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/olie/prompts/workflow-policy.md`.
+## What you do
 
-## Scope (Olie)
-
-**Backend only** — `~/git/olie/api-main` (tests under `tests/`, plus production PHP they exercise). Do **not** require frontend / Playwright coverage in this prompt.
-
-Skip entirely when the change set has no `api-main` paths.
-
-## 1. Load the card and requirements
-
-Follow **Tool preference** in `~/git/olie/prompts/workflow-policy.md` (MCP → `gh` → curl).
-
-1. Load the card via MCP `olie-flow-ai`.
-2. Read project threads when the product prompts require forum reading for this card; otherwise use description, acceptance criteria, comments, and media.
-3. List repositories/branches and open PRs for this card when present.
-
-Do not judge from the title alone.
-
-## 2. Collect tests in the change set
-
-On `~/git/olie/api-main` (checked-out card branch):
-
-1. List added/modified `*Test.php` under `tests/` in the diff vs the repository base (`develop` in `~/git/olie/prompts/project.md`), including uncommitted local edits.
-2. Skim those files for scenarios covered.
-3. Optionally run touched files: `docker exec olie-api-main php artisan test --compact <paths>`. If they fail, stop and report.
-
-## 3. Gap analysis
-
-From the card requirements (and only those), derive concrete use cases for automated tests. Skim existing change-set tests to decide covered vs missing. Do not mark a use case covered because production code “looks right”.
+1. Open `latest.json` (or `gap-seed.md` / the path the user gave).
+2. If `status` is `error` → **stop**; tell the user to run **Card Spec** (and Open) then re-run **Gap**. Do **not** MCP-rebuild.
+3. If `status` is `skip_no_backend` or `empty` → report **No tests to add** / skipped (no backend in change-set). Stop.
+4. If `status` is `ready`:
+   - Read `requirements` (excerpt + notebook titles) and, if needed, files under `spec_dir` (`project.md`, `notebook/`).
+   - Skim `tests[]` (paths + `it`/`test`/`describe` titles). Optionally open those PHP files under `api_main` for detail.
+   - Derive card use cases vs covered scenarios. Do **not** mark covered because production “looks right”.
+   - Exit with **No tests to add** or **Tests to add** (title + description each).
+5. Do **not** call `get-project-details-tool` / notebook / media MCP to rebuild the dump. Do **not** re-derive `develop...HEAD` when `tests[]` / `app_files[]` are already in the artifact (unless the user says the seed is stale — then ask them to re-run **Gap**).
 
 Out of scope: unrelated areas, full `tests/` inventory, mutation score, frontend e2e.
 
-For every **missing** test, draft one list item:
+## Chat commands (this prompt)
 
-- **Title** — short name the author can turn into a test / example title.
-- **Description** — what to assert and why the card requires it (optional: suggested file or describe block).
+| Command | Meaning |
+| --- | --- |
+| (user ran Gap / pasted artifact) | Read seed and report one exit. |
+| `add` | After **Tests to add**: implement every listed missing test. Then recommend `try again` (user re-runs **Gap**, you re-read). |
+| `try again` | After `add` or a new Gap run: read the new seed / re-judge. Do not re-scan an unchanged seed “to confirm”. |
+| `next prompt` | After **No tests to add**, recommend Coverage (manager) when backend applies. While **Tests to add** remain, refuse until `add` / closed. |
+| `to correct` | Not for this list — use `add`. |
 
-## 4. Report
+**Re-run budget:** if this pass already reported for the current seed tip in this chat, do not re-derive until requirements or tests change. Shared: **Expensive re-run budget** in `workflow-policy/gates.md`.
+
+If tooling fails: stop, report, offer `resolva` / `documente` / `resolva permanentemente`. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth**. Shared: `workflow-policy/tools.md`.
+
+## Report
 
 - Card {{ code }}.
-- Owner(s) ('atribuído a').
-- Backend branch / PR reviewed.
-- Exactly one of the two exits below.
+- Backend branch / tip from seed.
+- Exactly one of the two exits.
 - Checks that did not run, and why.
 
-## 5. Outcome (two exits only)
+## Outcome
 
-1. **No tests to add** — Say so. In the **Cursor chat** only, recommend `~/git/olie/prompts/mutation-testing.md` when backend mutation still applies; otherwise continue the handoff (`pre-qa.md` or colleague funnel rules).
-2. **Tests to add** — In the chat report, list each missing test as **title** + **description**. Do **not** approve and do **not** move the funnel in this paste.
-   - **Own-card:** chat only — do **not** write into the card. Still recommend mutation next in chat when backend applies; do not open `pre-qa.md` from this prompt. Close the gaps (or have the author close them) before pre-QA / PRs.
-   - **Colleague stack:** **also** write that same list into the card content through OlieFlowAi (Brazilian Portuguese; no prompt paths). Leave 'QA/CR' and continue to `mutation-testing.md` when it applies; treat these items like mutation-reported fixes in the follow-up / Corrigir loop.
+1. **No tests to add** — Say so. Recommend manager **Coverage** next on develop handoff when backend applies.
+2. **Tests to add** — List title + description. Do not approve / move funnel. User may `add` then `try again`.
 
-Never invent a third exit or funnel path. Shared rules: `~/git/olie/prompts/workflow-policy.md`.
+Never invent a third exit. Shared index: `~/git/olie/prompts/workflow-policy.md` (open only the named module).

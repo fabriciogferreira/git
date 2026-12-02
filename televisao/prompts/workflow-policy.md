@@ -1,108 +1,19 @@
 # Televisão Workflow Policy
 
-Use this file when another Televisão prompt needs a shared workflow decision. It prevents the same policy from diverging across card-development, review, and handoff prompts.
+Shared Televisão rules split so agents **open only the module the current prompt needs** — do not load every file under `workflow-policy/`.
 
-## Tool preference
-
-When more than one tool can do the same job, use this order (do not skip ahead to avoid a prompt):
-
-1. **MCP** — `olie-flow-ai` for card/board/forms; GitHub MCP for PR approve/merge/read when the prompt uses those tools.
-2. **`gh`** — GitHub CLI when MCP is the wrong tool or unavailable. **Exception:** pre-QA **creates** PRs with `gh` first (GitHub MCP App form deferral / weak assignee-label support); see `pre-qa.md`.
-3. **curl** — last resort for Olie management HTTP when MCP itself is `needsAuth` / 401. Never prefer HTTP over a working MCP tool. Project Caderno/forum: MCP `get-notebook-tool` + `read-notebook-page-tool` first; `~/git/bin/workvm-olie-management-read.sh` only under **MCP auth**.
-
-Never paste a Bearer token. Never silently swap tools to hide a failure (except `olie-flow-ai` `needsAuth` → **MCP auth** below).
-
-## Board stages
-
-The OlieFlowAi project funnel is the source of truth for stage display names and IDs. Read the card and its funnel before moving a card:
-
-- Never hard-code a funnel-step ID.
-- Match a stage by its live display name, case-insensitively after trimming whitespace.
-- If no unique matching live stage exists, report the available stages and stop before moving the card.
-
-Televisão develop lifecycle (logical key → live display name on this board):
-
-1. `not-started` — 'Não Iniciado'
-2. `in-progress` — 'Em andamento'
-3. `quality-review` — 'QA/CR'
-4. `changes-requested` — 'Corrigir'
-5. `validation` — 'Validação'
-6. `production-review` — 'Revisão de produção'
-7. `done` — 'Concluído'
-
-Earlier board stages ('Backlog', 'Planejamento') and terminal 'Cancelado/Duplicado' are outside the develop handoff prompts. Do not take work from them unless the user explicitly asks.
-
-The live label wins if it differs from the examples above. Resolve the numeric step id from MCP / the live funnel at move time — never from memory.
-
-## Resolving funnel steps and funnel statuses (MCP first)
-
-Follow **Tool preference**. Shell `curl` to `api.olie.ai` often triggers an unnecessary permission prompt for a read that MCP already covers.
-
-1. **Card + current step** — `get-project-details-tool` (or search then details). Use the card UUID and the linked `funnel_steps` / funnel pivot.
-2. **Board catalog (steps, tags, funnel statuses)** — `index-project-funnels-tool` only. Optional `search` (e.g. `Tele.Visão` or `Revisado`) or `id` of a known step/tag/status. From the matching funnel (`Dev - Tele.Visão` for this product):
-   - `steps[]` — board columns (`id`, `name`) for moves like 'Corrigir' / 'QA/CR'
-   - `funnel_status[]` — status badges (`id`, `name`) such as 'Revisado' (not a step)
-3. Match display names case-insensitively after trim. Never hard-code step or status ids.
-4. **Hard ban while MCP works:** do **not** call `GET /api/management/get-available-steps`, and do **not** open a shell/`curl` “fallback” for the step/status catalog, when `index-project-funnels-tool` has already returned successfully in this chat (including an empty `funnels: []` for a narrow `search`/`id`). Empty filter result ≠ MCP down. Retry: call again with **no** `search`/`id`, or a broader `search` (board name, `Revisado`, prefix `TV`), then pick the product funnel by display name. Management HTTP for this catalog is allowed **only** under **MCP auth** below (`needsAuth` / 401 on the tool itself), or when a write has no working MCP tool.
-
-## Moving a card on the board
-
-Resolve **card id** and **funnel steps** through MCP `olie-flow-ai` (search by card code). Never hard-code `step_id`. Never paste a Bearer token into a prompt, chat, or repo file.
-
-**Name the destination step when asking to approve a move.** Auto-review (and any other confirmation UI) often shows only a generic “move funnel step” prompt. Whenever you call `move-project-to-funnel-step-tool`, `project-bulk-step-move`, or an equivalent write that changes the board column — including the description field the approval card displays — state the **live display name** of the destination step (and the current step when known). Example: “Move TV-123 from QA/CR to Validação”. Do **not** ask for confirmation with only a numeric `funnel_step_id` / `step_id`. Same rule for Olie, Locav, and Televisão.
-
-1. Load the card via MCP. Take its project/card id (UUID) and the live funnel steps for that board (`get-project-details-tool` and/or `index-project-funnels-tool` — see above).
-2. Match the target logical stage to a live step by display name (`workflow-policy` board stages above).
-3. Prefer an MCP tool that moves the card when one exists and works (`move-project-to-funnel-step-tool`).
-4. If you must call the management HTTP API directly:
-
-```bash
-curl -sS --url 'https://api.olie.ai/api/management/project-bulk-step-move' \
-  -H 'accept: application/json' \
-  -H "authorization: Bearer ${OLIE_MANAGEMENT_TOKEN}" \
-  -H 'content-type: application/json' \
-  --data-raw "{\"project_ids\":[\"${CARD_PROJECT_ID}\"],\"step_id\":${TARGET_STEP_ID},\"unlink_others\":true,\"force_funnel_link\":false}"
-```
-
-- `OLIE_MANAGEMENT_TOKEN` — Bearer for management HTTP only (`~/.config/environment.d/*.conf`, `chmod 600`). Not the MCP token (`OLIE_FLOW_AI_MCP_TOKEN`).
-- `CARD_PROJECT_ID` — UUID from MCP for that card (the `project_ids` array entry).
-- `TARGET_STEP_ID` — numeric id of the matched live funnel step (e.g. 'Em andamento'), never a remembered constant.
-
-Verify the card's stage after the call. On non-2xx, missing env, or ambiguous funnel match: stop and report (prompt-health rules).
-
-## Colleague review outcome
-
-For a colleague card in 'QA/CR' (logical `quality-review`), the board move waits until **every** gate that applies has finished:
-
-1. **Colleague core** (`colleague-review-core.md`, launched by `colleague-review.md`) — pass or fail; write fail findings into the card content (OlieFlowAi).
-2. **Test gap analysis** (`test-gap-analysis.md`) — when the change set touched `televisao-api` (backend only). Skip when there is no backend. On this colleague stack, write missing use cases into the card content when that run reports them. (Own-card develop handoff lists gaps in chat only — see `test-gap-analysis.md`.)
-3. **Mutation testing** (`mutation-testing.md`) — only when the change set touched `televisao-api`. Skip when there is no backend. Write mutation-driven fixes into the card content when that run reports them.
-
-**Dispatcher:** paste `colleague-review.md` once. It bootstraps, then launches core + gap + mutation **in parallel** (gap/mutation skipped when no backend), waits, prints a scoreboard, and applies this outcome. Do not recommend sequential `next prompt` pastes for gap/mutation after that dispatcher. Contract: `~/git/televisao/sandbox/ORCHESTRATION.md`. Prefer `~/git/bin/workvm-sandbox` to shard exclusive mutation (one changed test file per sandbox; queue when over `WORKVM_SANDBOX_MAX`). Compatible work (core + gap) stays on the Card VM. Own-card develop handoff still runs gap then mutation sequentially (mutation one file per paste / `next mutation`).
-
-**Do not move to 'Corrigir' or set 'Revisado' until every applicable gate the dispatcher launched has finished** (or the user explicitly skips a remaining gate in chat). Do **not** approve or merge PRs until the combined outcome below. Workers never move the funnel themselves.
-
-**Move to 'Corrigir'** only after all applicable gates finished **and** at least one failed (colleague fail and/or gap analysis reported missing cases and/or mutation reported fixes for the author).
-
-**Pass path** (approve PRs via GitHub MCP `pull_request_review_write` event `APPROVE`, merge when all approved, funnel status 'Revisado'): only when the colleague review passed **and** gap analysis was skipped or clean **and** mutation either was skipped (no backend) or finished without fixes to send back. Resolve 'Revisado' with `index-project-funnels-tool` → that board's `funnel_status[]` by display name, then `edit-project-tool` with `funnel_status` `{ project_funnel_id, funnel_status_id }`. Never hard-code the status id. Never resolve that id via `get-available-steps` / curl when the index tool works (see **Resolving funnel steps**). If that funnel has no 'Revisado' status, use the move procedure above for the closest live step and report the available statuses.
-
-## Project execution
-
-Do not start or end a project execution. Do not POST `project-executions` and do not call an MCP tool that starts one. The Opbed Job page (`/job`) owns that request. Continue the card work without waiting for an execution to start.
-
-## Reading the project notebook (Caderno)
-
-The card from MCP is not the whole spec. Before deciding what to implement, correct, or review, also read **every page** on that project's notebook and the Markdown of each page. Older prompts called this the project **forum** / **threads** — same object, new MCP name.
-
-| Older (management HTTP / UI habit) | MCP `olie-flow-ai` |
+| Module | When to open |
 | --- | --- |
-| forum | notebook (Caderno) |
-| thread / sub-thread | page / nested page (`pages[].children`) |
-| `get-forum` (list) | `get-notebook-tool` (full page tree) |
-| `get-thread-data` (latest TipTap) | `read-notebook-page-tool` |
+| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference, GitHub MCP vs `gh`, MCP auth, tooling failures / `resolva` |
+| [`workflow-policy/gates.md`](./workflow-policy/gates.md) | Re-run budget, Pest TIA, backend change-set, colleague review outcome, chat commands |
+| [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, agent MCP moves (QA/CR handoff = manager Pre-QA when available) |
+| [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, e2e runner, language/formatting |
+| [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback |
+| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables |
 
-There is **one notebook per project**. **`get-notebook-tool` is the list-all tool**: it returns `pages` plus nested `children`. There is no separate "list forums" MCP tool — walk that tree. Do not stop at `default_page_id`.
+Prompts should cite the **section name** and the **module path**. Legacy references to this file alone still mean: open the matching module — not the whole tree.
 
+<<<<<<< HEAD
 1. Call MCP `get-notebook-tool` with `model_type` `project` and `model_id` the card code or UUID (e.g. `TV-16` or `CARD_PROJECT_ID` from `get-project-details-tool`).
 2. If `notebook` is `null`, the project has no Caderno yet — note that and continue from card media/description only (not a tooling failure).
 3. Walk every entry in `pages` and every nested `children` array. Collect each page's `id` and `name`, including the default page.
@@ -244,3 +155,6 @@ Report:
 4. That this likely means **this prompt (or its assumptions) needs to be updated**
 
 Then wait for the user. Expected failures of the current task (e.g. testing an error path) can be reported and continued when that still makes sense.
+=======
+**Never `@`-attach** this index, every `workflow-policy/` file, or ledger tables — `Read` **one** module path when needed.
+>>>>>>> experiment/host-cards-no-vm

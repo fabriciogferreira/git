@@ -1,4 +1,5 @@
-# Backend container: um compose project por sandbox (rede/volumes/DB/Redis próprios).
+# Backend container: um compose project por sandbox (rede/volumes próprios;
+# Olie: MySQL/Redis/Mongo via hc-olie-data + DB/prefixo — ver olie/sandbox/project.sh).
 # Problema: container_name e portas fixas impediam N stacks no mesmo guest.
 
 # shellcheck source=common.sh
@@ -32,6 +33,8 @@ workvm_sandbox_container_create() {
     project_name="$(workvm_sandbox_container_project_name "$id")"
     port_base="$(workvm_sandbox_port_base "$id")"
 
+    workvm_assert_safe_destructive_path "$wt" || return 1
+    workvm_assert_safe_destructive_path "$compose_dir" || return 1
     mkdir -p "$wt" "$compose_dir"
 
     if declare -F workvm_sandbox_project_prepare_worktrees >/dev/null; then
@@ -47,6 +50,21 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
+    # App com NetworkID de sb_net/hc-*-data já recriada → "network … not found".
+    # shellcheck source=../docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
+    WORKVM_DOCKER_HEAL_LOG=workvm_sandbox_log
+    case "$project" in
+        olie) workvm_docker_heal_compose_stack_networks "$project_name" hc-olie-data || true ;;
+        televisao) workvm_docker_heal_compose_stack_networks "$project_name" hc-televisao-data || true ;;
+        locav) workvm_docker_heal_compose_stack_networks "$project_name" hc-locav-data || true ;;
+        opbed) workvm_docker_heal_compose_stack_networks "$project_name" hc-opbed-data || true ;;
+        boilerplate-laravel)
+            workvm_docker_heal_compose_stack_networks "$project_name" hc-boilerplate-laravel-data || true
+            ;;
+        *) workvm_docker_heal_compose_stack_networks "$project_name" || true ;;
+    esac
+
     workvm_sandbox_log "compose up ($project_name profile=$profile)"
     workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans || return 1
 
@@ -55,6 +73,11 @@ workvm_sandbox_container_create() {
     workvm_sandbox_meta_set "$id" worktrees "$wt"
     workvm_sandbox_meta_set "$id" compose_dir "$compose_dir"
     workvm_sandbox_meta_set "$id" profile "$profile"
+
+    if declare -F workvm_sandbox_project_after_up >/dev/null; then
+        # Olie testing-db-cache: falha aqui = create inválido (não engolir Pest frio).
+        workvm_sandbox_project_after_up "$id" "$wt" || return 1
+    fi
 }
 
 workvm_sandbox_container_compose() {
@@ -110,6 +133,10 @@ workvm_sandbox_container_destroy() {
     if [ -n "$wt" ] && [ -d "$wt" ]; then
         local project
         project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
+        if ! workvm_assert_safe_destructive_path "$wt"; then
+            workvm_sandbox_log "skip remove worktrees: path inseguro ($wt)"
+            return 0
+        fi
         if declare -F workvm_sandbox_load_project >/dev/null && [ -n "$project" ]; then
             workvm_sandbox_load_project "$project" 2>/dev/null || true
         fi
@@ -121,17 +148,29 @@ workvm_sandbox_container_destroy() {
     fi
 }
 
+workvm_sandbox_container_default_service() {
+    local id="$1"
+    local service
+    service="${WORKVM_SANDBOX_SERVICE:-}"
+    if [ -z "$service" ]; then
+        service="$(workvm_sandbox_meta_get "$id" default_service 2>/dev/null || true)"
+    fi
+    printf '%s\n' "${service:-app}"
+}
+
 workvm_sandbox_container_exec() {
     local id="$1"
     shift
-    local service="${WORKVM_SANDBOX_SERVICE:-app}"
+    local service
+    service="$(workvm_sandbox_container_default_service "$id")"
     workvm_sandbox_container_compose "$id" exec -T "$service" "$@"
 }
 
 workvm_sandbox_container_run() {
     local id="$1"
     shift
-    local service="${WORKVM_SANDBOX_SERVICE:-app}"
+    local service
+    service="$(workvm_sandbox_container_default_service "$id")"
     workvm_sandbox_container_compose "$id" run --rm --no-deps "$service" "$@"
 }
 

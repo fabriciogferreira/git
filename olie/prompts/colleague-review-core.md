@@ -1,25 +1,34 @@
 # Colleague review — core (miolo)
 
-Review card {{ code }} while it sits in 'QA/CR'. This is the **review body** only: decide pass/fail, e2e when needed, write fail findings. Do **not** apply the funnel move, approve, or recommend sequential next pastes — the dispatcher `~/git/olie/prompts/colleague-review.md` owns those.
+Review card `{{ code }}` in 'QA/CR': pass/fail, e2e if needed, fail findings. Do **not** move funnel, approve PRs, or measure Coverage/Mutation/Tests — coordinator `colleague-review.md` owns that.
 
+<<<<<<< HEAD
 Launched by that dispatcher (often in parallel with `test-gap-analysis.md` / `mutation-testing.md` / `coverage-testing.md`). If the user pastes this file alone, still do the review body, then tell them to paste `colleague-review.md` for the combined outcome.
 
 If MCP (any configured server), requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: **stop this prompt**, report the objective error, and offer **`resolva` / `documente` / `resolva permanentemente`** (see **Chat commands** / **Tooling failures** in `workflow-policy.md`) and wait. Do not silently work around it, swap tools to hide the break, or keep reviewing. If the failure looks like a wrong assumption in this prompt (bad command or missing step), also say that **this prompt may need updating**. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy — do not call `mcp_auth` and do not ask the user to sign in again for that case only. Shared detail: `~/git/olie/prompts/workflow-policy.md`.
+=======
+If pasted alone: do the body, then tell the user to finish via `colleague-review.md` + manager gates. Tooling fail → stop + chat commands (`workflow-policy/tools.md` / `gates.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers / whole policy tree.
+>>>>>>> experiment/host-cards-no-vm
 
 ## 1. Objective
 
-Decide whether the implementation does what the card requested. Report the result. Do not implement the card.
+Does the change match the Card Spec dump? Missing dump → **stop**; user runs **Card Spec**. Do not MCP-rebuild.
 
+<<<<<<< HEAD
 The card's requirements, acceptance criteria, and the latest version of every project thread are the source of truth. Read the threads with **Reading the project notebook** in `~/git/olie/prompts/workflow-policy.md`. A change that works but does not match the card is not a pass.
 
 When the dispatcher (or your own media pass) marks **`bounce=yes`** (**Return from production / merged bounce** in `workflow-policy.md`), the primary question shifts: did the **shipped** change fail in Validação / produção (or after Corrigir), as shown by post-deploy evidence? Passing a host-card happy path while ignoring that path is not a pass.
 
 **HARD RULE — author “não consegui reproduzir” / leave-in-QA:** if the card has a comment like “não consegui reproduzir”, “vou deixar em QA/CR pra você tentar”, “dá uma olhada pra ver se consegue reproduzir” (or EN equivalents), that is a **reproduce handoff to you**, not a Pass. Full rule: **Author “não consegui reproduzir”** in `workflow-policy.md`. Ignoring that comment and Pass-ing is a failed review.
+=======
+If coordinator **`bounce=yes`**: did the **shipped** change fail (post-deploy evidence)? Local happy path alone is not a Pass.
+>>>>>>> experiment/host-cards-no-vm
 
-## 2. Context
+## 2. Context (disk only)
 
-Load the card through `mcp olie-flow-ai`. Read:
+Read `~/git/olie/cards/{{ code }}/{project.md,media.md,notebook/}` + host-card branches/PRs (incl. merged tips).
 
+<<<<<<< HEAD
 - The description, requirements, and acceptance criteria.
 - Every project thread and the latest version of each one (**Reading the project notebook** in `~/git/olie/prompts/workflow-policy.md`).
 - The repositories and branches the author changed.
@@ -50,34 +59,46 @@ Before deciding pass or fail, **review the card's media**. Do not judge from tex
 4. Use those analyses when checking acceptance criteria. Cite the media id in the report when evidence comes from media.
 5. **Never** post image, video, or audio analysis to project content.
 6. After writing **new** analysis files, commit and push them on the meta-repo `~/git` when you finish this media pass (or when the user asks). You may also commit e2e changes as already allowed in §3.
+=======
+**Funnel from `media.md` logs:** ordered moves → `bounce=yes` if already hit Validação/Revisão produção/Concluído then returned, or deploy + post-deploy defect media. Else `bounce=no`. On bounce, prioritize that media package.
+
+**Media before verdict:** use `media.md`; for each relevant id, Read `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills (write under cards/). Never post analysis to card content; no commit mid-media-pass.
+>>>>>>> experiment/host-cards-no-vm
 
 ## 3. What you may change
 
-Do not edit product repositories. That includes `olie-fronts`, `api-main`, `backoffice`, `landing`, `docker-workspace`, and `websocket`.
+No product repos. Private e2e only (**Private E2E** in `workflow-policy/host.md` — workspace `olie-e2e`). Add/extend specs for front behavior the card asked; do not rewrite covering tests. Closing meta: commit/push e2e + new media analyses on card `git/` worktree (never dirty `{{ code }}` in prompt templates).
 
+<<<<<<< HEAD
 You may change only the private Playwright suite (resolve the root per **Private E2E suites** / path resolution in `workflow-policy.md`: workspace folder `olie-e2e` on host-card, else `~/git/olie/olie-e2e`). That tree is not part of the company remotes.
+=======
+Card findings via OlieFlowAi: product behavior only — no e2e/host-card/ledger jargon (`workflow-policy/card-context.md`).
+>>>>>>> experiment/host-cards-no-vm
 
-- If the author changed `olie-fronts`, add end-to-end tests there for the frontend behavior the card requested.
-- If those tests already exist and a requested point is uncovered, add the missing tests.
-- Do not rewrite tests that already cover the card.
+## 4. Branches
 
+<<<<<<< HEAD
 For the meta-repo that owns that suite, do not create a card branch. Commit and push the e2e changes (and new card media analyses under `olie/cards/`) directly to 'main' (host-card: commit in the card’s meta `git` worktree, then push).
+=======
+Prefer Open checkout. Else author’s card branch; never rename/commit on it. Unrelated dirty work → stop.
+>>>>>>> experiment/host-cards-no-vm
 
-Never stage, commit, or push a prompt file under `~/git/*/prompts/` where `{{ code }}` (or any other `{{ … }}` paste placeholder) was replaced by a real card code. Those placeholders stay in the repo; only the chat paste uses the card code. If a prompt is dirty with a substituted code, restore it (`git checkout -- path`) before the commit — do not include that change in the push. See **Prompt templates** in `workflow-policy.md`.
+## 5. Checks
 
-Do not commit product code, secrets, or `.env` files. Do not open a pull request on a company repository.
+- Match card + stated edges. Payments: **Payment test cards** in `workflow-policy/host.md`.  
+- CAPTCHA: **Temporary E2E CAPTCHA** in `host.md` (env only).  
+- UX when UI changed (**UX rows** in `evidence.md`): contraste claro+escuro (padrão Olie, no axe), feedback loading/erro, comportamento aceite/overlay/clicável.  
+- Do not fail for missing `en.json` (`pt-br.json` only).
 
-You may update the card content through OlieFlowAi to record the findings of this review; that is not a product edit and does not replace the author's own product fix. Card notes must follow **Card content vs chat (private prompts)** and **Private E2E suites** in `~/git/olie/prompts/workflow-policy.md` — never recommend prompt paths there; never cite `olie-e2e` / meta-repo Playwright; never mention WorkVM / Card VM / sandboxes / dispatcher / ledger (describe missing product behavior only).
+**Bounce:** reproduce post-deploy scenario first. Reproduced → Fail (+ media ids). Cannot reproduce → say what you tried; unrebutted production evidence still Fail unless a newer fix cleared it. Prefer e2e locking the regression.
 
-## 4. Branches to test
+## 6. Out of scope / re-run
 
-Prefer the branch already checked out by the dispatcher. If you must check out yourself:
+No author code fixes; no funnel move/approve; no related-improvements search; no measure gates / MCP dump rebuild. One Pass/Fail per diff unless user retries (`gates.md` re-run budget).
 
-1. Find the branch the author created on each company repository the card touches.
-2. Check it out so you can run the feature.
-3. If that branch does not exist yet, create it from the repository's base (`develop` or `master`, as that repository uses).
-4. Do not rename their branch and do not commit on it.
+## 7. Return to coordinator
 
+<<<<<<< HEAD
 Leave unrelated local changes untouched. If a checkout would overwrite them, stop and report the blocker.
 
 ## 5. Temporary E2E CAPTCHA
@@ -145,3 +166,6 @@ Do not re-walk media, PRs, or acceptance paths “to confirm” after this core 
 If fail: write the findings into the card content through OlieFlowAi (findings only; no prompt paths — see **Card content vs chat** in `workflow-policy.md`). Do **not** approve PRs on a fail.
 
 A failed requirement is a failed colleague review. Return that verdict to the dispatcher; do not call the card ready for 'Validação' yourself.
+=======
+Code · owners · repos/branches · bounce path/media · Pass/Fail (+ bounce reproduce?) · UX/E2E/payment/CAPTCHA · checks skipped. Fail → write findings on card; do not approve.
+>>>>>>> experiment/host-cards-no-vm

@@ -5,6 +5,10 @@
             "args": [
                 "olie-e2e"
             ]
+        },
+        "primevue": {
+            "command": "${env:HOME}/git/bin/workvm-primevue-mcp.sh",
+            "args": []
         }
     }
 }

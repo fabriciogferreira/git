@@ -2,11 +2,11 @@
 
 Use this at the start of the day, and again whenever the current card is no longer the next action. Text inside single quotes is a board label or a field name. Do not rename it.
 
-If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy.md`.
+If MCP, requests, shell, Docker, or other tooling this prompt assumes will work **fails or stalls too long**: stop, report the objective error, and treat it as a signal that **this prompt needs updating**. Do not silently work around it. Exception: `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is **MCP auth** in the shared workflow policy. Do not call `mcp_auth` and do not ask the user to sign in again. Shared detail: `~/git/televisao/prompts/workflow-policy/tools.md`.
 
 This paste is **only the workday order**. Do not invent a full implementation or review workflow here. When a stage needs execution, open the matching file under `~/git/televisao/prompts/` (or wait for the user to paste it).
 
-Resolve the live board labels and IDs through OlieFlowAi as described in `~/git/televisao/prompts/workflow-policy.md`. The labels below are examples, not a substitute for the live funnel.
+Resolve the live board labels and IDs through OlieFlowAi as described in `workflow-policy.md` → `workflow-policy/board.md`. The labels below are examples, not a substitute for the live funnel.
 
 ## Order
 
@@ -22,7 +22,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 | --- | --- | --- |
 | 'Não Iniciado' | Tech lead places the card. You take it when it is your turn to develop. | The field 'atribuído a' says who must solve it. |
 | 'Em andamento' | You | Execute the card. |
-| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Paste `colleague-review.md` once (dispatcher): core + gap + mutation in parallel when backend changed. Move to 'Corrigir' only after all applicable gates and if at least one failed; on full pass: PRs approved/merged and status 'Revisado'. |
+| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Paste `colleague-review.md` once (dispatcher): core + gap + mutation + coverage in parallel when backend changed. Move to 'Corrigir' only on colleague-core (or non-test-gate) fail; gap/mutation/coverage alone → reviewer may fix in chat. Full pass: PRs approved/merged and status 'Revisado'. |
 | `changes-requested` (normally 'Corrigir') | The person who owns the card | The review failed. Fix it. |
 | 'Validação' | Tech lead | Approve or send it back. Use `~/git/televisao/prompts/validation.md`. |
 | 'Revisão de produção' | You, once the change is in production | Confirm production behavior. Local success is not enough. After the report, ask yes/no before moving to 'Concluído' (pass) or 'Corrigir' (fail). |
@@ -35,12 +35,13 @@ Review cards sitting in 'QA/CR' that belong to colleagues. Use `~/git/televisao/
 For each colleague card in 'QA/CR', paste **once** `~/git/televisao/prompts/colleague-review.md`. That dispatcher:
 
 1. Bootstraps the card/branches and detects backend touch.
-2. Launches in parallel: `colleague-review-core.md` (always), plus `test-gap-analysis.md` and `mutation-testing.md` when the card changed `televisao-api` (skip those when there is no backend).
+2. Launches in parallel: `colleague-review-core.md` (always), plus `test-gap-analysis.md`, `mutation-testing.md`, and `coverage-testing.md` when the card changed `televisao-api` (skip those when there is no backend).
 3. Waits for every applicable gate, prints a scoreboard (what ran / passed / failed / skipped).
-4. Applies the funnel outcome (**Colleague review outcome** in `~/git/televisao/prompts/workflow-policy.md`):
+4. Applies the funnel outcome (**Colleague review outcome** in `~/git/televisao/prompts/workflow-policy/gates.md`):
 
-- Move to 'Corrigir' only after all applicable gates finished **and** at least one failed.
-- Full pass (colleague passed; gap analysis skipped or clean; mutation skipped or clean): mark approved PRs (GitHub MCP `APPROVE`), merge when all approved, set status 'Revisado'.
+- Move to 'Corrigir' only after all applicable gates finished **and** colleague core failed (or any failure outside test-gap / mutation / coverage).
+- Reviewer-fix path: core Pass but gap/mutation/coverage reported work → stay 'QA/CR'; reviewing user may fix in chat.
+- Full pass (colleague passed; gap/mutation/coverage skipped or clean): mark approved PRs (GitHub MCP `APPROVE`), merge when all approved, set status 'Revisado'.
 
 Do not paste gap or mutation separately after the dispatcher unless a gate was blocked and the user asks to retry that gate.
 
@@ -64,9 +65,9 @@ After implementation (or correction) on the card:
 
 1. **Related improvements** — `~/git/televisao/prompts/recommendation.md` (analysis only; do not implement suggestions in that paste).
 2. **Implementation validation** — `~/git/televisao/prompts/implementation-validation.md` (code only; no PRs/forms/commits required). Run it after the recommendation paste.
-3. **Test gap analysis** (only if the card changed `televisao-api`) — `~/git/televisao/prompts/test-gap-analysis.md`. Skip when there is no backend. Analysis only; list missing use cases in chat (do not write them into the card — close them before pre-QA / PRs).
-4. **Mutation testing** (personal, only if the card changed `televisao-api`) — `~/git/televisao/prompts/mutation-testing.md`. Skip when the change set has no backend. Not a team gate; do not block handoff forever on it if the user skips.
-5. **Pre-QA** — `~/git/televisao/prompts/pre-qa.md` (commits, PRs, and forms) after implementation-validation passes, and after test-gap-analysis + mutation-testing when those steps applied. When every applicable pre-QA check passes, that prompt **moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
+3. **Test gap analysis** (only if the card changed `televisao-api`) — `~/git/televisao/prompts/test-gap-analysis.md`. Skip when there is no backend. List missing use cases in chat (close before coverage / PRs).
+4. **Coverage → mutation → Pest parallel** (only if `televisao-api` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `pest-parallel.md`.
+5. **Pre-QA** — `~/git/televisao/prompts/pre-qa.md` after validation and, when backend changed, after gap → coverage → mutation → Pest parallel. When every applicable pre-QA check passes, that prompt **moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
 
 Colleague 'QA/CR' uses `~/git/televisao/prompts/colleague-review.md`.
 
