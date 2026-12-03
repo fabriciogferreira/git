@@ -12,18 +12,18 @@ LOCAV_DIR="$REPO_ROOT/locav/prompts"
 TELEVISAO_DIR="$REPO_ROOT/televisao/prompts"
 VID2_DIR="$REPO_ROOT/vid2agent-code/prompts"
 
-required_card_prompts=(
-    implementation.md
-    correction.md
-    recommendation.md
-    pre-qa.md
-    colleague-review.md
-    production-review.md
-)
-
 check_card_project_prompts() {
     local dir="$1"
     local label="$2"
+    local handoff="$3"
+    local required_card_prompts=(
+        implementation.md
+        correction.md
+        recommendation.md
+        "$handoff"
+        colleague-review.md
+        production-review.md
+    )
 
     for prompt in "${required_card_prompts[@]}"; do
         if ! rg -F '{{ code }}' "$dir/$prompt" >/dev/null; then
@@ -67,12 +67,12 @@ check_card_project_prompts() {
         project.md
     )
     if [ ! -f "$dir/implementation-validation.md" ]; then
-        echo "error: $label falta implementation-validation.md (validação só de código antes do pre-qa)" >&2
+        echo "error: $label falta implementation-validation.md (validação só de código antes do handoff)" >&2
         exit 1
     fi
-    if ! rg -F 'implementation-validation.md' "$dir/pre-qa.md" >/dev/null ||
+    if ! rg -F 'implementation-validation.md' "$dir/$handoff" >/dev/null ||
         ! rg -F 'implementation-validation.md' "$dir/workflow.md" >/dev/null; then
-        echo "error: $label pre-qa.md e workflow.md devem referenciar implementation-validation.md" >&2
+        echo "error: $label $handoff e workflow.md devem referenciar implementation-validation.md" >&2
         exit 1
     fi
     for prompt in "${paste_ready[@]}"; do
@@ -128,9 +128,9 @@ check_card_project_prompts() {
     fi
 }
 
-check_card_project_prompts "$OLIE_DIR" "olie/prompts"
-check_card_project_prompts "$LOCAV_DIR" "locav/prompts"
-check_card_project_prompts "$TELEVISAO_DIR" "televisao/prompts"
+check_card_project_prompts "$OLIE_DIR" "olie/prompts" "finalize.md"
+check_card_project_prompts "$LOCAV_DIR" "locav/prompts" "pre-qa.md"
+check_card_project_prompts "$TELEVISAO_DIR" "televisao/prompts" "pre-qa.md"
 
 for dir in "$OLIE_DIR" "$LOCAV_DIR" "$TELEVISAO_DIR" "$VID2_DIR"; do
     # Retired meta layout used `files/` overlays; do not ban prose about olie-ai/docs.
@@ -154,4 +154,4 @@ for f in "$VID2_DIR"/guest-api-ready-for-olie.md "$VID2_DIR"/host-ollama-ready.m
     fi
 done
 
-echo "prompt check ok (${#required_card_prompts[@]} card prompts × olie+locav+televisao)"
+echo "prompt check ok (6 card prompts × olie+locav+televisao)"

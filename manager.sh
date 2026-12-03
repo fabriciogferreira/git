@@ -23,15 +23,18 @@ trap 'exit 143' TERM
 
 terminal_init
 
-# Ordem = fluxo own-card (open → … → pre-qa) e depois close/stop/destroy/exit.
+# Ordem: Prepare primeiro (etapa/timer), depois o fluxo own-card até Format e Finalize.
 # Card Spec: manual (o open também roda, workvm_host_card_refresh_card_spec).
 cat > "$MAIN_MENU" <<'EOF'
+Prepare
 Gap
 Coverage
 Mutation
 Test Changed
 Tests
-Pre-QA
+Typecheck
+Format
+Finalize
 Close
 Stop
 Destroy
@@ -44,6 +47,10 @@ while true; do
     menu "$MAIN_MENU" "$MAIN_TITLE"
 
     case "$MENU_RESULT" in
+        Prepare)
+            "$SCRIPT_DIR/actions/prepare.sh"
+            terminal_raw
+            ;;
         Open)
             # Open serve para abrir outro card: sem contexto, escolhe na lista.
             MANAGER_CONTEXT_PROJECT= MANAGER_CONTEXT_CODE= "$SCRIPT_DIR/actions/open.sh"
@@ -85,7 +92,15 @@ while true; do
             "$SCRIPT_DIR/actions/mutation.sh"
             terminal_raw
             ;;
-        Pre-QA)
+        Typecheck)
+            "$SCRIPT_DIR/actions/typecheck.sh"
+            terminal_raw
+            ;;
+        Format)
+            "$SCRIPT_DIR/actions/format.sh"
+            terminal_raw
+            ;;
+        Finalize)
             "$SCRIPT_DIR/actions/pre-qa.sh"
             terminal_raw
             ;;

@@ -96,7 +96,7 @@ printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
     printf '%s OK.\n' "$LABEL"
     if [ "$MODE" = "full" ]; then
-        printf 'Mande "i run" no chat: o agente confere o artefato e grava o pre-qa-docs.json.\n'
+        printf 'Próximo: Typecheck no menu. O pre-qa-docs.json espera os dois verdes.\n'
     fi
 else
     printf '%s precisa de trabalho (exit %s).\n' "$LABEL" "$STATUS"

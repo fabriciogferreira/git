@@ -234,12 +234,12 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str) -> None:
         )
     if not (project.get("funnel_steps") or []):
         lines.append("_none linked_")
-    lines += ["", "## Docs form (Pre-QA)", ""]
+    lines += ["", "## Docs form (Finalize)", ""]
     blocks = project.get("all_forms_answers") or []
     if not blocks:
         lines.append(
             f"_No form `{DOCS_FORM_ID}` answers on card yet "
-            "(agent writes `pre-qa-docs.json` before Pre-QA)._"
+            "(agent writes `pre-qa-docs.json` before Finalize)._"
         )
         lines.append("")
     for block in blocks:
@@ -696,7 +696,7 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "- [media.md](./media.md) — timeline (`filter=default`)",
         "- [prs.md](./prs.md) — PRs linkados: reviews, threads e comentários (via `gh`), com `- local:`",
         "- `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga",
-        "- `pre-qa-docs.json` — written by **implementation** before manager Pre-QA "
+        "- `pre-qa-docs.json` — written by **implementation** before manager Finalize "
         "(answers for form 762)",
         "",
     ]

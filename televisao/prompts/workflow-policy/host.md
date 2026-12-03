@@ -31,4 +31,4 @@ API contract changes: update source annotations with the feature; regenerate at 
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles+bodies: English.
-- No Pint in implementation unless asked. Pre-QA: Pint (+ Scribe commit if needed) on touched API PHP.
+- Do not run Pint in a prompt. Manager **Format** runs Pint on touched API PHP and makes the style commit. Pre-QA still regenerates Scribe when that needs its own commit.

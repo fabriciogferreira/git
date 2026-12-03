@@ -61,4 +61,6 @@ Writable root: workspace folder `olie-e2e` if present, else in-workspace path �
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles+bodies: English. `pt-br.json` only (no `en.json`).
-- No Pint in implementation unless asked. Pre-QA: Pint on touched PHP; formatting-only commit if needed.
+- **Generate, do not format or typecheck.** `implementation.md`, `correction.md`, and `colleague-review.md` (and its core) write code and the tests that prove it. They do **not** run Pint, Prettier, php-cs-fixer, `eslint --fix`, or any other formatter, and they do **not** run PHPStan, `vue-tsc`, `tsc`, or any other type checker — including “just the files I touched” or “to be sure”.
+- **Typecheck is manager Typecheck.** `~/git/olie/prompts/typecheck.md` fixes findings in the artifact. It does not run PHPStan, `vue-tsc`, or `tsc`. The generating prompts do not run them either.
+- **Style commit is manager Format.** `bin/workvm-host-card-format` (menu **Format**) runs Pint or PHP CS Fixer on the card's touched PHP and commits only files that were clean. `finalize.md` and the generating prompts do not run a formatter and do not create that commit.

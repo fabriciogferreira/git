@@ -1,8 +1,10 @@
-# Pre-QA artifact (manager → agent)
+# Finalize — artefato do handoff autor → QA/CR (manager → agent)
 
-Problema: `pre-qa.md` misturava julgamento (UX, docs impact, evidência) com I/O
-mecânico (commitlint, `gh pr create`, checklist, forms, move). O manager faz o
-mecânico; o agente só julga o que falta e posta Decisões/Evidência.
+Problema: o fechamento misturava julgamento (UX, docs, evidência) com I/O
+mecânico (commitlint, `gh pr create`, checklist, forms, move). O menu
+**Finalize** faz o mecânico só nessa saída (autor → QA/CR). O prompt
+`olie/prompts/finalize.md` decide a saída: esta, Validação ou Concluído.
+O diretório do artefato continua `pre-qa/` para não quebrar cards já medidos.
 
 ## Onde vive
 
@@ -31,7 +33,7 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
 
 `status=pass` → board em QA/CR, PRs ok, checklist ok. Agente: evidência/decisões + relatório.
 
-`status=needs_work` → mecânico parcial (ex.: commitlint vermelho, PR sem reviewer). Agente corrige código/mensagens; user re-roda **Pre-QA**.
+`status=needs_work` → mecânico parcial (ex.: commitlint vermelho, PR sem reviewer). Agente corrige código/mensagens; user re-roda **Finalize**.
 
 `status=blocked` → falta gate manager (Tests/Coverage) ou Card Spec / Open.
 
@@ -44,4 +46,4 @@ workvm-host-card-pre-qa --project olie --code CODE \
 
 Default: **apply** (cria PR, toggle, move). Manager menu = apply. Use `--dry-run` para só planejar.
 
-**Docs form (762 / fields 4163+4164):** implementation writes `pre-qa-docs.json` under the Card Spec folder; Pre-QA reads it and calls `set-form-answers-tool`. `--docs` only if that file is missing.
+**Docs form (762 / fields 4163+4164):** implementation writes `pre-qa-docs.json` under the Card Spec folder; Finalize reads it and calls `set-form-answers-tool`. `--docs` only if that file is missing.

@@ -41,7 +41,7 @@ Per repo the card touches: preserve dirty work; update base (`project.md`); crea
 
 Default: one checklist item per `next`. Mark complete only after that item’s verification. Update the plan/issues log. On new scope/risk, stop and adjust the plan before continuing.
 
-Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`locav-front`:** Cypress specs under `cypress/e2e` for the UI behavior (same branch); run via **Running Cypress** in `workflow-policy/host.md`. **`LocavApi`:** new/edited tests are Pest 4; convert a PHPUnit file this card edits with Drift (`pest --drift <file>` in `locav-backend`). **No Pint** unless asked (Pre-QA exception — `workflow-policy/host.md` **Formatting**).
+Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`locav-front`:** Cypress specs under `cypress/e2e` for the UI behavior (same branch); run via **Running Cypress** in `workflow-policy/host.md`. **`LocavApi`:** new/edited tests are Pest 4; convert a PHPUnit file this card edits with Drift (`pest --drift <file>` in `locav-backend`). Do not run PHP CS Fixer or Pint — manager **Format** makes the style commit.
 
 ### 5. Done
 

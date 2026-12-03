@@ -26,7 +26,7 @@ alwaysApply: false
 | `olie/docs` (clone) | Só espelho de `olie-ai/docs` (docs.olie.ai). Agente **não** edita, rebaseia nem abre PR — ver `olie-docs-hands-off.mdc` / `olie/prompts/workflow-policy.md`. |
 | `opbed/` (projeto) | Definição Opbed (`project.conf`, post-clone, workspace). Clones `opbed-backend/` / `opbed-frontend/` fora do git. |
 | `opbed/sandbox/` | Isolamento exclusive (mutation/Pest) no host-card Opbed: `project.sh` + compose slim + `hc-opbed-data`; contrato em `ORCHESTRATION.md`. |
-| `opbed/prompts/` | Prompts Opbed (implement/correct/pre-deploy/production-review + TDD, type coverage, mutation/coverage); sem cards/PRs; sync `config.prompts` via `opbed-prompts.mdc`. |
+| `opbed/prompts/` | Prompts Opbed (implement/correct/pre-deploy/production-review + TDD, type coverage, mutation/coverage); sem cards/PRs. O Markdown no git é a cópia. |
 | `televisao/` (projeto) | Definição Televisão (`project.conf`, post-clone, workspace, e2e, prompts, overlay, `sandbox/` + `hc-televisao-data`). Clones `televisao-api/` / `front` / `meet-*` fora do git. |
 | `da-o-play/` (projeto) | Definição Press Play (`project.conf`, post-clone, workspace). Clone `da-o-play-api/` fora do git. |
 | `locav/` (projeto) | Definição Locav (`project.conf`, post-clone, start.hook, workspace, prompts, overlay, `sandbox/` + `hc-locav-data`). Clones `LocavApi/` / `locav-front/` fora do git. |
@@ -60,11 +60,14 @@ alwaysApply: false
 | `bin/workvm-olie-mcp-proxy.py` | O Cursor ignora o Bearer do `olie-flow-ai` porque `api.olie.ai` publica OAuth. O agente do prompt fica `needsAuth` com o desktop já autenticado. Em `127.0.0.1:47331` responde 404 na descoberta e encaminha o MCP com o token. |
 | `bin/workvm-olie-management-read.sh` | Fallback HTTP do Caderno quando MCP notebook está `needsAuth`/401. Preferir `get-notebook-tool` + `read-notebook-page-tool`. Card/funil: MCP. |
 | `.cursor/permissions.json` | Classificador Auto-review trata token+rede como risco alto. Fonte versionado (blob HEAD); `workvm_apply_cursor_permissions` copia para `~/.cursor/permissions.json` no `pull-meta` / `project-setup` / `project-start`. Ensure/sandbox: **block** pede `all` (não allow sandboxed). |
-| `manager.sh` / `actions/` / `lib/manager-context.sh` | Menu TUI (Open→…→Pre-QA, Close/Stop/Destroy). Dentro de um card (cwd), as ações usam esse card sem perguntar. Close: para containers + Cursor; shared `hc-*-data` só se for o último card. |
+| `manager.sh` / `actions/` / `lib/manager-context.sh` | Menu TUI (Prepare primeiro, depois Gap→Tests→Typecheck→Format→Finalize, Close/Stop/Destroy). Dentro de um card (cwd), as ações usam esse card sem perguntar. Close: para containers + Cursor; shared `hc-*-data` só se for o último card. |
 | `bin/workvm-olie-card-dump` / `lib/olie_card_dump.py` | Spec do card (project + Caderno + media + PRs em `prs.md`, via `gh` no host) → `<olie|locav|televisao>/cards/<CODE>/*.md`. `prs-status.json` guarda `resolvido` local e o dump reaplica. Implementation/correction lê o dump; não refaz MCP get-project/notebook/media nem busca reviews/threads no GitHub. |
 | `bin/workvm-host-card-gap` / `lib/gap/` | Seed de gap (Card Spec + testes do change-set) → `latest.json` / `gap-seed.md`. Agente só julga Tests to add (`ARTIFACT.md`). |
-| `bin/workvm-host-card-pre-qa` / `lib/pre_qa/` | Handoff mecânico: commitlint, `gh pr`, checklist, forms docs/PR, move QA/CR → `latest.json`. Agente julga UX/docs/evidência (`ARTIFACT.md`). |
+| `bin/workvm-host-card-prepare` / `lib/prepare/` | Prepare (primeiro no menu): Corrigir → Em progresso; Em progresso e QA/CR iniciam a execução. Outra etapa não age. |
+| `bin/workvm-host-card-format` / `lib/format/` | Format (antes do Finalize): Pint ou PHP CS Fixer no PHP do card e commit só de estilo. O prompt não formata. |
+| `bin/workvm-host-card-pre-qa` / `lib/pre_qa/` | Motor do **Finalize** na saída autor → QA/CR: commitlint, `gh pr`, checklist, forms, move → `latest.json`. O prompt `finalize.md` escolhe a próxima etapa. |
 | `lib/tests/` / `bin/workvm-host-card-tests` / `lib/pest/` / `olie/prompts/pest-ledger.md` | Manager **Tests** / **Test Changed**: roda a suite de cada repo que o card alterou (Pest, lint/typecheck dos fronts, e2e) → um `latest.json`; `lib/pest/` só resume o Pest do api-main + ledger; `tests-parallel.md` só consome o artefato. |
+| `bin/workvm-host-card-typecheck` / `lib/typecheck/` | Typecheck (depois de Tests): PHPStan, vue-tsc ou tsc nos repos alterados → `latest.json`. O prompt `typecheck.md` só corrige finding `in_changeset`. |
 | `bin/workvm-host-card-coverage` / `lib/coverage/` | Coverage do change-set (olie\|locav\|televisao): warm pool Via-batch, score, `latest.json` + ledger XDG. Agente só implementa gaps (`ARTIFACT.md`). |
 | `bin/workvm-host-card-mutation` / `lib/mutation/` | Mutation do change-set (olie\|locav\|televisao): warm pool por arquivo, score in-scope UNTESTED, `latest.json` + ledger XDG. Agente só aperta asserts (`ARTIFACT.md`). |
 | `bin/workvm-host-card` / `lib/host-card.sh` | Unidade de card/projeto no jarvis (clones do card em `worktree/`, portas, DNS, compose). Sem domain libvirt. Clone (não `git worktree`): a base fica livre e a branch do card não brigam com ela. |
@@ -81,5 +84,4 @@ alwaysApply: false
 | `olie/prompts/workflow-policy.md` + `workflow-policy/` | Índice fino + módulos (`tools`, `gates`, `board`, `host`, `card-context`, `evidence`). Agente abre só o módulo do prompt. |
 | `locav/prompts/` | Prompts Locav + `workflow-policy/` modular (como Olie). |
 | `televisao/prompts/` | Prompts Televisão + `workflow-policy/` modular (como Olie). |
-| `.cursor/rules/opbed-prompts.mdc` | O Markdown destes três prompts muda no git e o site do Opbed fica com a cópia velha. Create, update ou delete também grava `config.prompts`. |
 | `vid2agent-code/prompts/` | Prompts do projeto **vid2agent-code**. |

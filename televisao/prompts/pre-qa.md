@@ -10,7 +10,7 @@ Prepare `{{ code }}` for 'QA/CR': judgment, commits/PRs, forms, board move. Card
 
 ## Phase 1 — Judgment
 
-UX + code quality (same spirit as Locav). Smoke: Pint/PHPStan/tests on touched `televisao-api`; front checks when fronts changed. Scribe: regenerate if API contract annotations changed (**Scribe** in `host.md`) — dedicated commit when required.
+UX + code quality (same spirit as Locav). Smoke: PHPStan/tests on touched `televisao-api`; front checks when fronts changed. Do not run Pint — manager **Format** makes that commit. Scribe: regenerate if API contract annotations changed (**Scribe** in `host.md`) — dedicated commit when required.
 
 ## Phase 2 — Git / PR
 
@@ -22,7 +22,7 @@ Move to 'QA/CR' (`workflow-policy/board.md`). Verify. Fill incoming restrictions
 
 ## Phase 4 — Close
 
-Decisões then Evidência (`evidence.md`). Meta commit private e2e + media analyses if dirty. Final report: PRs, Scribe/Pint, stage.
+Decisões then Evidência (`evidence.md`). Meta commit private e2e + media analyses if dirty. Final report: PRs, Scribe, stage.
 
 ## Forbidden
 

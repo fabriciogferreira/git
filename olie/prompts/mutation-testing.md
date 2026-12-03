@@ -25,7 +25,7 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 ## What you do
 
 1. Open `latest.json` (only after confirming it is the new measure).
-2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Tests** (then `pre-qa.md`) when that owns the chain. Stop.
+2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Tests**, then **Typecheck**, then `finalize.md`, when that owns the chain. Stop.
 3. If `needs_work` / `error`:
    - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving: write markdown rows (`| \`tests/…\` | \`equivalent\` | … ids + sha:… |`) and upsert via the host bridge (silent sandbox cannot write XDG):
 
@@ -43,7 +43,7 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 - `vendor/bin/pest --mutate` / host-card mutate as a substitute for the manager
 - Parallel subagent drain / “correct mutations” orchestration
 - `--everything` or whole change-set pool on every file
-- Jumping to Tests / `pre-qa.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
+- Jumping to Tests / `finalize.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
 
 ## Chat commands (this stack)
 

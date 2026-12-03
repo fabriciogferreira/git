@@ -11,7 +11,7 @@ Same contract as Olie (`~/git/olie/prompts/workflow-policy/evidence.md` **Eviden
 Televisão specifics:
 
 - **Front e2e:** private Playwright — on the card use `verificado localmente (ok)` / `falhou` / `n/a` only; never name `televisao-*-e2e` or meta paths (**Running Playwright**).
-- **Back formatting / generated commits to exclude from diff `A..B`:** dedicated Pint commit and dedicated Scribe output commit when present (**Scribe (API docs)** / **Formatting**).
+- **Back formatting / generated commits to exclude from diff `A..B`:** the Pint style commit from manager **Format**, and the dedicated Scribe output commit when present (**Scribe (API docs)** / **Formatting**).
 - **Back repo:** `televisao-api`. Front may include `televisao` Next app and/or meet fronts when touched — one **Front** section covering the changed front surface(s).
 - Still ban prompt paths, sandbox/VM/ledger jargon on the card.
 

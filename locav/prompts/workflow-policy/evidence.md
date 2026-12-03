@@ -11,7 +11,7 @@ Same contract as Olie (`~/git/olie/prompts/workflow-policy/evidence.md` **Eviden
 Locav specifics:
 
 - **Front e2e:** Cypress lives in `locav-front` — you **may** cite Cypress (specs created/run/passed) on the card. Prefer short rows: `Cypress: criados, rodados e ok` / `falhou` / `n/a`.
-- **Back formatting commit to exclude from diff `A..B`:** PHP CS Fixer (not Pint).
+- **Back formatting commit to exclude from diff `A..B`:** the PHP CS Fixer style commit from manager **Format** (not Pint).
 - **Back repo:** `LocavApi`. Omit Front/Back sections when that surface was not touched.
 - No private meta-repo Playwright ban for Locav e2e (EnterScience exception — **Running Cypress**).
 - Still ban prompt paths, sandbox/VM/ledger jargon on the card.

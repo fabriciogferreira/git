@@ -8,11 +8,11 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 
 | Need | Source |
 | --- | --- |
-| Host-card | Manager **Open** |
+| Host-card | Manager **Open**, then **Prepare** (starts the execution on 'QA/CR') |
 | Card Spec | `olie/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
-Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass→Validação only when `pass`/`empty`/`skipped` (or user skips).
+Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass is eligible for `finalize` → 'Validação' only when `pass`/`empty`/`skipped` (or user skips). Do not move here.
 
 ## 1. Bootstrap
 
@@ -26,7 +26,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 
 Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). **Forbidden:** coverage/mutation/Tests measure loops.
 
-**Ordem obrigatória** (só o revisor; sem `pre-qa`, que é handoff do autor):
+**Ordem obrigatória** (só o revisor; sem `finalize`, que aplica o move):
 
 1. Core (`colleague-review-core.md`) — product pass/fail  
 2. Gap — obrigatório quando há backend: lê o seed do manager e registra `Tests to add` como finding  
@@ -41,14 +41,18 @@ Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). **For
 
 Qualquer outra mudança vira finding na revisão (Card content). Não reescreva testes existentes do autor, não crie branch nova e não faça push sem pedido explícito. Medir gates (Coverage/Mutation/Tests do card) continua fora deste prompt; rodar só o teste novo para validar o commit é permitido.
 
+**Gerar, sem formatar nem checar tipos.** Esse commit também só gera código. Não rode Pint, Prettier, php-cs-fixer, `eslint --fix` nem outro formatador, e não rode PHPStan, `vue-tsc`, `tsc` nem outro checador de tipos. O commit de estilo é do menu **Format** (`workflow-policy/host.md` **Formatting**), não deste prompt.
+
 ## 3–4. Gates + outcome
 
 Só depois dos passos 1–5 acima, aplique **Colleague review outcome**:
 
 - **Corrigir** — core (or non-test) fail  
 - **Reviewer-fix** — core Pass + gates abertos (gap/coverage/mutation/tests) → stay QA/CR; só findings, sem fix pelo revisor  
-- **Pass** — core Pass + gates clean/skipped → approve PRs + move Validação  
+- **Pass** — core Pass + gates clean/skipped  
 - **Refuse Pass** — `bounce=yes` from author reproduce-handoff (or unrebutted post-deploy defect media) without the triad → back to core as Fail (`workflow-policy/gates.md`)  
+
+Do **not** approve PRs and do **not** move the card. Record the outcome. The user sends `finalize` (`finalize.md`) to apply it: Pass → 'Validação'; core Fail → 'Corrigir'; reviewer-fix stays.
 
 Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Card notes: findings only (**Card content vs chat**).
 

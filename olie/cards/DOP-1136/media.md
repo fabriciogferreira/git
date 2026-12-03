@@ -1,6 +1,55 @@
 # Media — DOP-1136
 
-_filter=default · 51 items_
+_filter=default · 56 items_
+
+## 01a23d0e-dde3-7123-8f87-5ee2c6dd0664
+
+- at: `2026-12-03T17:58:34.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23cdf-b1cc-7337-9508-5729af7010e5
+
+- at: `2026-12-03T17:07:02.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque a action [Tests](https://github.com/olie-ai/api-main/actions/runs/47156739538) **falhou** no PR [DOP-1136 Funnel create, edit, archive, restore and reorder via HTTP and MCP](https://github.com/olie-ai/api-main/pull/747) do **api-main**. Corrija e devolva o card para QA/CR.
+
+## 01a23cdf-b0dd-73ab-8113-d08dc42769c5
+
+- at: `2026-12-03T17:07:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a23cd7-f536-70e4-86d5-b097e88fc9b2
+
+- at: `2026-12-03T16:58:35.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23bf8-6890-72b1-b0aa-61771ba9d245
+
+- at: `2026-12-03T12:54:25.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 3º Correção
+
+**Back**
+| check | resultado |
+| --- | --- |
+| pint | ok (arquivos alterados) |
+| phpstan | ok (arquivos alterados) |
+| mutation | n/a (medição do gestor pendente) |
+| coverage | n/a (medição do gestor pendente) |
+| all test | 499 passed (funis, Form e MCP de configuração); 19 falhas em SubmitPublicFormTest, também presentes sem esta correção |
 
 ## 01a2394d-195f-7323-8639-b7fbccc37f99
 

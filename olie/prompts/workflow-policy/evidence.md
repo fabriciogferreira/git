@@ -6,18 +6,18 @@ Index: `~/git/olie/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On `pre-qa.md`, Decisões first (if any) then Evidência (`card-context.md`).
+Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On `finalize.md`, Decisões first (if any) then Evidência (`card-context.md`).
 
 | Trigger | Heading |
 | --- | --- |
-| Implementation handoff (`pre-qa`) | `### Evidência — Implementation` |
-| Correction (and refresh on following pre-qa) | `### Evidência — {N}º Correção` |
+| Implementation handoff (`finalize`, author → 'QA/CR') | `### Evidência — Implementation` |
+| Correction (and refresh on the following finalize) | `### Evidência — {N}º Correção` |
 | Colleague Pass or Corrigir | `### Evidência — {N}º QA/CR pelo {Nome}` |
 | Production review | `### Evidência — {N}º Revisão produção` |
 
 `{N}` = count of same heading kind in Card Spec `media.md` + 1 (reuse same `###` to refresh a round). No sandbox/ledger/prompt paths in values. E2E: `verificado localmente (ok)` etc. — never name `olie-e2e` (**Private E2E** in `host.md`).
 
-**Diff for % rows:** `A..B` = merge-base..last non-formatting commit. State `diff: A..B` under the heading when Back % rows apply.
+**Diff for % rows:** `A..B` = merge-base..last non-formatting commit. Exclude the style commit from manager **Format** (**Formatting** in `host.md`). State `diff: A..B` under the heading when Back % rows apply.
 
 Omit Front or Back section if that surface was not touched. UX rows when UI touched: contraste (claro+escuro, padrão Olie — no axe gate), feedback (loading/erro API), comportamento (aceite/overlay/clicável).
 

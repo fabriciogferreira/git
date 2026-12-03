@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Typecheck do card (Olie): PHPStan / vue-tsc / tsc e o artefato para o prompt.
+# Problema: o prompt rodava o checador e gastava token. O manager grava o
+# diagnóstico; o agente só corrige tipagem (lib/typecheck/ARTIFACT.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-typecheck — checagem de tipo dos repos alterados (Olie)
+
+  workvm-host-card-typecheck --project olie --code <CODE>
+
+  api-main     PHPStan nos PHP de app/ (container do card)
+  olie-fronts  vue-tsc do management e/ou cockpit
+  backoffice   pnpm typecheck
+  landing      pnpm typecheck
+  websocket    tsc --noEmit
+
+Artefato: typecheck/olie/<code>/latest.json
+EOF
+}
+
+project=""
+code=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$project" != "olie" ] || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie --code <CODE>"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager)"
+    exit 1
+fi
+
+exec python3 "$ROOT/lib/typecheck/run.py" \
+    --project "$project" \
+    --code "$code" \
+    --meta "$meta"

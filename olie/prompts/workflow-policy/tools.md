@@ -9,13 +9,13 @@ Index: `~/git/olie/prompts/workflow-policy.md`
 When more than one tool can do the same job, use this order (do not skip ahead to avoid a prompt):
 
 1. **MCP** — `olie-flow-ai` for card/board/forms; GitHub MCP for PR approve/merge/read when the prompt uses those tools.
-2. **`gh`** — GitHub CLI when MCP is the wrong tool or unavailable. **Exception:** manager **Pre-QA** (`bin/workvm-host-card-pre-qa`) **creates** PRs with `gh` first (GitHub MCP App form deferral / weak assignee-label support); agent does not drive create in chat — see `pre-qa.md`.
-3. **curl / management HTTP** — last resort when MCP itself is `needsAuth` / 401, or inside **scripts** (Pre-QA, card dump). Never prefer HTTP over working MCP. Never invent move/checklist/Caderno curl in chat.
+2. **`gh`** — GitHub CLI when MCP is the wrong tool or unavailable. **Exception:** manager **Finalize** (`bin/workvm-host-card-pre-qa`) **creates** PRs with `gh` first (GitHub MCP App form deferral / weak assignee-label support); agent does not drive create in chat — see `finalize.md`.
+3. **curl / management HTTP** — last resort when MCP itself is `needsAuth` / 401, or inside **scripts** (Finalize author handoff, card dump). Never prefer HTTP over working MCP. Never invent move/checklist/Caderno curl in chat.
 
 ### GitHub reads vs writes (Auto-review)
 
 - **MCP (read):** login, PRs, labels, checks, collaborator lookups.
-- **`gh` (write):** manager **Pre-QA** owns `gh pr create` / `edit` / push for handoff. Agent does not drive create in the normal paste.
+- **`gh` (write):** manager **Finalize** owns `gh pr create` / `edit` / push for the author → 'QA/CR' handoff. Agent does not drive create in the normal paste.
 - Do **not** shell `gh pr list` / `gh api user` / `gh auth status` only to discover data MCP can read.
 
 Never paste a Bearer token. Never silently swap tools to hide a failure (except `olie-flow-ai` `needsAuth` → **MCP auth** below).

@@ -1,6 +1,6 @@
 # Implementation Validation
 
-Use **after** `implementation.md` / a code-changing correction, **before** handoff. Code-only while the card is `in-progress` — not board Validação, not QA/CR, not pre-QA, not production.
+Use **after** `implementation.md` / a code-changing correction, **before** handoff. Code-only while the card is `in-progress` — not board Validação, not QA/CR, not finalize, not production.
 
 **Reviewers only** — no suites here (`tests-parallel.md` after gap → coverage → mutation when backend applies).
 
@@ -10,7 +10,7 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 | Command | Do this |
 | --- | --- |
-| `next prompt` | After **Ready for handoff**, open the next file below. Once coverage/mutation started, use `next coverage` / `correct coverages` / `next mutation` / `correct mutations` — do **not** jump to `pre-qa.md` while those (or Tests) remain. |
+| `next prompt` | After **Ready for handoff**, open the next file below. Once coverage/mutation started, use `next coverage` / `correct coverages` / `next mutation` / `correct mutations` — do **not** jump to `finalize.md` while those (or Tests) remain. |
 | `try again` | Re-run **this** pass after a fix. Do not re-score an unchanged diff. |
 | `to correct` | Fix **Needs code fixes** items, then `try again`. Do not fix during the scoring pass. |
 
@@ -18,8 +18,8 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 ### Next after Ready
 
-1. Backend touched (`api-main`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → `pre-qa.md`.
-2. No backend → `tests-parallel.md` when any other repo changed (fronts, backoffice, landing, websocket, e2e), then `pre-qa.md`.
+1. Backend touched (`api-main`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → `~/git/olie/prompts/typecheck.md` → `finalize.md`.
+2. No backend → `tests-parallel.md` when any other repo changed (fronts, backoffice, landing, websocket, e2e), then `~/git/olie/prompts/typecheck.md`, then `finalize.md`.
 
 ## 1. Objective
 
@@ -56,9 +56,9 @@ No solid spec/PRD in Card Spec media → say so for Requirements; do not invent 
 
 ## 6. Verdict
 
-**Ready for handoff** — all five passed, no blocker. State whether `api-main` is in the diffs and the next paste (gap→…→pre-qa or pre-qa only).
+**Ready for handoff** — all five passed, no blocker. State whether `api-main` is in the diffs and the next paste (gap→…→finalize or finalize only).
 
-**Needs code fixes** — each failure: criterion, reviewer, location. `to correct` then `try again`. No gap/coverage/mutation/Tests/pre-QA yet.
+**Needs code fixes** — each failure: criterion, reviewer, location. `to correct` then `try again`. No gap/coverage/mutation/Tests/finalize yet.
 
 ## Done when
 

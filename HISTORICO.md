@@ -2,6 +2,42 @@
 
 Problema resolvido entra aqui.
 
+## Typecheck no menu, prompt só corrige
+
+- **problema:** PHPStan, `vue-tsc` e `tsc` rodavam dentro do prompt. O resultado não ficava num arquivo que outro passe pudesse ler.
+- **por que é um problema:** checar tipo não gera código e gasta token. Sem artefato, o conserto misturava a medição com a edição.
+- **resolvido como:** menu **Typecheck** (depois de **Tests**) + `bin/workvm-host-card-typecheck`. PHPStan no `app/` do api-main, `vue-tsc` no management/cockpit/backoffice/landing, `tsc` no websocket. Grava `typecheck/olie/<code>/latest.json`. `olie/prompts/typecheck.md` corrige só finding `in_changeset` e não roda o checador. Erro fora do change-set não derruba o gate. O `pre-qa-docs.json` espera Tests e Typecheck verdes.
+
+## Format no menu, prompt não formata
+
+- **problema:** o commit só de Pint/PHP CS Fixer ainda era instrução do prompt (`finalize.md` / pre-QA). O agente rodava o formatador e podia misturar o diff no commit de comportamento.
+- **por que é um problema:** formatar não gera código e gasta token. O diff de estilo no mesmo commit do comportamento estraga a faixa `A..B` da evidência.
+- **resolvido como:** menu **Format** + `bin/workvm-host-card-format`. Pint se o repo não tem `.php-cs-fixer.php`; PHP CS Fixer se tem. Formata o PHP do change-set no container `hc-<id>-app-1` e commita só arquivos que estavam limpos (`style: format PHP with Pint` ou `style: format PHP with PHP CS Fixer`). Arquivo já sujo fica no working tree. Os prompts mandam não formatar.
+
+## Prepare antes do prompt
+
+- **problema:** o paste de correção movia Corrigir → Em progresso, e o timer da execução ficava para o chat ou para o Job.
+- **por que é um problema:** o prompt misturava preparação do card com o trabalho. Em progresso e QA/CR começavam sem o play do projeto.
+- **resolvido como:** menu **Prepare** (primeiro item) + `bin/workvm-host-card-prepare`. Corrigir só move para Em progresso; Em progresso e QA/CR chamam `start-project-execution-tool` na etapa atual. Outra etapa sai sem agir. `correction.md` não move mais. O chat continua sem iniciar execução.
+
+## Finalize no lugar do pre-qa
+
+- **problema:** o handoff se chamava pre-qa e só empurrava o card do autor para QA/CR. Colleague review e revisão de produção moviam o funil dentro do próprio julgamento.
+- **por que é um problema:** o nome descrevia uma etapa, não o ato de fechar a etapa atual. O move ficava espalhado, e "está tudo certo" não era o gatilho único para a próxima etapa.
+- **resolvido como:** `olie/prompts/finalize.md` substitui `pre-qa.md`. O review só registra o veredito. `finalize` aplica a saída: implementação/correção → QA/CR (menu **Finalize**, mesmo motor `lib/pre_qa`, artefato ainda em `pre-qa/`); colleague Pass → Validação; colleague Fail → Corrigir; produção Pass → Concluído e destroy; produção Fail → Corrigir. Reviewer-fix e Blocked não movem. Locav e Televisão continuam com `pre-qa.md`.
+
+## Sync de prompt no site do Opbed saiu
+
+- **problema:** editar um prompt em `olie`/`locav`/`televisao`/`opbed` obrigava o agente a regravar `config.prompts` na API do Opbed (`opbed-prompts.mdc`, token em `opbed.conf`).
+- **por que é um problema:** o git já é a cópia que o agente lê. O PUT falhava sem o token e o passo existia só para manter o site alinhado, o que não vai mais ser usado.
+- **resolvido como:** a rule `opbed-prompts.mdc` foi apagada, junto com a linha no `layout.mdc`, no índice de `.cursor/README.md` e a seção do token no `environment.d/README.md`. Prompt muda só no Markdown do meta-repo. Entradas antigas deste arquivo que citam o sync descrevem o que foi feito na época.
+
+## Prompts de geração rodavam Pint e PHPStan
+
+- **problema:** `implementation.md` só dizia “No Pint unless asked” e apontava o Pre-QA. `correction.md` e `colleague-review` não falavam de formatador nem de checagem de tipos. O commit só de Pint estava numa linha do `host.md`: “formatting-only commit if needed”.
+- **por que é um problema:** o passe que deveria escrever código parava para formatar e para rodar PHPStan/`vue-tsc`. O “unless asked” e o “if needed” deixavam o agente misturar o diff do Pint no commit de comportamento, ou gastar o turno em ferramenta que não gera.
+- **resolvido como:** `implementation.md`, `correction.md`, `colleague-review.md` e `colleague-review-core.md` mandam gerar e proíbem formatador (Pint, Prettier, php-cs-fixer, `eslint --fix`) e checador de tipos (PHPStan, `vue-tsc`, `tsc`). O Pint em PHP tocado, e o commit separado quando ele muda arquivo, ficam só no `pre-qa.md`, com a regra em `workflow-policy/host.md` **Formatting**. A faixa `A..B` da evidência exclui esse commit. `correction.md` voltou a `{{ code }}` (estava gravado `dop-1136`).
+
 ## Host-card: branch do card não era achada na base, clone caía em develop sem aviso
 
 - **problema:** o `open` do DOP-1139 deixou a api-main do card em `develop`, mesmo com a PR na branch `feature/DOP-1139-step-restrictions`. A base `~/git/olie/api-main` tinha refspec de uma branch só (`+refs/heads/develop:refs/remotes/origin/develop`), então `fetch origin` nunca trazia a branch do card e `workvm_host_card_resolve_card_branch` não achava nada. O clone caía em HEAD sem erro, só com a linha "sem branch … clone em HEAD" no log.

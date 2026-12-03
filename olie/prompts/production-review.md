@@ -19,16 +19,14 @@ Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`wo
 
 Primary + relevant edge paths on gui1. Payments: **Payment test cards** in `workflow-policy/host.md`. Record URL/area, action, expected vs observed (redact). Compare to the **card**, not only local.
 
-## Result (no move yet)
+## Result (no move)
 
-- **Pass** → propose `done` ('concluído')  
-- **Fail** → criterion, steps, expected/actual, impact; propose Corrigir — do not fix here  
+- **Pass** → next stage is 'Concluído'  
+- **Fail** → criterion, steps, expected/actual, impact; next stage is 'Corrigir' — do not fix here  
 - **Blocked** → missing access/data/deploy; no pass claim  
 
-Ask one yes/no before moving (`Move … to 'concluído'|'corrigir'?`). Move only on yes — catalog ids in `workflow-policy/board.md` / funnel map. Verify stage.
-
-**After move to `done`:** `workvm-host-card destroy` + `docker compose -f ~/git/olie/docker-compose.yml down`. No destroy on Fail/Blocked/no.
+Do **not** move and do **not** destroy. The user sends `finalize` (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
 
 ## Done
 
-Report code, area tested, each criterion, yes/no + whether move/destroy ran. Post `### Evidência — {N}º Revisão produção` via `save-media-tool` (`workflow-policy/evidence.md`). Meta commit/push new `olie/cards/{CODE}/` analyses before destroy.
+Report code, area tested, each criterion, and the verdict. Post `### Evidência — {N}º Revisão produção` via `save-media-tool` (`workflow-policy/evidence.md`). Meta commit/push of new analyses happens in `finalize.md` before destroy.

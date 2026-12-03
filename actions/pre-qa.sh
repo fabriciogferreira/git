@@ -1,5 +1,5 @@
 #!/bin/sh
-# Menu Pre-QA: commitlint + gh PR + checklist + forms + move → artefato.
+# Menu Finalize (autor → QA/CR): commitlint + gh PR + checklist + forms + move → artefato.
 # Problema: handoff mecânico no chat do agente gastava tokens e pedia MCP/gh à mão.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
@@ -30,13 +30,13 @@ fi
 
 if [ ! -f "$HOST_CARD_PRE_QA_CMD" ] && [ ! -x "$HOST_CARD_PRE_QA_CMD" ]; then
     terminal_normal
-    printf "Wrapper Pre-QA não encontrado: %s\n" "$HOST_CARD_PRE_QA_CMD"
+    printf "Wrapper Finalize não encontrado: %s\n" "$HOST_CARD_PRE_QA_CMD"
     read -r _
     exit 1
 fi
 
 printf 'olie\nBack\n' > "$PROJECT_MENU"
-menu "$PROJECT_MENU" "Pre-QA - Select project"
+menu "$PROJECT_MENU" "Finalize - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0
 
@@ -53,12 +53,12 @@ if [ ! -s "$CARD_MENU" ]; then
 fi
 
 printf 'Back\n' >> "$CARD_MENU"
-menu "$CARD_MENU" "Pre-QA - Select card"
+menu "$CARD_MENU" "Finalize - Select card"
 CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
 printf 'Apply (PR+checklist+move)\nDry-run (plan only)\nBack\n' > "$MODE_MENU"
-menu "$MODE_MENU" "Pre-QA - Mode"
+menu "$MODE_MENU" "Finalize - Mode"
 MODE="$MENU_RESULT"
 [ "$MODE" = "Back" ] && exit 0
 
@@ -72,14 +72,14 @@ case "$MODE" in
 esac
 
 # Docs (Postman) vêm do pre-qa-docs.json que o agente grava no "i run" do Pest
-# (olie/prompts/tests-parallel.md). Sem o arquivo o Pre-QA não roda: antes, a
-# opção "unknown" pulava o docs e obrigava a rodar o Pre-QA duas vezes.
+# (olie/prompts/tests-parallel.md). Sem o arquivo o Finalize não roda: antes, a
+# opção "unknown" pulava o docs e obrigava a rodar o Finalize duas vezes.
 DOCS_FILE="$HOME/git/olie/cards/$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')/pre-qa-docs.json"
 if [ ! -f "$DOCS_FILE" ]; then
     terminal_normal
     printf 'pre-qa-docs.json ausente:\n  %s\n\n' "$DOCS_FILE"
     printf 'No chat: rode Pest full e mande "i run". O agente grava o arquivo.\n'
-    printf 'Depois rode Pre-QA uma vez.\n\n'
+    printf 'Depois rode Finalize uma vez.\n\n'
     printf 'Pressione Enter para continuar.'
     read -r _
     exit 1
@@ -92,7 +92,7 @@ printf 'Card:     %s\n' "$CODE"
 printf 'Docs:     %s\n' "$DOCS_FILE"
 printf 'Mode:     %s\n' "$MODE"
 printf 'Artefato: %s\n\n' "$ART_JSON"
-printf 'Rodando Pre-QA mecânico...\n\n'
+printf 'Rodando Finalize (autor → QA/CR)...\n\n'
 
 # shellcheck disable=SC2086
 bash "$HOST_CARD_PRE_QA_CMD" \
@@ -103,9 +103,9 @@ STATUS=$?
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
-    printf 'Pre-QA OK.\n'
+    printf 'Finalize OK.\n'
 else
-    printf 'Pre-QA precisa de trabalho (exit %s).\n' "$STATUS"
+    printf 'Finalize precisa de trabalho (exit %s).\n' "$STATUS"
 fi
 
 if [ -f "$ART_MD" ]; then
@@ -115,7 +115,7 @@ if [ -f "$ART_MD" ]; then
 fi
 
 printf '\nJSON: %s\n' "$ART_JSON"
-printf 'Cole no chat (pre-qa.md) — agente posta evidência / fecha gaps do artefato.\n'
+printf 'Cole no chat (finalize.md) — agente posta evidência / fecha gaps do artefato.\n'
 printf '========================================\n\n'
 printf 'Pressione Enter para continuar.'
 read -r _

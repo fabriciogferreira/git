@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""Typecheck do card (host-card): grava o diagnóstico para o prompt corrigir.
+
+Problema: PHPStan / vue-tsc / tsc rodavam dentro do prompt e gastavam token.
+Aqui o manager roda o checador dos repos alterados e grava latest.json.
+O agente só lê (contrato em lib/typecheck/ARTIFACT.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "lib"))
+
+from format.plan import workdir_for  # noqa: E402
+from tests.run import (  # noqa: E402
+    CACHE_ROOT,
+    PNPM_PRELUDE,
+    _docker_node,
+    _node_script,
+    changed_paths,
+    run_logged,
+    tail,
+    tip_and_dirty,
+)
+from typecheck.plan import (  # noqa: E402
+    aggregate,
+    annotate,
+    extract_json_object,
+    judge,
+    phpstan_findings,
+    repo_targets,
+    tsc_findings,
+)
+
+VERSION = 1
+
+# (repo, branch base, kind). Igual ao Tests, sem e2e.
+REPOS: list[tuple[str, str, str]] = [
+    ("api-main", "develop", "phpstan"),
+    ("olie-fronts", "develop", "yarn"),
+    ("backoffice", "master", "pnpm"),
+    ("landing", "develop", "pnpm"),
+    ("websocket", "develop", "npm"),
+]
+
+YARN_CMD = {
+    "management": "yarn workspace @olie/management ts-check",
+    "cockpit": "yarn workspace @olie/cockpit ts-check",
+}
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def node_argv(kind: str, repo_dir: Path, commands: list[tuple[str, str]]) -> list[str]:
+    caches = {str(CACHE_ROOT / kind): f"/cache/{kind}"}
+    if kind == "pnpm":
+        install = "pnpm install --frozen-lockfile --store-dir /cache/pnpm"
+        script = _node_script(PNPM_PRELUDE, install, commands)
+        return _docker_node("node:22-alpine", repo_dir, script, caches)
+    if kind == "yarn":
+        install = "yarn install --frozen-lockfile --cache-folder /cache/yarn"
+        script = _node_script("", install, commands)
+        return _docker_node("node:22", repo_dir, script, caches)
+    install = "npm ci --cache /cache/npm --no-audit --no-fund"
+    script = _node_script("", install, commands)
+    return _docker_node("node:20", repo_dir, script, caches)
+
+
+def container_workdir(container: str, repo: Path) -> str | None:
+    inspected = subprocess.run(
+        ["docker", "inspect", container, "--format", "{{json .Mounts}}"],
+        text=True,
+        capture_output=True,
+    )
+    if inspected.returncode != 0:
+        return None
+    try:
+        mounts = json.loads(inspected.stdout or "[]")
+    except json.JSONDecodeError:
+        return None
+    return workdir_for(mounts, str(repo))
+
+
+def container_running(container: str) -> bool:
+    state = subprocess.run(
+        ["docker", "inspect", container, "--format", "{{.State.Running}}"],
+        text=True,
+        capture_output=True,
+    )
+    return state.returncode == 0 and state.stdout.strip() == "true"
+
+
+def read_log(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def apply_judge(res: dict[str, Any], exit_code: int, findings: list[dict], parsed: bool, prefixes: tuple[str, ...], changed: list[str]) -> None:
+    marked = annotate(findings, changed, prefixes)
+    res["findings"] = marked
+    res["exit_code"] = exit_code
+    status, reason = judge(exit_code, marked, parsed, None)
+    res["status"] = status
+    if reason:
+        res["reason"] = reason
+
+
+def run_phpstan(repo: Path, files: list[str], container: str, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
+    if not container_running(container):
+        res.update(status="error", reason=f"container parado: {container}")
+        return
+    workdir = container_workdir(container, repo)
+    if not workdir:
+        res.update(status="error", reason=f"{container} não monta o api-main")
+        return
+    argv = [
+        "docker", "exec", "-w", workdir, container,
+        "vendor/bin/phpstan", "analyse",
+        "--configuration=phpstan.app.dist",
+        "--error-format=json",
+        "--no-progress",
+        "--memory-limit=1G",
+        *files,
+    ]
+    code = run_logged(argv, log_path)
+    payload = extract_json_object(read_log(log_path))
+    findings = phpstan_findings(payload) if payload else []
+    parsed = payload is not None and (code == 0 or bool(findings))
+    apply_judge(res, code, findings, parsed, (workdir, str(repo)), changed)
+    res["tool"] = "phpstan"
+
+
+def run_tsc(kind: str, commands: list[tuple[str, str]], repo: Path, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
+    argv = node_argv(kind, repo, commands)
+    code = run_logged(argv, log_path)
+    if code in (2, 125, 126, 127):
+        res.update(status="error", reason="ambiente: install/docker falhou (veja o log)", exit_code=code)
+        return
+    text = read_log(log_path)
+    findings = tsc_findings(text)
+    apply_judge(res, code, findings, code == 0 or bool(findings), (), changed)
+
+
+def render_md(data: dict[str, Any]) -> str:
+    lines = [
+        f"# Typecheck — {data['code']}",
+        "",
+        f"- status: `{data['status']}`",
+        f"- measured_at: {data['measured_at']}",
+        f"- logs: `{data['log_dir']}`",
+        "",
+        "| Repo | Status | Tool | Findings no change-set |",
+        "| --- | --- | --- | ---: |",
+    ]
+    for repo in data["repos"]:
+        count = sum(1 for item in repo.get("findings") or [] if item.get("in_changeset"))
+        note = f" — {repo['reason']}" if repo.get("reason") else ""
+        lines.append(f"| {repo['name']} | `{repo['status']}`{note} | {repo.get('tool', '')} | {count} |")
+    for repo in data["repos"]:
+        shown = [item for item in repo.get("findings") or [] if item.get("in_changeset")]
+        if not shown:
+            continue
+        lines += ["", f"## {repo['name']}", ""]
+        for item in shown:
+            where = item["file"] or "(geral)"
+            if item.get("line"):
+                where = f"{where}:{item['line']}"
+            code = f" `{item['code']}`" if item.get("code") else ""
+            lines.append(f"- {where}{code} — {item['message']}")
+    if data.get("agent_action"):
+        lines += ["", f"**agent_action:** {data['agent_action']}"]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--code", required=True)
+    parser.add_argument("--meta", required=True)
+    parser.add_argument(
+        "--data-dir",
+        default=str(Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "project-card-manager"),
+    )
+    args = parser.parse_args(argv)
+
+    if args.project != "olie":
+        log("typecheck: só olie por enquanto")
+        return 1
+    try:
+        meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        log(f"typecheck: meta.json ilegível: {exc}")
+        return 1
+    if shutil.which("git") is None:
+        log("typecheck: git ausente")
+        return 1
+
+    card_id = str(meta.get("id") or "")
+    wt = meta.get("api_worktree") or ""
+    wt_root = Path(wt) if wt else Path(args.meta).parent / "worktree"
+    container = f"hc-{card_id}-app-1"
+
+    data_dir = Path(args.data_dir)
+    safe = re.sub(r"[^a-z0-9._-]+", "_", args.code.lower())
+    out_root = data_dir / "typecheck" / args.project / safe
+    run_dir = out_root / datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    repos: list[dict[str, Any]] = []
+    for name, base, kind in REPOS:
+        repo_dir = wt_root / name
+        res: dict[str, Any] = {
+            "name": name,
+            "tool": kind,
+            "status": "skipped",
+            "reason": "",
+            "findings": [],
+        }
+        repos.append(res)
+        if not (repo_dir / ".git").exists():
+            res["reason"] = "clone ausente no card"
+            continue
+        paths, err = changed_paths(repo_dir, base, base_required=True)
+        if err:
+            res.update(status="error", reason=err)
+            continue
+        res["tip"], res["dirty"] = tip_and_dirty(repo_dir)
+        targets = repo_targets(name, paths)
+        if not targets:
+            res["reason"] = "nada para checar tipo neste repo"
+            log(f"[{name}] skipped: {res['reason']}")
+            continue
+
+        log_path = run_dir / f"{name}.log"
+        res["log"] = str(log_path)
+        log(f"[{name}] checando tipo ({kind})...")
+        started = time.time()
+        if kind == "phpstan":
+            run_phpstan(repo_dir, targets, container, log_path, res, paths)
+        elif kind == "yarn":
+            commands = [(pkg, YARN_CMD[pkg]) for pkg in targets]
+            res["tool"] = "vue-tsc"
+            run_tsc("yarn", commands, repo_dir, log_path, res, paths)
+        elif kind == "pnpm":
+            res["tool"] = "vue-tsc"
+            run_tsc("pnpm", [("typecheck", "pnpm typecheck")], repo_dir, log_path, res, paths)
+        else:
+            res["tool"] = "tsc"
+            run_tsc("npm", [("typecheck", "npx tsc --noEmit")], repo_dir, log_path, res, paths)
+        res["duration_s"] = round(time.time() - started, 1)
+        if res["status"] in ("fail", "error"):
+            res["tail"] = tail(log_path)
+        suffix = f" — {res['reason']}" if res.get("reason") else ""
+        log(f"[{name}] {res['status']} ({res['duration_s']}s){suffix}")
+
+    status, action = aggregate(repos)
+    data = {
+        "version": VERSION,
+        "project": args.project,
+        "code": args.code,
+        "measured_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "status": status,
+        "repos": repos,
+        "agent_action": action,
+        "log_dir": str(run_dir),
+    }
+    md = render_md(data)
+    for target in (out_root, run_dir):
+        (target / "latest.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (target / "latest.md").write_text(md, encoding="utf-8")
+    log("")
+    log(md)
+    log(f"JSON: {out_root / 'latest.json'}")
+    return 0 if status in ("pass", "empty") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -12,7 +12,7 @@ Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` /
 
 ## Card media analyses
 
-Write under `olie/cards/{CODE}/` during media pass. Commit/push only at: `pre-qa` handoff (if dirty), or closing meta of colleague/production review — not mid-impl/correction.
+Write under `olie/cards/{CODE}/` during media pass. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
 
 ## Closing PR review feedback
 
@@ -21,11 +21,11 @@ Write under `olie/cards/{CODE}/` during media pass. Commit/push only at: `pre-qa
 | Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
-**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `pre-qa.md` Phase B after manager Pre-QA: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
 
 ## PR links on the card
 
-Manager Pre-QA writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.
+Manager **Finalize** writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.
 
 ## Deferred decisions
 
@@ -33,7 +33,7 @@ Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork
 
 1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
 2. User chooses → record escolha + motivo curto no plan.
-3. At `pre-qa`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+3. At author `finalize`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
 
 | Trigger | Heading |
 | --- | --- |
@@ -44,4 +44,4 @@ Columns: `decisão` \| `opções` \| `escolha` \| `motivo`. Never description/Ca
 
 ## Card content vs chat
 
-`~/git/olie/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. Gap/mutation/coverage lists stay in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before Pre-QA.
+`~/git/olie/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. Gap/mutation/coverage lists stay in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before finalize.

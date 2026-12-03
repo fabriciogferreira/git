@@ -23,7 +23,7 @@ Aliases aceitos (match case-insensitive, trim):
 - `revisão de produção` / `revisao producao` → **Revisão produção** (1454)
 - `concluído` / `concluido` / `done` → **Concluído** (1455)
 
-Forms ligados às etapas (só referência; Pre-QA / incoming_restrictions mandam):
+Forms ligados às etapas (só referência; Finalize / incoming_restrictions mandam):
 
 | Etapa | `form_id` |
 | --- | ---: |
@@ -33,4 +33,4 @@ Forms ligados às etapas (só referência; Pre-QA / incoming_restrictions mandam
 
 ### Docs form → `pre-qa-docs.json`
 
-No fim do `implementation.md`, o agente grava `olie/cards/<CODE>/pre-qa-docs.json` com respostas dos campos **4163** (Sim/Não) e **4164** (detalhe). Manager **Pre-QA** lê o arquivo e faz o `set-form-answers-tool` — o agente não posta o form no paste de implementação.
+No fim do `implementation.md`, o agente grava `olie/cards/<CODE>/pre-qa-docs.json` com respostas dos campos **4163** (Sim/Não) e **4164** (detalhe). Manager **Finalize** lê o arquivo e faz o `set-form-answers-tool` — o agente não posta o form no paste de implementação.

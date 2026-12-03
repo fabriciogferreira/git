@@ -1,6 +1,6 @@
 # Olie Workflow Policy — Board & funnel
 
-Load this module for stage names, MCP moves the agent still owns, and what **not** to do by hand. Mechanical handoff (PR checklist + move to 'QA/CR') is manager **Pre-QA** (`bin/workvm-host-card-pre-qa`) — do not paste curl recipes here.
+Load this module for stage names, MCP moves `finalize.md` still owns, and what **not** to do by hand. Mechanical handoff (PR checklist + move to 'QA/CR') is manager **Finalize** (`bin/workvm-host-card-pre-qa`) — do not paste curl recipes here.
 
 Index: `~/git/olie/prompts/workflow-policy.md`
 
@@ -35,18 +35,18 @@ Follow **Tool preference** in `workflow-policy/tools.md`. Prefer MCP reads over 
 
 ## Moving a card (agent-owned moves)
 
-Use when the **prompt** owns the move (e.g. implementation → 'Em progresso', colleague Pass → 'Validação', production → 'concluído'). For develop handoff into **'QA/CR'**: user runs manager **Pre-QA** — agent does not move / toggle checklist / create PRs (see `pre-qa.md`).
+Use when **finalize** owns the move (colleague Pass → 'Validação', production Pass → 'concluído', production or colleague Fail → 'Corrigir') and for implementation → 'Em progresso'. For the author handoff into **'QA/CR'**: user runs manager **Finalize** — agent does not move / toggle checklist / create PRs (see `finalize.md`).
 
 1. `project_identifier` = card CODE (or UUID). `funnel_step_id` = catalog id for DOP, or live-resolved id otherwise. Never paste a Bearer token.
 2. **Name the destination** in any Auto-review / confirm UI (e.g. “Move DOP-1272 from QA/CR to Validação”), not only a numeric id.
 3. **Incoming restrictions:** if the destination requires forms, answer them first (`get-model-dynamic-forms-tool` → `set-form-answers-tool`). A move that returns `incoming_restrictions` is unanswered fields — fill, then retry once.
 4. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
-5. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager Pre-QA / durable scripts own HTTP fallbacks.
+5. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
 
 ## Checklist items
 
-Do **not** toggle funnel checklists (e.g. **Pull Request criado**) from the agent paste. Manager **Pre-QA** does that. If a checklist is wrong after Apply, tell the user to re-run **Pre-QA** (or fix in the board UI) — do not curl `toggle-funnel-checklist`.
+Do **not** toggle funnel checklists (e.g. **Pull Request criado**) from the agent paste. Manager **Finalize** does that on the author → 'QA/CR' exit. If a checklist is wrong after Apply, tell the user to re-run **Finalize** (or fix in the board UI) — do not curl `toggle-funnel-checklist`.
 
 ## Project execution
 
-Do not start or end a project execution. Do not POST `project-executions` / MCP that starts one. The Opbed Job page (`/job`) owns that. Continue card work without waiting for an execution.
+Manager **Prepare** starts the timer when the card is already on 'Em progresso' or 'QA/CR', and moves 'Corrigir' → 'Em progresso' (run it again to start the timer). Do not start or end a project execution from the chat. Do not POST `project-executions` / MCP that starts one. The Opbed Job page (`/job`) still owns the board queue. Continue card work without waiting for an execution.

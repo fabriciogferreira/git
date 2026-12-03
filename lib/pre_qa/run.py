@@ -761,7 +761,7 @@ def write_artifact(out_dir: Path, data: dict[str, Any]) -> None:
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     lines = [
-        f"# Pre-QA — {data.get('code')}",
+        f"# Finalize — {data.get('code')}",
         "",
         f"- status: `{data.get('status')}`",
         f"- dry_run: `{data.get('dry_run')}`",
@@ -822,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:
     data_dir = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "project-card-manager"
     measured_at = datetime.now().isoformat(timespec="seconds")
     agent_actions: list[str] = [
-        "Phase 1 UX/code-quality judgment still belongs to the agent (pre-qa.md).",
+        "Phase A UX/code-quality judgment still belongs to the agent (finalize.md).",
         "Post Decisões (if any) then Evidência via save-media-tool after handoff.",
         "§5.0 Resolve PR threads / audit comment when returning from Corrigir.",
     ]
@@ -872,7 +872,7 @@ def main(argv: list[str] | None = None) -> int:
     if not branch:
         artifact["status"] = "blocked"
         artifact["error"] = "Branch field missing on card; fill form or checkout card branch"
-        agent_actions.append("Fill Branch on the repository form, then re-run Pre-QA.")
+        agent_actions.append("Fill Branch on the repository form, then re-run Finalize.")
         write_artifact(args.out_dir, artifact)
         return 1
 
@@ -919,7 +919,7 @@ def main(argv: list[str] | None = None) -> int:
         elif not entry["commitlint"].get("ok"):
             entry["pr"] = {"status": "blocked", "reason": "commitlint failed"}
             agent_actions.append(
-                f"Fix commit messages on {repo['name']} ({len(entry['commitlint'].get('failures') or [])} failures), then re-run Pre-QA."
+                f"Fix commit messages on {repo['name']} ({len(entry['commitlint'].get('failures') or [])} failures), then re-run Finalize."
             )
         else:
             entry["pr"] = create_or_edit_pr(
@@ -961,7 +961,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     if artifact["forms"]["docs"].get("status") == "skipped":
         agent_actions.append(
-            f"Write {PRE_QA_DOCS_FILENAME} at end of implementation (or pass --docs sim|nao), then re-run Pre-QA."
+            f"Write {PRE_QA_DOCS_FILENAME} at end of implementation (or pass --docs sim|nao), then re-run Finalize."
         )
 
     # PR urls on form

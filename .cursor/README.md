@@ -28,7 +28,6 @@ Contexto do agente quando o workspace é `~/git` (ou o `git/` do host-card).
 | `host-card-e2e-path.mdc` | `olie-e2e` / prompts e2e |
 | `shell.mdc` | `**/*.sh` |
 | `overlays.mdc` | `*/overlay` / `.config` |
-| `opbed-prompts.mdc` | prompts olie/locav/tv/opbed |
 
 ## Skills
 

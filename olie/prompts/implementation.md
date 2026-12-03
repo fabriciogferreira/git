@@ -25,7 +25,7 @@ Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisio
 
 ### 1. Stage
 
-MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. No project execution.
+MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. Do not start a project execution — manager **Prepare** does that when the card is already 'Em progresso' or 'QA/CR'.
 
 ### 2. Git
 
@@ -41,7 +41,9 @@ Per repo the card touches: preserve dirty work; update base (`project.md`); crea
 
 Default: one checklist item per `next`. Mark complete only after that item’s verification. Update the plan/issues log. On new scope/risk, stop and adjust the plan before continuing.
 
-Quality (short): smallest correct change; no unrelated refactors; `pt-br.json` only (no `en.json`); tests for behavior; UX contraste/feedback/comportamento when UI touched; gradual JS→TS and Options→Composition when blast radius fits (track reasons for evidence). **No Pint** unless asked (Pre-QA exception — `workflow-policy/host.md` **Formatting**).
+Quality (short): smallest correct change; no unrelated refactors; `pt-br.json` only (no `en.json`); tests for behavior; UX contraste/feedback/comportamento when UI touched; gradual JS→TS and Options→Composition when blast radius fits (track reasons for evidence).
+
+**Generate, do not format or typecheck.** This pass writes code and the tests that prove it. Do not run Pint, Prettier, php-cs-fixer, `eslint --fix`, or any other formatter. Do not run PHPStan, `vue-tsc`, `tsc`, or any other type checker — not on the files just written, not “to be sure”. The style commit belongs only to manager **Format** (**Formatting** in `workflow-policy/host.md`). Do not make that commit here.
 
 reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (or Cursor rule) — env only.
 
@@ -49,7 +51,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Pre-QA docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** `pass`/`empty` — every changed repo green, see `tests-parallel.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form. Manager Pre-QA refuses to run without this file. Decide from the change set:
+**Finalize docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** and **Typecheck** both `pass`/`empty` — see `tests-parallel.md` and `~/git/olie/prompts/typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |
@@ -69,6 +71,6 @@ Checklist complete + report (files, tests, open issues).
 }
 ```
 
-(`funnel_step` = catalog name; Pre-QA maps via `workflow-policy/funnel-dev-olie-principal.md`.)
+(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`.)
 
-Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).
+Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR — next is `implementation-validation.md` (`next prompt`). Evidence table is finalize’s job (`workflow-policy/evidence.md`).

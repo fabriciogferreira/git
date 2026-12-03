@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Prepare: Corrigir → Em progresso; Em progresso e QA/CR iniciam a execução.
+# Problema: o prompt movia a etapa e o chat disparava o timer no meio do paste.
+# Não age em outra etapa. Não preenche form de incoming_restrictions.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+RUN_PY="$ROOT/lib/prepare/run.py"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-prepare — deixa o card DOP pronto para o prompt
+
+  workvm-host-card-prepare --project olie --code <CODE>
+
+  Corrigir        → move para Em progresso
+  Em progresso    → inicia a execução
+  QA/CR           → inicia a execução
+  outra etapa     → não faz nada (exit 2)
+EOF
+}
+
+project=""
+code=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$project" != "olie" ] || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie --code <CODE>"
+    exit 1
+fi
+
+if [ ! -f "$RUN_PY" ]; then
+    workvm_host_card_log "runner ausente: $RUN_PY"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager)"
+    exit 1
+fi
+
+exec python3 "$RUN_PY" --project "$project" --code "$code"

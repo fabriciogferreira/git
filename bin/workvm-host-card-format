@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Format: Pint ou PHP CS Fixer no PHP do card, commit só de estilo.
+# Problema: o prompt formatava, misturava o diff no commit de comportamento e gastava token.
+# Arquivo que já estava sujo é formatado no working tree e não entra nesse commit.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+CLI=(python3 "$ROOT/lib/format/cli.py")
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-format — formata o PHP do card e commita só o estilo
+
+  workvm-host-card-format --project <olie|locav|televisao> --code <CODE>
+
+  Pint quando o repo não tem .php-cs-fixer.php; PHP CS Fixer quando tem.
+  Commita só PHP que estava limpo. Working tree sujo não entra no commit.
+EOF
+}
+
+project=""
+code=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        exit 2
+        ;;
+esac
+
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project $project --code <CODE>"
+    exit 2
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager)"
+    exit 1
+fi
+
+api_worktree="$(python3 -c "import json; print(json.load(open('$meta')).get('api_worktree') or '')")"
+repo="$("${CLI[@]}" repo --project "$project" --api-worktree "$api_worktree")"
+
+container="hc-${id}-app-1"
+running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
+if [ "$running" != "true" ]; then
+    workvm_host_card_log "container parado: $container (abra o card antes do Format)"
+    exit 1
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
+workdir="$("${CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
+
+base_name="preview"
+if [ "$project" = "olie" ]; then
+    base_name="develop"
+fi
+base=""
+for ref in "origin/$base_name" "$base_name"; do
+    if git -C "$repo" rev-parse --verify -q "$ref" >/dev/null; then
+        base="$(git -C "$repo" merge-base HEAD "$ref")"
+        break
+    fi
+done
+if [ -z "$base" ]; then
+    workvm_host_card_log "base $base_name não encontrada em $repo"
+    exit 1
+fi
+
+git -C "$repo" diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php' > "$tmp/changed.txt"
+git -C "$repo" status --porcelain > "$tmp/before.txt"
+"${CLI[@]}" targets --changed "$tmp/changed.txt" --porcelain "$tmp/before.txt" > "$tmp/targets.txt"
+
+if [ ! -s "$tmp/targets.txt" ]; then
+    printf 'Nenhum PHP no change-set.\n'
+    exit 0
+fi
+
+mapfile -t targets < "$tmp/targets.txt"
+tool_lines="$("${CLI[@]}" tool --repo "$repo")"
+tool="$(printf '%s\n' "$tool_lines" | head -n 1)"
+config="$(printf '%s\n' "$tool_lines" | sed -n '2p')"
+message="$("${CLI[@]}" message --tool "$tool")"
+
+format_chunk() {
+    local status
+    set +e
+    if [ "$tool" = "pint" ]; then
+        docker exec -w "$workdir" "$container" vendor/bin/pint --format agent "$@"
+        status=$?
+        set -e
+        [ "$status" -eq 0 ] || return "$status"
+    else
+        docker exec -w "$workdir" "$container" vendor/bin/php-cs-fixer fix --config="$config" "$@"
+        status=$?
+        set -e
+        # 8 = fixer 3 reporta arquivo alterado em algumas versões.
+        [ "$status" -eq 0 ] || [ "$status" -eq 8 ] || return "$status"
+    fi
+}
+
+chunk=()
+for path in "${targets[@]}"; do
+    chunk+=("$path")
+    if [ "${#chunk[@]}" -eq 40 ]; then
+        format_chunk "${chunk[@]}"
+        chunk=()
+    fi
+done
+if [ "${#chunk[@]}" -gt 0 ]; then
+    format_chunk "${chunk[@]}"
+fi
+
+git -C "$repo" status --porcelain > "$tmp/after.txt"
+"${CLI[@]}" stage --before "$tmp/before.txt" --after "$tmp/after.txt" > "$tmp/stage.txt"
+
+if [ ! -s "$tmp/stage.txt" ]; then
+    printf 'Format não commitou. PHP que já estava sujo foi formatado e continua no working tree.\n'
+    exit 0
+fi
+
+mapfile -t stage < "$tmp/stage.txt"
+git -C "$repo" commit -m "$message" -- "${stage[@]}"
+printf 'Commit de estilo: %s\n' "$message"

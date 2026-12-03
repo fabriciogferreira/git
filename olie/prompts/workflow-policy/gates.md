@@ -14,7 +14,7 @@ Do not repeat an expensive step when nothing material changed in this chat.
 | Tests (full) | Fix after red suite, or `try again` after that fix |
 | Gap / validation | Diff/requirements changed, or `try again` after `add` / `to correct` |
 | Colleague gates | User asks to retry a failed gate — not green ones “to confirm” |
-| Pre-QA / production smoke | Code, PR, or deploy changed |
+| Finalize / production smoke | Code, PR, or deploy changed |
 | Correction verify | Only what this correction changed |
 
 `try again` = after a real change/unblock — not the same measurement twice.
@@ -37,11 +37,11 @@ Wait for every applicable gate, in this order:
 4. **Mutation** (backend) — manager measure  
 5. **Tests** (suite completa) — manager measure  
 
-`pre-qa` (Phase A → manager Pre-QA → Phase B) é do fluxo do autor, não etapa do revisor.
+`finalize` applies the outcome (author → 'QA/CR', colleague Pass → 'Validação', production Pass → 'Concluído'). The review paste does not move.
 
 **Corrigir** only if core (or non-test) failed after all gates finished.  
 **Reviewer-fix:** core Pass + gap/mutation/coverage/tests open → stay QA/CR; revisor pode commitar só testes ou correções simples (`colleague-review.md`); no bounce for those alone.  
-**Pass:** approve PRs + move Validação when core Pass and test gates clean/skipped.
+**Pass:** record Pass when core Pass and test gates clean/skipped. Approve PRs and move to 'Validação' only in `finalize.md`.
 
 **Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
 
@@ -49,7 +49,7 @@ Wait for every applicable gate, in this order:
 
 **Refuse Pass** when `bounce=yes` (or handoff present) and the packet lacks the triad: (1) quoted handoff or “none”, (2) bounce scenario tried, (3) each post-deploy media id disposed (reproduced / could not reproduce / newer fix landed). Missing triad → back to core as Fail; do not move to Validação. Scoreboard: `Author reproduce-handoff: yes/no`.
 
-Workers never move the funnel; coordinator owns outcome.
+Workers never move the funnel. The coordinator records the outcome; `finalize.md` applies the move.
 
 ## Chat commands
 
@@ -63,6 +63,7 @@ Workers never move the funnel; coordinator owns outcome.
 | `to correct` | Fix validation / Tests failures list only. |
 | `open olie CODE` | `workvm-host-card open` (CODE required for funnel). |
 | `add front` / `add back` | `workvm-host-card add --group …` |
+| `finalize` | Close the current stage and move to the next (`finalize.md`). |
 | `finish card` | destroy card + main `docker compose down` (local only). |
 | `colleague review CODE` / `run prompt NAME CODE` | Load template; substitute CODE **in memory**; never write the file. |
 | `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). |

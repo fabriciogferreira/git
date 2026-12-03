@@ -23,7 +23,7 @@ These prompt paths are private to this host. Never recommend them in Olie card c
 
 Shared policy index: `~/git/olie/prompts/workflow-policy.md` → open only the needed file under `workflow-policy/`.
 
-Typical develop handoff: `implementation.md` → `implementation-validation.md` (reviewers only; no full suite) → if the card changed `api-main`, `test-gap-analysis.md` → `coverage-testing.md` (`next coverage` / `correct coverages`) → `mutation-testing.md` (`next mutation` / `correct mutations`) → `tests-parallel.md` (every changed repo) → `pre-qa.md` (product PRs + meta-repo commit/push on `main`; moves to 'QA/CR' when checks pass) → colleague 'QA/CR' → later board `validation.md`. When there is no backend change, skip gap / coverage / mutation; Tests still runs for any other changed repo, then `pre-qa.md`.
+Typical develop handoff: `implementation.md` → `implementation-validation.md` (reviewers only; no full suite) → if the card changed `api-main`, `test-gap-analysis.md` → `coverage-testing.md` (`next coverage` / `correct coverages`) → `mutation-testing.md` (`next mutation` / `correct mutations`) → `tests-parallel.md` (every changed repo) → `typecheck.md` (manager **Typecheck** artifact; fix typings only) → `finalize.md` (product PRs + meta-repo commit/push on `main`; moves to 'QA/CR' when checks pass) → colleague 'QA/CR' → later board `validation.md`. When there is no backend change, skip gap / coverage / mutation; Tests still runs for any other changed repo, then `finalize.md`.
 
 `test-gap-analysis.md` compares card requirements to written **backend** tests: either **no tests to add**, or a **title + description** list. On own-card develop handoff the list stays in chat — send **`add`** to implement those tests, then `try again` on gap; close before coverage / PRs. On colleague review the list is also written into the card content.
 
@@ -33,4 +33,4 @@ Personal mutation: `mutation-testing.md` — agent reads **Mutation** `latest.js
 
 Pass-row tables (outside git): `~/.local/share/project-card-manager/ledgers/olie/` — see `ledgers/README.md`.
 
-Suite regression: `tests-parallel.md` reads the manager **Tests** artifact (Pest full suite, front lint/typecheck/tests, e2e — every repo the card changed) **after** mutation and **before** `pre-qa.md`. Do not copy mutation/coverage gates into company CI.
+Suite regression: `tests-parallel.md` reads the manager **Tests** artifact (Pest full suite, front lint/typecheck/tests, e2e — every repo the card changed) **after** mutation and **before** `typecheck.md`. `typecheck.md` reads the manager **Typecheck** artifact and fixes typings only. Do not copy mutation/coverage gates into company CI.
