@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Card Spec do menu não chegava na janela do card
+
+- **problema:** `actions/card-spec.sh` gravava o dump em `~/git/<project>/cards` e chamava `workvm_host_card_mirror_card_spec`, função removida de `lib/host-card.sh`. A chamada tinha `|| true`, então o erro sumia. O `open` já gravava direto no `worktree/git` do card.
+- **por que é um problema:** rodar Card Spec no menu atualizava o clone vivo e a janela do card continuava no dump anterior (DOP-1136: o comentário novo do PR foi para `~/git/olie/cards` e não apareceu no workspace).
+- **resolvido como:** o menu, com o host-card aberto, grava no mesmo `worktree/git/<project>/cards` do `open`. Sem card aberto, continua em `~/git`. A chamada da função removida saiu.
+
 ## Host-card: terminal do Cursor abria em `api-main`, não onde roda o manager
 
 - **problema:** a janela do card (multi-root) abria o terminal integrado na primeira pasta do `.code-workspace` (`api-main`). O `manager.sh` e as `actions/` ficam no meta worktree (`worktree/git`), então rodar o manager ali exigia `cd` manual e digitar o comando.

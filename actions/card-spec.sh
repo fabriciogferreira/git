@@ -1,7 +1,10 @@
 #!/bin/sh
-# Menu Card Spec: dump project/Caderno/media → <project>/cards/<CODE>/
-# Problema: agente gastava tokens em MCP get-project/notebook/media no implementation.
-# Olie / Locav / Televisão usam o mesmo management MCP; só muda o cards-root.
+# Menu Card Spec: dump project/Caderno/media/PRs → cards/<CODE>/ do card aberto.
+# Problema: o menu gravava em ~/git/<project>/cards e chamava
+# workvm_host_card_mirror_card_spec, removida do host-card.sh. O || true
+# engolia o erro e a janela do card ficava com o dump antigo.
+# Com o host-card aberto, grava direto em worktree/git/<project>/cards
+# (o mesmo destino do open). Sem card aberto, cai em ~/git.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
@@ -80,6 +83,11 @@ CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
 CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+card_id=$(workvm_host_card_id "$PROJECT" "$CODE")
+card_dir=$(workvm_host_card_dir "$PROJECT" "$card_id")
+if [ -d "${card_dir}/worktree/git" ]; then
+    CARDS_ROOT="${card_dir}/worktree/git/${PROJECT}/cards"
+fi
 OUT_DIR="$CARDS_ROOT/$CODE"
 
 terminal_normal
@@ -91,11 +99,6 @@ printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
 
 bash "$DUMP_CMD" --code "$CODE" --cards-root "$CARDS_ROOT"
 STATUS=$?
-
-# notebook/slim são gitignored — espelha no worktree se o host-card estiver aberto.
-if [ "$STATUS" -eq 0 ]; then
-    workvm_host_card_mirror_card_spec "$PROJECT" "$CODE" || true
-fi
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then

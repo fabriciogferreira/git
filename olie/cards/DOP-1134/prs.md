@@ -1,0 +1,11 @@
+# PRs do card
+
+_Dumped at 2026-12-02T21:27:08-03:00 · 0 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+
+Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
+O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
+Thread já resolvida no GitHub entra como resolvido também.
+
+Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
+
+_Nenhum link de PR do GitHub encontrado no card._

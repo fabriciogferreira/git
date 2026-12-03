@@ -23,7 +23,7 @@ Estado: `~/.local/share/workvm/host-cards/<project>/<id>/` (clones em `worktree/
 
 Shell do agente: `required_permissions: ["all"]` no ensure/destroy (grava `~/.cursor/mcp.json` e estado). Se o footer continuar sandboxed → `agent-ensure` / bridge.
 
-**Card Spec:** dump em `~/git/<project>/cards/<CODE>/`. `notebook/` e `*.json` são gitignored — `ensure`/`open`/menu Card Spec espelham essa pasta no `worktree/git` do card (`workvm_host_card_mirror_card_spec`), senão a janela do card vê só os `.md` trackeados.
+**Card Spec:** com o host-card aberto, o `open` e o menu gravam em `worktree/git/<project>/cards/<CODE>/`. Sem card aberto, o menu grava em `~/git/<project>/cards/<CODE>/`. `notebook/` e `*.json` são gitignored.
 
 ## Destroy
 
