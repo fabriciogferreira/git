@@ -1,12 +1,12 @@
 # Card Correction Workflow
 
-Fix card `{{ code }}` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
+Fix card `dop-1136` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth**.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/dop-1136/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/`, and `prs.md` (reviews, threads inline e comentários de cada PR linkado — já vem no dump, não buscar no GitHub). Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). Every actionable point in `prs.md` with `local: aberto` is a finding. `local: resolvido` is already closed. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `olie/cards/{CODE}/`; never post to card content; no commit in this pass.
 
@@ -48,6 +48,6 @@ Every finding addressed or documented (non-issue / out-of-scope); checklist veri
 
 For each finding from `prs.md` closed this pass (fixed, non-issue, or out-of-scope): set its `- local:` line to `` `resolvido` `` and write the same id in `prs-status.json` (`status: resolvido`, one-line `note`). One mark per review, thread, or comment id — shape is in the header of `prs.md`. A review body with several points stays `aberto` until every point in it is closed; record partial progress in `note`. Do not call GitHub here — Resolve stays in finalize Phase B. The next Card Spec keeps `resolvido`.
 
-Refresh `olie/cards/{{ code }}/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
+Refresh `olie/cards/dop-1136/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
 
 **Do not** commit/push/PR hint — next is `implementation-validation.md`. Post `### Evidência — {N}º Correção` now (`workflow-policy/evidence.md`); finalize refreshes the same heading later.

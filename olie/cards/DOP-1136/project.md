@@ -1,6 +1,6 @@
 # DOP-1136 — [Config IA] 1.2 Funil: criar, editar, arquivar e reordenar
 
-_Dumped at 2026-12-03T17:22:10-03:00_
+_Dumped at 2026-12-03T19:58:06-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -19,7 +19,7 @@ Permite criar, editar, arquivar e reordenar funis individualmente, pela API e pe
 
 - `1450` Em progresso (catalog: **Em progresso**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 

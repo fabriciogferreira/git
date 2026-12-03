@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-03T17:22:10-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-03T19:58:06-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.

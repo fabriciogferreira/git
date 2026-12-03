@@ -545,13 +545,21 @@ def lookup_coverage(
     class_name = fqcn.split("\\")[-1] if fqcn else Path(path).stem
     for k, v in cov.items():
         if (
-            k.endswith(short)
-            or k.endswith(short_no_php)
-            or k.endswith(class_name)
-            or k.replace("\\", "/").endswith(short_no_php)
+            _same_tail(k, short)
+            or _same_tail(k, short_no_php)
+            or _same_tail(k, class_name)
         ):
             return v
     return None
+
+
+def _same_tail(key: str, tail: str) -> bool:
+    """True when `key` is `tail` or ends with `/tail`. A bare endswith matched
+    `StoreProjectFunnelRequest` for `ProjectFunnelRequest` (wrong file, false 0%)."""
+    if not tail:
+        return False
+    norm = key.replace("\\", "/")
+    return norm == tail or norm.endswith("/" + tail)
 
 
 def score_file(
