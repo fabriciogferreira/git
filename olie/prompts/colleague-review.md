@@ -24,14 +24,29 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 
 ## 2. Product review
 
-Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Optional Gap: read manager seed only. **Forbidden:** coverage/mutation/Tests measure loops.
+Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). **Forbidden:** coverage/mutation/Tests measure loops.
+
+**Ordem obrigatória** (só o revisor; sem `pre-qa`, que é handoff do autor):
+
+1. Core (`colleague-review-core.md`) — product pass/fail  
+2. Gap — obrigatório quando há backend: lê o seed do manager e registra `Tests to add` como finding  
+3. Coverage — artifact do manager (pending/skipped se ausente)  
+4. Mutation — artifact do manager (pending/skipped se ausente)  
+5. Tests (suite completa) — artifact do manager (pending/skipped se ausente)  
+
+**Revisor commita só testes ou correções simples, e só no fim.** Quem revisa e não é o autor pode commitar na branch do card, somente depois de seguir todo o fluxo (passos 1–5 e outcome). Antes disso, testes e correções ficam no working tree. Apenas:
+
+- testes que cobrem os `Tests to add` do Gap; ou
+- correções simples, sem mudança de comportamento de produto nem de contrato de API.
+
+Qualquer outra mudança vira finding na revisão (Card content). Não reescreva testes existentes do autor, não crie branch nova e não faça push sem pedido explícito. Medir gates (Coverage/Mutation/Tests do card) continua fora deste prompt; rodar só o teste novo para validar o commit é permitido.
 
 ## 3–4. Gates + outcome
 
-Collect core + Gap/Coverage/Mutation/Tests (artifact or pending/skipped). Then apply **Colleague review outcome**:
+Só depois dos passos 1–5 acima, aplique **Colleague review outcome**:
 
 - **Corrigir** — core (or non-test) fail  
-- **Reviewer-fix** — core Pass + personal gates open → stay QA/CR  
+- **Reviewer-fix** — core Pass + gates abertos (gap/coverage/mutation/tests) → stay QA/CR; só findings, sem fix pelo revisor  
 - **Pass** — core Pass + gates clean/skipped → approve PRs + move Validação  
 - **Refuse Pass** — `bounce=yes` from author reproduce-handoff (or unrebutted post-deploy defect media) without the triad → back to core as Fail (`workflow-policy/gates.md`)  
 

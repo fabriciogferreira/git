@@ -29,15 +29,18 @@ Trust manager Gap/Coverage/Mutation artifacts (`app_files[]` / `tests[]`). Do no
 
 ## Colleague review outcome
 
-Wait for every applicable gate:
+Wait for every applicable gate, in this order:
 
 1. **Core** (`colleague-review-core.md`) — product pass/fail  
-2. **Gap** (backend) — manager seed; agent judges  
-3. **Coverage** / **Mutation** (backend) — manager measure; agent implements `agent_action` only  
-4. Own-card order: Gap → Coverage → Mutation → Tests → `pre-qa` Phase A → manager Pre-QA → Phase B  
+2. **Gap** (backend, obrigatório) — manager seed; revisor registra `Tests to add` como finding  
+3. **Coverage** (backend) — manager measure  
+4. **Mutation** (backend) — manager measure  
+5. **Tests** (suite completa) — manager measure  
+
+`pre-qa` (Phase A → manager Pre-QA → Phase B) é do fluxo do autor, não etapa do revisor.
 
 **Corrigir** only if core (or non-test) failed after all gates finished.  
-**Reviewer-fix:** core Pass + gap/mutation/coverage open → stay QA/CR; fix in chat; no bounce for those alone.  
+**Reviewer-fix:** core Pass + gap/mutation/coverage/tests open → stay QA/CR; revisor pode commitar só testes ou correções simples (`colleague-review.md`); no bounce for those alone.  
 **Pass:** approve PRs + move Validação when core Pass and test gates clean/skipped.
 
 **Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
@@ -56,7 +59,7 @@ Workers never move the funnel; coordinator owns outcome.
 | `next mutation` / `correct mutations` | User runs manager Mutation; agent reads artifact / implements gaps. |
 | `next coverage` / `correct coverages` | User runs manager Coverage; agent reads artifact / implements gaps. |
 | `try again` | Resume current prompt after unblock. |
-| `add` | Implement gap **Tests to add** only. |
+| `add` | Implement gap **Tests to add** only. Durante colleague review, o revisor (não autor) só commita testes (`colleague-review.md`). |
 | `to correct` | Fix validation / Tests failures list only. |
 | `open olie CODE` | `workvm-host-card open` (CODE required for funnel). |
 | `add front` / `add back` | `workvm-host-card add --group …` |

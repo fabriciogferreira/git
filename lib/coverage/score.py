@@ -83,6 +83,14 @@ class Artifact:
     summary: dict[str, int]
     files: list[dict[str, Any]] = field(default_factory=list)
     logs: dict[str, str] = field(default_factory=dict)
+    dirty: list[str] = field(default_factory=list)
+
+
+def dirty_paths(api_main: Path) -> list[str]:
+    """Paths changed vs HEAD (staged or not) plus untracked, i.e. not in the tip commit."""
+    names = set(git_lines(api_main, "diff", "--name-only", "HEAD"))
+    names.update(git_lines(api_main, "ls-files", "--others", "--exclude-standard"))
+    return sorted(names)
 
 
 def run(cmd: list[str], cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -219,6 +227,10 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
     """Return sorted production+test paths and in-scope added lines per app file."""
     base = git_merge_base_ref(api_main)
     three_dot = f"{base}...HEAD" if base else None
+    merge_base = None
+    if base:
+        bases = git_lines(api_main, "merge-base", base, "HEAD")
+        merge_base = bases[0] if bases else None
     candidates: set[str] = set()
     for args in (
         *(
@@ -267,11 +279,13 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
 
     hunks: dict[str, set[int]] = {}
     for path in app_files:
-        # Prefer branch hunks; fall back to dirty vs HEAD; new file = all lines later.
+        # Branch hunks + uncommitted: merge-base vs working tree (three-dot ignores the
+        # working tree, so uncommitted lines in an already-changed file would be missed).
+        # Fall back to HEAD; new file = all lines later.
         diff = ""
-        if three_dot:
+        if merge_base:
             diff = run(
-                ["git", "-C", str(api_main), "diff", "-U0", three_dot, "--", path],
+                ["git", "-C", str(api_main), "diff", "-U0", merge_base, "--", path],
                 check=False,
             ).stdout
         if not diff.strip():
@@ -700,6 +714,7 @@ def render_md(artifact: Artifact) -> str:
         "",
         f"- measured_at: `{artifact.measured_at}`",
         f"- tip: `{artifact.tip}`",
+        f"- dirty: `{', '.join(artifact.dirty) if artifact.dirty else 'no'}`",
         f"- status: **{artifact.status}**",
         f"- summary: `{json.dumps(artifact.summary)}`",
         "",
@@ -985,6 +1000,7 @@ def write_artifact_from_runs(
         summary=summary,
         files=[asdict(r) for r in results],
         logs={"pest_dir": str(out_dir / "pest")},
+        dirty=dirty_paths(api_main),
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)

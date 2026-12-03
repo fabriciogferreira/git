@@ -24,6 +24,7 @@ O agent abre `latest.json` do card (ou o path que o usuário colar).
 | `measured_at` | ISO local |
 | `api_main` | Worktree `api-main` medido |
 | `tip` | `git rev-parse HEAD` |
+| `dirty` | Lista de paths alterados vs `HEAD` (staged ou não) + não rastreados. `[]` = worktree limpo. As linhas in-scope usam merge-base vs worktree, então incluem o não commitado. |
 | `status` | `pass` \| `needs_work` \| `empty` \| `error` |
 | `summary` | Contagens (`passed`, `failed`, `skipped_sha`, `blocked`, `no_related_test`) |
 | `files[]` | Uma entrada por `app/**/*.php` do change-set (após skip `sha:`) |

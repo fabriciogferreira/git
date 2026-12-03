@@ -1,0 +1,109 @@
+# Gap seed — DOP-1139
+
+- status: `ready`
+- measured_at: 2026-12-03T09:52:25
+- tip: `02ec5f8269cb1a08e68212fffbff2b47fc9349ff`
+- api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/api-main`
+- spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/git/olie/cards/DOP-1139`
+
+**agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[]. Report exactly one exit: **No tests to add** or **Tests to add** (title + description each). Do not MCP-rebuild the card. Do not implement unless user sends `add`.
+
+## App files (change-set)
+
+- `app/Http/Controllers/FunnelsControllers/FunnelStepRestrictionController.php`
+- `app/Http/Requests/ProjectFunnel/StoreStepRestrictionRequest.php`
+- `app/Http/Requests/ProjectFunnel/UpdateStepRestrictionRequest.php`
+- `app/Http/Resources/ProjectFunnel/StepRestrictionResource.php`
+- `app/Mcp/Servers/ManagementServer.php`
+- `app/Mcp/Tools/Concerns/HasStepRestrictionWriteSchema.php`
+- `app/Mcp/Tools/CreateStepRestrictionTool.php`
+- `app/Mcp/Tools/DeleteStepRestrictionTool.php`
+- `app/Mcp/Tools/EditStepRestrictionTool.php`
+- `app/Mcp/Tools/GetStepRestrictionTool.php`
+- `app/Mcp/Tools/IndexStepRestrictionsTool.php`
+- `app/Services/AI/Providers/ToolProvider.php`
+- `app/Services/ProjectFunnel/StepRestriction/DeleteStepRestriction.php`
+- `app/Services/ProjectFunnel/StepRestriction/GetStepRestriction.php`
+- `app/Services/ProjectFunnel/StepRestriction/IndexStepRestrictions.php`
+- `app/Services/ProjectFunnel/StepRestriction/StoreStepRestriction.php`
+- `app/Services/ProjectFunnel/StepRestriction/UpdateStepRestriction.php`
+
+## Tests (change-set)
+
+### `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php`
+- **it:** registers the step restriction tools on the management server
+- **it:** registers only read step restriction tools on ToolProvider
+- **it:** declares schema and failureContext for step restriction tools
+- **it:** creates indexes shows edits and hard-deletes a restriction through MCP with HTTP parity
+- **it:** creates a filter restriction through MCP and deletes the owned saved filter
+- **it:** rejects wrong argument types on create and edit tools
+- **it:** returns not found for another frame on every MCP step-restriction tool
+- **it:** creates tag and status restrictions through MCP with the same targets as HTTP
+- **it:** rejects a foreign-funnel target through MCP with the same domain error as HTTP
+- **it:** denies create edit delete and read tools without the matching permission while a neighbor stays granted
+- **it:** updates filter_objects through MCP edit with the same value as HTTP
+- **it:** rejects an invalid filter field through MCP with validation_errors
+- **it:** hard-deletes the owned saved filter when MCP edit leaves the filter type
+- **it:** blocks a project move after creating an incoming filter restriction through MCP
+
+### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
+- **it:** keeps mutation scoped production classes imported
+- **it:** validates identifier types at the delete service boundary
+- **it:** creates lists shows updates and hard-deletes a step-type restriction
+- **it:** creates tag and status restrictions with targets in the same funnel
+- **it:** creates a filter restriction with a saved filter and hard-deletes both
+- **it:** hard-deletes the owned saved filter when the restriction type leaves filter
+- **it:** rejects targets from another funnel and invalid filter payloads
+- **it:** rejects wrong types on store and update without mutating the row
+- **it:** ignores null on non-nullable patch fields and leaves the stored values
+- **it:** returns 404 when the step or restriction belongs to another funnel
+- **it:** returns 404 for a funnel of another frame
+- **it:** denies write without project_funnels.edit and read without view while neighbor permissions stay granted
+- **it:** blocks a project move when the created incoming restriction is not satisfied
+
+## Notebook titles
+
+- Caderno — index
+- notebook_id: `01a20f24-a541-7289-a193-b1ead12e15b6`
+- default_page_id: `11601`
+- pages: **2**
+- [Página principal](./11601-p-gina-principal.md) (`11601`)
+- [Padrão REST (ajuste 24/11)](./11602-padr-o-rest-ajuste-24-11.md) (`11602`)
+
+## project.md excerpt
+
+```markdown
+# DOP-1139 — [Config IA] 1.5 Restrições de etapa
+
+_Dumped at 2026-12-03T09:37:15-03:00_
+
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+
+## Meta
+
+- id: `01a0a6a2-3ef0-72d4-bd27-be58e1da56cc`
+- code: `DOP-1139`
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- funnel: `286` Dev - Olie Principal
+
+## Description
+
+Permite configurar as regras de entrada e saída de cada etapa, uma de cada vez.
+
+## Current funnel step
+
+- `1452` QA/CR (catalog: **QA/CR**)
+
+## Docs form (Pre-QA)
+
+### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
+
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): Tem que ver o que vai mudar
+
+## Parent
+
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- Card Spec also dumps the parent folder when `--with-parent` (default).
+```
+
