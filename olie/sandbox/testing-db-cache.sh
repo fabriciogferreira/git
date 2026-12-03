@@ -22,13 +22,24 @@ workvm_olie_testing_db_cache_applied_dir() {
     printf '%s/applied\n' "$(workvm_olie_testing_db_cache_dir)"
 }
 
-# Chave estável: tree de migrations + blobs do TestingDatabaseSeeder e dos
-# seeders que ele chama. Mesmo tip em N cards = hit; nova migration ou
-# mudança nesses seeders = miss → rebuild. Não usar mtime (worktree muda).
+# Chave estável: sha256 do conteúdo em disco das migrations e dos seeders do
+# TestingDatabaseSeeder (closure). Mesmo conteúdo em N cards = hit; nova migration
+# ou mudança nesses seeders = miss → rebuild. Não usar mtime (worktree muda).
+# Não usar `git rev-parse HEAD:...`: o worktree do sandbox é cópia sem .git dentro
+# de ~/git, então o git subia para o meta-repo, não achava database/migrations e a
+# chave falhava (before_job → "cache key falhou").
 workvm_olie_testing_db_cache_key() {
     local api_main="$1"
     local mig key
-    mig="$(git -C "$api_main" rev-parse HEAD:database/migrations 2>/dev/null)" || return 1
+    [ -d "$api_main/database/migrations" ] || return 1
+    mig="$(
+        cd "$api_main/database/migrations" \
+            && find . -maxdepth 1 -type f -name '*.php' -print0 \
+            | LC_ALL=C sort -z \
+            | xargs -0 -r sha256sum \
+            | sha256sum \
+            | awk '{print $1}'
+    )" || return 1
     key="$(
         {
             printf 'migrations:%s\n' "$mig"
@@ -42,8 +53,12 @@ workvm_olie_testing_db_cache_key() {
                 SystemSeeder \
                 ProductSeeder
             do
-                printf 'seeder:%s:%s\n' "$_tdc_seeder" \
-                    "$(git -C "$api_main" rev-parse "HEAD:database/seeders/${_tdc_seeder}.php" 2>/dev/null || echo missing)"
+                _tdc_file="$api_main/database/seeders/${_tdc_seeder}.php"
+                if [ -f "$_tdc_file" ]; then
+                    printf 'seeder:%s:%s\n' "$_tdc_seeder" "$(sha256sum "$_tdc_file" | awk '{print $1}')"
+                else
+                    printf 'seeder:%s:missing\n' "$_tdc_seeder"
+                fi
             done
         } | sha256sum | awk '{print $1}'
     )" || return 1
