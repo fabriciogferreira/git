@@ -54,7 +54,14 @@ export default defineConfig({
     retries: process.env.CI ? 2 : 0,
     workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 3,
     timeout: 90_000,
-    reporter: 'html',
+    /**
+     * test-results e playwright-report são bind mounts no container (run.sh).
+     * O Playwright apaga o outputDir/outputFolder antes de rodar; apagar um ponto
+     * de montagem falha com EACCES (/app é root). Subpastas dentro dos mounts
+     * são apagáveis pelo pwuser.
+     */
+    outputDir: 'test-results/artifacts',
+    reporter: [['html', { outputFolder: 'playwright-report/html', open: 'never' }]],
     use: {
         baseURL: process.env.E2E_BASE_URL ?? 'http://devframe.olie.localhost',
         trace: 'on',
