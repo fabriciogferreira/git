@@ -198,10 +198,19 @@ workvm_host_card_checkout_card_branch() {
     fi
 }
 
+# Busca todas as branches do origin da base (refspec explícito, sem mudar a config).
+# Problema: a base ~/git/olie/api-main tinha refspec de uma branch só
+# (+refs/heads/develop:refs/remotes/origin/develop); o `fetch origin` não trazia a
+# branch do card, resolve_card_branch não achava nada e o clone caía em develop sem aviso.
+workvm_host_card_fetch_base() {
+    local src="$1"
+    git -C "$src" fetch origin --prune --quiet "+refs/heads/*:refs/remotes/origin/*" 2>/dev/null
+}
+
 workvm_host_card_checkout_api_card_branch() {
     local dir="$1"
     local code="$2"
-    git -C "$(workvm_host_card_api_src)" fetch origin --prune --quiet 2>/dev/null || true
+    workvm_host_card_fetch_base "$(workvm_host_card_api_src)" || true
     workvm_host_card_checkout_card_branch \
         "${dir}/worktree/api-main" "$(workvm_host_card_api_src)" "$code"
 }
@@ -246,7 +255,7 @@ workvm_host_card_clone_repo() {
 
     # Refs do origin atualizadas na base ANTES de clonar (o clone copia refs/remotes).
     if [ -n "$code" ]; then
-        git -C "$src" fetch origin --prune --quiet 2>/dev/null \
+        workvm_host_card_fetch_base "$src" \
             || workvm_host_card_log "fetch origin falhou em $name (refs locais)"
     fi
 
@@ -269,12 +278,12 @@ workvm_host_card_clone_repo() {
     workvm_host_card_checkout_card_branch "$dst" "$src" "$code"
 }
 
-# Alinha o clone meta do card ao HEAD do ~/git ao vivo (detached).
+# Alinha o clone meta do card à branch main do ~/git ao vivo, sempre em `main`.
 # Problema: open/ensure em card já criado deixava prompts/sandbox velhos no
 # worktree/git (pasta do clone); updates no meta-repo não apareciam na janela do card.
 workvm_host_card_sync_meta_clone() {
     local dir="$1"
-    local src wt live short card
+    local src wt live short card branch
     src="$(workvm_host_card_meta_repo)"
     wt="${dir}/worktree/git"
 
@@ -285,24 +294,28 @@ workvm_host_card_sync_meta_clone() {
         return 0
     fi
 
-    live="$(git -C "$src" rev-parse HEAD)" || return 1
-    short="$(git -C "$src" log -1 --oneline)"
-    card="$(git -C "$wt" rev-parse HEAD 2>/dev/null || true)"
-    if [ "$card" = "$live" ]; then
-        workvm_host_card_log "meta clone já em $short"
+    live="$(git -C "$src" rev-parse --verify --quiet main)" \
+        || { workvm_host_card_log "meta-repo sem branch main: $src"; return 1; }
+    short="$(git -C "$src" log -1 --oneline main)"
+    card="$(git -C "$wt" rev-parse --verify --quiet HEAD 2>/dev/null || true)"
+    branch="$(git -C "$wt" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+    if [ "$card" = "$live" ] && [ "$branch" = "main" ]; then
+        workvm_host_card_log "meta clone já em main $short"
         return 0
     fi
-    workvm_host_card_log "meta clone → $short (sync do meta ao vivo)"
-    # Objetos do commit vivo entram por fetch local; depois reset: tracked dirty
-    # no card some; untracked (rascunho e2e) fica.
-    git -C "$wt" fetch --quiet "$src" HEAD || return 1
-    git -C "$wt" -c core.hooksPath=/dev/null reset --hard FETCH_HEAD || return 1
+    workvm_host_card_log "meta clone → main $short (sync do meta ao vivo)"
+    # Objetos da main viva entram por fetch local; checkout -B aponta `main` para
+    # ela e tira o clone de qualquer detached HEAD legado. Tracked dirty no card
+    # some; untracked (rascunho e2e) fica. -c core.hooksPath desliga hooks do ~/git
+    # (checkout roda post-checkout).
+    git -C "$wt" fetch --quiet "$src" main || return 1
+    git -C "$wt" -c core.hooksPath=/dev/null checkout --quiet -f -B main FETCH_HEAD || return 1
 }
 
-# Meta-repo: sempre detached no HEAD do ~/git ao vivo (o clone do card não fica
-# na branch que o ~/git já usa). Todo host-card (Olie e demais): sem isto, N
-# janelas abrem o mesmo ~/git e o SCM/Explorer mostra dirty de outro card.
-# Push do card segue por origin (refspec HEAD:<branch-viva>), ver rule meta.
+# Meta-repo: sempre na branch main (não detached). O clone do card espelha a main
+# do ~/git ao vivo. Todo host-card (Olie e demais): sem isto, N janelas abrem o
+# mesmo ~/git e o SCM/Explorer mostra dirty de outro card. Push do card segue por
+# origin (`git push origin main`), ver rule host-card-meta-repo-path.
 # rm -rf que sobrevive a artefatos root/nobody (Playwright e2e antigo em 0:0).
 # Problema: `rm -rf` do usuário falha em test-results/report; open/destroy
 # deixavam worktree/git órfão e o próximo clone/worktree morria.
@@ -333,7 +346,7 @@ workvm_host_card_rm_rf() {
     return 0
 }
 
-# Clone do meta-repo deste card (detached no HEAD vivo; ver sync_meta_clone).
+# Clone do meta-repo deste card (branch main, espelhando a main viva; ver sync_meta_clone).
 workvm_host_card_ensure_meta_clone() {
     local dir="$1"
     local src wt
@@ -353,10 +366,10 @@ workvm_host_card_ensure_meta_clone() {
         workvm_host_card_rm_rf "$wt" || return 1
     fi
     mkdir -p "$(dirname "$wt")"
-    workvm_host_card_log "clone meta (git) @ HEAD"
+    workvm_host_card_log "clone meta (git) @ main"
     git clone --quiet --local -- "$src" "$wt" || return 1
-    git -C "$wt" checkout --quiet --detach || return 1
     workvm_host_card_seal_clone "$src" "$wt"
+    workvm_host_card_sync_meta_clone "$dir" || return 1
 }
 
 # Apaga o clone de um repo do card. Worktree legado (`.git` arquivo, criado antes
@@ -664,7 +677,7 @@ workvm_host_card_meta_path() {
     printf '%s/meta.json\n' "$(workvm_host_card_dir "$1" "$2")"
 }
 
-# Meta-repo do card (detached). Agente edita aqui; ~/git é só runtime/bootstrap.
+# Meta-repo do card (branch main). Agente edita aqui; ~/git é só runtime/bootstrap.
 workvm_host_card_meta_worktree() {
     printf '%s/worktree/git\n' "$(workvm_host_card_dir "$1" "$2")"
 }

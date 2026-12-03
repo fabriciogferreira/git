@@ -2,6 +2,18 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: branch do card não era achada na base, clone caía em develop sem aviso
+
+- **problema:** o `open` do DOP-1139 deixou a api-main do card em `develop`, mesmo com a PR na branch `feature/DOP-1139-step-restrictions`. A base `~/git/olie/api-main` tinha refspec de uma branch só (`+refs/heads/develop:refs/remotes/origin/develop`), então `fetch origin` nunca trazia a branch do card e `workvm_host_card_resolve_card_branch` não achava nada. O clone caía em HEAD sem erro, só com a linha "sem branch … clone em HEAD" no log.
+- **por que é um problema:** o Gap do manager mediu o `develop` (tip `b639aca0`) e saiu `skip_no_backend`, com 20 arquivos de backend na PR. Um falso "sem backend" passa de gate a gate e o card poderia ir para Validação sem ser medido.
+- **resolvido como:** `lib/host-card.sh` — helper `workvm_host_card_fetch_base` faz `fetch origin` com refspec explícito `+refs/heads/*:refs/remotes/origin/*`, sem mudar a config da base. Usado no `clone_repo` e no `checkout_api_card_branch`. Teste isolado com remoto bare e base de branch única: o `lib` antigo cai em `develop`, o novo entra na branch do card; card sem branch correspondente continua em HEAD.
+
+## Host-card: clone meta do card ficava em detached HEAD, não em `main`
+
+- **problema:** `workvm_host_card_ensure_meta_clone` criava o `worktree/git` com `checkout --detach` no HEAD do `~/git` ao vivo, e o sync alinhava por `reset --hard FETCH_HEAD`. A janela do card abria o meta sem branch.
+- **por que é um problema:** o push do card ia por refspec (`HEAD:<branch-viva>`) e cada commit ficava solto, sem branch; a regra `host-card-meta-repo-path` tinha que explicar esse caminho especial em todo card.
+- **resolvido como:** `lib/host-card.sh` — o clone sai em `main` e o sync (`workvm_host_card_sync_meta_clone`) faz `fetch` local da `main` viva e `checkout -f -B main FETCH_HEAD` (sem hooks do `~/git`, `core.hooksPath=/dev/null`). Clone legado em detached volta para `main` no próximo open/ensure. Push do card: `git push origin main`. Teste isolado com `~/git` simulado: clone novo, avanço da main, legado detached, live em outra branch, tracked dirty + untracked, idempotência e hooks.
+
 ## Card Spec do menu não chegava na janela do card
 
 - **problema:** `actions/card-spec.sh` gravava o dump em `~/git/<project>/cards` e chamava `workvm_host_card_mirror_card_spec`, função removida de `lib/host-card.sh`. A chamada tinha `|| true`, então o erro sumia. O `open` já gravava direto no `worktree/git` do card.

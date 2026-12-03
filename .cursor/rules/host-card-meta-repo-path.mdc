@@ -30,22 +30,23 @@ card, not `git worktree`s.
 
 ## Commit and push (meta) — from this clone
 
-The card `git/` clone is **detached** at the live `~/git` HEAD, so it never sits
-on the branch the live checkout uses (otherwise the live `pull --ff-only` would
-diverge). Its `origin` is the real remote, so push goes straight there:
+The card `git/` clone stays on branch **`main`**. On every open/ensure,
+`workvm_host_card_sync_meta_clone` moves it to the `main` of the live `~/git`
+(`checkout -B main` from a local fetch), so it always works on `main`, never
+detached. Its `origin` is the real remote, so push goes straight there:
 
 When the user asks to commit/push meta changes (or pre-QA §4.3 applies):
 
-1. Work only in the workspace `git/` clone (stage + commit there).
-2. Resolve the live branch name from `git -C ~/git branch --show-current`
-   (often `experiment/host-cards-no-vm`). Do **not** `git checkout` that branch
-   in the card clone; push by refspec instead.
-3. `git fetch origin` in the clone; ensure the commit parent is up to date
+1. Work only in the workspace `git/` clone (stage + commit there, on `main`).
+2. `git fetch origin` in the clone; ensure the commit parent is up to date
    enough to push (ff-only onto the remote tip if needed — stop on divergence).
-4. `git push origin HEAD:<live-branch>`.
-5. Fast-forward the live checkout so scripts/GIT_ROOT stay current:
+3. `git push origin main`.
+4. Fast-forward the live checkout so scripts/GIT_ROOT stay current:
    `git -C ~/git pull --ff-only` (or fetch + ff-only merge). That pull is
-   **runtime sync**, not an invitation to edit files under `~/git`.
+   **runtime sync**, not an invitation to edit files under `~/git`. It matters
+   beyond tidiness: the next open re-syncs the card clone's `main` from live
+   `main`, so a push left unpulled in `~/git` makes that sync step the card's
+   `main` back to the older live commit.
 
 Do **not** copy dirty paths into `~/git` and commit there. That old habit caused
 duplicate dirt and “still dirty in the card SCM” after push.
