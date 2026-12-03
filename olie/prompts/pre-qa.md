@@ -23,7 +23,7 @@ Card Spec dump when present. Report UX/code (feedback, no dup submit, no stray c
 
 1. Read `latest.json` / `latest.md`.
 2. `blocked` / `needs_work` / `error` → fix `agent_actions` / commitlint / PR fields; user re-runs Pre-QA.
-3. Apply `pass`: confirm move/checklist/PRs; on return from Corrigir → Resolve + audit (`card-context.md`); Decisões then Evidência (`evidence.md`).
+3. Apply `pass`: confirm move/checklist/PRs; on return from Corrigir → Resolve + audit (`card-context.md`); for each thread Resolved and each review covered by the audit, set `- local: resolvido` in `prs.md` and the same id in `prs-status.json` if correction left it `aberto`; Decisões then Evidência (`evidence.md`).
 4. Report: repos, lint, PR URLs, docs, stage, open actions.
 
 ## Forbidden (while manager owns Apply)

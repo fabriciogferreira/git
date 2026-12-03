@@ -21,7 +21,7 @@ Write under `olie/cards/{CODE}/` during media pass. Commit/push only at: `pre-qa
 | Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
-**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Public close = `pre-qa.md` Phase B after manager Pre-QA. Load threads **and** reviews for correction / return to QA/CR.
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `pre-qa.md` Phase B after manager Pre-QA: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
 
 ## PR links on the card
 

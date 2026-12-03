@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Dump card project + Caderno + media to markdown under olie/cards/<CODE>/.
+"""Dump card project + Caderno + media + PRs to markdown under olie/cards/<CODE>/.
 
-Problema: implementation.md pedia ao agente get-project / notebook / media via
-MCP e gastava tokens. O manager dispara isto; o agente só lê os .md.
+Problema: implementation/correction pediam ao agente get-project / notebook / media
+via MCP e os PRs via GitHub (reviews, threads, comentários), gastando tokens.
+O manager dispara isto; o agente só lê os .md (PRs em prs.md, via gh no host).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -418,6 +420,267 @@ def write_media(out: Path, token: str, code: str, req_id_start: int) -> int:
     return req_id
 
 
+PR_URL_PATTERN = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
+GH_TIMEOUT_SECONDS = 120
+
+
+def find_pr_refs(texts: list[str]) -> list[tuple[str, str, int]]:
+    refs: dict[tuple[str, str, int], None] = {}
+    for text in texts:
+        for owner, repo, number in PR_URL_PATTERN.findall(text or ""):
+            refs.setdefault((owner, repo, int(number)), None)
+    return list(refs)
+
+
+def run_gh(args: list[str]) -> str:
+    try:
+        proc = subprocess.run(
+            ["gh", *args],
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except FileNotFoundError as e:
+        raise RuntimeError("gh não está instalado no host") from e
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"gh {args[0]} passou de {GH_TIMEOUT_SECONDS}s") from e
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()[:500]
+        raise RuntimeError(detail or f"gh saiu com código {proc.returncode}")
+    return proc.stdout
+
+
+def gh_api_rows(endpoint: str) -> list[dict[str, Any]]:
+    stdout = run_gh(["api", endpoint, "--paginate", "--jq", ".[]"])
+    return [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+
+
+def thread_root_id(comment: dict[str, Any], by_id: dict[int, dict[str, Any]]) -> int:
+    current = comment
+    while current.get("in_reply_to_id") in by_id:
+        current = by_id[current["in_reply_to_id"]]
+    return int(current["id"])
+
+
+def comment_author(item: dict[str, Any]) -> str:
+    return (item.get("user") or {}).get("login") or "?"
+
+
+PR_STATUS_KINDS = ("reviews", "threads", "comments")
+
+RESOLVED_THREADS_QUERY = """
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100) {
+        nodes {
+          isResolved
+          comments(first: 1) { nodes { databaseId } }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def load_pr_status(out: Path) -> dict[str, Any]:
+    path = out / "prs-status.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_pr_status(out: Path, status: dict[str, Any]) -> None:
+    kept = {
+        pr: {kind: bucket[kind] for kind in PR_STATUS_KINDS if bucket.get(kind)}
+        for pr, bucket in status.items()
+        if isinstance(bucket, dict)
+    }
+    kept = {pr: bucket for pr, bucket in kept.items() if bucket}
+    if not kept:
+        return
+    (out / "prs-status.json").write_text(
+        json.dumps(kept, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def local_status_line(
+    pr_status: dict[str, Any],
+    kind: str,
+    item_id: int,
+    *,
+    github_resolved: bool = False,
+) -> str:
+    entry = ((pr_status.get(kind) or {}).get(str(item_id)) or {})
+    if not isinstance(entry, dict):
+        entry = {}
+    if github_resolved or entry.get("status") == "resolvido":
+        note = str(entry.get("note") or "").strip()
+        if github_resolved and not note:
+            note = "resolvido no GitHub"
+        return f"- local: `resolvido`" + (f" — {note}" if note else "")
+    return "- local: `aberto`"
+
+
+def mark_github_resolved(pr_status: dict[str, Any], thread_ids: set[int]) -> None:
+    bucket = pr_status.setdefault("threads", {})
+    for thread_id in thread_ids:
+        entry = bucket.setdefault(str(thread_id), {})
+        if not isinstance(entry, dict):
+            entry = {}
+            bucket[str(thread_id)] = entry
+        if entry.get("status") != "resolvido":
+            entry["status"] = "resolvido"
+            entry.setdefault("note", "resolvido no GitHub")
+
+
+def github_resolved_thread_roots(owner: str, repo: str, number: int) -> set[int]:
+    try:
+        raw = run_gh(
+            [
+                "api",
+                "graphql",
+                "-f",
+                f"query={RESOLVED_THREADS_QUERY}",
+                "-F",
+                f"owner={owner}",
+                "-F",
+                f"repo={repo}",
+                "-F",
+                f"number={number}",
+            ]
+        )
+        data = json.loads(raw)
+    except (RuntimeError, json.JSONDecodeError):
+        return set()
+    pull = ((data.get("data") or {}).get("repository") or {}).get("pullRequest") or {}
+    nodes = ((pull.get("reviewThreads") or {}).get("nodes") or [])
+    roots: set[int] = set()
+    for node in nodes:
+        if not isinstance(node, dict) or not node.get("isResolved"):
+            continue
+        comments = ((node.get("comments") or {}).get("nodes") or [])
+        if comments and comments[0].get("databaseId"):
+            roots.add(int(comments[0]["databaseId"]))
+    return roots
+
+
+def pr_section_lines(owner: str, repo: str, number: int, pr_status: dict[str, Any]) -> list[str]:
+    url = f"https://github.com/{owner}/{repo}/pull/{number}"
+    lines = [f"## {owner}/{repo}#{number}", ""]
+    try:
+        meta = json.loads(
+            run_gh(["pr", "view", url, "--json", "number,title,state,reviewDecision,headRefName,url"])
+        )
+        reviews = gh_api_rows(f"repos/{owner}/{repo}/pulls/{number}/reviews")
+        comments = gh_api_rows(f"repos/{owner}/{repo}/pulls/{number}/comments")
+        issue_comments = gh_api_rows(f"repos/{owner}/{repo}/issues/{number}/comments")
+    except (RuntimeError, json.JSONDecodeError) as e:
+        return lines + [f"_erro ao buscar o PR: {e}_", ""]
+
+    resolved_threads = github_resolved_thread_roots(owner, repo, number)
+    mark_github_resolved(pr_status, resolved_threads)
+
+    lines += [
+        f"- title: {meta.get('title') or '—'}",
+        f"- state: `{meta.get('state')}`",
+        f"- reviewDecision: `{meta.get('reviewDecision') or '—'}`",
+        f"- branch: `{meta.get('headRefName')}`",
+        f"- url: {meta.get('url') or url}",
+        "",
+        "### Reviews",
+        "",
+    ]
+    if not reviews:
+        lines += ["_nenhuma review_", ""]
+    for review in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
+        review_id = int(review.get("id") or 0)
+        lines += [
+            f"- **{comment_author(review)}** · `{review.get('state')}` · {review.get('submitted_at') or '—'} · review `{review_id}`",
+            local_status_line(pr_status, "reviews", review_id),
+            "",
+        ]
+        body = (review.get("body") or "").strip()
+        if body:
+            lines += [body, ""]
+
+    by_id = {int(c["id"]): c for c in comments}
+    threads: dict[int, list[dict[str, Any]]] = {}
+    for comment in comments:
+        threads.setdefault(thread_root_id(comment, by_id), []).append(comment)
+    lines += ["### Threads inline", ""]
+    if not threads:
+        lines += ["_nenhuma_", ""]
+    for root_id, items in sorted(threads.items()):
+        root = by_id[root_id]
+        location = f"{root.get('path')}:{root.get('line') or root.get('original_line') or '?'}"
+        outdated = " · outdated" if root.get("line") is None else ""
+        lines += [
+            f"#### thread `{root_id}` · `{location}`{outdated}",
+            "",
+            local_status_line(pr_status, "threads", root_id, github_resolved=root_id in resolved_threads),
+            "",
+        ]
+        for item in sorted(items, key=lambda c: c.get("created_at") or ""):
+            lines += [
+                f"**{comment_author(item)}** · {item.get('created_at') or '—'}",
+                "",
+                (item.get("body") or "").strip(),
+                "",
+            ]
+
+    lines += ["### Comentários gerais", ""]
+    if not issue_comments:
+        lines += ["_nenhum_", ""]
+    for item in sorted(issue_comments, key=lambda c: c.get("created_at") or ""):
+        comment_id = int(item.get("id") or 0)
+        lines += [
+            f"**{comment_author(item)}** · {item.get('created_at') or '—'} · comment `{comment_id}`",
+            "",
+            local_status_line(pr_status, "comments", comment_id),
+            "",
+            (item.get("body") or "").strip(),
+            "",
+        ]
+    return lines
+
+
+def write_prs(out: Path, card_texts: list[str], dumped_at: str) -> list[str]:
+    refs = find_pr_refs(card_texts)
+    status = load_pr_status(out)
+    lines = [
+        "# PRs do card",
+        "",
+        f"_Dumped at {dumped_at} · {len(refs)} PR(s) linkado(s) no card (mídia, Caderno, forms)._",
+        "",
+        "Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.",
+        "O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.",
+        "Thread já resolvida no GitHub entra como resolvido também.",
+        "",
+        'Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.',
+        "",
+    ]
+    if not refs:
+        lines += ["_Nenhum link de PR do GitHub encontrado no card._", ""]
+    for owner, repo, number in refs:
+        key = f"{owner}/{repo}#{number}"
+        pr_status = status.setdefault(key, {})
+        if not isinstance(pr_status, dict):
+            pr_status = {}
+            status[key] = pr_status
+        lines += pr_section_lines(owner, repo, number, pr_status)
+    (out / "prs.md").write_text("\n".join(lines), encoding="utf-8")
+    save_pr_status(out, status)
+    return [f"{owner}/{repo}#{number}" for owner, repo, number in refs]
+
+
 def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None) -> None:
     lines = [
         f"# Card dump — {code}",
@@ -431,6 +694,8 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
         "- [media.md](./media.md) — timeline (`filter=default`)",
+        "- [prs.md](./prs.md) — PRs linkados: reviews, threads e comentários (via `gh`), com `- local:`",
+        "- `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga",
         "- `pre-qa-docs.json` — written by **implementation** before manager Pre-QA "
         "(answers for form 762)",
         "",
@@ -482,6 +747,11 @@ def dump_card(
     req_id = write_notebook(out, token, notebook, 2)
     req_id = write_media(out, token, code, req_id)
 
+    card_texts = [json.dumps(slim, ensure_ascii=False), (out / "media.md").read_text(encoding="utf-8")]
+    card_texts += [p.read_text(encoding="utf-8") for p in sorted((out / "notebook").glob("*.md"))]
+    pr_refs = write_prs(out, card_texts, dumped_at)
+    print(f"prs: {len(pr_refs)} linkado(s) {pr_refs}", file=sys.stderr)
+
     parent_code: str | None = None
     parent_id = project.get("parent_id")
     if with_parent and parent_id:
@@ -512,6 +782,7 @@ def dump_card(
                     "project.md",
                     "notebook/",
                     "media.md",
+                    "prs.md",
                 ],
             },
             indent=2,
