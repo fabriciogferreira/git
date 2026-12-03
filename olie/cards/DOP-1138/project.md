@@ -1,6 +1,6 @@
 # DOP-1138 — [Config IA] 1.4 Status e etiquetas do funil, com bloqueios por etapa
 
-_Dumped at 2026-12-02T12:46:00-03:00_
+_Dumped at 2026-12-03T12:02:02-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

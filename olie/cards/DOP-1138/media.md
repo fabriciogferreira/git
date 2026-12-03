@@ -1,6 +1,61 @@
 # Media — DOP-1138
 
-_filter=default · 33 items_
+_filter=default · 37 items_
+
+## 01a23c0e-8b1f-7210-b555-f0461edd8988
+
+- at: `2026-12-03T13:18:35.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a23c0e-73ec-71ae-838d-4c175ba37ea7
+
+- at: `2026-12-03T13:18:29.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+### Bloqueantes
+
+1. Maturidade: faltam testes de funil e frame alheios nas escritas.
+    - Hoje só o`GET`é testado (`FunnelTagCrudTest.php:178-203`,`FunnelStatusCrudTest.php:185-210`).
+        - `PATCH`,`DELETE`e`POST …/restore`de tag e status nunca recebem um item de outro funil nem um funil de outro frame.
+        - `RestoreFunnelTag`e`RestoreFunnelStatus`dependem só do`where('project_funnel_id')`do service. Tirando esse filtro, nenhum teste falha, e seria possível restaurar a tag apagada de outro tenant.
+        - Os bloqueios também só testam`GET`com funil de outro frame (`FunnelStepBlockingCrudTest.php:154`).`POST`e`DELETE`não são testados.
+        - Corrigir:para tag e status, testar`PATCH`,`DELETE`e restore com item de outro funil (404) e com funil de outro frame (404), por HTTP e por chamada direta ao service. Testar o restore no MCP com id alheio. Nos bloqueios, testar`POST`e`DELETE`com funil de outro frame. Em todos, confirmar que o registro alheio não foi alterado nem restaurado.
+2. Maturidade: o ramo`withTrashed()`da unicidade não tem teste.
+    - `StoreFunnelTag`/`UpdateFunnelTag`(e os de status) consultam registros apagados porque o índice único os conta.
+        - Nenhum teste cria ou edita colidindo com um item apagado. Tirando o`withTrashed()`, a API devolveria 500 em vez de 422 e os testes seguiriam verdes.
+        - Corrigir:apagar uma tag e um status, tentar criar e editar com o mesmo nome e cor, e esperar 422`validation_errors`.
+3. Requisitos/Integridade: o restore perde os bloqueios.
+    - O card pede "remoção que pode ser recuperada". Hoje`DeleteFunnelTag`e`DeleteFunnelStatus`apagam os bloqueios de vez (`->funnel_step_blockings()->delete()`).
+        - Na`develop`, apagar e restaurar uma tag mantinha o bloqueio. Aqui a tag volta menos restritiva, sem aviso.
+        - Corrigir:não apagar os bloqueios no soft delete. A trava de etapa só considera tags e status não apagados (`LinkProjectToFunnelStep::CheckStepBlockings`), então manter os bloqueios não muda o comportamento. Trocar os testes que hoje esperam o bloqueio removido (`FunnelTagCrudTest.php:~97-110`,`FunnelStatusCrudTest.php:~101-121`) e atualizar as descrições das tools de delete e restore.
+
+### Observações
+
+- O erro ao recriar o mesmo nome e cor de um item apagado diz só "já existe". Convém dizer que o item foi apagado e pode ser restaurado. O 422 em si já existia (índice único + legado).
+- `hex_color`aceita também`#RGBA`e`#RRGGBBAA`, mas as tools descrevem só`#RGB`e`#RRGGBB`.
+- `CreateFunnelStepBlockingTool`aceita`funnel_tag_id`e`funnel_status_id`juntos e usa só a tag. Rejeitar quando vierem os dois.
+- `automation_bypass: null`dá 422 no HTTP (`StoreFunnelStepBlockingRequest.php`), enquanto o legado aceita`nullable`.
+- `it('keeps mutation scoped production classes imported')`só confere`toBeString()`em nome de classe, então não prova nada.
+
+## 01a2377b-1a67-7088-a5be-5dfb1dd5fc06
+
+- at: `2026-12-02T15:59:04.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23770-d003-71c3-a903-735fb929ed47
+
+- at: `2026-12-02T15:47:49.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a232a2-8e3e-70cb-928d-047e2e570bb1
 
