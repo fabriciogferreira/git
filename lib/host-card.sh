@@ -1556,17 +1556,6 @@ PY
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/docker-stale-network.sh"
 WORKVM_DOCKER_HEAL_LOG=workvm_host_card_log
 
-# Wrappers estáveis (shared-data e ensure hooks).
-# Uso: workvm_host_card_heal_stale_network_endpoints <net_name> <container>…
-workvm_host_card_heal_stale_network_endpoints() {
-    workvm_docker_heal_stale_network_endpoints "$@"
-}
-
-# Uso: workvm_host_card_heal_card_stack_networks <compose_project> [shared_net…]
-workvm_host_card_heal_card_stack_networks() {
-    workvm_docker_heal_compose_stack_networks "$@"
-}
-
 # Depois do clone/pull: se o working tree perdeu arquivos que o HEAD ainda tem
 # (ex. rm em massa com pull pulado por branch ≠ project.conf), restaura do HEAD.
 # Sem isso o Docker do Televisão (e reflink/vendor Olie) monta tree oco.

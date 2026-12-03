@@ -4,6 +4,11 @@
 # card/sandbox só muda DB/prefixo.
 # Sourced por host-card-ensure.sh / host-card-destroy.sh e olie/sandbox/project.sh.
 
+if ! declare -F workvm_host_card_heal_stale_network_endpoints >/dev/null 2>&1; then
+    # shellcheck source=../../lib/docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/docker-stale-network.sh"
+fi
+
 workvm_host_card_olie_db_suffix() {
     printf '%s' "$1" | tr '-' '_'
 }
@@ -17,21 +22,33 @@ workvm_host_card_olie_ensure_shared_data() {
     local meta_repo data_dir
     meta_repo="$(workvm_host_card_meta_repo)"
     data_dir="$(workvm_host_card_olie_shared_data_dir)"
-    mkdir -p "$data_dir"
+    [ -n "$data_dir" ] || return 1
+    mkdir -p "$data_dir/host-data-init" "$data_dir/redis"
 
-    cp -f "${meta_repo}/olie/sandbox/compose.host-data.yml" "$data_dir/compose.yaml"
-    {
-        printf 'COMPOSE_PROJECT_NAME=hc-olie-data\n'
-        printf 'SB_HOST_DATA_INIT=%s\n' "${meta_repo}/olie/sandbox/host-data-init"
-        printf 'SB_HOST_DATA_REDIS_CONF=%s\n' "${meta_repo}/olie/sandbox/redis/redis-stack.conf"
-        printf 'COMPOSE_FILE=compose.yaml\n'
-    } >"$data_dir/.env"
-
-    workvm_host_card_heal_stale_network_endpoints \
-        hc-olie-data olie-hc-mysql olie-hc-redis olie-hc-mongo
-
-    workvm_host_card_log "shared data up (hc-olie-data → olie-hc-mysql/redis/mongo)"
+    # flock: os slots do warm pool (mut/cov) chamam isto em paralelo; compose up
+    # concorrente com recreate deixava containers <hash>_olie-hc-* órfãos.
+    # Bind mounts apontam para cópias em $data_dir: com o path do meta (~/git vs
+    # worktree/git do card) no .env, cada alternância mudava o config-hash e
+    # recriava mysql/redis.
     (
+        flock -w 300 9 || {
+            workvm_host_card_log "shared data: lock ocupado (${data_dir}/.ensure.lock)"
+            exit 1
+        }
+        cp -f "${meta_repo}/olie/sandbox/compose.host-data.yml" "$data_dir/compose.yaml"
+        cp -f "${meta_repo}/olie/sandbox/host-data-init/"* "$data_dir/host-data-init/"
+        cp -f "${meta_repo}/olie/sandbox/redis/redis-stack.conf" "$data_dir/redis/redis-stack.conf"
+        {
+            printf 'COMPOSE_PROJECT_NAME=hc-olie-data\n'
+            printf 'SB_HOST_DATA_INIT=%s\n' "${data_dir}/host-data-init"
+            printf 'SB_HOST_DATA_REDIS_CONF=%s\n' "${data_dir}/redis/redis-stack.conf"
+            printf 'COMPOSE_FILE=compose.yaml\n'
+        } >"$data_dir/.env"
+
+        workvm_host_card_heal_stale_network_endpoints \
+            hc-olie-data olie-hc-mysql olie-hc-redis olie-hc-mongo
+
+        workvm_host_card_log "shared data up (hc-olie-data → olie-hc-mysql/redis/mongo)"
         cd "$data_dir"
         set -a
         # shellcheck disable=SC1091
@@ -39,7 +56,7 @@ workvm_host_card_olie_ensure_shared_data() {
         set +a
         export COMPOSE_PROJECT_NAME=hc-olie-data
         docker compose up -d --remove-orphans
-    ) || return 1
+    ) 9>"$data_dir/.ensure.lock" || return 1
 
     local i
     for i in $(seq 1 60); do

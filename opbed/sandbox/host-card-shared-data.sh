@@ -3,6 +3,11 @@
 # corrompia opbed_local. Uma stack hc-opbed-data; sandbox só muda DB/prefixo.
 # Sourced por host-card-ensure/destroy e opbed/sandbox/project.sh.
 
+if ! declare -F workvm_host_card_heal_stale_network_endpoints >/dev/null 2>&1; then
+    # shellcheck source=../../lib/docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/docker-stale-network.sh"
+fi
+
 workvm_host_card_opbed_db_suffix() {
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr '-' '_' | tr -c 'a-z0-9_' '_' | sed 's/__*/_/g; s/^_//; s/_$//'
 }
