@@ -9,7 +9,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Need | Source |
 | --- | --- |
 | Host-card | Manager **Open** |
-| Card Spec | `~/git/olie/cards/{{ code }}/` — missing → **stop** |
+| Card Spec | `olie/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass→Validação only when `pass`/`empty`/`skipped` (or user skips).

@@ -10,7 +10,7 @@ The goal is to avoid creating future cards for closely related changes that can 
 
 ## 2. Gather Context
 
-1. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/`. Do not MCP-rebuild.
+1. **Card Spec** at `olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/`. Do not MCP-rebuild.
 2. Identify requirements, business rules, acceptance criteria, and intended behavior from that dump.
 3. Inspect the relevant code, tests, dependencies, and related implementations.
 4. Trace the affected functionality far enough to identify equivalent components, related endpoints, shared flows, and adjacent business rules.

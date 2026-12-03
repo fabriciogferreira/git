@@ -19,7 +19,7 @@ Full table: `workflow-policy/gates.md`.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `~/git/olie/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
@@ -49,7 +49,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Pre-QA docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** `pass`/`empty` — every changed repo green, see `tests-parallel.md`), write `~/git/olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form. Manager Pre-QA refuses to run without this file. Decide from the change set:
+**Pre-QA docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** `pass`/`empty` — every changed repo green, see `tests-parallel.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Pre-QA** can POST the QA/CR docs form. Manager Pre-QA refuses to run without this file. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |

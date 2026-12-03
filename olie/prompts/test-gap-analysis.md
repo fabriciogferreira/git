@@ -28,7 +28,7 @@ Default paths:
 
 ```
 ~/.local/share/project-card-manager/gap/olie/<code-lower>/latest.json
-~/git/olie/cards/{{ code }}/gap-seed.md
+olie/cards/{{ code }}/gap-seed.md
 ```
 
 ## What you do

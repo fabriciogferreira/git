@@ -14,7 +14,7 @@ If coordinator **`bounce=yes`**: did the **shipped** change fail (post-deploy ev
 
 ## 2. Context (disk only)
 
-Read `~/git/olie/cards/{{ code }}/{project.md,media.md,notebook/}` + host-card branches/PRs (incl. merged tips).
+Read `olie/cards/{{ code }}/{project.md,media.md,notebook/}` (raiz do meta-repo) + host-card branches/PRs (incl. merged tips).
 
 **Funnel from `media.md` logs:** ordered moves → `bounce=yes` if already hit Validação/Revisão produção/Concluído then returned, or deploy + post-deploy defect media. Else `bounce=no`. On bounce, prioritize that media package.
 

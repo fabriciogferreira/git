@@ -31,7 +31,7 @@ Do **not** require PRs, push, forms, checklist, stage moves, or green full suite
 
 ## 3. Context → code
 
-1. **Card Spec** at `~/git/olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/` — do not MCP-rebuild.
+1. **Card Spec** at `olie/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Read `project.md`, `media.md`, `notebook/` — do not MCP-rebuild.
 2. State the proposal (what / for whom / behavior) before opening code.
 3. Inspect **local** branches/diffs for every repo the card touches (exact card branch). No invented PR.
 4. Score §4 with specialized reviewers (§5).
