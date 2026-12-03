@@ -1,8 +1,8 @@
 # Gap seed — DOP-1138
 
 - status: `ready`
-- measured_at: 2026-12-01T10:01:53
-- tip: `3c705d2b8666f3daedf0d569aaf38c898aab1bf1`
+- measured_at: 2026-12-03T12:36:59
+- tip: `49cb868f3e7e7975a8f8c86bcd1ec15004557f8b`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1138/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1138/worktree/git/olie/cards/DOP-1138`
 
@@ -61,9 +61,13 @@
 ### `tests/Feature/FunnelStatus/FunnelStatusCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
 - **it:** creates lists shows updates soft-deletes and restores a funnel status
+- **it:** rejects a name and color that match a soft-deleted status and points to restoring it
+- **it:** rejects an update that collides with a soft-deleted status
+- **it:** returns 404 and leaves the status untouched when a write targets another funnel or frame
 - **it:** rejects invalid color and duplicate name+color
 - **it:** updates color and rejects colliding name+color on update
 - **it:** blocks delete when a project assignment still uses the status
+- **it:** keeps a deleted status step blocking without holding up a step move
 - **it:** returns 404 for a status from another funnel
 - **it:** returns 404 for a funnel of another frame
 - **it:** denies create without project_funnels.edit permission
@@ -78,6 +82,9 @@
 
 ### `tests/Feature/FunnelStepBlocking/FunnelStepBlockingCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
+- **it:** treats a null automation_bypass as false over HTTP
+- **it:** keeps an existing automation_bypass when a later save omits it or sends null over HTTP
+- **it:** does not create or delete step blockings through a funnel of another frame or another funnel
 - **it:** creates lists and deletes step blockings for a funnel tag
 - **it:** creates lists and deletes step blockings for a funnel status
 - **it:** rejects a funnel step from another funnel
@@ -93,6 +100,10 @@
 ### `tests/Feature/FunnelTag/FunnelTagCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
 - **it:** creates lists shows updates soft-deletes and restores a funnel tag
+- **it:** keeps a deleted tag step blocking without holding up a step move
+- **it:** rejects a name and color that match a soft-deleted tag and points to restoring it
+- **it:** rejects an update that collides with a soft-deleted tag
+- **it:** returns 404 and leaves the tag untouched when a write targets another funnel or frame
 - **it:** rejects invalid color and duplicate name+color
 - **it:** updates color and rejects colliding name+color on update
 - **it:** blocks delete when the tag is attached to a project
@@ -123,6 +134,9 @@
 - **it:** denies MCP create without project_funnels.edit while view remains
 - **it:** treats null optional edit and create fields as not informed
 - **it:** indexes step blockings for a tag and a status through MCP
+- **it:** rejects a step blocking that names both a funnel tag and a funnel status through MCP
+- **it:** keeps an existing automation_bypass when a later MCP save omits it
+- **it:** does not delete or restore a tag or status of another funnel or frame through MCP
 
 ### `tests/Service/ProjectFunnel/GetFunnelStatusUsagesTest.php`
 - **it:** requires a funnel_status argument
@@ -154,7 +168,7 @@
 ```markdown
 # DOP-1138 — [Config IA] 1.4 Status e etiquetas do funil, com bloqueios por etapa
 
-_Dumped at 2026-11-28T18:41:20-03:00_
+_Dumped at 2026-12-03T12:02:02-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -171,14 +185,46 @@ Permite gerenciar status e etiquetas do funil e definir em quais etapas eles blo
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1451` Corrigir (catalog: **Corrigir**)
 
 ## Docs form (Pre-QA)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
-- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): —
-- **Adicione informações sobre o que precisa ser atualizado** (`4164`): —
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): ## Novas rotas REST aninhadas em `project-funnels/{project_funnel}` (management)
+
+Prefixo: `/api/management/project-funnels/{project_funnel}`
+
+### Etiquetas (funnel tags)
+- `GET /tags` — listar
+- `POST /tags` — criar (`name`, `color` hex)
+- `GET /tags/{funnel_tag}` — detalhe
+- `PATCH /tags/{funnel_tag}` — atualização parcial
+- `DELETE /tags/{funnel_tag}` — soft-delete (bloqueado se em uso: projetos, step restrictions, automações); remove `FunnelStepBlocking` próprios no sucesso
+- `POST /tags/{funnel_tag_id}/restore` — restaurar soft-deleted
+
+### Status (funnel statuses)
+- `GET /statuses` — listar
+- `POST /statuses` — criar (`name`, `color` hex, `is_conclusive`)
+- `GET /statuses/{funnel_status}` — detalhe
+- `PATCH /statuses/{funnel_status}` — atualização parcial
+- `DELETE /statuses/{funnel_status}` — soft-delete (mesma regra de uso)
+- `POST /statuses/{funnel_status_id}/restore` — restaurar
+
+### Bloqueios por etapa (step-blockings)
+- `GET|POST /tags/{funnel_tag}/step-blockings`
+- `DELETE /tags/{funnel_tag}/step-blockings/{funnel_step_blocking}` (hard delete)
+- `GET|POST /statuses/{funnel_status}/step-blockings`
+- `DELETE /statuses/{funnel_status}/step-blockings/{funnel_step_blocking}` (hard delete)
+
+Body de create blocking: `funnel_step_id` (mesmo funil), `automation_bypass` opcional.
+
+### Notas
+- Param de rota de tag é `{funnel_tag}` (não `{tag}` — binding global de `Tag`).
+- Sem rotas de reorder (sem coluna `order`).
+- Permissões: reutiliza `project_funnels.view*` / `project_funnels.edit.{id}`.
+- MCP: tools equivalentes registrados no `ManagementServer` (mesmos services).
 
 ## Parent
 
