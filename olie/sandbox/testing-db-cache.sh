@@ -257,12 +257,18 @@ workvm_olie_testing_db_cache_ensure_dump() {
 # e o Pest/FastRefresh ainda migra api_sb no 1º run (~90s) mesmo com
 # phpunit force=true em alguns boots — carimbar os dois evita o frio.
 # Sempre restampa FastRefresh (rsync muda mtime das migrations).
+# workers=N (>0): também <testing_db>_test_1..N, os DBs do `pest --parallel`.
+# Sem isso o 1º filho de cada token do --mutate migra (~70s) além do timeout
+# por mutante (~baseline+5s), é morto no meio do schema load e deixa o DB sem
+# a tabela `migrations`; aí migrate:fresh pula o wipe e falha para sempre
+# ("Table 'admins' already exists") → mutantes contados como mortos.
 workvm_olie_testing_db_cache_ensure_for_sandbox() {
     local sandbox_id="$1"
     local wt="$2"
     local testing_db="$3"
     local api_db="${4:-}"
-    local api_main cache_key fr_sum cache_dir dump_gz
+    local workers="${5:-0}"
+    local api_main cache_key fr_sum cache_dir dump_gz worker_db t
 
     workvm_olie_testing_db_cache_enabled || return 0
     workvm_sandbox_olie_shared_data_enabled || return 0
@@ -312,6 +318,16 @@ workvm_olie_testing_db_cache_ensure_for_sandbox() {
             return 1
         }
     fi
+    case "$workers" in
+        ''|*[!0-9]*) workers=0 ;;
+    esac
+    for ((t = 1; t <= workers; t++)); do
+        worker_db="${testing_db}_test_${t}"
+        workvm_olie_testing_db_cache_apply "$worker_db" "$dump_gz" "$cache_key" || {
+            workvm_sandbox_log "testing-db-cache: ERROR apply worker falhou (${worker_db})"
+            return 1
+        }
+    done
 
     # Carimbo = o que o FastRefresh calcula AGORA neste worktree (mtimes locais).
     fr_sum="$(workvm_olie_testing_db_cache_fastrefresh_checksum "$sandbox_id" "$api_main")" || {
@@ -322,5 +338,8 @@ workvm_olie_testing_db_cache_ensure_for_sandbox() {
     if [ -n "$api_db" ]; then
         workvm_olie_testing_db_cache_stamp "$api_main" "$api_db" "$fr_sum"
     fi
-    workvm_sandbox_log "testing-db-cache: ensure ok ${testing_db}${api_db:+ + $api_db} (key=${cache_key:0:12}…)"
+    for ((t = 1; t <= workers; t++)); do
+        workvm_olie_testing_db_cache_stamp "$api_main" "${testing_db}_test_${t}" "$fr_sum"
+    done
+    workvm_sandbox_log "testing-db-cache: ensure ok ${testing_db}${api_db:+ + $api_db}$([ "$workers" -gt 0 ] && printf ' + %s_test_1..%s' "$testing_db" "$workers") (key=${cache_key:0:12}…)"
 }

@@ -25,6 +25,37 @@ terminal_cleanup() {
     terminal_normal
 }
 
+# Som ao terminar um job longo do menu (Prepare, Gap, Coverage, Mutation,
+# Tests, Test Changed, Typecheck, Format, Finalize).
+# Problema: o comando leva minutos e o fim passa batido se ninguém olha a tela.
+# MANAGER_DONE_SOUND=0 desliga. MANAGER_DONE_SOUND_FILE troca o arquivo.
+manager_done_sound() {
+    if [ "${MANAGER_DONE_SOUND:-1}" = "0" ]; then
+        return 0
+    fi
+
+    if [ -n "${MANAGER_DONE_SOUND_FILE:-}" ] && [ -f "$MANAGER_DONE_SOUND_FILE" ]; then
+        if command -v pw-play >/dev/null 2>&1; then
+            nohup pw-play "$MANAGER_DONE_SOUND_FILE" >/dev/null 2>&1 &
+            return 0
+        fi
+        if command -v paplay >/dev/null 2>&1; then
+            nohup paplay "$MANAGER_DONE_SOUND_FILE" >/dev/null 2>&1 &
+            return 0
+        fi
+    fi
+
+    if command -v canberra-gtk-play >/dev/null 2>&1; then
+        nohup canberra-gtk-play -i complete >/dev/null 2>&1 &
+        return 0
+    fi
+
+    _done_sound="/usr/share/sounds/freedesktop/stereo/complete.oga"
+    if [ -f "$_done_sound" ] && command -v pw-play >/dev/null 2>&1; then
+        nohup pw-play "$_done_sound" >/dev/null 2>&1 &
+    fi
+}
+
 # Banner antes de rodar um comando: mostra em qual card/projeto ele vai rodar.
 # Problema: as ações rodam em card errado sem ninguém perceber, porque o
 # console só mostra o comando. Uso: manager_banner PROJECT CODE.

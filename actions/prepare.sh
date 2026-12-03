@@ -67,6 +67,7 @@ bash "$HOST_CARD_PREPARE_CMD" \
     --project "$PROJECT" \
     --code "$CODE"
 STATUS=$?
+manager_done_sound
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then

@@ -100,6 +100,7 @@ bash "$HOST_CARD_MUTATION_CMD" \
     --project "$PROJECT" \
     --code "$CODE"
 STATUS=$?
+manager_done_sound
 
 printf '\n========================================\n'
 

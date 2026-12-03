@@ -167,6 +167,15 @@ dreno: pool `mut-<code>-i`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1 entre
 medições (bench DOP-1136: warm ~3.3× vs serial no host-card; frio sem patch
 de `phpunit` era pior). `--jobs 1` = serial no host-card.
 
+Dentro de cada slot o `--mutate` roda com `--parallel` e
+`OMP_NUM_THREADS=floor(cpus)-1` (teto `WORKVM_MUTATION_PROCESSES`, default 3;
+perfil `mutation` = 4 vCPU, `WORKVM_SANDBOX_MUTATION_CPUS`). Nunca
+`--processes=N` (vaza para os filhos do plugin → exit 2 → tudo "tested").
+O job exporta `WORKVM_SANDBOX_PARALLEL_WORKERS=N` e o `before_job` importa o
+dump em `testing_sb_*_test_1..N` + carimba FastRefresh; sem isso os workers
+frios estouram o timeout por mutante e o score infla. Slot com <2 vCPU (pool
+antigo) fica serial — destrua o pool para recriar com 4 vCPU.
+
 1. Lista os `*Test.php` do change-set (mesma regra do prompt).
 2. Monta pool de **N** slots (`N = min(restantes, 4)`, ou `2` se RAM apertada): own-card **adota** sandboxes ready do coverage e só `create --from-commit <tip>` o shortfall; dispatcher ∥ coverage → pool novo. Opcional: `WORKVM_MUTATION_JOBS=N` / `WORKVM_SANDBOX_MAX=N`.
 3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina, **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty; sem destroy entre arquivos do dreno). `after_sync` / `before_job` re-patcham `phpunit` `testing_sb_*`+`force` (sync senão apaga o patch → migrate frio no `api_sb_*`).

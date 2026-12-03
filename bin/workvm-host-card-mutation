@@ -193,10 +193,33 @@ workvm_mutation_copy_sb_job_log() {
 export -f workvm_mutation_copy_sb_job_log
 export -f workvm_host_card_log
 
+# Processos do `pest --mutate --parallel` no slot: floor(cpus)-1, teto
+# WORKVM_MUTATION_PROCESSES (default 3). Slot com <2 vCPU (pool antigo de 1.5)
+# fica serial: processo disputando CPU estoura o timeout por mutante, e
+# timeout conta como morto.
+workvm_mutation_slot_processes() {
+    local sid="$1" cap cpus n
+    cap="${WORKVM_MUTATION_PROCESSES:-3}"
+    case "$cap" in
+        ''|*[!0-9]*) cap=3 ;;
+    esac
+    cpus="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('cpus',''))" 2>/dev/null || true)"
+    n="$(python3 -c "import sys;print(max(1, int(float(sys.argv[1] or 0)) - 1))" "$cpus" 2>/dev/null || echo 1)"
+    if [ "$n" -gt "$cap" ]; then
+        n="$cap"
+    fi
+    if [ "$n" -lt 1 ]; then
+        n=1
+    fi
+    printf '%s\n' "$n"
+}
+export -f workvm_mutation_slot_processes
+
 # Um arquivo (baseline + N --class) num sandbox slot.
 workvm_mutation_run_file_on_sandbox() {
     local sid="$1" test_path="$2" safe="$3" class_csv="$4"
-    local blog mlog fqcn safe_class job_id out brc=0 mrc=0 state
+    local blog mlog fqcn safe_class job_id out brc=0 mrc=0 state procs workers
+    local par_env=() par_args=()
     blog="$run_dir/baseline/${safe}.log"
     state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
     case "$state" in
@@ -208,7 +231,20 @@ workvm_mutation_run_file_on_sandbox() {
             return 0
             ;;
     esac
-    workvm_host_card_log "baseline [$sid] $test_path"
+    procs="$(workvm_mutation_slot_processes "$sid")"
+    workers=0
+    if [ "$procs" -gt 1 ]; then
+        workers="$procs"
+        # Não usar --processes=N: o pest-plugin-mutate repassa a opção a cada
+        # filho sem o --parallel (ProcessesOption::remove() = false), o filho
+        # sai com exit 2 e todo mutante conta como morto. OMP_NUM_THREADS
+        # limita o CpuCoreCounter (nproc) que o --parallel usa.
+        par_env=("OMP_NUM_THREADS=${procs}")
+        par_args=(--parallel)
+    fi
+    # before_job prepara <testing_db>_test_1..N para os filhos do --parallel.
+    export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
+    workvm_host_card_log "baseline [$sid] $test_path (mutate processes=$procs)"
     workvm_host_card_heartbeat_start "baseline [$sid] $test_path"
     set +e
     out="$("$SB_BIN" job run "$sid" -- \
@@ -248,8 +284,9 @@ workvm_mutation_run_file_on_sandbox() {
         workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
-            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
-            vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
+            vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
+            --mutate --covered-only --ignore-min-score-on-zero-mutations \
             --class="${fqcn}" \
             "$test_path" 2>/dev/null)"
         mrc=$?

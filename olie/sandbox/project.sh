@@ -24,7 +24,9 @@ workvm_sandbox_project_cpus() {
     local profile="$1"
     case "$profile" in
         e2e) printf '1.5\n' ;;
-        mutation) printf '1.5\n' ;;
+        # 4 vCPU: `pest --mutate --parallel` com 3 processos por slot (ver
+        # workvm-host-card-mutation). Com 1.5 o paralelo não ganha e gera timeout.
+        mutation) printf '%s\n' "${WORKVM_SANDBOX_MUTATION_CPUS:-4}" ;;
         *) printf '1.0\n' ;;
     esac
 }
@@ -97,7 +99,8 @@ workvm_sandbox_olie_ensure_testing_db_cache() {
     if [ -z "$api_db" ]; then
         api_db="api_$(workvm_sandbox_olie_db_slug "$id")"
     fi
-    workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db"
+    workvm_olie_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" \
+        "${WORKVM_SANDBOX_PARALLEL_WORKERS:-0}"
 }
 
 # Após compose up: importa dump do testing DB (ou build no miss) + stamp FastRefresh.
@@ -126,6 +129,8 @@ workvm_sandbox_olie_repatch_phpunit() {
 workvm_sandbox_project_before_job() {
     local id="$1"
     workvm_sandbox_olie_repatch_phpunit "$id" || true
+    # TMPDIR dos jobs; ParaTest (pest --parallel) cria worker_* aqui e aborta se faltar.
+    workvm_sandbox_container_compose "$id" exec -T app mkdir -p /tmp/pest-hc || true
     # Pool KEEP_POOL + sync mudam mtime → precisa ensure (hit barato / miss rebuild).
     workvm_sandbox_olie_ensure_testing_db_cache "$id"
 }

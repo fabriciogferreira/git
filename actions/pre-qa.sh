@@ -100,6 +100,7 @@ bash "$HOST_CARD_PRE_QA_CMD" \
     --code "$CODE" \
     $EXTRA
 STATUS=$?
+manager_done_sound
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
