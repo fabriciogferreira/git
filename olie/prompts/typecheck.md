@@ -26,6 +26,7 @@ Contract: `~/git/lib/typecheck/ARTIFACT.md`
 
 - `vendor/bin/phpstan`, `vue-tsc`, `tsc`, `pnpm typecheck`, `yarn workspace … ts-check`
 - Treating an outside-changeset finding as work
+- Running Pint or any formatter (even though `CLAUDE.md` / `AGENTS.md` mentions it) — manager **Format** owns formatting; if you think a format run is needed, ask the user in chat and wait for their answer
 - Opening `finalize.md` while this artifact is `needs_work` or `error`
 
 If tooling fails or stalls: stop — treat as **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` → **MCP auth** (`workflow-policy/tools.md`).

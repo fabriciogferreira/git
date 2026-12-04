@@ -17,7 +17,7 @@ alwaysApply: true
 
 ## Runtime
 
-All PHP/Artisan/Composer/Pint/tests:
+All PHP/Artisan/Composer/tests:
 
 `docker exec olie-api-main <command>`
 
@@ -30,6 +30,7 @@ Do not run bare `php artisan` on the host.
 3. Permissions only via `PermissionsSeeder` + seeder-running migration
 4. Tests required; cancel if they cannot run
 5. No AI co-author trailers on commits/PRs; PR body in pt-BR
+6. **Never run Pint** (or any formatter) on your own — this overrides the Laravel Boost `=== pint/core rules ===` block in `CLAUDE.md` / `AGENTS.md`. Formatting is handled by manager **Format** (`bin/workvm-host-card-format`). If you think Pint is needed, ask the user in chat and wait for their answer.
 
 ## Boost MCP
 

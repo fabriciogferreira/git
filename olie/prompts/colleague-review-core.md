@@ -24,7 +24,7 @@ Read `olie/cards/{{ code }}/{project.md,media.md,notebook/}` (raiz do meta-repo)
 
 No product repos. Private e2e only (**Private E2E** in `workflow-policy/host.md` — workspace `olie-e2e`). Add/extend specs for front behavior the card asked; do not rewrite covering tests. Closing meta: commit/push e2e + new media analyses on card `git/` worktree (never dirty `{{ code }}` in prompt templates).
 
-**Generate, do not format or typecheck.** Specs only. No Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter. No PHPStan, `vue-tsc`, `tsc`, or other type checker. No style commit here (**Formatting** in `workflow-policy/host.md` — manager **Format** only).
+**Generate, do not format or typecheck.** Specs only. No Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter. No PHPStan, `vue-tsc`, `tsc`, or other type checker. No style commit here (**Formatting** in `workflow-policy/host.md` — manager **Format** only). If you think a format run is needed, ask the user in chat and wait for the answer; do not run it.
 
 Card findings via OlieFlowAi: product behavior only — no e2e/host-card/ledger jargon (`workflow-policy/card-context.md`).
 

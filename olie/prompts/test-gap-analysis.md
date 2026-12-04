@@ -50,7 +50,7 @@ Out of scope: unrelated areas, full `tests/` inventory, mutation score, frontend
 | Command | Meaning |
 | --- | --- |
 | (user ran Gap / pasted artifact) | Read seed and report one exit. |
-| `add` | After **Tests to add**: implement every listed missing test. Then recommend `try again` (user re-runs **Gap**, you re-read). |
+| `add` | After **Tests to add**: implement every listed missing test. Do not run Pint or any formatter (ask the user in chat if you think one is needed). Then recommend `try again` (user re-runs **Gap**, you re-read). |
 | `try again` | After `add` or a new Gap run: read the new seed / re-judge. Do not re-scan an unchanged seed “to confirm”. |
 | `next prompt` | After **No tests to add**, recommend Coverage (manager) when backend applies. While **Tests to add** remain, refuse until `add` / closed. |
 | `to correct` | Not for this list — use `add`. |

@@ -36,6 +36,7 @@ Default artifact path:
 - `vendor/bin/pest --coverage` / host-card pest as a substitute for the manager
 - Parallel subagent drain / “correct coverages” orchestration
 - Treating Pest suite `Total: X%` as the gate
+- Running Pint or any formatter (even though `CLAUDE.md` / `AGENTS.md` mentions it) — manager **Format** owns formatting; if you think a format run is needed, ask the user in chat and wait for their answer
 - Jumping to mutation / Tests / `finalize.md` while `latest.json` still has `fail` / `blocked` / `no_related_test` (unless the user explicitly skips coverage)
 
 ## Chat commands (this stack)

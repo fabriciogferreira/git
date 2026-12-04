@@ -182,6 +182,22 @@ PY
 }
 
 # One clone: patch alwaysApply .mdc + relocate AGENTS.md → globs-scoped rule.
+# Strip Laravel Boost's "=== pint/core rules ===" section from relocated AGENTS.md
+# so it doesn't instruct agents to run Pint (manager Format handles PHP formatting).
+workvm_strip_boost_pint_rules() {
+    local file="$1" tmp
+    if ! grep -q '^=== pint/core rules ===$' "$file" 2>/dev/null; then
+        return 0
+    fi
+    tmp="$(mktemp)"
+    awk '
+        /^=== pint\/core rules ===$/ { skip = 1; next }
+        skip && (/^=== .+ ===$/ || /^<\/laravel-boost-guidelines>/) { skip = 0 }
+        !skip { print }
+    ' "$file" >"$tmp"
+    mv "$tmp" "$file"
+}
+
 workvm_patch_clone_cursor() {
     local clone="$1"
     local rules_dir agents dest_mdc f patched
@@ -218,6 +234,7 @@ workvm_patch_clone_cursor() {
         mkdir -p "$clone/.cursor/rules"
         workvm_git_exclude_add "$clone" ".cursor/rules/workvm-local-agents.mdc"
         if grep -q 'workvm-local-agents.mdc' "$agents" 2>/dev/null && [ -f "$dest_mdc" ]; then
+            workvm_strip_boost_pint_rules "$dest_mdc"
             workvm_git_skip_worktree "$clone" "$agents"
         else
             workvm_git_unskip_worktree "$clone" "$agents"
@@ -230,6 +247,7 @@ alwaysApply: false
 
 EOF
             cat "$agents" >>"$dest_mdc"
+            workvm_strip_boost_pint_rules "$dest_mdc"
             cat >"$agents" <<'EOF'
 <!-- workvm-local: full AGENTS.md moved to .cursor/rules/workvm-local-agents.mdc -->
 <!-- Local patch for multi-root Cursor (skip-worktree). Do not commit. -->

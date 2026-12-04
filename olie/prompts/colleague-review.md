@@ -41,7 +41,7 @@ Run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). **For
 
 Qualquer outra mudança vira finding na revisão (Card content). Não reescreva testes existentes do autor, não crie branch nova e não faça push sem pedido explícito. Medir gates (Coverage/Mutation/Tests do card) continua fora deste prompt; rodar só o teste novo para validar o commit é permitido.
 
-**Gerar, sem formatar nem checar tipos.** Esse commit também só gera código. Não rode Pint, Prettier, php-cs-fixer, `eslint --fix` nem outro formatador, e não rode PHPStan, `vue-tsc`, `tsc` nem outro checador de tipos. O commit de estilo é do menu **Format** (`workflow-policy/host.md` **Formatting**), não deste prompt.
+**Gerar, sem formatar nem checar tipos.** Esse commit também só gera código. Não rode Pint, Prettier, php-cs-fixer, `eslint --fix` nem outro formatador, e não rode PHPStan, `vue-tsc`, `tsc` nem outro checador de tipos. O commit de estilo é do menu **Format** (`workflow-policy/host.md` **Formatting**), não deste prompt. Se achar que precisa formatar, pergunte ao usuário no chat e espere a resposta; não rode.
 
 ## 3–4. Gates + outcome
 

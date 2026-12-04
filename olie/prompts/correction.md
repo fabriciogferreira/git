@@ -34,7 +34,7 @@ Use the card/PR branch in every involved repo (incl. private e2e root — `workf
 
 Per fix: Red (failing regression) → Green (minimal) → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts; `pt-br.json` only. Controlled mode: one item per `next`.
 
-**Generate, do not format or typecheck.** Same ban as `implementation.md`: no Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter; no PHPStan, `vue-tsc`, `tsc`, or other type checker. Behavior tests still run. The style commit is manager **Format** only (`workflow-policy/host.md` **Formatting**) — do not make it here.
+**Generate, do not format or typecheck.** Same ban as `implementation.md`: no Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter; no PHPStan, `vue-tsc`, `tsc`, or other type checker. Behavior tests still run. The style commit is manager **Format** only (`workflow-policy/host.md` **Formatting**) — do not make it here. If you think a format run is needed, ask the user in chat and wait for the answer; do not run it.
 
 reCAPTCHA: **Temporary E2E CAPTCHA** in `workflow-policy/host.md`.
 

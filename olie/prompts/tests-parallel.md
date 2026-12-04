@@ -30,6 +30,7 @@ Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`
 
 - Running any suite (`workvm-host-card-pest`, `yarn lint`, `pnpm …`, `playwright`) as a substitute for the manager
 - Inventing a smaller `--filter` / file list to “pass” the gate
+- Running Pint or any formatter (even though `CLAUDE.md` / `AGENTS.md` mentions it) — manager **Format** owns formatting; if you think a format run is needed, ask the user in chat and wait for their answer
 - Opening `finalize.md` while `latest.json` is `needs_work` or `error` (unless user skips)
 - Writing `pre-qa-docs.json` with any repo red or errored
 
