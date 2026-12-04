@@ -6,7 +6,7 @@
 # Fluxo (cada ensure / open de card):
 #   1. MySQL up; conta tabelas em api_<slug> + meta db_seeded.
 #   2. Já seedado (flag + tabelas) → só artisan migrate --force. Sem hash/dump.
-#   3. Banco vazio → calcula chave (hash on-disk migrations+seeders+factories
+#   3. Banco vazio → calcula chave (hash on-disk migrations+seeders+factories+schema
 #      do worktree deste card) → se existir <key>.sql.gz importa (~80s) +
 #      migrate --force; senão migrate --seed (~390s) e grava o dump.
 #   Mudou migration/seeder/factory no disco → chave nova → miss automático.
@@ -29,7 +29,11 @@ workvm_olie_card_db_cache_dir() {
     printf '%s/workvm/cache/olie-card-db\n' "${XDG_DATA_HOME:-$HOME/.local/share}"
 }
 
-# Hash estável do conteúdo que define o dump do card (DatabaseSeeder + schema).
+# Hash estável do conteúdo que define o dump do card (migrations, seeders,
+# factories e schema). Caminhos relativos ao api-main: sha256sum imprime o path,
+# e com path absoluto o mesmo conteúdo num worktree diferente gerava outra chave.
+# schema entra porque migrate --seed carrega database/schema/mysql-schema.sql
+# antes das migrations.
 # On-disk (não só tip Git): worktree dirty de seeder/factory invalida o cache.
 workvm_olie_card_db_cache_key() {
     local api_main="$1"
@@ -37,11 +41,10 @@ workvm_olie_card_db_cache_key() {
     [ -d "${api_main}/database/migrations" ] || return 1
     [ -d "${api_main}/database/seeders" ] || return 1
     key="$(
+        cd "$api_main" || exit 1
         {
-            find "${api_main}/database/migrations" \
-                "${api_main}/database/seeders" \
-                "${api_main}/database/factories" \
-                -type f -name '*.php' -print0 2>/dev/null \
+            find database/migrations database/seeders database/factories database/schema \
+                -type f \( -name '*.php' -o -name '*.sql' \) -print0 2>/dev/null \
                 | sort -z \
                 | xargs -0 sha256sum 2>/dev/null
         } | sha256sum | awk '{print $1}'

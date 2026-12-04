@@ -77,7 +77,7 @@ que ele chama (User/Frame/FrameData/Permissions/System/Product). Cache em
 
 **Card DB cache (host-card ensure):** em **todo** open/ensure com banco
 `api_<slug>` ainda vazio, recalcula a chave (hash on-disk de
-migrations+seeders+factories do worktree) e procura
+migrations+seeders+factories+schema do worktree, caminhos relativos) e procura
 `~/.local/share/workvm/cache/olie-card-db/<key>.sql.gz`. Hit → import (~80s);
 miss → `migrate --seed` (~390s) + grava dump. Card já seedado só faz
 `migrate --force` (sem olhar o cache). Opt-out: `WORKVM_OLIE_CARD_DB_CACHE=0`.

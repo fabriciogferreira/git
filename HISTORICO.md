@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Card DB cache: chave com caminho absoluto nunca reaproveitava o dump
+
+- **problema:** `workvm_olie_card_db_cache_key` (`olie/sandbox/card-db-cache.sh`) passava caminhos absolutos do worktree para `sha256sum`, e a saída inclui o path. O mesmo conteúdo em outro card gerava outra chave. No DOP-1300, `database/` do worktree e do clone `~/git/olie/api-main` eram idênticos e o HEAD também; as chaves saíram `9f552666…` × `7e44acdc…`. Além disso, `database/schema/mysql-schema.sql` (carregado pelo migrate antes das migrations) não entrava no hash.
+- **por que é um problema:** todo card novo pagava ~390s de `migrate --seed`, mesmo no mesmo tip de um card que já tinha dump pronto (os 12 dumps só batiam com o próprio card que os gerou). Um schema alterado sem migration nova reaproveitava dump defasado sem aviso.
+- **resolvido como:** a chave é calculada com `cd` no api-main e caminhos relativos, sobre `database/{migrations,seeders,factories,schema}` (`*.php` e `*.sql`). Validado: worktree do DOP-1300, clone e cópia em `/tmp` dão a mesma chave; alterar um seeder, o schema ou uma migration gera chave nova. Os 12 dumps antigos (chave absoluta, em `~/.local/share/workvm/cache/olie-card-db/`) ficaram órfãos; a primeira abertura de cada tip após a mudança é miss. Limitação: seeders que importam código de `app/` (9 deles usam `App\Models`/`App\Services`) não têm `app/` no hash, então uma mudança só em `app/` pode mudar o seed sem trocar a chave. Não há reaproveitamento de dump de tip anterior com `migrate --force`, porque seeders novos não rodariam.
+
 ## Finalize commita, formata e move a etapa certa
 
 - **problema:** o Finalize só criava PR, marcava checklist e movia para QA/CR. O commit, o Pint e a saída de review ficavam no chat. O menu ainda perguntava Apply ou dry-run, e só listava o Olie.
@@ -1701,8 +1707,6 @@ resolvido como: o que foi feito e por que dessa forma
 - **por que é um problema:** o gate de coverage ficava travado num alvo falso, e o próximo reparo manual era uma escrita direta no XDG (proibida no sandbox).
 - **causa:** (1) `lib/ledger/upsert_rows.py` não tinha modo para o schema de coverage. (2) O bridge `agent-host` executa `~/git/lib/ledger/upsert_rows.py` (o `ROOT` dele é o meta instalado), não a cópia do worktree. Mudanças do card em `lib/`/`bin/` só chegam ao bridge depois de sincronizadas para `~/git`. A primeira tentativa do reparo falhou com `--rows-file is required` (versão antiga), sem gravar nada.
 - **resolvido como:** `lib/ledger/upsert_rows.py` ganhou `--kind coverage --set-raw FILE=PCT [--measured-at "YYYY-MM-DD HH:MM -03"] [--note TEXTO]`. Altera só `Last measured`, `File raw` e, se houver, acrescenta a nota à coluna Notes. Valida o formato do percentual e aborta sem gravar se alguma linha não existir. `--rows-file` com `--kind coverage` passou a ser recusado, porque reescreveria as linhas de 7 colunas. O patch do worktree foi aplicado em `~/git` (mesmo commit `1de92db`, sem commit). O reparo foi feito por `workvm-host-card agent-host --project olie --code DOP-1136 -- ledger-upsert --set-raw …`: 3 linhas mudaram para 50.0% / 57.8% / 60.0% medidas em `2026-12-04 10:08 -03`. Revalidado com o scorer offline sobre o run `20261204-101858`: os alvos viram 51 / 58.8 / 61, e os três arquivos ficam `fail` pelos motivos reais (+1 ponto de ratchet), não por alvo de 100%.
-<<<<<<< Updated upstream
-=======
 
 ## Coverage: rerun do mesmo código reprovava o ratchet (DOP-1136)
 
@@ -1724,4 +1728,3 @@ resolvido como: o que foi feito e por que dessa forma
 - **problema:** o ratchet reprovava por +1 ponto em FunnelController (50.0 → alvo 51.0), ProjectFunnel (57.8 → 58.8) e UsageService (60.0 → 61.0).
 - **resolvido como:** testes em `FunnelControllerTest` (PATCH com merge, prefixo, template, anexos, área de negócio, `sensation_amount` e `allow_execution` de step), `ProjectFunnelRepresentationTest` (helpers do modelo) e `ProjectFunnelUsageCounterTest` (limite atingido, seat cap de role type, tipo de objeto inválido). Medição por statements (clover) do batch-11: 52.04%, 62.22% e 74.29%.
 - **Pint:** `--dirty` reformatou também `AvailableModelParams.php` e `GetProjectFunnelsTest.php`, que estavam fora do diff. Foram revertidos com `git checkout`.
->>>>>>> Stashed changes
