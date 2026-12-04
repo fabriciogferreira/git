@@ -59,6 +59,12 @@ workvm_sandbox_job_run() {
             ;;
     esac
 
+    local backend
+    backend="$(workvm_sandbox_meta_get "$sandbox_id" backend 2>/dev/null || true)"
+    if [ "${backend:-container}" = "container" ]; then
+        workvm_sandbox_container_ensure_running "$sandbox_id" || return 1
+    fi
+
     local job_id job_dir
     job_id="$(workvm_sandbox_job_new_id)"
     job_dir="$(workvm_sandbox_job_dir "$sandbox_id" "$job_id")"

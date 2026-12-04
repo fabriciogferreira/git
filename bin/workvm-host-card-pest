@@ -176,6 +176,8 @@ else
     workvm_host_card_log "pest $id ($pname) → ${extra[*]} (PEST_TIA_LOCALLY=0)"
 fi
 
+workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname" || exit 1
+
 (
     cd "$compose_dir"
     set -a

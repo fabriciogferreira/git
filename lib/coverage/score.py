@@ -472,6 +472,18 @@ def coverage_key_aliases(path: str, fqcn: str = "") -> list[str]:
     return aliases
 
 
+PEST_TOTAL_RE = re.compile(r"^\s*Total:\s*\d+(?:\.\d+)?\s*%", re.MULTILINE)
+
+
+def pest_report_measured(text: str) -> bool:
+    """True only when the batch actually ran Pest and printed its coverage report.
+
+    A batch that dies before Pest (before_job / testing-db-cache failure) prints no
+    report. Reading its missing files as 100% gave a false `pass` on DOP-1136.
+    """
+    return bool(PEST_TOTAL_RE.search(strip_ansi(text)))
+
+
 def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
     """Parse Pest --coverage terminal table into path/FQCN → metrics."""
     text = strip_ansi(text)
@@ -689,8 +701,9 @@ def score_file(
     elif cov_row is None:
         status = "fail"
         agent_action = (
-            f"Via {', '.join(via)} did not report coverage for {fqcn}; "
-            "make the test boot this class, then re-run Coverage."
+            f"No Pest coverage report covers {fqcn} for Via {', '.join(via)}. "
+            "Check pest/batch-N.log: a batch that never reached Pest is a failed measurement, "
+            "not 100%. Fix the batch or make the test boot this class, then re-run Coverage."
         )
 
     if status == "pass" and not hunks and not new_file:
@@ -871,7 +884,7 @@ def write_artifact_from_runs(
     # change-set file only from batches whose vias intersect that file's Via list;
     # absence in a related batch means fully covered (100%).
     vias_root = pest_dir if pest_dir is not None else out_dir / "pest"
-    batch_runs: list[tuple[list[str], dict[str, dict[str, Any]]]] = []
+    batch_runs: list[tuple[list[str], dict[str, dict[str, Any]], bool]] = []
     for stem, text in pest_outputs.items():
         vias: list[str] = []
         vias_path = vias_root / f"{stem}.vias"
@@ -885,11 +898,14 @@ def write_artifact_from_runs(
                 batches = plan.get("batches") or []
                 if 0 <= idx < len(batches):
                     vias = list(batches[idx].get("via_tests") or [])
-        batch_runs.append((vias, parse_pest_coverage(text)))
+        batch_runs.append((vias, parse_pest_coverage(text), pest_report_measured(text)))
 
-    # Global merge kept as fallback when a file has no Via intersection.
+    # Global merge kept as fallback when a file has no Via intersection. Unmeasured
+    # batches (no Pest report) contribute nothing, so they can never fake 100%.
     merged_cov: dict[str, dict[str, Any]] = {}
-    for _vias, cov in batch_runs:
+    for _vias, cov, measured in batch_runs:
+        if not measured:
+            continue
         for key, row in cov.items():
             prev = merged_cov.get(key)
             if prev is None:
@@ -910,11 +926,14 @@ def write_artifact_from_runs(
         via_set = set(via)
         related_rows: list[dict[str, Any]] = []
         saw_related_batch = False
-        for vias, cov in batch_runs:
+        for vias, cov, measured in batch_runs:
             if via_set and not (via_set & set(vias)):
                 continue
             if not via_set and vias:
                 # No Via → only consider empty-via batches (should not happen often).
+                continue
+            if not measured:
+                # Batch never reached Pest: absence here is "unknown", not "100%".
                 continue
             saw_related_batch = True
             row = lookup_coverage(cov, path, fqcn)

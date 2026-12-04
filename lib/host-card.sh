@@ -1684,6 +1684,27 @@ workvm_host_card_open() {
     fi
 }
 
+# Garante o app do card de pé antes de qualquer exec.
+# Problema: o daemon Docker reiniciando (ou um stop) deixava app/mysql/redis Exited
+# (restart: no) e o pest falhava com `service "app" is not running`.
+# Por que o ensure: é idempotente (resume o stack e não recria o que está saudável).
+workvm_host_card_ensure_stack_running() {
+    local project="$1" code="$2" compose_dir="$3" pname="$4" running
+    running="$(
+        cd "$compose_dir" || exit 1
+        set -a
+        # shellcheck disable=SC1091
+        source .env
+        set +a
+        COMPOSE_PROJECT_NAME="$pname" docker compose --profile slim ps -q --status running app 2>/dev/null
+    )"
+    if [ -n "$running" ]; then
+        return 0
+    fi
+    workvm_host_card_log "stack $pname sem app rodando → ensure"
+    WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" >/dev/null
+}
+
 workvm_host_card_ensure() {
     local project="" code="" groups=""
     while [ $# -gt 0 ]; do

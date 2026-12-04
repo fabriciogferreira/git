@@ -17,6 +17,26 @@ workvm_sandbox_container_compose_dir() {
     printf '%s/compose\n' "$(workvm_sandbox_dir "$1")"
 }
 
+# App com NetworkID de sb_net/hc-*-data já recriada → "network … not found".
+# Usado no create e no ensure (Docker reiniciado troca os IDs das redes).
+workvm_sandbox_container_heal_networks() {
+    local project="$1"
+    local project_name="$2"
+    # shellcheck source=../docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
+    WORKVM_DOCKER_HEAL_LOG=workvm_sandbox_log
+    case "$project" in
+        olie) workvm_docker_heal_compose_stack_networks "$project_name" hc-olie-data || true ;;
+        televisao) workvm_docker_heal_compose_stack_networks "$project_name" hc-televisao-data || true ;;
+        locav) workvm_docker_heal_compose_stack_networks "$project_name" hc-locav-data || true ;;
+        opbed) workvm_docker_heal_compose_stack_networks "$project_name" hc-opbed-data || true ;;
+        boilerplate-laravel)
+            workvm_docker_heal_compose_stack_networks "$project_name" hc-boilerplate-laravel-data || true
+            ;;
+        *) workvm_docker_heal_compose_stack_networks "$project_name" || true ;;
+    esac
+}
+
 workvm_sandbox_container_create() {
     local id="$1"
     local project="$2"
@@ -50,20 +70,7 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
-    # App com NetworkID de sb_net/hc-*-data já recriada → "network … not found".
-    # shellcheck source=../docker-stale-network.sh
-    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
-    WORKVM_DOCKER_HEAL_LOG=workvm_sandbox_log
-    case "$project" in
-        olie) workvm_docker_heal_compose_stack_networks "$project_name" hc-olie-data || true ;;
-        televisao) workvm_docker_heal_compose_stack_networks "$project_name" hc-televisao-data || true ;;
-        locav) workvm_docker_heal_compose_stack_networks "$project_name" hc-locav-data || true ;;
-        opbed) workvm_docker_heal_compose_stack_networks "$project_name" hc-opbed-data || true ;;
-        boilerplate-laravel)
-            workvm_docker_heal_compose_stack_networks "$project_name" hc-boilerplate-laravel-data || true
-            ;;
-        *) workvm_docker_heal_compose_stack_networks "$project_name" || true ;;
-    esac
+    workvm_sandbox_container_heal_networks "$project" "$project_name"
 
     workvm_sandbox_log "compose up ($project_name profile=$profile)"
     workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans || return 1
@@ -101,6 +108,29 @@ workvm_sandbox_container_compose() {
         export COMPOSE_PROJECT_NAME="$project_name"
         docker compose "$@"
     )
+}
+
+# Docker reiniciado para o container (restart=no) deixa o sandbox "idle" no meta, mas
+# o app parado: o job cai no before_job (testing-db-cache) ou no exec. Religa antes de
+# qualquer job; compose up é idempotente quando o stack já está de pé.
+workvm_sandbox_container_ensure_running() {
+    local id="$1"
+    local service running project project_name profile
+    service="$(workvm_sandbox_container_default_service "$id")"
+    running="$(workvm_sandbox_container_compose "$id" ps -q --status running "$service" 2>/dev/null || true)"
+    if [ -n "$running" ]; then
+        return 0
+    fi
+
+    project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
+    project_name="$(workvm_sandbox_meta_get "$id" compose_project 2>/dev/null || true)"
+    profile="$(workvm_sandbox_meta_get "$id" profile 2>/dev/null || true)"
+    [ -n "$project_name" ] || project_name="$(workvm_sandbox_container_project_name "$id")"
+    [ -n "$profile" ] || profile="tests"
+
+    workvm_sandbox_log "sandbox $id: service $service parado → compose up ($project_name profile=$profile)"
+    workvm_sandbox_container_heal_networks "$project" "$project_name"
+    workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
 }
 
 workvm_sandbox_container_destroy() {

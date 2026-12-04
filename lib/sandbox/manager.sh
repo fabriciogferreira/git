@@ -306,6 +306,13 @@ workvm_sandbox_sync() {
         --exclude storage/framework \
         --exclude bootstrap/cache \
         "${from}/" "${dest}/"
+    # Hook pós-sync usa o container (checksum/import). App parado → sync falhava; religa antes.
+    local backend
+    backend="$(workvm_sandbox_meta_get "$id" backend 2>/dev/null || true)"
+    if [ "${backend:-container}" = "container" ]; then
+        workvm_sandbox_container_ensure_running "$id" || return 1
+    fi
+
     # Projeto pode re-patchar phpunit/env após rsync (Olie: testing_sb_* + force).
     local project
     project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
