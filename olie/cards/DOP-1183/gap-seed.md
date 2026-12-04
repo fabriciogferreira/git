@@ -1,48 +1,33 @@
 # Gap seed — DOP-1183
 
 - status: `ready`
-- measured_at: 2026-12-01T10:02:27
-- tip: `d00a44475b25affb00b009957bee94cb023d4582`
+- measured_at: 2026-12-04T10:30:39
+- tip: `e4ffbaff1c1848f4407fcca822fffc54aceadeca`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1183/worktree/api-main`
-- spec_dir: `/home/fabricio/git/olie/cards/DOP-1183`
+- spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1183/worktree/git/olie/cards/DOP-1183`
 
 **agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[]. Report exactly one exit: **No tests to add** or **Tests to add** (title + description each). Do not MCP-rebuild the card. Do not implement unless user sends `add`.
 
 ## App files (change-set)
 
-- `app/Console/Commands/RepairInterruptedAutomationStateCommand.php`
-- `app/Enums/Automation/AutomationExecutionStatusEnum.php`
-- `app/Events/ProjectFunnel/Steps/FunnelStepMovedEvent.php`
-- `app/Jobs/CheckAutomationDateSchedulesJob.php`
 - `app/Jobs/FireProjectStepMovedAutomation.php`
-- `app/Jobs/ProjectIdleInStepAutomationJob.php`
 - `app/Jobs/ProjectIdleInStepProjectJob.php`
-- `app/Jobs/TriggerAutomationDateJob.php`
 - `app/Listeners/ProjectFunnel/Steps/StepMovedListener.php`
-- `app/Models/Automate/AutomationDateSchedule.php`
-- `app/Models/Automate/AutomationLog.php`
-- `app/Services/Automation/ComponentsHandler/Trigger/ProjectStepMovedTrigger.php`
-- `app/Services/Automation/Instance/AutomationExecutionManager.php`
 - `app/Services/Automation/Instance/AutomationRunInstance.php`
-- `app/Services/Automation/Logging/AutomationExecutionLogger.php`
-- `app/Services/Automation/Logging/MarkInterruptedAutomationExecutionLogs.php`
 - `app/Services/Automation/Repair/RepairInterruptedAutomationState.php`
-- `app/Services/ProjectFunnel/LinkProjectToFunnelStep.php`
-- `app/Traits/UsesSystemAccount.php`
 
 ## Tests (change-set)
 
-### `tests/Feature/Auth/SystemAccountTest.php`
-- **describe:** System Account Trait Tests
-- **it:** should activate system account and restore original user
-- **it:** should have system account attribute set to true when activated
-- **it:** should restore original user even when an exception occurs
-- **it:** should log system account activation and deactivation
-- **it:** does not log or mutate auth on deactivate after a completed cycle
-- **it:** should handle manual activation and deactivation
-- **it:** should maintain original user when deactivating without previous activation
-- **it:** restores an Application subject after system account activation
-- **it:** forgets auth when no user was active before system account
+### `tests/Feature/Automation/CRUD/AutomationCRUDTest.php`
+- **describe:** automation CRUD tests
+- **it:** should list all automations
+- **it:** should create a new automation
+- **it:** should create automation inactive if above limit
+- **it:** should edit a automation
+- **it:** should delete automation
+- **it:** should list automation logs
+- **it:** should list interrupted and running automation logs with their status
+- **it:** keeps the most recent interrupted log within the history limit
 
 ### `tests/Feature/Automation/SimulateAutomationTest.php`
 - **describe:** POST /automations/{automation}/simulate
@@ -71,6 +56,8 @@
 - **it:** persists a RUNNING automation log when the instance registers
 - **it:** skips persisting RUNNING when the cycle guard refuses registration
 - **it:** honors blocked automation ids for isAutomationRunning and count
+- **it:** resets cascade depth and casts blocked automation ids for the cycle guard
+- **it:** includes cascade_event_id on ProjectStepMovedTrigger payloads only when present
 
 ### `tests/Feature/FunnelStep/ProjectStepMoveTest.php`
 - **describe:** project step move
@@ -90,18 +77,12 @@
 - **it:** shouldn't trigger the events
 - **it:** should fire link events
 - **it:** queues FireProjectStepMovedAutomation after a successful unlink move
+- **it:** skips setCauser when FireProjectStepMovedAutomation receives an empty causer type
+- **it:** applies the user causer when FireProjectStepMovedAutomation handle runs
+- **test:** created_at
 - **it:** should fail because there is a step blocking for funnel status
 - **it:** should fail because there is a step blocking for funnel tag
 - **it:** should fail when trying to link a step from a different frame
-
-### `tests/Feature/Jobs/CheckAutomationDateSchedulesJobTest.php`
-- **it:** dispatches TriggerAutomationDateJob for a schedule whose project still exists
-- **it:** does not crash and removes the orphaned schedule when its project was soft-deleted
-- **it:** processes valid schedules and cleans orphans in the same run without dropping the valid one
-- **it:** ignores schedules that are not due yet or already triggered
-- **it:** dispatches every due schedule across multiple chunks
-- **it:** logs and continues when forcing the frame throws for a due schedule
-- **it:** logs context from failed() including a null exception
 
 ### `tests/Feature/Jobs/FireProjectStepMovedAutomationTest.php`
 - **it:** queues FireProjectStepMovedAutomation from StepMovedListener with parent skip ids
@@ -120,6 +101,15 @@
 - **it:** assigns the mover via advanced syntax using the preserved user causer under the system account
 - **test:** created_at
 - **it:** queues FireProjectStepMovedAutomation with the authenticated user causer from StepMovedListener
+- **it:** propagates the parent automation causer when Auth is not a User
+- **it:** keeps the parent automation causer when Auth is the worker system account
+- **it:** queues no causer when the system account runs a move with no automation in progress
+- **it:** assigns the original mover in a real second cascade hop run by the worker
+- **test:** created_at
+- **it:** falls back to Auth user context when the preserved causer id no longer exists
+- **it:** binds Auth::user in setUserContext when the causer id no longer resolves
+- **it:** does not treat an Application Auth guard as a user causer fallback in setUserContext
+- **it:** throws when a cascade run leaves no durable status so Horizon can retry
 - **it:** queues FireProjectStepMovedAutomation with cascade depth 0 when no automation is running
 - **it:** allows a fifth cascade hop at depth 4 and rejects the sixth at depth 5
 - **test:** created_at
@@ -146,21 +136,10 @@
 - **it:** does not queue recovery replay when the completion cache is already set
 - **it:** stops A→B→A ping-pong across sequential cascade jobs via propagated skip ids
 - **it:** preserves previous_step from the cascade trigger through interrupt into missed-cascade repair
-
-### `tests/Feature/Jobs/ProjectIdleInStepAutomationJobTest.php`
-- **it:** dispatches one ProjectIdleInStepProjectJob per eligible project step
-- **it:** does not dispatch idle jobs when the frame is read-only
-- **it:** dispatches an eligible idle project once the frame is active again
-- **it:** does not dispatch job for project steps created too recently
-- **it:** does not dispatch job when ProjectStepIdle already exists and repeat is false
-- **it:** dispatches job when repeat is true and ProjectStepIdle is old enough
-- **it:** does not dispatch job when repeat is true but ProjectStepIdle was updated recently
-- **it:** skips automation when no funnel step is configured
-- **it:** skips automation when time config is missing
-- **it:** does not dispatch job for project steps belonging to deleted projects
-- **it:** does not dispatch job for project steps belonging to template projects
-- **it:** exposes a stable uniqueId for the automation
-- **it:** logs context from failed() including a null exception
+- **it:** skips setCauser when causerType is an empty string
+- **it:** string-casts Auth and parent causer ids when queuing the next hop
+- **it:** exposes cascade_event_id on ProjectStepMovedTrigger toArray only when non-empty
+- **it:** resets cascade depth and clamps negative depth to zero
 
 ### `tests/Feature/Jobs/ProjectIdleInStepProjectJobTest.php`
 - **it:** fires AutomationTriggerReleaseEvent for the project
@@ -173,7 +152,7 @@
 - **it:** skips when the project step no longer exists
 - **it:** does not create ProjectStepIdle when event dispatch throws
 - **it:** skips idle record when ProjectStep disappears after trigger dispatch
-- **it:** runs on the automation queue with a 30s timeout
+- **it:** runs on the automation queue with a 60s timeout
 - **it:** marks running automation logs interrupted from failed() and logs context
 - **it:** accepts a null exception in failed() when the project step is gone
 
@@ -195,6 +174,13 @@
 - **it:** releases the lease from failed() when no RUNNING log existed yet
 - **it:** releases the lease from failed() when the schedule row has no automation id
 - **it:** accepts a null exception in failed() and skips interrupt when the schedule is gone
+- **describe:** MarkInterruptedAutomationExecutionLogs coverage for date-job mutation gate
+- **it:** marks running logs and asserts full interrupt log context
+- **it:** marks running logs with null-exception fallbacks and keeps project scope optional
+- **it:** creates a synthetic interrupted log for timeout with full payload keys
+- **it:** creates a synthetic interrupted log for MaxAttemptsExceededException
+- **it:** does not invent a synthetic log for a generic exception without a running row
+- **it:** passes an integer automation id into MarkInterrupted from failed()
 
 ### `tests/Feature/Service/Automation/MarkInterruptedAutomationExecutionLogsTest.php`
 - **it:** persists a running log and finalizes it as completed on the same run id
@@ -219,6 +205,46 @@
 - **it:** records condition component errors on the execution logger
 - **it:** skips component execution when the cycle guard blocks the run
 - **it:** writes a durable running log through AutomationRunInstance and completes it
+- **it:** skips an empty project-universe action without failing the run
+- **it:** interrupts the root flow when a blocking condition fails
+- **it:** isolates a broken project-scope resolution to the failing action
+- **it:** runs WHEN_TRUE children after a passing condition
+- **it:** aggregates an empty project universe for a scoped condition
+- **it:** records truncation metadata when the project universe exceeds the max
+- **it:** fail-closes an ALL condition when the scoped universe is truncated
+- **it:** isolates broken project-scope resolution on a condition component
+- **it:** maps authorization failures from a component execute into a soft error result
+- **it:** maps permission failures from a component execute into a soft error result
+- **it:** keeps a scoped condition run alive when one project iteration throws
+- **it:** falls back to Auth::user when the causer id no longer resolves
+- **it:** skips user context when the causer is not a user
+- **it:** runs WHEN_FALSE children after a failing condition
+- **it:** keeps a scoped action run alive when one project iteration throws
+- **it:** fail-closes a NONE condition when the scoped universe is truncated
+- **it:** soft-fails the run when the concurrent automation limit is exceeded
+- **it:** swallows lock-wait failures while incrementing automation executions
+- **it:** rethrows non-lock failures while incrementing automation executions
+- **it:** swallows deadlock failures while incrementing automation executions
+- **it:** retries lock-wait failures then increments automation executions
+- **it:** keeps truncated metadata on an ANY condition without fail-closed policy
+- **it:** preserves truncated metadata when a scoped condition already errored
+- **it:** uses the generic iteration slug when a non-domain exception escapes execute
+- **it:** throws LogicException when a condition result has the wrong type
+- **it:** does not interrupt flow for non-condition components
+- **it:** does not interrupt flow when the condition passed
+- **it:** does not interrupt flow when block_flow is explicitly false
+- **it:** binds a null user when the causer is missing and Auth has no user
+- **it:** returns aggregated conditions unchanged when universe meta is null
+- **it:** skips universe meta merge when the result is not an action component result
+- **it:** initializes missing universe_metadata when storing a unified component context
+- **it:** resets cascade depth to zero and counts live runs plus depth
+- **it:** prefers the resolved causer user over Auth when both are present
+- **it:** does not treat an Application Auth guard as a user causer fallback
+- **it:** logs condition error message context on the execution logger
+- **it:** saves total_time as zero when finalize never set a duration
+- **it:** treats truthy non-boolean has_error as a failed automation log
+- **it:** deletes older automation logs beyond the retention window
+- **it:** logs flow interruption with component variant context
 
 ### `tests/Feature/Service/Automation/RepairInterruptedAutomationStateTest.php`
 - **it:** repairs dual-step links by keeping the newest pivot and dispatching FunnelStepMovedEvent
@@ -227,6 +253,7 @@
 - **it:** does not treat multi-step funnels as dual-step defects
 - **it:** detaches dual-steps without events when dispatch_events is false
 - **it:** skips dual-step groups for soft-deleted or template projects and still repairs valid ones
+- **it:** continues dual-step repair after skipping invalid projects in the same scan
 - **it:** skips a dual-step group when pivots drop below two before repair
 - **it:** scopes dual-step scan by frame_id and ignores other frames
 - **it:** runs every repair group when only is omitted
@@ -262,23 +289,41 @@
 ### `tests/Service/LinkProjectToFunnelStepTest.php`
 - **it:** should call the service 
 - **it:** test allow multi step with allow multi step config, unlink others config and if expect project in single step
+- **it:** throws when the project funnel is inactive
+- **it:** throws when the project is not linked to the funnel and force_funnel_link is false
+- **it:** skips step restrictions when ignore_restrictions is true
+- **it:** skips step blockings when ignore_step_blockings is true
+- **it:** throws when an incoming TAG restriction is not satisfied
+- **it:** throws when a funnel-tag step blocking is present
+- **it:** treats a concurrent duplicate attach as already linked
+- **it:** returns the project on concurrent duplicate attach when skip_if_already_linked is set
+- **it:** evaluates an incoming ANCESTORS FILTER against parent projects
 - **it:** allows move when an incoming DESCENDANTS FILTER has no projects in scope
 - **it:** evaluates an incoming DESCENDANTS FILTER against child projects
-
-### `tests/Service/ProjectFunnel/LinkProjectToFunnelStepInterruptibilityTest.php`
-- **it:** rolls back an interrupted attach so the project does not stay on two steps
-- **it:** converges a dual-step project already on the target instead of failing forever
-- **it:** runs ProjectStepOrderUpdate when converging a dual-step link onto a sorted step
-- **it:** still rejects already-linked when the project is only on the target step
-- **it:** keeps skip_if_already_linked as a no-op even when dual-step
-- **it:** does not converge already-linked when multi-step allows both links
-- **it:** skips incoming restriction checks when the project is on multiple steps at once
-- **it:** dispatches BOTH_MOVED when multi-step keeps sibling links
-- **it:** still unlinks siblings when multi-step is off even if unlink_others is false
-- **it:** implements ShouldDispatchAfterCommit so cascade waits for a durable pivot
-- **it:** exposes broadcast channels, slim payload, webhook slug, and funnel webhook context
-- **it:** discards FunnelStepMovedEvent when the surrounding transaction rolls back
-- **it:** delivers FunnelStepMovedEvent only after the surrounding transaction commits
+- **it:** throws when required step checklist items are not filled
+- **it:** throws when an incoming STEP restriction is not satisfied
+- **it:** throws when an incoming STATUS restriction is not satisfied
+- **it:** throws when an outgoing STEP restriction blocks leaving the current step
+- **it:** treats a FILTER restriction without saved filter as not passing
+- **it:** throws when a CURRENT FILTER restriction does not match the project
+- **it:** evaluates DESCENDANTS FILTER with unlimited depth
+- **it:** evaluates ANCESTORS FILTER with unlimited depth
+- **it:** throws when a funnel-status step blocking is present
+- **it:** skips step requirements when ignore_requirements is true
+- **it:** fails closed when a FILTER restriction uses an illegal operator field
+- **it:** allows move when an incoming ANCESTORS FILTER has no projects in scope
+- **it:** allows move when an incoming TAG restriction is satisfied
+- **it:** allows move when an incoming STATUS restriction is satisfied
+- **it:** allows move when an incoming STEP restriction is satisfied
+- **it:** evaluates DESCENDANTS FILTER depth past the available hierarchy
+- **it:** fails a FILTER restriction when GetProjects cannot build the basis query
+- **it:** evaluates ANCESTORS FILTER depth past the available hierarchy
+- **it:** skips soft-deleted parents while walking ANCESTORS FILTER depth
+- **it:** throws when an outgoing TAG restriction is not satisfied
+- **it:** allows move when a CURRENT FILTER restriction matches the project
+- **it:** skips requirement checks for funnel steps without an id
+- **it:** rejects unknown restriction types as not passing
+- **it:** stops ANCESTORS depth walk when the parent row is missing
 
 ## Notebook titles
 
@@ -289,7 +334,7 @@
 ```markdown
 # DOP-1183 — Automação interrompida no meio deixa o projeto em estado inconsistente
 
-_Dumped at 2026-12-01T09:45:22-03:00_
+_Dumped at 2026-12-04T10:07:29-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -308,7 +353,7 @@ Quando uma automação é interrompida no meio, o projeto fica pela metade e a a
 
 - `1450` Em progresso (catalog: **Em progresso**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 

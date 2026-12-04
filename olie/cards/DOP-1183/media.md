@@ -1,6 +1,134 @@
 # Media — DOP-1183
 
-_filter=default · 77 items_
+_filter=default · 89 items_
+
+## 01a24128-cf1f-7148-9573-807f0b274e09
+
+- at: `2026-12-04T13:05:23.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a240de-cdb2-70c2-be08-7564152b06b4
+
+- at: `2026-12-04T11:44:33.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> sei que esse card já voltou 8 vezes para correção e estou ciente disso. Mesmo assim, quero garantir que essa função funcione bem, porque ela mexe com automação de todos os clientes. Por isso devolvi só com um ponto: quando uma automação leva o card até a etapa, o sistema ainda perde quem moveu. Corrigido esse ponto, o resto não volta.
+
+## 01a240dc-d099-709f-9f9f-a3c2f96ad629
+
+- at: `2026-12-04T11:42:22.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1183: api-main handoff](https://github.com/olie-ai/api-main/pull/765) recebeu uma revisão 
+
+Peço correção de **um único ponto**. O resto da revisão não bloqueia e não volta numa nova rodada.
+
+**Em cascata, o card perde quem o moveu**
+
+- `StepMovedListener::resolveAutomationCauser` verifica primeiro `Auth::user() instanceof User`.
+- Dentro do `FireProjectStepMovedAutomation`, `activateSystemAccount()` põe em `Auth` um `new User` sem id. No worker, essa verificação é sempre verdadeira e devolve `['user', '']`. O ramo que lê o causer da automação pai (`getCurrent()`) nunca roda.
+- Cenário: o usuário move o card para a etapa A. A automação de A move o card para "Em progresso". A automação de "Em progresso" atribui `{{user.id}}` vazio, e ninguém é atribuído. `TRIGGER_CAUSER` também termina em `user_not_found`. Antes do #726, isso funcionava.
+- O teste "propagates the parent automation causer when Auth is not a User" usa `actAsApplication()`. Esse cenário não acontece no worker.
+
+**Sugestão:** ler `getCurrent()` antes do `Auth`, ou ignorar o `Auth` quando ele for a conta de sistema ou não tiver id. Para testar, rode uma cascata real de 2 saltos com o job ativo (conta de sistema ligada) e confira que a 2ª automação atribui quem moveu.
+
+## 01a240dc-c7d7-7107-be14-0f39a29ae582
+
+- at: `2026-12-04T11:42:20.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a240dc-c610-729e-b330-033eae80e240
+
+- at: `2026-12-04T11:42:20.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+Volta para correção de **um único ponto**: quando o card chega à etapa por cascata de automação, o sistema ainda perde quem o moveu. Exemplo: uma automação move o card para "Em progresso", e ninguém é atribuído. O caso direto, pela tela, já funciona. O detalhe está no request-changes do PR #765. O resto da revisão não bloqueia e não volta numa nova rodada.
+
+## 01a236c4-a129-708a-9c89-143f585a9b12
+
+- at: `2026-12-02T12:39:45.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a23316-2a2e-708b-9126-cd0efb9e5dba
+
+- at: `2026-12-01T19:30:20.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23316-2760-702b-abda-2b48b25bff0e
+
+- at: `2026-12-01T19:30:19.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ bugfix/DOP-1183-interrupted-automation-state] [DOP-1183: api-main handoff](https://github.com/olie-ai/api-main/pull/765) foi aberto no GitHub pelo usuário [@fabriciogferreira](https://github.com/fabriciogferreira) no repositório [api-main](https://github.com/olie-ai/api-main)
+
+
+Conteúdo: Card `DOP-1183`.
+
+Automated pre-QA handoff for `api-main` (`bugfix/DOP-1183-interrupted-automation-state` → `develop`).
+
+## 01a23316-2698-707e-835b-4c419bbb1c9b
+
+- at: `2026-12-01T19:30:19.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/726 |</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/726, https://github.com/olie-ai/api-main/pull/765 |</b>. Ação de: Aplicação n8n olietech
+
+## 01a23314-1057-7278-a955-e3d83886b6b6
+
+- at: `2026-12-01T19:28:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23314-0e8b-73a1-85ee-c9bb25dd1666
+
+- at: `2026-12-01T19:28:02.000000Z`
+- by: —
+- type: `1`
+
+Desmarcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a231b0-2422-72bb-aabf-66287f375958
+
+- at: `2026-12-01T12:59:16.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: (working tree vs develop tip após rebase; sem commit nesta passagem)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | 9 passed / 9 filtrados (correção F1–F5) |
+
+Triagem: F1/F2 já ok no tip; F3 repair soft-delete/template; F5 depth via count(); F4 causer/{{user}} na cascata. Sem commit/push.
 
 ## 01a2319c-5d0f-716b-a5c0-1398e36eea11
 

@@ -1,6 +1,6 @@
 # DOP-1183 — Automação interrompida no meio deixa o projeto em estado inconsistente
 
-_Dumped at 2026-12-01T09:45:22-03:00_
+_Dumped at 2026-12-04T10:07:29-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -19,7 +19,7 @@ Quando uma automação é interrompida no meio, o projeto fica pela metade e a a
 
 - `1450` Em progresso (catalog: **Em progresso**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
