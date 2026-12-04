@@ -1695,3 +1695,27 @@ resolvido como: o que foi feito e por que dessa forma
 - **por que é um problema:** o gate de coverage ficava travado num alvo falso, e o próximo reparo manual era uma escrita direta no XDG (proibida no sandbox).
 - **causa:** (1) `lib/ledger/upsert_rows.py` não tinha modo para o schema de coverage. (2) O bridge `agent-host` executa `~/git/lib/ledger/upsert_rows.py` (o `ROOT` dele é o meta instalado), não a cópia do worktree. Mudanças do card em `lib/`/`bin/` só chegam ao bridge depois de sincronizadas para `~/git`. A primeira tentativa do reparo falhou com `--rows-file is required` (versão antiga), sem gravar nada.
 - **resolvido como:** `lib/ledger/upsert_rows.py` ganhou `--kind coverage --set-raw FILE=PCT [--measured-at "YYYY-MM-DD HH:MM -03"] [--note TEXTO]`. Altera só `Last measured`, `File raw` e, se houver, acrescenta a nota à coluna Notes. Valida o formato do percentual e aborta sem gravar se alguma linha não existir. `--rows-file` com `--kind coverage` passou a ser recusado, porque reescreveria as linhas de 7 colunas. O patch do worktree foi aplicado em `~/git` (mesmo commit `1de92db`, sem commit). O reparo foi feito por `workvm-host-card agent-host --project olie --code DOP-1136 -- ledger-upsert --set-raw …`: 3 linhas mudaram para 50.0% / 57.8% / 60.0% medidas em `2026-12-04 10:08 -03`. Revalidado com o scorer offline sobre o run `20261204-101858`: os alvos viram 51 / 58.8 / 61, e os três arquivos ficam `fail` pelos motivos reais (+1 ponto de ratchet), não por alvo de 100%.
+<<<<<<< Updated upstream
+=======
+
+## Coverage: rerun do mesmo código reprovava o ratchet (DOP-1136)
+
+- **problema:** depois de um pool que passou e gravou o valor no ledger (`--update-ledger`), um rerun com o mesmo código exigia +1 de novo (ex.: FunnelController 52.0% → alvo 53.0%).
+- **por que é um problema:** o gate não era idempotente. O card nunca fechava e o agente ficava cobrindo +1 a cada rodada.
+- **causa:** `load_ledger` (`lib/coverage/score.py`) calculava `done` comparando o campo In-scope com `100%`. O writer grava `100.0%`, então `done` era sempre falso e o `skip_sha` nunca disparava para linhas novas.
+- **resolvido como:** `done` agora aceita `n/a` ou qualquer valor ≥ 100 (via `parse_pct`). Com sha igual ao da linha e In-scope 100%, o arquivo vira `skip_sha` e não sobe o baseline. Validado: o plan offline marcou FunnelController, UsageService e ProjectFunnel como `skip_sha`, e o pool virou `pass` (38 `skip_sha`, 0 medidos no rerun).
+- **limitação:** o sha é só do arquivo do app. Mudança só em teste não invalida o skip, então a medição anterior continua valendo até o arquivo do app mudar.
+- **pendente:** `~/git/lib/coverage/score.py` ainda não tem esse fix (sync não feito).
+
+## Coverage: métodos mortos do ProjectFunnel removidos (DOP-1136)
+
+- **problema:** o Pint reformatou `AnalyseMainRules`, `setProjectOnStep` e `unlinkProject`. As linhas entraram no diff e o In-scope de `ProjectFunnel.php` caiu para 40%, reprovando o gate.
+- **por que é um problema:** os três métodos não têm chamadores no `api-main` e usam `$project->funnel`, relação que não existe em `Project`. Testar esse código fixaria um erro, e o gate reprovava por linhas que não são do card.
+- **resolvido como:** remoção dos três métodos (decisão do usuário). `ProjectFunnel.php` passou a 100% no ledger.
+
+## Coverage: testes para FunnelController, ProjectFunnel e UsageService (DOP-1136)
+
+- **problema:** o ratchet reprovava por +1 ponto em FunnelController (50.0 → alvo 51.0), ProjectFunnel (57.8 → 58.8) e UsageService (60.0 → 61.0).
+- **resolvido como:** testes em `FunnelControllerTest` (PATCH com merge, prefixo, template, anexos, área de negócio, `sensation_amount` e `allow_execution` de step), `ProjectFunnelRepresentationTest` (helpers do modelo) e `ProjectFunnelUsageCounterTest` (limite atingido, seat cap de role type, tipo de objeto inválido). Medição por statements (clover) do batch-11: 52.04%, 62.22% e 74.29%.
+- **Pint:** `--dirty` reformatou também `AvailableModelParams.php` e `GetProjectFunnelsTest.php`, que estavam fora do diff. Foram revertidos com `git checkout`.
+>>>>>>> Stashed changes

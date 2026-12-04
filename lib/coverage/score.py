@@ -349,12 +349,15 @@ def load_ledger(ledger_path: Path) -> dict[str, dict[str, Any]]:
             continue
         notes = m.group("notes")
         sha_m = re.search(r"sha:([0-9a-f+]+)", notes)
+        inscope = m.group("inscope").strip()
+        # Problema: o writer grava "100.0%" (format_pct) mas o check antigo só aceitava
+        # "100%", então skip_sha nunca disparava e um rerun do mesmo código reprovava o ratchet.
         rows[m.group("file")] = {
             "file_raw": parse_pct(m.group("raw")),
-            "in_scope": m.group("inscope"),
+            "in_scope": inscope,
             "notes": notes,
             "sha": f"sha:{sha_m.group(1)}" if sha_m else None,
-            "done": m.group("inscope").strip() in {"100%", "n/a"},
+            "done": inscope == "n/a" or (parse_pct(inscope) or 0.0) >= 100.0,
         }
     return rows
 

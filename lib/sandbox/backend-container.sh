@@ -159,6 +159,29 @@ workvm_sandbox_container_ensure_running() {
     workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
 }
 
+# Docker reiniciado para o container (restart=no) deixa o sandbox "idle" no meta, mas
+# o app parado: o job cai no before_job (testing-db-cache) ou no exec. Religa antes de
+# qualquer job; compose up é idempotente quando o stack já está de pé.
+workvm_sandbox_container_ensure_running() {
+    local id="$1"
+    local service running project project_name profile
+    service="$(workvm_sandbox_container_default_service "$id")"
+    running="$(workvm_sandbox_container_compose "$id" ps -q --status running "$service" 2>/dev/null || true)"
+    if [ -n "$running" ]; then
+        return 0
+    fi
+
+    project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
+    project_name="$(workvm_sandbox_meta_get "$id" compose_project 2>/dev/null || true)"
+    profile="$(workvm_sandbox_meta_get "$id" profile 2>/dev/null || true)"
+    [ -n "$project_name" ] || project_name="$(workvm_sandbox_container_project_name "$id")"
+    [ -n "$profile" ] || profile="tests"
+
+    workvm_sandbox_log "sandbox $id: service $service parado → compose up ($project_name profile=$profile)"
+    workvm_sandbox_container_heal_networks "$project" "$project_name"
+    workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
+}
+
 workvm_sandbox_container_destroy() {
     local id="$1"
     local compose_dir project_name wt profile

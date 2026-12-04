@@ -1,7 +1,7 @@
 # Gap seed — DOP-1136
 
 - status: `ready`
-- measured_at: 2026-12-03T20:08:43
+- measured_at: 2026-12-04T12:38:57
 - tip: `9989ee326ea5559b3b52a5fe41e1a07cef342544`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1136/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1136/worktree/git/olie/cards/DOP-1136`
@@ -35,8 +35,11 @@
 - `app/Mcp/Tools/EditProjectFunnelTool.php`
 - `app/Mcp/Tools/ReorderProjectFunnelsTool.php`
 - `app/Mcp/Tools/RestoreProjectFunnelTool.php`
+- `app/Models/ProjectFunnel.php`
 - `app/Observers/ProjectFunnelUsageObserver.php`
+- `app/Services/Frame/UsageService.php`
 - `app/Services/ProjectFunnel/ArchiveProjectFunnel.php`
+- `app/Services/ProjectFunnel/GenerateFunnelAcronym.php`
 - `app/Services/ProjectFunnel/GetProjectFunnel.php`
 - `app/Services/ProjectFunnel/GetProjectFunnelConfiguration.php`
 - `app/Services/ProjectFunnel/ReorderProjectFunnels.php`
@@ -106,7 +109,7 @@
 - **it:** updates boolean flags and project term in the current frame
 - **it:** deactivates the funnel when condition is set to inactive
 - **it:** keeps the edited funnel own prefix when re-saving the same acronym
-- **it:** uniquifies prefix when another funnel already uses the same acronym
+- **it:** rejects an explicit prefix already used by another funnel of the frame
 - **it:** updates funnel_config_template_id belonging to the funnel
 - **it:** rejects funnel_config_template_id that belongs to another funnel
 - **it:** returns usage limit error when activating exceeds quota
@@ -205,8 +208,23 @@
 ### `tests/Feature/ProjectFunnel/FunnelControllerTest.php`
 - **describe:** legacy project funnel routes handled by FunnelController
 - **it:** keeps POST delete-funnel archiving an empty funnel and returning it
+- **it:** keeps GET get-project-funnels listing funnels matching the search term
+- **it:** keeps GET get-project-funnels returning only the funnel requested by id
+- **it:** keeps POST project-funnel-link-toggle linking a project to a funnel with steps
+- **it:** keeps POST update-project-funnel-status assigning the status to the project funnel
 - **it:** keeps POST restore-funnel restoring an archived funnel
 - **it:** keeps POST project-funnels/reorder assigning positions from the listed keys
+- **it:** keeps POST clone-funnel returning a new funnel copy with the requested name
+- **it:** keeps POST update-required-step-attachment toggling the watch flag of a step attachment
+- **it:** rejects update-required-step-attachment without a valid id or watch flag
+- **it:** keeps POST toggle-funnel-tag attaching and then detaching a tag from a project
+- **describe:** legacy project funnel save branches
+- **it:** keeps PATCH project-funnel merging omitted fields from the stored funnel
+- **it:** regenerates the prefix when a stored funnel receives a different caller prefix
+- **it:** keeps the template projects linked to the funnel when saving
+- **it:** links an unattached funnel attachment to the saved funnel
+- **it:** associates the business area sent on save and dissociates it when the payload omits it
+- **it:** saves the sensation amount and the allow_execution flag of a step
 
 ### `tests/Feature/ProjectFunnel/GetProjectFunnelTest.php`
 - **describe:** GET project funnel (POST /api/management/get-project-funnels)
@@ -245,6 +263,11 @@
 - **it:** returns complete step and form relations with missing attribute checks enabled
 - **it:** prevents unauthorized users from viewing a funnel
 - **it:** checks view permission before building the funnel configuration
+- **describe:** GET project funnels index scoping (GET /api/management/project-funnels)
+- **it:** lists only the funnels the user can view individually
+- **it:** returns no funnels when the user has no per-funnel view grant in the frame
+- **it:** resolves no viewable ids for a user without any relationship to the requested frame
+- **it:** resolves no viewable ids when no permissions team is set
 
 ### `tests/Feature/ProjectFunnel/GetProjectFunnelsTest.php`
 - **describe:** get project funnels
@@ -266,6 +289,10 @@
 - **it:** lets a user with the general project_funnels.view grant open a funnel the list returns
 - **it:** prevents unauthorized users from listing funnels
 - **it:** gives the apiResource the canonical index name and keeps filter hydrate on the legacy list
+- **it:** returns filter operators for every form edge type
+- **it:** builds hydrate options pointing at the listing route of each filterable model
+- **it:** lists filters and sorting for each queryable model
+- **it:** rejects a model class that has no querying options
 
 ### `tests/Feature/ProjectFunnel/ProjectFunnelControllerTest.php`
 - **describe:** REST project funnel controller
@@ -277,9 +304,42 @@
 - **it:** archives and restores a funnel through the REST routes
 - **it:** returns the funnel metrics for the requested period
 
+### `tests/Feature/ProjectFunnel/ProjectFunnelCorrectionsTest.php`
+- **describe:** name length matches the varchar(255) column
+- **it:** rejects a name longer than 255 characters on POST project-funnels
+- **it:** rejects a name longer than 255 characters on PUT project-funnels/{id}
+- **it:** returns an MCP error instead of a database error for a name longer than 255 characters on create
+- **it:** returns an MCP error instead of a database error for a name longer than 255 characters on edit
+- **describe:** usage counter follows committed rows
+- **it:** does not consume usage when the insert fails on a duplicate prefix
+- **describe:** explicit prefix already used in the frame
+- **it:** rejects an explicit prefix on store instead of silently suffixing it
+- **it:** rejects an explicit prefix on update instead of silently suffixing it
+- **describe:** authorization runs before validation on store
+- **it:** answers 403 instead of 422 for a user without create permission and an invalid payload
+- **describe:** restore over REST respects the plan limit
+- **it:** answers 402 and keeps the funnel archived when the frame is at its limit
+- **describe:** legacy create order
+- **it:** takes an order above the highest one, counting archived funnels
+- **describe:** generated prefix from the name
+- **it:** uses the initials of a multi-word name
+- **it:** drops accents and non-letters before taking the initials
+- **it:** truncates the initials of a long name to ten characters
+- **it:** falls back to two random letters when the name has no letters
+
+### `tests/Feature/ProjectFunnel/ProjectFunnelProjectTermValidatorTest.php`
+- **describe:** ProjectFunnelProjectTermValidator
+- **it:** accepts a payload without project_term
+- **it:** accepts a known key and a locale with singular and plural labels
+- **it:** accepts a null key
+- **it:** rejects malformed project_term payloads
+
 ### `tests/Feature/ProjectFunnel/ProjectFunnelRepresentationTest.php`
 - **describe:** project funnel representation
 - **it:** returns the same base representation on POST, PATCH and GET item
+- **describe:** project funnel model helpers
+- **it:** allows execution unless the flag is explicitly turned off
+- **it:** exposes no extra related model pivots
 
 ### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
 - **describe:** project funnel resources
@@ -338,6 +398,11 @@
 - **describe:** observer with partial select
 - **it:** does not decrement when deleting an inactive funnel loaded without condition
 - **it:** decrements when deleting an active funnel loaded without condition
+- **describe:** usage service branches
+- **it:** refuses to check and increment a funnel usage once the limit is reached
+- **it:** updates the seat cap of a role type through the audited limit path
+- **it:** forgets cached role type limits without changing the stored caps
+- **it:** rejects an object type that is not a known usage object
 
 ### `tests/Feature/ProjectFunnel/ReorderFunnelsTest.php`
 - **describe:** reorder project funnels
@@ -379,6 +444,11 @@
 - **it:** restores an inactive archived funnel even when the active usage limit is full
 - **it:** defines RestoreProjectFunnel validation rules for frame and funnel id
 - **it:** rejects invalid RestoreProjectFunnel execute payloads before restoring
+- **describe:** ProjectFunnelUsageObserver transitions
+- **it:** takes a usage slot when an inactive funnel is reactivated
+- **it:** fails closed when reactivating an inactive funnel would exceed the limit
+- **it:** frees a usage slot when an active funnel is deactivated
+- **it:** does not release a usage slot when a trashed funnel is force deleted
 
 ### `tests/Feature/ProjectFunnel/StoreProjectFunnelTest.php`
 - **describe:** POST /api/management/project-funnels (StoreProjectFunnel)
@@ -441,7 +511,7 @@
 - **it:** accepts frame-scoped business_area_id and form_id
 - **it:** rejects foreign-frame business_area_id and form_id
 - **it:** returns 402 when activating a funnel would exceed the usage limit
-- **it:** deactivates without hitting the usage limit
+- **it:** deactivates even when the frame is already at its funnel limit
 - **describe:** step
 - **describe:** sort_config
 - **it:** should update from x to y
@@ -462,6 +532,18 @@
 - **describe:** ProjectFunnelRequest rules over HTTP
 - **it:** keeps optional fields nullable and partial updates valid
 - **it:** rejects invalid values for each request rule with a validation error on that field
+
+### `tests/Service/ProjectFunnel/GenerateFunnelAcronymTest.php`
+- **describe:** GenerateFunnelAcronym service
+- **it:** generates acronym from name when prefix is not provided
+- **it:** uses the first and middle letters when the name is a single word
+- **it:** uses custom prefix when provided and valid
+- **it:** normalizes custom prefix to uppercase
+- **it:** adds counter suffix when prefix already exists
+- **it:** keeps acronym at max 10 chars when prefix is 10 chars and already exists
+- **it:** replaces last N chars with sum when counter has multiple digits
+- **it:** fails validation for invalid prefixes
+- **it:** keeps same prefix when exclude_project_funnel_id is the only funnel with that prefix
 
 ## Notebook titles
 
