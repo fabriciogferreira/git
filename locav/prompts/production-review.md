@@ -21,4 +21,4 @@ Primary + relevant edges on production. Record URL/area, action, expected vs obs
 
 Pass → propose Concluído. Fail → propose Corrigir (do not fix here). Blocked → missing access/data/deploy.
 
-Ask yes/no before moving. Move only on yes (`workflow-policy/board.md`). After `done`: destroy + main compose down (`workflow-policy/host.md`). Evidence table (`workflow-policy/evidence.md`). Meta commit media analyses before destroy.
+Write `locav/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. Do not move. The user runs manager **Finalize**. After a pass artifact: destroy + main compose down (`workflow-policy/host.md`). Evidence table (`workflow-policy/evidence.md`). Meta commit media analyses before destroy.

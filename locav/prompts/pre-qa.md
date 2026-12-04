@@ -10,15 +10,21 @@ Prepare `{{ code }}` for 'QA/CR': quality judgment, commits/PRs, forms, board mo
 
 ## Phase 1 — Judgment
 
-UX (loading/dup-submit/errors), code quality (no stray console/debug, enums, no unrelated layout), Radix/shadcn prefs. Smoke: PHPStan/tests/CS Fixer on touched `LocavApi`; front lint when `locav-front` changed. Cypress: author branch owns specs — verify they exist when UI changed.
+UX (loading/dup-submit/errors), code quality (no stray console/debug, enums, no unrelated layout), Radix/shadcn prefs. Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not run PHPStan or PHP CS Fixer. Cypress: author branch owns specs — verify they exist when UI changed.
 
-## Phase 2 — Git / PR
+## Phase 2 — Files for Finalize
 
-Per touched repo: commitlint-friendly messages; push card branch; open/update PRs (`gh` create/edit — **Tool preference** in `tools.md`). Assignees/reviewers from card when possible. Fill board forms / checklist for PR created. Docs/Postman-style fields if Locav has them on the destination step.
+Do not commit, push, open pull requests, or move the card.
 
-## Phase 3 — Move
+Write `locav/cards/{{ code }}/finalize-commits.json` with one conventional commit message per dirty clone. Keys are directory names (`LocavApi`, `locav-front`).
 
-Move to 'QA/CR' via MCP (`workflow-policy/board.md`). Verify stage. Incoming forms first if required.
+Write `locav/cards/{{ code }}/pr-bodies.json` with the filled `.github/pull_request_template.md` of each clone that needs a new pull request. Keep the template headings. Same keys.
+
+The user runs manager **Finalize**. The script commits from the first file, runs PHP CS Fixer as its own commit, opens a pull request only when none is open (including after the previous one was merged), fills **Pull Request (front)** / **Pull Request (back)** when that pull request exists, and moves to 'QA/CR'.
+
+## Phase 3 — After the artifact
+
+Read the Finalize artifact. `blocked` / `needs_work` → fix `agent_actions`; the user re-runs **Finalize**. `pass` → Decisões then Evidência. Do not move again.
 
 ## Phase 4 — Close
 

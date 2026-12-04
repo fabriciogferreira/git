@@ -1,0 +1,246 @@
+"""Decisões do Finalize que não chamam git, gh nem o board.
+
+O agente grava três arquivos no Card Spec. O script só lê:
+
+- finalize-commits.json — mensagem por repositório sujo
+- pr-bodies.json — corpo do PR já preenchido (Locav e Televisão)
+- review-outcome.json — pass/fail para o script mover o funil
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from olie_dev_funnel import normalize_step_name
+
+COMMIT_FILENAME = "finalize-commits.json"
+PR_BODY_FILENAME = "pr-bodies.json"
+REVIEW_OUTCOME_FILENAME = "review-outcome.json"
+
+_REPOS = {
+    "olie": ("api-main", "olie-fronts", "backoffice", "landing", "websocket"),
+    "locav": ("LocavApi", "locav-front"),
+    "televisao": (
+        "televisao-api",
+        "televisao-front",
+        "televisao-meet-front",
+        "televisao-meet-core",
+    ),
+}
+
+_BASE = {"olie": "develop", "locav": "preview", "televisao": "preview"}
+
+# slot do formulário de code review → nome do clone
+_PR_SLOT = {
+    "locav": {"locav-front": "front", "LocavApi": "back"},
+    "televisao": {
+        "televisao-front": "front",
+        "televisao-api": "back",
+        "televisao-meet-front": "meet-front",
+        "televisao-meet-core": "meet-core",
+    },
+}
+
+_CONVENTIONAL = re.compile(
+    r"^(feat|fix|chore|refactor|docs|test|style|perf|ci|build|revert)"
+    r"(\([^)]+\))?(!)?: \S"
+)
+
+_STAGE_PREFERENCE = ("Revisão produção", "QA/CR", "Corrigir", "Em progresso")
+
+
+def repos_for(project: str) -> tuple[str, ...]:
+    return _REPOS.get(project, ())
+
+
+def base_branch(project: str) -> str:
+    return _BASE.get(project, "develop")
+
+
+def pick_stage(names: list[str]) -> str | None:
+    canon: list[str] = []
+    for name in names:
+        step = normalize_step_name(name)
+        if step and step not in canon:
+            canon.append(step)
+    for prefer in _STAGE_PREFERENCE:
+        if prefer in canon:
+            return prefer
+    return canon[0] if canon else None
+
+
+def handoff_kind(stage: str | None) -> str:
+    if stage in ("Em progresso", "Corrigir"):
+        return "author"
+    if stage == "QA/CR":
+        return "colleague"
+    if stage == "Revisão produção":
+        return "production"
+    return "stop"
+
+
+def review_destination(stage: str | None, result: str | None) -> str | None:
+    value = (result or "").strip().lower().replace("_", "-")
+    if value in ("reviewer-fix", "blocked", ""):
+        return None
+    if stage == "QA/CR" and value == "pass":
+        return "Validação"
+    if stage == "QA/CR" and value == "fail":
+        return "Corrigir"
+    if stage == "Revisão produção" and value == "pass":
+        return "Concluído"
+    if stage == "Revisão produção" and value == "fail":
+        return "Corrigir"
+    return None
+
+
+def typecheck_blocks(status: str | None) -> str | None:
+    if status in ("pass", "empty", "skipped"):
+        return None
+    if status in (None, "missing"):
+        return "Typecheck artifact missing; run manager Typecheck first"
+    return f"Typecheck gate is {status}; fix findings and re-run Typecheck"
+
+
+def pr_decision(stage: str | None, prs: list[dict]) -> str:
+    """create, reuse (PR aberto) ou skip.
+
+    Em progresso e Corrigir criam quando não há PR aberto. Correção com o
+    anterior já mergeado cai em create. PR aberto é reusado nos dois casos.
+    """
+    if _open_pr(prs):
+        return "reuse"
+    if stage not in ("Em progresso", "Corrigir"):
+        return "skip"
+    return "create"
+
+
+def should_toggle_checklist(project: str, created_new: bool) -> bool:
+    return project == "olie" and created_new
+
+
+def commit_message_for(payload: dict | None, repo: str) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    repos = payload.get("repos")
+    if not isinstance(repos, dict):
+        return None
+    raw = repos.get(repo)
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    return text or None
+
+
+def commit_message_problem(message: str | None) -> str | None:
+    if not message:
+        return "missing commit message in finalize-commits.json"
+    first = message.splitlines()[0].strip()
+    if not _CONVENTIONAL.match(first):
+        return "commit subject is not a conventional commit"
+    return None
+
+
+def pr_body(project: str, payload: dict | None, repo: str) -> tuple[str | None, str | None]:
+    """(body, error). Olie sem arquivo usa o corpo gerado pelo chamador."""
+    text = ""
+    repos = payload.get("repos") if isinstance(payload, dict) else None
+    if isinstance(repos, dict) and isinstance(repos.get(repo), str):
+        text = repos[repo].strip()
+    if project in ("locav", "televisao"):
+        if not text:
+            return None, f"missing pr-bodies.json body for {repo}"
+        return text, None
+    if text:
+        return text, None
+    return None, None
+
+
+def secret_path(path: str) -> bool:
+    name = path.replace("\\", "/").rstrip("/").split("/")[-1]
+    if name == ".env" or (name.startswith(".env.") and not name.endswith(".example")):
+        return True
+    return name in {"credentials.json", "id_rsa", "id_ed25519"}
+
+
+def porcelain_secrets(porcelain: str) -> list[str]:
+    found: list[str] = []
+    for line in porcelain.splitlines():
+        if len(line) < 4:
+            continue
+        path = line[3:].strip()
+        if path.startswith('"') and path.endswith('"') and len(path) >= 2:
+            path = path[1:-1]
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1].strip()
+        if secret_path(path):
+            found.append(path)
+    return found
+
+
+def _open_pr(prs: list[dict]) -> dict | None:
+    for item in prs:
+        if str(item.get("state") or "").upper() == "OPEN":
+            return item
+    return None
+
+
+def _slot_matches(slot: str, label: str) -> bool:
+    folded = re.sub(r"\s+", " ", (label or "").strip().lower())
+    if "pull request" not in folded:
+        return False
+    if slot == "front":
+        return "front" in folded and "meet" not in folded
+    if slot == "back":
+        return "back" in folded or "api" in folded
+    if slot == "meet-front":
+        return "meet" in folded and "front" in folded
+    if slot == "meet-core":
+        return "meet" in folded and "core" in folded
+    return False
+
+
+def merge_url_answer(current: object, url: str) -> str:
+    urls: list[str] = []
+    parsed: object = current
+    if isinstance(current, str) and current.strip().startswith("["):
+        try:
+            parsed = json.loads(current)
+        except json.JSONDecodeError:
+            parsed = None
+    if isinstance(parsed, list):
+        urls = [str(item) for item in parsed if str(item).strip()]
+    if url not in urls:
+        urls.append(url)
+    return json.dumps(urls, ensure_ascii=False)
+
+
+def pr_field_updates(project: str, answers: list[dict], prs: list[dict]) -> list[dict]:
+    """Campos de PR do front/back cujo label existe. Repo sem campo não entra."""
+    slots = _PR_SLOT.get(project, {})
+    updates: list[dict] = []
+    used: set[object] = set()
+    for pr in prs:
+        repo = str(pr.get("repo") or "")
+        url = str(pr.get("url") or "")
+        slot = slots.get(repo)
+        if not slot or not url:
+            continue
+        for answer in answers:
+            field_id = answer.get("id")
+            if field_id in used:
+                continue
+            if not _slot_matches(slot, str(answer.get("label") or "")):
+                continue
+            used.add(field_id)
+            updates.append(
+                {
+                    "id": field_id,
+                    "repo": repo,
+                    "slot": slot,
+                    "answer": merge_url_answer(answer.get("answer"), url),
+                }
+            )
+            break
+    return updates

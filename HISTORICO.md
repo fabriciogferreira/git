@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Finalize commita, formata e move a etapa certa
+
+- **problema:** o Finalize só criava PR, marcava checklist e movia para QA/CR. O commit, o Pint e a saída de review ficavam no chat. O menu ainda perguntava Apply ou dry-run, e só listava o Olie.
+- **por que é um problema:** o mesmo handoff era feito duas vezes, uma no agente e outra no script, e a correção abria PR mesmo com um aberto. Locav e Televisão não passavam pelo menu.
+- **resolvido como:** o agente grava `finalize-commits.json`, `pr-bodies.json` (Locav/Televisão) e `review-outcome.json`. O script lê, recusa mensagem que não é conventional commit, commita, roda o Format em commit separado, cria PR só sem um aberto, marca o checklist do Olie só quando cria PR, e move: autor → QA/CR, review pass/fail → Validação/Corrigir/Concluído. O menu lista olie, locav e televisao e não pergunta o modo. Contrato em `lib/pre_qa/ARTIFACT.md`.
+
 ## Cobertura com medição vazia virava pedido de teste
 
 - **problema:** o Coverage do DOP-1183 saiu `needs_work` com 0% em todos os arquivos e `agent_action` pedindo testes para linhas já cobertas (inclusive o `use` da linha 5). Os cinco `pest/batch-N.log` estavam com 0 byte: o Pest nunca rodou. Três causas: (1) `workvm_coverage_copy_sb_job_log` terminava com `[ -f ] && cat`; sob o `set -e` herdado, o subshell morria antes de gravar `# exit=`; (2) o pool `cov-dop-1183-*` falhava ao criar com `all predefined address pools have been fully subnetted`, porque cada sandbox guarda o próprio `<project>_sb_net` e o host esgotou as sub-redes do Docker; (3) o driver engolia o erro de criação com `|| true`.

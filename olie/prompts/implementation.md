@@ -43,7 +43,7 @@ Default: one checklist item per `next`. Mark complete only after that item’s v
 
 Quality (short): smallest correct change; no unrelated refactors; `pt-br.json` only (no `en.json`); tests for behavior; UX contraste/feedback/comportamento when UI touched; gradual JS→TS and Options→Composition when blast radius fits (track reasons for evidence).
 
-**Generate, do not format or typecheck.** This pass writes code and the tests that prove it. Do not run Pint, Prettier, php-cs-fixer, `eslint --fix`, or any other formatter. Do not run PHPStan, `vue-tsc`, `tsc`, or any other type checker — not on the files just written, not “to be sure”. The style commit belongs only to manager **Format** (**Formatting** in `workflow-policy/host.md`). Do not make that commit here. If you think a format run is needed, ask the user in chat and wait for the answer; do not run it.
+**Generate, do not format or typecheck.** This pass writes code and the tests that prove it. Do not run Pint, Prettier, php-cs-fixer, `eslint --fix`, or any other formatter. Do not run PHPStan, `vue-tsc`, `tsc`, or any other type checker — not on the files just written, not “to be sure”. The style commit belongs to manager **Finalize** (**Formatting** in `workflow-policy/host.md`). Do not make that commit here.
 
 reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (or Cursor rule) — env only.
 

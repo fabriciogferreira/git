@@ -52,7 +52,13 @@ Só depois dos passos 1–5 acima, aplique **Colleague review outcome**:
 - **Pass** — core Pass + gates clean/skipped  
 - **Refuse Pass** — `bounce=yes` from author reproduce-handoff (or unrebutted post-deploy defect media) without the triad → back to core as Fail (`workflow-policy/gates.md`)  
 
-Do **not** approve PRs and do **not** move the card. Record the outcome. The user sends `finalize` (`finalize.md`) to apply it: Pass → 'Validação'; core Fail → 'Corrigir'; reviewer-fix stays.
+Do **not** approve PRs and do **not** move the card. Write `olie/cards/{{ code }}/review-outcome.json`:
+
+```json
+{"version": 1, "result": "pass"}
+```
+
+`result` is `pass`, `fail`, or `reviewer-fix`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Validação'; core Fail → 'Corrigir'; reviewer-fix stays.
 
 Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Card notes: findings only (**Card content vs chat**).
 

@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,25 @@ from olie_dev_funnel import (  # noqa: E402
     DOCS_FORM_ID,
     PRE_QA_DOCS_FILENAME,
     STEPS,
+    normalize_step_name,
+)
+from pre_qa.plan import (  # noqa: E402
+    COMMIT_FILENAME,
+    PR_BODY_FILENAME,
+    REVIEW_OUTCOME_FILENAME,
+    base_branch,
+    commit_message_for,
+    commit_message_problem,
+    handoff_kind,
+    pick_stage,
+    porcelain_secrets,
+    pr_body,
+    pr_decision,
+    pr_field_updates,
+    repos_for,
+    review_destination,
+    should_toggle_checklist,
+    typecheck_blocks,
 )
 from pre_qa.mgmt import (  # noqa: E402
     get_project_details,
@@ -39,14 +59,6 @@ from pre_qa.mgmt import (  # noqa: E402
 )
 
 ARTIFACT_VERSION = 1
-
-PRODUCT_REPOS = (
-    "api-main",
-    "olie-fronts",
-    "backoffice",
-    "landing",
-    "websocket",
-)
 
 QA_STEP_NAMES = ("qa/cr", "qa / cr", "quality-review")
 PR_CHECKLIST_NAMES = ("pull request criado", "pull request created")
@@ -159,9 +171,10 @@ def label_from_branch(branch: str) -> str | None:
     return mapping.get(prefix)
 
 
-def detect_repos(worktree: Path, branch: str) -> list[dict[str, Any]]:
+def detect_repos(worktree: Path, branch: str, project: str) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
-    for name in PRODUCT_REPOS:
+    repo_base = base_branch(project)
+    for name in repos_for(project):
         path = worktree / name
         if not path.is_dir() or not (path / ".git").exists() and not (path / ".git").is_file():
             # worktree path may be gitfile
@@ -178,10 +191,7 @@ def detect_repos(worktree: Path, branch: str) -> list[dict[str, Any]]:
                 continue
         remote = run(["git", "-C", str(path), "remote", "get-url", "origin"]).stdout.strip()
         tip = run(["git", "-C", str(path), "rev-parse", "HEAD"]).stdout.strip()
-        # dirty vs develop?
-        base = "develop"
-        if name in ("landing",) and False:
-            base = "master"
+        base = repo_base
         ahead = run(["git", "-C", str(path), "rev-list", "--count", f"origin/{base}..HEAD"]).stdout.strip()
         try:
             ahead_n = int(ahead or "0")
@@ -327,7 +337,7 @@ def lint_commits(repo: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def existing_pr(slug: str, branch: str) -> dict[str, Any] | None:
+def list_prs(slug: str, branch: str) -> list[dict[str, Any]]:
     cp = run(
         [
             "gh",
@@ -337,22 +347,32 @@ def existing_pr(slug: str, branch: str) -> dict[str, Any] | None:
             slug,
             "--head",
             branch,
+            "--state",
+            "all",
             "--json",
             "number,url,title,baseRefName,state",
             "--limit",
-            "5",
+            "20",
         ]
     )
     if cp.returncode != 0:
-        return None
+        return []
     try:
         items = json.loads(cp.stdout or "[]")
     except json.JSONDecodeError:
-        return None
+        return []
+    if not isinstance(items, list):
+        return []
+    items.sort(key=lambda it: int(it.get("number") or 0), reverse=True)
+    return [it for it in items if isinstance(it, dict)]
+
+
+def existing_pr(slug: str, branch: str) -> dict[str, Any] | None:
+    items = list_prs(slug, branch)
     for it in items:
-        if it.get("state") == "OPEN" or True:
+        if str(it.get("state") or "").upper() == "OPEN":
             return it
-    return None
+    return items[0] if items else None
 
 
 def create_or_edit_pr(
@@ -362,6 +382,9 @@ def create_or_edit_pr(
     assignees: list[str],
     reviewers: list[str],
     dry_run: bool,
+    decision: str,
+    body: str,
+    known_prs: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     slug = repo_slug(repo["remote"] or "")
     out: dict[str, Any] = {"repo": repo["name"], "slug": slug, "branch": repo["branch"]}
@@ -370,14 +393,22 @@ def create_or_edit_pr(
         out["error"] = "cannot parse github slug from remote"
         return out
 
-    # push branch
+    label = label_from_branch(repo["branch"])
+    title = f"{code}: {repo['name']} handoff"
+    prs = known_prs if known_prs is not None else list_prs(slug, repo["branch"])
+    open_pr = next((it for it in prs if str(it.get("state") or "").upper() == "OPEN"), None)
+
+    if decision == "skip":
+        out["status"] = "skipped"
+        out["reason"] = "no pull request for this handoff"
+        return out
+
     if not dry_run:
         push = run(
             ["git", "-C", repo["path"], "push", "-u", "origin", f"HEAD:{repo['branch']}"],
         )
         out["push_exit"] = push.returncode
         if push.returncode != 0:
-            # try push from branch ref
             push2 = run(
                 ["git", "-C", repo["path"], "push", "-u", "origin", repo["branch"]],
             )
@@ -388,12 +419,12 @@ def create_or_edit_pr(
                 out["error"] = "git push failed"
                 return out
 
-    existing = existing_pr(slug, repo["branch"])
-    label = label_from_branch(repo["branch"])
-    title = f"{code}: {repo['name']} handoff"
-    body = f"Card `{code}`.\n\nAutomated pre-QA handoff for `{repo['name']}` (`{repo['branch']}` → `{repo['base']}`)."
-
-    if existing:
+    if decision == "reuse":
+        existing = open_pr
+        if not existing:
+            out["status"] = "needs_work"
+            out["error"] = "expected an open pull request"
+            return out
         out["status"] = "exists"
         out["number"] = existing.get("number")
         out["url"] = existing.get("url")
@@ -412,6 +443,13 @@ def create_or_edit_pr(
             out["edit_exit"] = cp.returncode
             if cp.returncode != 0:
                 out["edit_stderr"] = (cp.stderr or "")[:400]
+        return out
+
+    if open_pr:
+        out["status"] = "exists"
+        out["number"] = open_pr.get("number")
+        out["url"] = open_pr.get("url")
+        out["reason"] = "open pull request already exists"
         return out
 
     if dry_run:
@@ -507,28 +545,33 @@ def _resolve_card_spec_dir(root: Path, code: str) -> Path | None:
         if resolved in seen:
             continue
         seen.add(resolved)
-        if (resolved / PRE_QA_DOCS_FILENAME).is_file() or (resolved / "project.md").is_file():
+        if (resolved / PRE_QA_DOCS_FILENAME).is_file() or (resolved / "project.md").is_file() or (resolved / COMMIT_FILENAME).is_file() or (resolved / PR_BODY_FILENAME).is_file() or (resolved / REVIEW_OUTCOME_FILENAME).is_file():
             return resolved
     return None
 
 
-def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any] | None:
-    """Read answers written by implementation.md into cards/<CODE>/pre-qa-docs.json."""
+def load_card_json(
+    project: str,
+    code: str,
+    filename: str,
+    cards_root: Path | None = None,
+) -> dict[str, Any] | None:
+    """Read a JSON file the agent saved under <project>/cards/<CODE>/."""
     roots: list[Path] = []
     if cards_root is not None:
         roots.append(cards_root)
-    roots.append(Path.home() / "git" / "olie" / "cards")
-    # host-card worktree meta may mirror olie/cards
+    roots.append(ROOT / project / "cards")
+    roots.append(Path.home() / "git" / project / "cards")
     for env_key in ("WORKVM_CARD_SPEC_ROOT", "GIT_ROOT"):
         raw = os.environ.get(env_key)
         if raw:
-            roots.append(Path(raw) / "olie" / "cards")
+            roots.append(Path(raw) / project / "cards")
     seen: set[Path] = set()
     for root in roots:
         card_dir = _resolve_card_spec_dir(root, code)
         if card_dir is None:
             continue
-        path = (card_dir / PRE_QA_DOCS_FILENAME).resolve()
+        path = (card_dir / filename).resolve()
         if path in seen:
             continue
         seen.add(path)
@@ -543,6 +586,240 @@ def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any
             data["_path"] = str(path)
             return data
     return None
+
+
+def funnel_step_names(*sources: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for src in sources:
+        for step in src.get("funnel_steps") or []:
+            if isinstance(step, dict) and step.get("name"):
+                names.append(str(step["name"]))
+        for key in ("funnel_step", "current_step"):
+            one = src.get(key)
+            if isinstance(one, dict) and one.get("name"):
+                names.append(str(one["name"]))
+    return names
+
+
+def find_named_step(project_http: dict[str, Any], canonical: str) -> dict[str, Any] | None:
+    for funnel in project_http.get("funnels") or []:
+        for step in funnel.get("steps") or []:
+            if normalize_step_name(str(step.get("name") or "")) == canonical:
+                return step
+    return None
+
+
+def commit_dirty_repos(
+    *,
+    project: str,
+    code: str,
+    worktree: Path,
+    branch: str,
+    cards_root: Path | None,
+    dry_run: bool,
+) -> list[dict[str, Any]]:
+    payload = load_card_json(project, code, COMMIT_FILENAME, cards_root)
+    if payload and payload.get("status") == "error":
+        return [{"repo": "*", "status": "needs_work", "error": payload.get("error")}]
+    results: list[dict[str, Any]] = []
+    for name in repos_for(project):
+        path = worktree / name
+        if not path.is_dir() or not (path / ".git").exists():
+            continue
+        current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
+        if current != branch:
+            continue
+        porcelain = run(["git", "-C", str(path), "status", "--porcelain"]).stdout
+        if not porcelain.strip():
+            results.append({"repo": name, "status": "clean"})
+            continue
+        secrets = porcelain_secrets(porcelain)
+        if secrets:
+            results.append(
+                {
+                    "repo": name,
+                    "status": "needs_work",
+                    "error": "refusing to commit secrets",
+                    "paths": secrets,
+                }
+            )
+            continue
+        message = commit_message_for(payload, name)
+        problem = commit_message_problem(message)
+        if problem:
+            results.append({"repo": name, "status": "needs_work", "error": problem})
+            continue
+        if dry_run:
+            results.append({"repo": name, "status": "would_commit"})
+            continue
+        added = run(["git", "-C", str(path), "add", "-A"])
+        if added.returncode != 0:
+            results.append(
+                {
+                    "repo": name,
+                    "status": "needs_work",
+                    "error": "git add failed",
+                    "stderr": (added.stderr or "")[:400],
+                }
+            )
+            continue
+        handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False)
+        msg_path = handle.name
+        handle.write(message or "")
+        if not (message or "").endswith("\n"):
+            handle.write("\n")
+        handle.close()
+        try:
+            committed = run(["git", "-C", str(path), "commit", "-F", msg_path])
+        finally:
+            os.unlink(msg_path)
+        if committed.returncode != 0:
+            results.append(
+                {
+                    "repo": name,
+                    "status": "needs_work",
+                    "error": "git commit failed",
+                    "stderr": (committed.stderr or "")[:400],
+                }
+            )
+            continue
+        results.append({"repo": name, "status": "committed"})
+    return results
+
+
+def run_format(project: str, code: str, dry_run: bool) -> dict[str, Any]:
+    if dry_run:
+        return {"status": "skipped", "reason": "dry-run"}
+    script = ROOT / "bin" / "workvm-host-card-format"
+    cp = run(["bash", str(script), "--project", project, "--code", code])
+    output = ((cp.stdout or "") + "\n" + (cp.stderr or "")).strip()
+    if cp.returncode != 0:
+        return {"status": "needs_work", "exit": cp.returncode, "output": output[-500:]}
+    return {"status": "ok", "exit": 0, "output": output[-500:]}
+
+
+def move_card(
+    *,
+    mcp_token: str,
+    mgmt_token: str,
+    project_id: str,
+    code: str,
+    step: dict[str, Any],
+    expect_name: str,
+    dry_run: bool,
+    skip: bool,
+) -> dict[str, Any]:
+    if skip:
+        return {"status": "skipped"}
+    if dry_run:
+        return {
+            "status": "would_move",
+            "step_id": step.get("id"),
+            "step_name": step.get("name"),
+        }
+    try:
+        res = move_project_http(mgmt_token, project_id, int(step["id"]))
+        moved: dict[str, Any] = {
+            "status": "moved",
+            "via": "http",
+            "step_id": step.get("id"),
+            "step_name": step.get("name"),
+            "response": res if not isinstance(res, dict) else {k: res.get(k) for k in list(res)[:8]},
+        }
+    except Exception as e_http:  # noqa: BLE001
+        try:
+            res = move_project_mcp(mcp_token, code, int(step["id"]))
+            moved = {
+                "status": "moved",
+                "via": "mcp",
+                "step_id": step.get("id"),
+                "step_name": step.get("name"),
+                "response": str(res)[:400],
+            }
+        except Exception as e_mcp:  # noqa: BLE001
+            return {
+                "status": "error",
+                "error_http": str(e_http)[:300],
+                "error_mcp": str(e_mcp)[:300],
+            }
+    try:
+        again = get_project_details(mcp_token, code)
+        steps = [(s.get("id"), s.get("name")) for s in (again.get("funnel_steps") or [])]
+        moved["verified_steps"] = steps
+        expect = normalize_step_name(expect_name)
+        found = {normalize_step_name(str(name)) for _, name in steps}
+        moved["verified"] = expect in found
+    except Exception as e:  # noqa: BLE001
+        moved["verify_error"] = str(e)[:200]
+    return moved
+
+
+def flattened_answers(project: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for block in project.get("all_forms_answers") or []:
+        for ans in block.get("answers") or []:
+            if isinstance(ans, dict):
+                rows.append(ans)
+    return rows
+
+
+def write_split_pr_forms(
+    mcp_token: str,
+    project: dict[str, Any],
+    project_id: str,
+    project_name: str,
+    prs: list[dict[str, Any]],
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    updates = pr_field_updates(project_name, flattened_answers(project), prs)
+    out: dict[str, Any] = {"updates": updates}
+    if not updates:
+        out["status"] = "skipped"
+        out["reason"] = "no matching pull request fields"
+        return out
+    forms = mcp_call(
+        mcp_token,
+        "get-model-dynamic-forms-tool",
+        {"model": "project", "model_id": project_id},
+    )
+    groups = (forms.get("forms") or forms) if isinstance(forms, dict) else {}
+    targets = groups.get("forms_from_project_funnel_steps") or []
+    written: list[dict[str, Any]] = []
+    for update in updates:
+        target = None
+        needle = str(update.get("id"))
+        for candidate in targets:
+            if needle and needle in json.dumps(candidate):
+                target = candidate
+                break
+        if target is None:
+            written.append({"id": update.get("id"), "repo": update.get("repo"), "status": "skipped"})
+            continue
+        if dry_run:
+            written.append({**update, "status": "would_set"})
+            continue
+        res = mcp_call(
+            mcp_token,
+            "set-form-answers-tool",
+            {"target": target, "form_answers": [{"id": int(update["id"]), "answer": update["answer"]}]},
+        )
+        written.append(
+            {
+                "id": update.get("id"),
+                "repo": update.get("repo"),
+                "status": "set",
+                "result_message": (res.get("message") if isinstance(res, dict) else str(res))[:300],
+            }
+        )
+    out["written"] = written
+    out["status"] = "set" if any(item.get("status") in ("set", "would_set") for item in written) else "skipped"
+    return out
+
+
+def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any] | None:
+    """Read answers written by implementation.md into cards/<CODE>/pre-qa-docs.json."""
+    return load_card_json("olie", code, PRE_QA_DOCS_FILENAME, cards_root)
 
 
 def docs_answers_from_file(payload: dict[str, Any]) -> tuple[str, str | None, list[dict[str, Any]]]:
@@ -764,6 +1041,8 @@ def write_artifact(out_dir: Path, data: dict[str, Any]) -> None:
         f"# Finalize — {data.get('code')}",
         "",
         f"- status: `{data.get('status')}`",
+        f"- stage: `{data.get('stage')}`",
+        f"- handoff: `{data.get('handoff')}`",
         f"- dry_run: `{data.get('dry_run')}`",
         f"- docs_update: `{data.get('docs_update')}`",
         f"- measured_at: {data.get('measured_at')}",
@@ -844,7 +1123,7 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     # Gates (backend)
-    for kind in ("tests", "coverage", "mutation", "gap"):
+    for kind in ("tests", "coverage", "mutation", "gap", "typecheck"):
         artifact["gates"][kind] = read_gate(data_dir, kind, args.project, code)
 
     mcp_token = load_mcp_token()
@@ -862,12 +1141,77 @@ def main(argv: list[str] | None = None) -> int:
     if not project.get("all_forms_answers") and project_http.get("all_forms_answers"):
         project["all_forms_answers"] = project_http["all_forms_answers"]
 
+    stage = pick_stage(funnel_step_names(project, project_http))
+    artifact["stage"] = stage
+    kind = handoff_kind(stage)
+    artifact["handoff"] = kind
+    if kind == "stop":
+        artifact["status"] = "blocked"
+        artifact["error"] = f"Finalize does not move from stage {stage or 'unknown'}"
+        write_artifact(args.out_dir, artifact)
+        return 1
+
+    if kind in ("colleague", "production"):
+        outcome = load_card_json(args.project, code, REVIEW_OUTCOME_FILENAME, args.cards_root)
+        result = outcome.get("result") if isinstance(outcome, dict) else None
+        if isinstance(outcome, dict) and outcome.get("status") == "error":
+            artifact["status"] = "blocked"
+            artifact["error"] = outcome.get("error")
+            write_artifact(args.out_dir, artifact)
+            return 1
+        dest_name = review_destination(stage, result if isinstance(result, str) else None)
+        artifact["review"] = {
+            "result": result,
+            "destination": dest_name,
+            "path": (outcome or {}).get("_path") if isinstance(outcome, dict) else None,
+        }
+        if not dest_name:
+            artifact["status"] = "blocked"
+            artifact["error"] = "review-outcome.json must say pass or fail; reviewer-fix and blocked stay"
+            agent_actions.append(
+                f"Write {REVIEW_OUTCOME_FILENAME} ({{\"result\": \"pass\"|\"fail\"}}) and re-run Finalize."
+            )
+            write_artifact(args.out_dir, artifact)
+            return 1
+        step = find_named_step(project_http, dest_name)
+        if not step:
+            artifact["status"] = "blocked"
+            artifact["error"] = f"funnel step {dest_name} not found"
+            write_artifact(args.out_dir, artifact)
+            return 1
+        artifact["move"] = move_card(
+            mcp_token=mcp_token,
+            mgmt_token=mgmt_token,
+            project_id=project_id,
+            code=code,
+            step=step,
+            expect_name=dest_name,
+            dry_run=args.dry_run,
+            skip=args.skip_move,
+        )
+        if artifact["move"].get("status") == "error":
+            agent_actions.append("Move failed. Fill incoming forms and re-run Finalize.")
+        if artifact["move"].get("verified") is False:
+            agent_actions.append(f"Card not on {dest_name} after move; steps={artifact['move'].get('verified_steps')}")
+        move_ok = args.skip_move or args.dry_run or (
+            artifact["move"].get("status") == "moved" and artifact["move"].get("verified") is not False
+        )
+        artifact["status"] = "pass" if move_ok else "needs_work"
+        artifact["agent_actions"] = agent_actions
+        write_artifact(args.out_dir, artifact)
+        print(json.dumps({"status": artifact["status"], "out": str(args.out_dir / "latest.json")}))
+        return 0 if artifact["status"] == "pass" else 1
+
     branch = branch_from_forms(project) or branch_from_forms(project_http)
     if not branch:
-        # fallback: resolve from api-main worktree current
-        api = args.api_worktree / "api-main"
-        if api.is_dir():
-            branch = run(["git", "-C", str(api), "branch", "--show-current"]).stdout.strip() or None
+        for name in repos_for(args.project):
+            path = args.api_worktree / name
+            if not (path / ".git").exists():
+                continue
+            current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
+            if current and current not in ("develop", "preview", "master", "main"):
+                branch = current
+                break
     artifact["branch"] = branch
     if not branch:
         artifact["status"] = "blocked"
@@ -876,7 +1220,7 @@ def main(argv: list[str] | None = None) -> int:
         write_artifact(args.out_dir, artifact)
         return 1
 
-    qa_step = find_qa_step(project_http)
+    qa_step = find_named_step(project_http, "QA/CR") or find_qa_step(project_http)
     if not qa_step:
         artifact["status"] = "blocked"
         artifact["error"] = "QA/CR step not found on live funnel"
@@ -884,8 +1228,52 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     artifact["qa_step"] = {"id": qa_step.get("id"), "name": qa_step.get("name")}
 
-    # Tests gate (todos os repos alterados): vermelho/erro bloqueia; ausente só avisa.
-    repos = detect_repos(args.api_worktree, branch)
+    type_status = (artifact["gates"].get("typecheck") or {}).get("status")
+    type_problem = typecheck_blocks(type_status)
+    if type_problem:
+        artifact["status"] = "blocked"
+        artifact["error"] = type_problem
+        write_artifact(args.out_dir, artifact)
+        return 1
+
+    if args.project == "olie" and args.docs not in ("sim", "nao"):
+        docs_probe = load_pre_qa_docs(code, args.cards_root)
+        if not isinstance(docs_probe, dict) or docs_probe.get("status") == "error":
+            artifact["status"] = "blocked"
+            artifact["error"] = f"{PRE_QA_DOCS_FILENAME} missing"
+            agent_actions.append(
+                "On i run after Tests and Typecheck, write pre-qa-docs.json, then re-run Finalize."
+            )
+            write_artifact(args.out_dir, artifact)
+            return 1
+
+    commits = commit_dirty_repos(
+        project=args.project,
+        code=code,
+        worktree=args.api_worktree,
+        branch=branch,
+        cards_root=args.cards_root,
+        dry_run=args.dry_run,
+    )
+    artifact["commits"] = commits
+    if any(item.get("status") == "needs_work" for item in commits):
+        artifact["status"] = "needs_work"
+        agent_actions.append(
+            f"Write {COMMIT_FILENAME} with repos.<clone> set to a conventional commit message, then re-run Finalize."
+        )
+        artifact["agent_actions"] = agent_actions
+        write_artifact(args.out_dir, artifact)
+        return 1
+
+    artifact["format"] = run_format(args.project, code, args.dry_run)
+    if artifact["format"].get("status") == "needs_work":
+        artifact["status"] = "needs_work"
+        agent_actions.append("Format failed. Open the card and re-run Finalize.")
+        artifact["agent_actions"] = agent_actions
+        write_artifact(args.out_dir, artifact)
+        return 1
+
+    repos = detect_repos(args.api_worktree, branch, args.project)
     if repos:
         tests = artifact["gates"].get("tests") or {}
         if tests.get("status") in ("needs_work", "fail", "error"):
@@ -907,6 +1295,8 @@ def main(argv: list[str] | None = None) -> int:
             "Set WORKVM_PR_REVIEWERS=login1,login2 for automatic reviewer add (optional)."
         )
 
+    bodies = load_card_json(args.project, code, PR_BODY_FILENAME, args.cards_root)
+    body_payload = bodies if isinstance(bodies, dict) and bodies.get("status") != "error" else None
     pr_results: list[dict[str, Any]] = []
     for repo in repos:
         entry = dict(repo)
@@ -922,61 +1312,94 @@ def main(argv: list[str] | None = None) -> int:
                 f"Fix commit messages on {repo['name']} ({len(entry['commitlint'].get('failures') or [])} failures), then re-run Finalize."
             )
         else:
-            entry["pr"] = create_or_edit_pr(
-                repo,
-                code=code,
-                assignees=assignees,
-                reviewers=reviewers,
-                dry_run=args.dry_run,
+            slug = repo_slug(repo.get("remote") or "")
+            known = list_prs(slug, repo["branch"]) if slug else []
+            decision = pr_decision(stage, known)
+            chosen, body_err = pr_body(args.project, body_payload, repo["name"])
+            fallback = (
+                f"Card `{code}`.\n\n"
+                f"Handoff for `{repo['name']}` (`{repo['branch']}` → `{repo['base']}`)."
             )
+            if decision == "create" and body_err:
+                entry["pr"] = {"status": "needs_work", "error": body_err}
+                agent_actions.append(
+                    f"Fill {PR_BODY_FILENAME} repos.{repo['name']} from that repo's pull request template, then re-run Finalize."
+                )
+            else:
+                entry["pr"] = create_or_edit_pr(
+                    repo,
+                    code=code,
+                    assignees=assignees,
+                    reviewers=reviewers,
+                    dry_run=args.dry_run,
+                    decision=decision,
+                    body=chosen or fallback,
+                    known_prs=known,
+                )
             if entry["pr"].get("url"):
                 pr_results.append(
                     {"repo": repo["name"], "url": entry["pr"]["url"], "number": entry["pr"].get("number")}
                 )
         artifact["repos"].append(entry)
 
-    # Docs form — prefer implementation-written pre-qa-docs.json
-    docs_file = load_pre_qa_docs(code, args.cards_root)
-    docs_flag = args.docs
-    if docs_file and docs_file.get("status") != "error":
-        try:
-            docs_flag, _, _ = docs_answers_from_file(docs_file)
-            artifact["docs_update"] = docs_flag
-        except ValueError as e:
-            artifact["forms"]["docs"] = {"status": "error", "error": str(e), "path": docs_file.get("_path")}
-            agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {e}")
-            docs_file = {"status": "error", "error": str(e)}
-    elif docs_file and docs_file.get("status") == "error":
-        artifact["forms"]["docs"] = docs_file
-        agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {docs_file.get('error')}")
+    if args.project != "olie":
+        artifact["forms"]["docs"] = {"status": "skipped", "reason": "docs form is olie-only"}
+    else:
+        docs_file = load_pre_qa_docs(code, args.cards_root)
+        docs_flag = args.docs
+        if docs_file and docs_file.get("status") != "error":
+            try:
+                docs_flag, _, _ = docs_answers_from_file(docs_file)
+                artifact["docs_update"] = docs_flag
+            except ValueError as e:
+                artifact["forms"]["docs"] = {"status": "error", "error": str(e), "path": docs_file.get("_path")}
+                agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {e}")
+                docs_file = {"status": "error", "error": str(e)}
+        elif docs_file and docs_file.get("status") == "error":
+            artifact["forms"]["docs"] = docs_file
+            agent_actions.append(f"Fix {PRE_QA_DOCS_FILENAME}: {docs_file.get('error')}")
 
-    if artifact["forms"].get("docs", {}).get("status") != "error":
-        artifact["forms"]["docs"] = write_docs_form(
+        if artifact["forms"].get("docs", {}).get("status") != "error":
+            artifact["forms"]["docs"] = write_docs_form(
+                mcp_token,
+                project_id,
+                int(qa_step["id"]),
+                docs_flag,
+                dry_run=args.dry_run,
+                file_payload=docs_file if docs_file and docs_file.get("status") != "error" else None,
+            )
+        if artifact["forms"]["docs"].get("status") == "skipped":
+            agent_actions.append(
+                f"Write {PRE_QA_DOCS_FILENAME} at end of implementation (or pass --docs sim|nao), then re-run Finalize."
+            )
+
+    if args.project == "olie":
+        artifact["forms"]["prs"] = write_pr_urls_form(
             mcp_token,
+            project,
             project_id,
-            int(qa_step["id"]),
-            docs_flag,
+            pr_results,
             dry_run=args.dry_run,
-            file_payload=docs_file if docs_file and docs_file.get("status") != "error" else None,
         )
-    if artifact["forms"]["docs"].get("status") == "skipped":
-        agent_actions.append(
-            f"Write {PRE_QA_DOCS_FILENAME} at end of implementation (or pass --docs sim|nao), then re-run Finalize."
+    else:
+        artifact["forms"]["prs"] = write_split_pr_forms(
+            mcp_token,
+            project,
+            project_id,
+            args.project,
+            pr_results,
+            dry_run=args.dry_run,
         )
 
-    # PR urls on form
-    artifact["forms"]["prs"] = write_pr_urls_form(
-        mcp_token,
-        project,
-        project_id,
-        pr_results,
-        dry_run=args.dry_run,
+    created_new = any(
+        (row.get("pr") or {}).get("status") in ("created", "would_create") for row in artifact["repos"]
     )
-
-    # Checklist
     ch = find_checklist(qa_step)
-    if args.skip_checklist:
-        artifact["checklist"] = {"status": "skipped"}
+    if args.skip_checklist or not should_toggle_checklist(args.project, created_new):
+        artifact["checklist"] = {
+            "status": "skipped",
+            "reason": "checklist runs only when Olie creates a new pull request",
+        }
     elif not ch:
         artifact["checklist"] = {"status": "error", "error": "Pull Request criado checklist missing"}
     elif args.dry_run:
@@ -997,70 +1420,35 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             artifact["checklist"] = {"status": "error", "error": str(e)[:400]}
 
-    # Move
-    if args.skip_move:
-        artifact["move"] = {"status": "skipped"}
-    elif args.dry_run:
-        artifact["move"] = {
-            "status": "would_move",
-            "step_id": qa_step.get("id"),
-            "step_name": qa_step.get("name"),
-        }
-    else:
-        # Prefer HTTP bulk move (mgmt token); MCP as fallback
-        try:
-            res = move_project_http(mgmt_token, project_id, int(qa_step["id"]))
-            artifact["move"] = {
-                "status": "moved",
-                "via": "http",
-                "step_id": qa_step.get("id"),
-                "step_name": qa_step.get("name"),
-                "response": res if not isinstance(res, dict) else {k: res.get(k) for k in list(res)[:8]},
-            }
-        except Exception as e_http:  # noqa: BLE001
-            try:
-                res = move_project_mcp(mcp_token, code, int(qa_step["id"]))
-                artifact["move"] = {
-                    "status": "moved",
-                    "via": "mcp",
-                    "step_id": qa_step.get("id"),
-                    "step_name": qa_step.get("name"),
-                    "response": str(res)[:400],
-                }
-            except Exception as e_mcp:  # noqa: BLE001
-                artifact["move"] = {
-                    "status": "error",
-                    "error_http": str(e_http)[:300],
-                    "error_mcp": str(e_mcp)[:300],
-                }
-                agent_actions.append(
-                    "Move failed (often incoming_restrictions). Ensure --docs was set; fill destination forms; re-run."
-                )
-
-        # verify
-        try:
-            again = get_project_details(mcp_token, code)
-            steps = [(s.get("id"), s.get("name")) for s in (again.get("funnel_steps") or [])]
-            artifact["move"]["verified_steps"] = steps
-            names = {norm(str(n)) for _, n in steps}
-            if "qa/cr" in names or any("qa" in n and "cr" in n for n in names):
-                artifact["move"]["verified"] = True
-            else:
-                artifact["move"]["verified"] = False
-                agent_actions.append(f"Card not on QA/CR after move; current steps={steps}")
-        except Exception as e:  # noqa: BLE001
-            artifact["move"]["verify_error"] = str(e)[:200]
+    artifact["move"] = move_card(
+        mcp_token=mcp_token,
+        mgmt_token=mgmt_token,
+        project_id=project_id,
+        code=code,
+        step=qa_step,
+        expect_name="QA/CR",
+        dry_run=args.dry_run,
+        skip=args.skip_move,
+    )
+    if artifact["move"].get("status") == "error":
+        agent_actions.append(
+            "Move failed (often incoming_restrictions). Ensure docs were set; fill destination forms; re-run."
+        )
+    if artifact["move"].get("verified") is False:
+        agent_actions.append(
+            f"Card not on QA/CR after move; current steps={artifact['move'].get('verified_steps')}"
+        )
 
     # Final status
     lint_ok = all((r.get("commitlint") or {}).get("ok", True) for r in artifact["repos"]) or not artifact["repos"]
     pr_bad = any(
         (r.get("pr") or {}).get("status") in ("needs_work", "error", "blocked") for r in artifact["repos"]
     )
-    move_ok = args.skip_move or args.dry_run or artifact.get("move", {}).get("status") == "moved"
-    ch_ok = args.skip_checklist or args.dry_run or artifact.get("checklist", {}).get("status") in (
-        "toggled",
-        "would_toggle",
+    moved = artifact.get("move") or {}
+    move_ok = args.skip_move or args.dry_run or (
+        moved.get("status") == "moved" and moved.get("verified") is not False
     )
+    ch_ok = (artifact.get("checklist") or {}).get("status") in ("toggled", "would_toggle", "skipped")
 
     if not lint_ok or pr_bad:
         artifact["status"] = "needs_work"

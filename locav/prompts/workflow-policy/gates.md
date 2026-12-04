@@ -31,7 +31,7 @@ Wait for: colleague review → gap (API and/or front) → coverage/mutation when
 
 Own-card: gap → coverage → mutation → `pest-parallel.md` → `pre-qa.md`. Default drain: `correct coverages` / `correct mutations`; `next *` is one-file opt-in.
 
-**Corrigir** only for product/core fail after gates finished. **Reviewer-fix:** personal gates open → stay QA/CR. **Pass:** approve + move when clean/skipped.
+**Corrigir** only for product/core fail after gates finished. **Reviewer-fix:** personal gates open → stay QA/CR. **Pass:** approve PRs in `pre-qa.md` after manager **Finalize** has moved the card. Write `locav/cards/<CODE>/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`) and do not move here.
 
 ## Chat commands
 

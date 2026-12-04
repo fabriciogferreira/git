@@ -25,7 +25,7 @@ Primary + relevant edge paths on gui1. Payments: **Payment test cards** in `work
 - **Fail** → criterion, steps, expected/actual, impact; next stage is 'Corrigir' — do not fix here  
 - **Blocked** → missing access/data/deploy; no pass claim  
 
-Do **not** move and do **not** destroy. The user sends `finalize` (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
+Do **not** move and do **not** destroy. Write `olie/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
 
 ## Done
 

@@ -12,9 +12,8 @@ HOST_CARD_PRE_QA_CMD="${HOST_CARD_PRE_QA_CMD:-$SCRIPT_DIR/bin/workvm-host-card-p
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
-MODE_MENU=$(mktemp)
 
-trap 'rm -f "$PROJECT_MENU" "$CARD_MENU" "$MODE_MENU"; terminal_cleanup' EXIT
+trap 'rm -f "$PROJECT_MENU" "$CARD_MENU"; terminal_cleanup' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -35,7 +34,7 @@ if [ ! -f "$HOST_CARD_PRE_QA_CMD" ] && [ ! -x "$HOST_CARD_PRE_QA_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Finalize - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0
@@ -57,48 +56,39 @@ menu "$CARD_MENU" "Finalize - Select card"
 CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
-printf 'Apply (PR+checklist+move)\nDry-run (plan only)\nBack\n' > "$MODE_MENU"
-menu "$MODE_MENU" "Finalize - Mode"
-MODE="$MENU_RESULT"
-[ "$MODE" = "Back" ] && exit 0
-
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_JSON="$DATA_DIR/pre-qa/$PROJECT/$SAFE_CODE/latest.json"
 ART_MD="$DATA_DIR/pre-qa/$PROJECT/$SAFE_CODE/latest.md"
 
-EXTRA=""
-case "$MODE" in
-    Dry-run*) EXTRA="--dry-run" ;;
-esac
-
-# Docs (Postman) vêm do pre-qa-docs.json que o agente grava no "i run" do Pest
-# (olie/prompts/tests-parallel.md). Sem o arquivo o Finalize não roda: antes, a
-# opção "unknown" pulava o docs e obrigava a rodar o Finalize duas vezes.
-DOCS_FILE="$HOME/git/olie/cards/$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')/pre-qa-docs.json"
-if [ ! -f "$DOCS_FILE" ]; then
-    terminal_normal
-    printf 'pre-qa-docs.json ausente:\n  %s\n\n' "$DOCS_FILE"
-    printf 'No chat: rode Pest full e mande "i run". O agente grava o arquivo.\n'
-    printf 'Depois rode Finalize uma vez.\n\n'
-    printf 'Pressione Enter para continuar.'
-    read -r _
-    exit 1
+# Docs do Olie: o Python recusa a saída do autor se faltar pre-qa-docs.json.
+# Review (QA/CR, produção) não depende desse arquivo.
+DOCS_FILE=""
+if [ "$PROJECT" = "olie" ]; then
+    CODE_UPPER=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+    for candidate in \
+        "$SCRIPT_DIR/olie/cards/$CODE_UPPER/pre-qa-docs.json" \
+        "$HOME/git/olie/cards/$CODE_UPPER/pre-qa-docs.json"
+    do
+        if [ -f "$candidate" ]; then
+            DOCS_FILE=$candidate
+            break
+        fi
+    done
 fi
 
 terminal_normal
 manager_banner "$PROJECT" "$CODE"
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
-printf 'Docs:     %s\n' "$DOCS_FILE"
-printf 'Mode:     %s\n' "$MODE"
+if [ "$PROJECT" = "olie" ]; then
+    printf 'Docs:     %s\n' "$DOCS_FILE"
+fi
 printf 'Artefato: %s\n\n' "$ART_JSON"
-printf 'Rodando Finalize (autor → QA/CR)...\n\n'
+printf 'Rodando Finalize...\n\n'
 
-# shellcheck disable=SC2086
 bash "$HOST_CARD_PRE_QA_CMD" \
     --project "$PROJECT" \
-    --code "$CODE" \
-    $EXTRA
+    --code "$CODE"
 STATUS=$?
 manager_done_sound
 
@@ -116,7 +106,11 @@ if [ -f "$ART_MD" ]; then
 fi
 
 printf '\nJSON: %s\n' "$ART_JSON"
-printf 'Cole no chat (finalize.md) — agente posta evidência / fecha gaps do artefato.\n'
+PROMPT_FILE="finalize.md"
+if [ "$PROJECT" != "olie" ]; then
+    PROMPT_FILE="pre-qa.md"
+fi
+printf 'Cole no chat (%s/prompts/%s) — agente posta evidência / fecha gaps do artefato.\n' "$PROJECT" "$PROMPT_FILE"
 printf '========================================\n\n'
 printf 'Pressione Enter para continuar.'
 read -r _

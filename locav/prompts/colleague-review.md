@@ -26,4 +26,4 @@ Prefer Open checkout; else author card branch; never commit on it. Match card + 
 
 ## 5. Outcome
 
-Apply **Colleague review outcome** in `workflow-policy/gates.md` (gap → coverage → mutation when `LocavApi`; Cypress gaps in chat). Corrigir vs reviewer-fix vs Pass. Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Scoreboard: card · owners · Pass/Fail · gates · PRs · funnel.
+Apply **Colleague review outcome** in `workflow-policy/gates.md` (gap → coverage → mutation when `LocavApi`; Cypress gaps in chat). Corrigir vs reviewer-fix vs Pass. Write `locav/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`. Do not move. The user runs manager **Finalize**. Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Scoreboard: card · owners · Pass/Fail · gates · PRs · funnel.

@@ -21,4 +21,4 @@ Run `colleague-review-core.md`. Optional gap when `televisao-api` touched. Then 
 
 ## 3–4. Outcome
 
-**Corrigir** / **reviewer-fix** / **Pass** per `workflow-policy/gates.md`. Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Scoreboard required (card · bounce · gates · PRs · funnel).
+**Corrigir** / **reviewer-fix** / **Pass** per `workflow-policy/gates.md`. Write `televisao/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`. Do not move. The user runs manager **Finalize**. Evidence on Pass/Corrigir (`workflow-policy/evidence.md`). Scoreboard required (card · bounce · gates · PRs · funnel).

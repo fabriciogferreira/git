@@ -27,4 +27,4 @@ Tooling fail → stop + chat commands (`workflow-policy/tools.md`) — treat it 
 
 ## Verify / Result
 
-Primary + edges on preview. Pass → Concluído; Fail → Corrigir; Blocked → prerequisite. Ask yes/no before move (`workflow-policy/board.md`). After `done`: destroy + compose down. Evidence (`workflow-policy/evidence.md`). Meta commit analyses before destroy.
+Primary + edges on preview. Pass → Concluído; Fail → Corrigir; Blocked → prerequisite. Write `televisao/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"` (Blocked: do not write pass or fail). Do not move. The user runs manager **Finalize**. After a pass artifact: destroy + compose down. Evidence (`workflow-policy/evidence.md`). Meta commit analyses before destroy.

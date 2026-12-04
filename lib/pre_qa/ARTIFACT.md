@@ -1,10 +1,9 @@
-# Finalize — artefato do handoff autor → QA/CR (manager → agent)
+# Finalize — artefato do handoff (manager → agent)
 
-Problema: o fechamento misturava julgamento (UX, docs, evidência) com I/O
-mecânico (commitlint, `gh pr create`, checklist, forms, move). O menu
-**Finalize** faz o mecânico só nessa saída (autor → QA/CR). O prompt
-`olie/prompts/finalize.md` decide a saída: esta, Validação ou Concluído.
-O diretório do artefato continua `pre-qa/` para não quebrar cards já medidos.
+Problema: o fechamento misturava julgamento com I/O (commit, format, `gh pr`,
+checklist, forms, move). O menu **Finalize** faz o mecânico. O prompt só
+julga e grava os arquivos que o script lê. O diretório do artefato continua
+`pre-qa/`.
 
 ## Onde vive
 
@@ -14,36 +13,50 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/pre-qa/<project>/<code>/
   latest.md
 ```
 
+## Arquivos que o agente grava
+
+No Card Spec (`<project>/cards/<CODE>/`):
+
+| Arquivo | Quando | Forma |
+| --- | --- | --- |
+| `finalize-commits.json` | saída do autor (Em progresso / Corrigir) | `{"version":1,"repos":{"api-main":"feat(scope): subject\n\nWhy."}}` |
+| `pr-bodies.json` | Locav e Televisão, ao criar PR | `{"version":1,"repos":{"LocavApi":"<template preenchido>"}}` |
+| `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
+| `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
+
+A chave de `repos` é o diretório do clone. Sem mensagem convencional num
+clone sujo, o Finalize para antes do commit. Sem corpo em Locav/Televisão,
+não cria o PR. `reviewer-fix` e `blocked` não movem.
+
+## O que o script faz
+
+| Etapa atual | Ação |
+| --- | --- |
+| Em progresso ou Corrigir | Typecheck `pass`/`empty`/`skipped`; commit; Format; PR se não houver um aberto; checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; move para QA/CR |
+| QA/CR | `pass` → Validação; `fail` → Corrigir |
+| Revisão produção | `pass` → Concluído; `fail` → Corrigir |
+
 ## `latest.json` (version 1)
 
 | Campo | Significado |
 | --- | --- |
-| `version` | `1` |
-| `project` / `code` | Card |
-| `measured_at` | ISO local |
 | `status` | `pass` \| `needs_work` \| `blocked` \| `error` |
-| `dry_run` | `true` se não escreveu board/PRs |
-| `docs_update` | `sim` \| `nao` \| `unknown` — prefer `olie/cards/<CODE>/pre-qa-docs.json` from implementation; `--docs` is fallback |
-| `gates` | Tests/Coverage/Mutation artifact status (when backend) |
-| `repos[]` | Por clone: branch, commitlint, PR url/number, push |
-| `checklist` | Toggle **Pull Request criado** result |
-| `forms` | Docs form + PR URL fields written |
-| `move` | Destination step + verified stage |
-| `agent_actions[]` | O que o agente ainda deve fazer |
+| `stage` / `handoff` | etapa lida e o tipo de saída (`author`, `colleague`, `production`) |
+| `commits` | `clean`, `committed`, `would_commit` ou `needs_work` por repo |
+| `format` | saída do Format |
+| `repos[]` | commitlint e PR (`created`, `exists`, `skipped`, `needs_work`) |
+| `checklist` | toggle, ou `skipped` quando não criou PR |
+| `forms` | docs (Olie) e URLs de PR |
+| `move` | etapa de destino e `verified` |
+| `agent_actions[]` | o que ainda falta |
 
-`status=pass` → board em QA/CR, PRs ok, checklist ok. Agente: evidência/decisões + relatório.
-
-`status=needs_work` → mecânico parcial (ex.: commitlint vermelho, PR sem reviewer). Agente corrige código/mensagens; user re-roda **Finalize**.
-
-`status=blocked` → falta gate manager (Tests/Coverage) ou Card Spec / Open.
+`status=pass` na saída do autor: card em QA/CR, PRs e checklist coerentes com o que foi criado.
 
 ## Flags do binário
 
 ```
-workvm-host-card-pre-qa --project olie --code CODE \
+workvm-host-card-pre-qa --project olie|locav|televisao --code CODE \
   [--docs sim|nao] [--cards-root DIR] [--dry-run] [--skip-pr] [--skip-move] [--skip-checklist]
 ```
 
-Default: **apply** (cria PR, toggle, move). Manager menu = apply. Use `--dry-run` para só planejar.
-
-**Docs form (762 / fields 4163+4164):** implementation writes `pre-qa-docs.json` under the Card Spec folder; Finalize reads it and calls `set-form-answers-tool`. `--docs` only if that file is missing.
+O menu não pergunta o modo: roda o apply. `--dry-run` continua no binário.

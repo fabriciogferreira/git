@@ -41,7 +41,7 @@ Wait for every applicable gate, in this order:
 
 **Corrigir** only if core (or non-test) failed after all gates finished.  
 **Reviewer-fix:** core Pass + gap/mutation/coverage/tests open → stay QA/CR; revisor pode commitar só testes ou correções simples (`colleague-review.md`); no bounce for those alone.  
-**Pass:** record Pass when core Pass and test gates clean/skipped. Approve PRs and move to 'Validação' only in `finalize.md`.
+**Pass:** record Pass when core Pass and test gates clean/skipped. Approve PRs in `finalize.md` after manager **Finalize** has moved the card. Do not move here.
 
 **Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
 

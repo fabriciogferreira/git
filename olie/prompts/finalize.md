@@ -22,8 +22,8 @@ Reviewer-fix (core Pass, a test gate still open), Blocked, or any other stage �
 
 You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). Manager **Finalize** owns `gh pr`, checklist, docs form, and the move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`. The menu label is **Finalize**; the artifact directory is still `pre-qa/`.
 
-1. Phase A — state **`docs: sim|nao`**. Card Spec when present. Report UX/code (feedback, no dup submit, no stray console/debug, enums, dialog sizing, `useLocalStorage`, no unrelated layout). Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run PHPStan, `vue-tsc`, or `tsc`. `yarn lint` in management when changed; no new `en.json` keys. Do not run Pint or any formatter on your own; if you think one is needed, ask the user in chat and wait for the answer — manager **Format** makes the style commit (**Formatting** in `workflow-policy/host.md`). Commit/push dirty meta (`olie/cards/`, e2e); the script does not. Hand to the user — do **not** `gh pr create` / checklist / move unless asked to bypass.
-2. User runs manager **Finalize** → Apply (`WORKVM_PR_ASSIGNEE` / `REVIEWERS` / `GITHUB_LOGIN_MAP` — ARTIFACT). Docs answers are `olie/cards/{{ code }}/pre-qa-docs.json` (written on `i run` after Tests and Typecheck).
+1. Phase A — state **`docs: sim|nao`**. Card Spec when present. Report UX/code (feedback, no dup submit, no stray console/debug, enums, dialog sizing, `useLocalStorage`, no unrelated layout). Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run PHPStan, `vue-tsc`, or `tsc`. `yarn lint` in management when changed; no new `en.json` keys. Do not commit product clones and do not run Pint. Write `olie/cards/{{ code }}/finalize-commits.json` with one conventional commit message per dirty clone. Keys are directory names (`api-main`, `olie-fronts`, `backoffice`, `landing`, `websocket`). Hand to the user — do **not** `git commit` / `gh pr create` / checklist / move.
+2. User runs manager **Finalize**. The script reads that file, commits, runs Format as its own commit, creates a pull request only when none is open, toggles **Pull Request criado** only when it created one, and moves to 'QA/CR'. Docs answers are `olie/cards/{{ code }}/pre-qa-docs.json`.
 3. Phase B — read `~/.local/share/project-card-manager/pre-qa/olie/<code-lower>/latest.json`. `blocked` / `needs_work` / `error` → fix `agent_actions`; user re-runs **Finalize**. Apply `pass`: confirm move/checklist/PRs; on return from Corrigir → Resolve + audit (`card-context.md`); for each thread Resolved and each review covered by the audit, set `- local: resolvido` in `prs.md` and the same id in `prs-status.json` if correction left it `aberto`; Decisões then Evidência (`evidence.md`). Report repos, lint, PR URLs, docs, stage.
 
 | Chat | Do |
@@ -33,16 +33,14 @@ You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). 
 
 ## Colleague → 'Validação' or 'Corrigir'
 
-The review prompt only scored. This paste applies it.
+The review prompt writes `olie/cards/{{ code }}/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`). The user runs manager **Finalize**. The script moves `pass` → 'Validação' and `fail` → 'Corrigir'. `reviewer-fix` stays on 'QA/CR'.
 
-- **Pass:** approve the card PRs, answer incoming forms on 'Validação', `move-project-to-funnel-step-tool`, verify the stage.
-- **Core Fail:** move to 'Corrigir'. Do not approve PRs.
-- **Reviewer-fix:** stop. Stay on 'QA/CR'.
+After the artifact: on Pass, approve the card PRs and post evidence. On Fail, post evidence. Do not move again.
 
 ## Production → 'Concluído' or 'Corrigir'
 
-- **Pass:** answer incoming forms on 'Concluído', move, verify. Then `workvm-host-card destroy` and `docker compose -f ~/git/olie/docker-compose.yml down`. Commit/push new `olie/cards/{CODE}/` analyses before destroy.
-- **Fail:** move to 'Corrigir'. No destroy.
-- **Blocked:** stop. No move, no destroy.
+The production review writes the same file with `pass` or `fail` (`blocked` does not get a pass/fail file). The user runs **Finalize**. The script moves `pass` → 'Concluído' and `fail` → 'Corrigir'.
+
+After a pass artifact, `workvm-host-card destroy` and `docker compose -f ~/git/olie/docker-compose.yml down`. Commit/push new `olie/cards/{CODE}/` analyses before destroy. Do not move again.
 
 Name the destination in any confirm UI. Incoming restrictions: fill the form, then retry the move once (`workflow-policy/board.md`).

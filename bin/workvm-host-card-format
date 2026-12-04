@@ -60,19 +60,6 @@ fi
 api_worktree="$(python3 -c "import json; print(json.load(open('$meta')).get('api_worktree') or '')")"
 repo="$("${CLI[@]}" repo --project "$project" --api-worktree "$api_worktree")"
 
-container="hc-${id}-app-1"
-running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
-if [ "$running" != "true" ]; then
-    workvm_host_card_log "container parado: $container (abra o card antes do Format)"
-    exit 1
-fi
-
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-
-docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
-workdir="$("${CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
-
 base_name="preview"
 if [ "$project" = "olie" ]; then
     base_name="develop"
@@ -89,6 +76,9 @@ if [ -z "$base" ]; then
     exit 1
 fi
 
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
 git -C "$repo" diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php' > "$tmp/changed.txt"
 git -C "$repo" status --porcelain > "$tmp/before.txt"
 "${CLI[@]}" targets --changed "$tmp/changed.txt" --porcelain "$tmp/before.txt" > "$tmp/targets.txt"
@@ -97,6 +87,16 @@ if [ ! -s "$tmp/targets.txt" ]; then
     printf 'Nenhum PHP no change-set.\n'
     exit 0
 fi
+
+container="hc-${id}-app-1"
+running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
+if [ "$running" != "true" ]; then
+    workvm_host_card_log "container parado: $container (abra o card antes do Format)"
+    exit 1
+fi
+
+docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
+workdir="$("${CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
 
 mapfile -t targets < "$tmp/targets.txt"
 tool_lines="$("${CLI[@]}" tool --repo "$repo")"

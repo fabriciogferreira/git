@@ -1,0 +1,99 @@
+import unittest
+
+from pre_qa.plan import (
+    base_branch,
+    commit_message_for,
+    commit_message_problem,
+    handoff_kind,
+    pick_stage,
+    porcelain_secrets,
+    pr_body,
+    pr_decision,
+    pr_field_updates,
+    repos_for,
+    review_destination,
+    should_toggle_checklist,
+    typecheck_blocks,
+)
+
+
+class PlanTest(unittest.TestCase):
+    def test_stage_prefers_the_active_handoff(self) -> None:
+        self.assertEqual(pick_stage(["Backlog", "QA/CR"]), "QA/CR")
+        self.assertEqual(pick_stage(["em progresso"]), "Em progresso")
+        self.assertEqual(handoff_kind("Corrigir"), "author")
+        self.assertEqual(handoff_kind("QA/CR"), "colleague")
+        self.assertEqual(handoff_kind("Revisão produção"), "production")
+        self.assertEqual(handoff_kind("Concluído"), "stop")
+
+    def test_review_destination(self) -> None:
+        self.assertEqual(review_destination("QA/CR", "pass"), "Validação")
+        self.assertEqual(review_destination("QA/CR", "fail"), "Corrigir")
+        self.assertIsNone(review_destination("QA/CR", "reviewer-fix"))
+        self.assertEqual(review_destination("Revisão produção", "pass"), "Concluído")
+        self.assertEqual(review_destination("Revisão produção", "Fail"), "Corrigir")
+        self.assertIsNone(review_destination("Revisão produção", "blocked"))
+
+    def test_typecheck_gate(self) -> None:
+        self.assertIsNone(typecheck_blocks("pass"))
+        self.assertIsNone(typecheck_blocks("empty"))
+        self.assertIn("missing", typecheck_blocks("missing") or "")
+        self.assertIn("needs_work", typecheck_blocks("needs_work") or "")
+
+    def test_pr_decision_reuses_open_and_creates_after_merge(self) -> None:
+        open_pr = [{"state": "OPEN", "number": 2}, {"state": "MERGED", "number": 1}]
+        self.assertEqual(pr_decision("Corrigir", open_pr), "reuse")
+        self.assertEqual(pr_decision("Corrigir", [{"state": "MERGED"}]), "create")
+        self.assertEqual(pr_decision("Em progresso", []), "create")
+        self.assertEqual(pr_decision("Em progresso", [{"state": "OPEN"}]), "reuse")
+
+    def test_checklist_only_for_new_olie_pr(self) -> None:
+        self.assertTrue(should_toggle_checklist("olie", True))
+        self.assertFalse(should_toggle_checklist("olie", False))
+        self.assertFalse(should_toggle_checklist("locav", True))
+
+    def test_commit_message_must_be_conventional(self) -> None:
+        payload = {"repos": {"api-main": "feat(funnel): count usage once\n\nWhy."}}
+        message = commit_message_for(payload, "api-main")
+        self.assertIsNone(commit_message_problem(message))
+        self.assertIsNone(commit_message_for(payload, "olie-fronts"))
+        self.assertIn("missing", commit_message_problem(None) or "")
+        self.assertIn("conventional", commit_message_problem("updated stuff") or "")
+
+    def test_pr_body_required_for_locav_and_optional_for_olie(self) -> None:
+        payload = {"repos": {"LocavApi": "## O que mudou\nok"}}
+        body, err = pr_body("locav", payload, "LocavApi")
+        self.assertEqual(body, "## O que mudou\nok")
+        self.assertIsNone(err)
+        missing, missing_err = pr_body("locav", payload, "locav-front")
+        self.assertIsNone(missing)
+        self.assertIn("locav-front", missing_err or "")
+        olie_body, olie_err = pr_body("olie", None, "api-main")
+        self.assertIsNone(olie_body)
+        self.assertIsNone(olie_err)
+
+    def test_secrets_and_pr_fields(self) -> None:
+        self.assertEqual(
+            porcelain_secrets('?? .env\n M .env.example\n?? "app/credentials.json"\n'),
+            [".env", "app/credentials.json"],
+        )
+        updates = pr_field_updates(
+            "locav",
+            [
+                {"id": 1, "label": "Pull Request (front)", "answer": "[]"},
+                {"id": 2, "label": "Pull Request (back)", "answer": None},
+            ],
+            [{"repo": "LocavApi", "url": "https://github.com/org/LocavApi/pull/9"}],
+        )
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0]["id"], 2)
+        self.assertIn("pull/9", updates[0]["answer"])
+
+    def test_repo_map(self) -> None:
+        self.assertIn("api-main", repos_for("olie"))
+        self.assertEqual(base_branch("televisao"), "preview")
+        self.assertEqual(repos_for("unknown"), ())
+
+
+if __name__ == "__main__":
+    unittest.main()
