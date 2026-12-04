@@ -202,8 +202,12 @@ elif [ "$jobs_n" -gt 1 ]; then
         local sid="$1" job_id="$2" dest="$3"
         local jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
         : >"$dest"
-        [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
-        [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
+        # `[ -f ] && cat` as last statement returns 1 when the file is absent, and under
+        # the inherited `set -e` that killed this subshell before the `# exit=` marker
+        # was written, leaving a 0-byte log that scored as "no coverage".
+        if [ -f "$jdir/stdout.log" ]; then cat "$jdir/stdout.log" >>"$dest"; fi
+        if [ -f "$jdir/stderr.log" ]; then cat "$jdir/stderr.log" >>"$dest"; fi
+        return 0
     }
     export -f workvm_coverage_copy_sb_job_log
     export -f workvm_host_card_log
@@ -229,6 +233,9 @@ elif [ "$jobs_n" -gt 1 ]; then
         set -e
         workvm_host_card_heartbeat_stop
         job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+        if [ -z "$job_id" ]; then
+            workvm_host_card_log "job run sem job id em $sid ($base, exit $status) — sandbox sem Pest"
+        fi
         workvm_coverage_copy_sb_job_log "$sid" "$job_id" "$log"
         printf '\n# exit=%s job=%s sandbox=%s\n' "$status" "$job_id" "$sid" >>"$log"
         if [ "$status" -ne 0 ]; then
@@ -259,6 +266,10 @@ elif [ "$jobs_n" -gt 1 ]; then
                     else
                         "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
                     fi
+                fi
+                ready_state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                if [ "$ready_state" != "ready" ] && [ "$ready_state" != "idle" ] && [ "$ready_state" != "running_job" ]; then
+                    workvm_host_card_log "pool $sid não ficou pronto (state=${ready_state:-desconhecido}); o batch dele vai ficar sem log do Pest"
                 fi
                 "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
             ) &

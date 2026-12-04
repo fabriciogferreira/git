@@ -37,6 +37,31 @@ workvm_sandbox_container_heal_networks() {
     esac
 }
 
+# Docker's default address pools run out ("all predefined address pools have been fully
+# subnetted") when every idle sandbox keeps its own <project>_sb_net. Remove sandbox
+# networks no container uses; compose recreates them on the next `up`. Networks younger
+# than WORKVM_SANDBOX_NET_MIN_AGE_S (default 600) are kept, so a create running in
+# parallel is not pulled out from under its own `compose up`.
+workvm_sandbox_container_prune_unused_networks() {
+    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
+    local name in_use created created_epoch
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        in_use="$(docker network inspect "$name" -f '{{len .Containers}}' 2>/dev/null)" || continue
+        [ "$in_use" = "0" ] || continue
+        created="$(docker network inspect "$name" -f '{{.Created}}' 2>/dev/null)" || continue
+        # Docker prints "2026-12-04 10:37:32.962363709 -0300 -03"; GNU date rejects the
+        # fraction plus the trailing zone name, so keep "YYYY-MM-DD HH:MM:SS" (host zone).
+        created_epoch="$(date -d "${created%%.*}" +%s 2>/dev/null)" || continue
+        [ -n "$created_epoch" ] || continue
+        [ $(( $(date +%s) - created_epoch )) -ge "$min_age" ] || continue
+        if docker network rm "$name" >/dev/null 2>&1; then
+            workvm_sandbox_log "rede de sandbox sem uso removida: $name"
+        fi
+    done < <(docker network ls --format '{{.Name}}' 2>/dev/null | grep -E '_sb_net$' || true)
+    return 0
+}
+
 workvm_sandbox_container_create() {
     local id="$1"
     local project="$2"
@@ -70,6 +95,7 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
+    workvm_sandbox_container_prune_unused_networks
     workvm_sandbox_container_heal_networks "$project" "$project_name"
 
     workvm_sandbox_log "compose up ($project_name profile=$profile)"

@@ -29,6 +29,7 @@ O agent abre `latest.json` do card (ou o path que o usuário colar).
 | `summary` | Contagens (`passed`, `failed`, `skipped_sha`, `blocked`, `no_related_test`) |
 | `files[]` | Uma entrada por `app/**/*.php` do change-set (após skip `sha:`) |
 | `logs.pest_dir` | Diretório com stdout do Pest por Via |
+| `error` | Texto quando `status=error`; `null` nos outros casos. `error` quer dizer que pelo menos um batch com Via não tem a linha `# exit=` no log, ou seja, o Pest nunca rodou (sandbox não subiu, `job run` sem id, cópia do log falhou). Nesse caso `files[].agent_action` vai `null`, o ledger não é atualizado e a medição precisa ser refeita. |
 
 ### Cada `files[]`
 
@@ -65,5 +66,5 @@ Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
 1. Usuário: manager → **Coverage** (projeto + card).
 2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/coverage-ledger.md` (`olie`|`locav`|`televisao`).
 3. Usuário cola o path (ou pede “olha o coverage”) no chat.
-4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; **não** sobe sandbox nem roda Pest.
+4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; se `error` → **não** implementa nada (a medição não rodou), mostra `error` ao usuário e pede Coverage de novo; **não** sobe sandbox nem roda Pest.
 5. Usuário re-roda Coverage no manager até `pass`.

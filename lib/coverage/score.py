@@ -84,6 +84,7 @@ class Artifact:
     files: list[dict[str, Any]] = field(default_factory=list)
     logs: dict[str, str] = field(default_factory=dict)
     dirty: list[str] = field(default_factory=list)
+    error: str | None = None
 
 
 def dirty_paths(api_main: Path) -> list[str]:
@@ -738,6 +739,7 @@ def render_md(artifact: Artifact) -> str:
         f"- dirty: `{', '.join(artifact.dirty) if artifact.dirty else 'no'}`",
         f"- status: **{artifact.status}**",
         f"- summary: `{json.dumps(artifact.summary)}`",
+        *([f"- error: {artifact.error}"] if artifact.error else []),
         "",
         "| File | Status | In-scope | Uncovered | File raw | Band | Agent action |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -859,6 +861,34 @@ def write_plan(
     }
     out_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
     return plan
+
+
+PEST_EXIT_MARKER = "# exit="
+
+
+def measurement_error(plan: dict[str, Any], pest_dir: Path | None) -> str | None:
+    """Return why the Pest measurement never ran, or None when every Via batch reported.
+
+    The driver appends `# exit=` to each batch log once Pest (or its sandbox job) finished.
+    A batch without that marker never reached Pest: the sandbox failed to create, the job
+    returned no id, or copying the job log died. Scoring that as "no coverage" asks the
+    agent to write tests for lines that are already covered, so it is an error instead.
+    """
+    if pest_dir is None or not pest_dir.is_dir():
+        return "pest_dir ausente: nenhuma medição foi gravada"
+    missing: list[str] = []
+    for index, batch in enumerate(plan.get("batches") or []):
+        if not [via for via in (batch.get("via_tests") or []) if via]:
+            continue
+        log = pest_dir / f"batch-{index}.log"
+        if not log.is_file() or PEST_EXIT_MARKER not in log.read_text(encoding="utf-8", errors="replace"):
+            missing.append(f"batch-{index}")
+    if missing:
+        return (
+            f"Pest não reportou {', '.join(missing)} (log sem '{PEST_EXIT_MARKER}'): "
+            "medição inválida, não é cobertura real. Verifique o pool de sandbox e rode Coverage de novo."
+        )
+    return None
 
 
 def write_artifact_from_runs(
@@ -1009,7 +1039,13 @@ def write_artifact_from_runs(
         "no_related_test": sum(1 for r in results if r.status == "no_related_test"),
     }
 
-    if not plan.get("app_files") and not plan.get("skipped_sha"):
+    error = measurement_error(plan, pest_dir) if plan.get("batches") else None
+    if error is not None:
+        # Per-file 0% from a run that never reached Pest is not a coverage gap.
+        for result in results:
+            result.agent_action = None
+        status = "error"
+    elif not plan.get("app_files") and not plan.get("skipped_sha"):
         status = "empty"
     elif summary["failed"] or summary["blocked"] or summary["no_related_test"]:
         status = "needs_work"
@@ -1028,14 +1064,15 @@ def write_artifact_from_runs(
         files=[asdict(r) for r in results],
         logs={"pest_dir": str(out_dir / "pest")},
         dirty=dirty_paths(api_main),
+        error=error,
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "latest.json").write_text(json.dumps(asdict(artifact), indent=2) + "\n", encoding="utf-8")
     (out_dir / "latest.md").write_text(render_md(artifact), encoding="utf-8")
 
-    # Also stamp immutable run copy when out_dir is the card coverage root's timestamp child
-    if update_ledger:
+    # Invalid measurements must not overwrite the ledger: their rows are not coverage.
+    if update_ledger and error is None:
         update_ledger_rows(ledger_path, results, code, when)
 
     return artifact

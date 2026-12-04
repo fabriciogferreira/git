@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Cobertura com medição vazia virava pedido de teste
+
+- **problema:** o Coverage do DOP-1183 saiu `needs_work` com 0% em todos os arquivos e `agent_action` pedindo testes para linhas já cobertas (inclusive o `use` da linha 5). Os cinco `pest/batch-N.log` estavam com 0 byte: o Pest nunca rodou. Três causas: (1) `workvm_coverage_copy_sb_job_log` terminava com `[ -f ] && cat`; sob o `set -e` herdado, o subshell morria antes de gravar `# exit=`; (2) o pool `cov-dop-1183-*` falhava ao criar com `all predefined address pools have been fully subnetted`, porque cada sandbox guarda o próprio `<project>_sb_net` e o host esgotou as sub-redes do Docker; (3) o driver engolia o erro de criação com `|| true`.
+- **por que é um problema:** o agente ia escrever testes contra uma medição que não existiu, e o ledger recebia linhas falsas. A falha parecia cobertura real.
+- **resolvido como:** `lib/coverage/score.py` ganhou `measurement_error`: se algum batch com Via não tem `# exit=` no log, o artefato sai `status: error` com o campo `error`, `agent_action` vai `null` e o ledger não é gravado. `bin/workvm-host-card-coverage` deixou de matar o subshell na cópia do log e avisa quando o pool não fica pronto ou o `job run` não devolve id. `lib/sandbox/backend-container.sh` ganhou `workvm_sandbox_container_prune_unused_networks`, chamado antes do `compose up`: remove `*_sb_net` sem container e com mais de 10 min (`WORKVM_SANDBOX_NET_MIN_AGE_S`); redes em uso ou recentes não são tocadas. `olie/prompts/coverage-testing.md` e `lib/coverage/ARTIFACT.md`: `error` não implementa nada e pede Coverage de novo. Atenção: o driver prefere a cópia de `score.py` do worktree do card (`workvm_host_card_prefer_meta_file`), então a correção precisa estar nos dois lugares até o card ser reaberto.
+
 ## Som ao terminar job do menu
 
 - **problema:** Prepare, Gap, Coverage, Mutation, Tests, Test Changed, Typecheck, Format e Finalize terminavam em silêncio. O resumo ficava na tela esperando Enter.

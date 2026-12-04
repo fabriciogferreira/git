@@ -24,10 +24,11 @@ Default artifact path:
 
 1. Open `latest.json` (or the path the user gave).
 2. If `status` is `pass` or `empty` → report clean; recommend mutation next only if that owns the handoff. Stop.
-3. If `status` is `needs_work` or `error`:
+3. If `status` is `error`: the measurement never ran (`error` says which batch has no `# exit=` in its log). **Do not implement anything**; show the user the `error` text and ask them to re-run **Coverage** after the sandbox pool is healthy. Per-file `agent_action` is `null` in this case, so there is nothing to act on.
+4. If `status` is `needs_work`:
    - For each `files[]` with `agent_action` not null: implement the **smallest** test change under the card `api-main` worktree that satisfies that action (Via test or sibling). Prefer assertions that execute the named lines.
    - Do **not** create sandboxes, do **not** run `pest --coverage`, do **not** rewrite ledger tables by hand (next manager run stamps the XDG coverage ledger).
-4. Tell the user to re-run **Coverage** in the manager. Repeat until `status=pass`.
+5. Tell the user to re-run **Coverage** in the manager. Repeat until `status=pass`.
 
 ## Forbidden (agent)
 
