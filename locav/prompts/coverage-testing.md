@@ -26,6 +26,7 @@ Default artifact path:
 2. If `status` is `pass` or `empty` → report clean; recommend mutation next only if that owns the handoff. Stop.
 3. If `status` is `needs_work` or `error`:
    - For each `files[]` with `agent_action` not null: implement the **smallest** test change under `LocavApi` that satisfies that action (Via test or sibling). Prefer assertions that execute the named lines.
+   - **Via hygiene (Mutation wall):** use the card’s own `*Test.php` (or a tiny new test). **Do not** dirty large unrelated suites with a bare `use FQCN` / `class_exists` just for Via — Mutation remutates that FQCN per dirty test.
    - Do **not** create sandboxes, do **not** run `pest --coverage`, do **not** rewrite ledger tables by hand (next manager run stamps the XDG coverage ledger).
 4. Tell the user to re-run **Coverage** in the manager. Repeat until `status=pass`.
 

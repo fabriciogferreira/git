@@ -151,20 +151,26 @@ if [ "$remaining_n" -eq 0 ]; then
     exit 0
 fi
 
-python3 - "$plan_json" "$run_dir" <<'PY'
+# Jobs: maior *Test.php primeiro (primary Via mais rico quando N testes
+# compartilham o mesmo --class; o cache _by_class abaixo deduplica o mutate).
+python3 - "$plan_json" "$run_dir" "$api_main" <<'PY'
 import json, re, sys
 from pathlib import Path
 plan = json.loads(Path(sys.argv[1]).read_text())
 run_dir = Path(sys.argv[2])
+api_main = Path(sys.argv[3])
 jobs = []
 for item in plan.get("remaining") or []:
     test = item["file"]
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", test)
     classes = [c["fqcn"] for c in (item.get("classes") or [])]
-    jobs.append({"test": test, "safe": safe, "classes": classes})
+    tp = api_main / test
+    nbytes = tp.stat().st_size if tp.is_file() else 0
+    jobs.append({"test": test, "safe": safe, "classes": classes, "bytes": nbytes})
+jobs.sort(key=lambda j: (-j["bytes"], j["test"]))
 (run_dir / "jobs.json").write_text(json.dumps(jobs, indent=2) + "\n")
 PY
-
+mkdir -p "$run_dir/mutate/_by_class"
 jobs_json="$run_dir/jobs.json"
 job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
 
@@ -274,27 +280,42 @@ workvm_mutation_run_file_on_sandbox() {
         workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
         return 0
     fi
-    mkdir -p "$run_dir/mutate/$safe"
+    mkdir -p "$run_dir/mutate/$safe" "$run_dir/mutate/_by_class"
     IFS=',' read -r -a class_arr <<<"$class_csv"
     for fqcn in "${class_arr[@]}"; do
         [ -n "$fqcn" ] || continue
         safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
         mlog="$run_dir/mutate/$safe/${safe_class}.log"
-        workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
-        workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
-        set +e
-        out="$("$SB_BIN" job run "$sid" -- \
-            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
-            vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
-            --mutate --covered-only --ignore-min-score-on-zero-mutations \
-            --class="${fqcn}" \
-            "$test_path" 2>/dev/null)"
-        mrc=$?
-        set -e
-        workvm_host_card_heartbeat_stop
-        job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
-        workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$mlog"
-        printf '\n# exit=%s job=%s sandbox=%s\n' "$mrc" "$job_id" "$sid" >>"$mlog"
+        cache="$run_dir/mutate/_by_class/${safe_class}.log"
+        lock="$run_dir/mutate/_by_class/${safe_class}.lock"
+        # Dedupe: N *Test.php → mesmo --class gordo (ex. FunnelController) só
+        # muta 1×. flock serializa quem chega junto; o 2º copia o cache.
+        (
+            flock 9
+            if [ -s "$cache" ]; then
+                workvm_host_card_log "mutate reuse --class=$fqcn (cache; skip $test_path)"
+                cp -f "$cache" "$mlog"
+                printf '\n# reused_from=_by_class/%s primary_skipped=%s\n' \
+                    "$safe_class" "$test_path" >>"$mlog"
+                exit 0
+            fi
+            workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
+            workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
+            set +e
+            out="$("$SB_BIN" job run "$sid" -- \
+                env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
+                vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
+                --mutate --covered-only --ignore-min-score-on-zero-mutations \
+                --class="${fqcn}" \
+                "$test_path" 2>/dev/null)"
+            mrc=$?
+            set -e
+            workvm_host_card_heartbeat_stop
+            job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+            workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$mlog"
+            printf '\n# exit=%s job=%s sandbox=%s\n' "$mrc" "$job_id" "$sid" >>"$mlog"
+            cp -f "$mlog" "$cache"
+        ) 9>"$lock"
     done
 }
 export -f workvm_mutation_run_file_on_sandbox
@@ -489,12 +510,21 @@ else
                 continue
             fi
 
-            mkdir -p "$run_dir/mutate/$safe"
+            mkdir -p "$run_dir/mutate/$safe" "$run_dir/mutate/_by_class"
             j=0
             while [ "$j" -lt "$class_count" ]; do
                 fqcn="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['classes'][$j])")"
                 safe_class="$(printf '%s' "$fqcn" | tr '\\' '_')"
                 mlog="$run_dir/mutate/$safe/${safe_class}.log"
+                cache="$run_dir/mutate/_by_class/${safe_class}.log"
+                if [ -s "$cache" ]; then
+                    workvm_host_card_log "mutate reuse --class=$fqcn (cache; skip $test_path)"
+                    cp -f "$cache" "$mlog"
+                    printf '\n# reused_from=_by_class/%s primary_skipped=%s\n' \
+                        "$safe_class" "$test_path" >>"$mlog"
+                    j=$((j + 1))
+                    continue
+                fi
                 workvm_host_card_log "mutate --class=$fqcn $test_path"
                 set +e
                 docker compose --profile slim exec -T \
@@ -512,6 +542,7 @@ else
                 mstatus=${PIPESTATUS[0]}
                 set -e
                 printf '\n# exit=%s\n' "$mstatus" >>"$mlog"
+                cp -f "$mlog" "$cache"
                 j=$((j + 1))
             done
             i=$((i + 1))

@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `olie` → card.
-2. Script: change-set `*Test.php` → baseline → `pest --mutate --covered-only` (one `--class` per run) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
+2. Script: change-set `*Test.php` → baseline → `pest --mutate --covered-only` (one `--class` per run; **FQCN deduped** via `mutate/_by_class` so the same class is not remutated for every dirty Via) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:

@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Mutation: dedupe por FQCN + Via hygiene no Coverage
+
+- **problema:** no DOP-1301 o Coverage sujou Create/Save/Patch/Reorder/StepChange com `use FunnelController` só para Via; a Mutation remutou a mesma classe ~6× (~390–460 mutantes/run) → ~22 min wall (`olie/sandbox/TIMINGS.md`).
+- **por que é um problema:** warm pool / `--covered-only` / 1 `--class` não evitam N jobs dirty × classe gorda; `--covered-only` ≠ filtro in-scope (R7).
+- **resolvido como:** (1) higiene Via no Coverage — só o `*Test.php` do card (prompts Olie/Locav/Televisão); limpeza no api-main do DOP-1301. (2) `workvm-host-card-mutation`: cache `mutate/_by_class/<FQCN>.log` + `flock`, jobs ordenados pelo maior Via primeiro; `lib/mutation/ARTIFACT.md` documenta.
+
 ## Prepare: preenche 'atribuído a' quando vazio
 
 - **problema:** Prepare movia/iniciava execução com o card só com `creator`; 'atribuído a' ficava vazio até alguém preencher na UI ou o Finalize tentar o move Em progresso → QA/CR (filtro 8663).

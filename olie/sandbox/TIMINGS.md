@@ -14,6 +14,60 @@ notas. Entradas novas **no topo** (depois deste cabeçalho).
 
 ---
 
+## 2026-12-05 — Tests DOP-1301 (demora antes do Pest: pest-db dump → 22 workers)
+
+- **gate:** manager Tests (`workvm-host-card-pest`, `--parallel --processes=22`)
+- **host:** jarvis host-card `olie-dop-1301`
+- **tip:** `fba4a29e` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/tests/olie/dop-1301/20261205-170232`
+  (`measured_at` 2026-12-05T17:09:37-03:00; `api-main` `duration_s` **424.4**)
+- **score:** `needs_work` (1 fail flaky/fora do card em `FrameConfigurationObserverTest`) — fora do escopo deste log
+
+| Fase | Tempo (aprox.) | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Drop orphans `testing_dop_1301_test_{23..32}` | ~segundos | ~0 | `api-main.log` L4–13 |
+| **`pest-db: dump testing_dop_1301 → 22 workers`** (mysqldump + mysql import ×22) | **~293 s** (~4 min 53 s) | **~69%** | wall 424.4 − Pest Duration 131.51; terminal `ainda rodando` 0m32s→4m42s só com warning de senha mysql |
+| Pest paralelo (13738 passed + 1 fail) | **131.51 s** | ~31% | `Duration:` no log |
+| Score / JSON | ~1 s | ~0 | mtime log → `latest.json` |
+
+### Por que demorou a “começar” (antes dos dots)
+
+Não estava travado: o manager só ecoava `mysql: [Warning] Using a password…` enquanto `host-card-pest-db.sh` clonava a base saudável para **cada** worker (`testing_dop_1301_test_1..22`). Um `mysqldump` da `testing_dop_1301` + **22 imports** no MySQL compartilhado do card; mensagem final `warmed … (no recreate)` = base ok, mas workers precisavam (re)clone. Cap de processos no jarvis é 22 (evitar SIGSEGV ≥23) — dump escala com N.
+
+### O que *não* foi o gargalo
+
+- Suite em si (~2 min) vs ~5 min de DB clone.
+- `migrate:fresh` × N (evitado pelo warm/`no recreate`).
+- Fronts / e2e (skipped).
+
+### Conclusão
+
+~7/10 do wall do Tests neste run = **clone MySQL dos 22 workers**, não o Pest. Re-run com workers já alinhados ao stamp deve pular o dump e cair perto dos ~132 s do Pest.
+
+---
+
+## 2026-12-05 — Mutation DOP-1301 (pool frio → mutate FunnelController ×6)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation`, jobs auto / 4 slots)
+- **host:** jarvis host-card `olie-dop-1301`
+- **tip:** `fba4a29e` (dirty sync; Coverage havia sujado Create/Save/Patch/Reorder/StepChange com `use FunnelController`)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1301/20261205-162603`
+- **wall:** ~**1326 s** (~22 min; `plan.json` 16:26:03 → `latest.json` 16:48:09)
+- **score:** `needs_work` (2 pass / 7 fail) — fora do escopo deste log
+
+| Fase | Tempo (aprox.) | Fonte |
+| --- | ---: | --- |
+| Bootstrap pool `mut-dop-1301-{0..3}` (create/DB/sync) | ~poucos min | terminal recreate |
+| Baselines (ondas) | ~poucos min | `baseline/*.log` ~16:30 / 16:36 |
+| **`FunnelController` mutate ×6** (~390–460 mutantes/run) | **~15–18 min** | logs ~2 MB; `ainda rodando` 150–360 s |
+| MCP tools / services / resource | ~1–2 min | logs pequenos |
+
+### Conclusão
+
+Warm pool / 1 `--class` / `--covered-only` **não** eram o gargalo. Coverage Via artificial → N dirty tests × mesma classe gorda; Pest ainda avalia todos os covered da class (R7). Mitigação: Via hygiene no Coverage + **dedupe mutate por FQCN** (`mutate/_by_class` + flock) em `workvm-host-card-mutation`.
+
+---
+
 ## 2026-12-04 — Coverage DOP-1300 (pool frio, 2 jobs)
 
 - **gate:** manager Coverage (`workvm-host-card-coverage`)

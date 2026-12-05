@@ -27,6 +27,7 @@ Default artifact path:
 3. If `status` is `error`: the measurement never ran (`error` says which batch has no `# exit=` in its log). **Do not implement anything**; show the user the `error` text and ask them to re-run **Coverage** after the sandbox pool is healthy. Per-file `agent_action` is `null` in this case, so there is nothing to act on.
 4. If `status` is `needs_work`:
    - For each `files[]` with `agent_action` not null: implement the **smallest** test change under the card `api-main` worktree that satisfies that action (Via test or sibling). Prefer assertions that execute the named lines.
+   - **Via hygiene (Mutation wall):** satisfy `no_related_test` / ratchet using the card’s own `*Test.php` (or a tiny new test under the card). **Do not** dirty large unrelated suites (`Create*Test`, `Save*Test`, `Patch*Test`, …) with a bare `use FQCN` / `class_exists` just to create a Via — Mutation remutates that FQCN once per dirty test (`--covered-only` on fat classes dominates wall).
    - Do **not** create sandboxes, do **not** run `pest --coverage`, do **not** rewrite ledger tables by hand (next manager run stamps the XDG coverage ledger).
 5. Tell the user to re-run **Coverage** in the manager. Repeat until `status=pass`.
 

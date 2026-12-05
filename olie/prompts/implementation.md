@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
+Implement card `dop-1301`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -19,7 +19,7 @@ Full table: `workflow-policy/gates.md`.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/dop-1301/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
@@ -51,7 +51,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Finalize docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** and **Typecheck** both `pass`/`empty` — see `tests-parallel.md` and `~/git/olie/prompts/typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. Decide from the change set:
+**Finalize docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** and **Typecheck** both `pass`/`empty` — see `tests-parallel.md` and `~/git/olie/prompts/typecheck.md`), write `olie/cards/dop-1301/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |
@@ -61,7 +61,7 @@ Checklist complete + report (files, tests, open issues).
 ```json
 {
   "version": 1,
-  "code": "{{ code }}",
+  "code": "dop-1301",
   "form_id": 762,
   "funnel_step": "QA/CR",
   "answers": [
