@@ -143,6 +143,11 @@ def run_phpstan(repo: Path, files: list[str], container: str, log_path: Path, re
     parsed = payload is not None and (code == 0 or bool(findings))
     apply_judge(res, code, findings, parsed, (workdir, str(repo)), changed)
     res["tool"] = "phpstan"
+    # phpstan.app.dist tmpDir=storage/phpstan — company .gitignore omits it.
+    # Remove after analyse so Explorer/open tabs do not keep the cache tree.
+    cache = repo / "storage" / "phpstan"
+    if cache.is_dir():
+        shutil.rmtree(cache, ignore_errors=True)
 
 
 def run_tsc(kind: str, commands: list[tuple[str, str]], repo: Path, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:

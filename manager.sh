@@ -23,7 +23,8 @@ trap 'exit 143' TERM
 
 terminal_init
 
-# Ordem: Prepare primeiro (etapa/timer), depois o fluxo own-card até Format e Finalize.
+# Ordem: Prepare primeiro (etapa/timer), depois o fluxo own-card até Finalize.
+# Format saiu do menu — Finalize roda o style commit (actions/format.sh) sozinho.
 # Card Spec: manual (o open também roda, workvm_host_card_refresh_card_spec).
 cat > "$MAIN_MENU" <<'EOF'
 Prepare
@@ -33,7 +34,6 @@ Mutation
 Test Changed
 Tests
 Typecheck
-Format
 Finalize
 Close
 Stop
@@ -94,10 +94,6 @@ while true; do
             ;;
         Typecheck)
             "$SCRIPT_DIR/actions/typecheck.sh"
-            terminal_raw
-            ;;
-        Format)
-            "$SCRIPT_DIR/actions/format.sh"
             terminal_raw
             ;;
         Finalize)

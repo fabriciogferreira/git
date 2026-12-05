@@ -53,6 +53,7 @@ alwaysApply: false
 | `televisao/sandbox/` | Overrides e profiles slim Televisão para o Sandbox Manager. |
 | `televisao/sandbox/ORCHESTRATION.md` | Colleague review sequencial gasta wall-clock; contrato do fan-out exclusive/compatible no host-card. |
 | `olie/sandbox/` | Isolamento exclusive (mutation/Pest/e2e) no host-card Olie: `project.sh` + compose slim + PCOV; contrato em `ORCHESTRATION.md`. |
+| `olie/sandbox/TIMINGS.md` | Wall-clock de Coverage/Mutation/Pest some no chat; log append-only com breakdown bootstrap vs Pest. |
 | `bin/workvm-docker-mcp.sh` | Cursor sobe no login antes do compose. `docker exec` do Boost/Playwright falha uma vez e o MCP fica `failed`. Espera o container (stderr silencioso) e só então encaminha o stdio. |
 | `bin/workvm-playwright-mcp.sh` | `@playwright/mcp@latest` pede chrome-for-testing e sandbox; a imagem e2e só tem Chromium em `/ms-playwright`. Espera o container e sobe o MCP headless com esse binário e `--no-sandbox`. |
 | `bin/workvm-ensure-mise-node.sh` | Omarchy node lazy / reinstall Cursor deixa `npx` sem binário; MCP PrimeVue morre na discovery. Reinstala o node ativo se `npx -v` falhar. |

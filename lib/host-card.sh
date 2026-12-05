@@ -231,8 +231,55 @@ workvm_host_card_seal_clone() {
     fi
     git -C "$dst" fetch --quiet "$src" "+refs/remotes/origin/*:refs/remotes/origin/*" 2>/dev/null || true
     if [ -f "${src}/.git/info/exclude" ]; then
+        mkdir -p "${dst}/.git/info"
         cp -f "${src}/.git/info/exclude" "${dst}/.git/info/exclude"
     fi
+}
+
+# CLONE_GIT_EXCLUDES do project.conf → base ~/git + clones do card (ensure).
+# Problema: o exclude só rodava no project-start da base; host-card clones
+# (e bases que nunca rodaram start depois do conf) ficavam com storage/phpstan
+# untracked após Typecheck. Idempotente; resume de clone também precisa.
+workvm_host_card_apply_clone_git_excludes() {
+    local project="$1"
+    local dir="$2"
+    local meta_repo conf git_root entry rel pattern base dest
+    local -a excludes=()
+
+    meta_repo="$(workvm_host_card_meta_repo)"
+    conf="${meta_repo}/${project}/project.conf"
+    [ -f "$conf" ] || return 0
+
+    # shellcheck source=/dev/null
+    source "${meta_repo}/lib/git.sh"
+
+    # Isolate array from conf without clobbering caller CLONE_REPOS etc.
+    mapfile -t excludes < <(
+        bash -c 'CLONE_GIT_EXCLUDES=(); source "$1" >/dev/null; printf "%s\n" "${CLONE_GIT_EXCLUDES[@]}"' \
+            bash "$conf"
+    )
+    [ "${#excludes[@]}" -gt 0 ] || return 0
+
+    git_root="$(workvm_host_card_git_root)"
+    for entry in "${excludes[@]}"; do
+        [ -n "$entry" ] || continue
+        rel="${entry%% *}"
+        pattern="${entry#* }"
+        if [ -z "$rel" ] || [ -z "$pattern" ] || [ "$rel" = "$pattern" ]; then
+            workvm_host_card_log "CLONE_GIT_EXCLUDES inválida: $entry"
+            continue
+        fi
+        base="$(basename "$rel")"
+        dest="${git_root}/${rel}"
+        if [ -d "${dest}/.git" ] || [ -f "${dest}/.git" ]; then
+            workvm_git_exclude_add "$dest" "$pattern"
+        fi
+        dest="${dir}/worktree/${base}"
+        if [ -d "${dest}/.git" ] || [ -f "${dest}/.git" ]; then
+            workvm_git_exclude_add "$dest" "$pattern"
+            workvm_host_card_log "exclude card ${base}: $pattern"
+        fi
+    done
 }
 
 # Clone do repo base $src em $dst para o card (sem `git worktree`).
@@ -261,6 +308,8 @@ workvm_host_card_clone_repo() {
 
     if [ -e "${dst}/.git" ]; then
         workvm_host_card_log "clone já existe: $dst"
+        # Refresh exclude/origin from base (PHPStan cache etc. added after first clone).
+        workvm_host_card_seal_clone "$src" "$dst"
         workvm_host_card_checkout_card_branch "$dst" "$src" "$code"
         return 0
     fi
@@ -1008,6 +1057,17 @@ settings["scm.alwaysShowRepositories"] = True
 settings["scm.repositories.visible"] = 20
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
+# PHPStan tmpDir (phpstan.app.dist → storage/phpstan): git ignore alone still
+# leaves files in Explorer/open tabs; hide from the UI for this workspace.
+fe = settings.setdefault("files.exclude", {})
+if isinstance(fe, dict):
+    fe["**/storage/phpstan"] = True
+se = settings.setdefault("search.exclude", {})
+if isinstance(se, dict):
+    se["**/storage/phpstan"] = True
+we = settings.setdefault("files.watcherExclude", {})
+if isinstance(we, dict):
+    we["**/storage/phpstan/**"] = True
 # Terminal novo abre no meta worktree (onde roda o manager.sh), não na 1ª pasta
 # do multi-root (api-main). Ao abrir a janela, uma tarefa já abre o manager
 # nesse terminal (só a tarefa com este label é gerida; as outras ficam).
@@ -1811,6 +1871,8 @@ workvm_host_card_ensure() {
     if [ "$project" = "olie" ]; then
         workvm_host_card_write_olie_e2e_path_rule "$dir" || true
     fi
+    # PHPStan (etc.) → .git/info/exclude na base e no clone do card (project.conf).
+    workvm_host_card_apply_clone_git_excludes "$project" "$dir" || true
     # Rules/skills do overlay nos worktrees (depois do hook que os cria).
     workvm_host_card_apply_overlay_worktrees "$project" "$dir" || true
     # Sync de novo após o hook (Olie prepare pode ter recriado; outros só sync).

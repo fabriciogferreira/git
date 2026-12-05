@@ -520,8 +520,15 @@ workvm_git_unskip_worktree() {
 workvm_git_exclude_add() {
     local repo="$1"
     local pattern="$2"
-    local exclude="$repo/.git/info/exclude"
-    [ -d "$repo/.git" ] || return 0
+    local exclude git_dir
+    # gitfile worktrees: .git is a file — resolve via rev-parse (not repo/.git/…).
+    # --absolute-git-dir: relative `.git` from rev-parse would mkdir/touch the
+    # caller's CWD, not the clone (host-card ensure / project-start).
+    if [ ! -d "$repo/.git" ] && [ ! -f "$repo/.git" ]; then
+        return 0
+    fi
+    git_dir="$(git -C "$repo" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+    exclude="${git_dir}/info/exclude"
     mkdir -p "$(dirname "$exclude")"
     touch "$exclude"
     if ! grep -qxF "$pattern" "$exclude" 2>/dev/null; then

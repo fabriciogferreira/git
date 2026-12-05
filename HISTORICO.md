@@ -2,6 +2,24 @@
 
 Problema resolvido entra aqui.
 
+## Menu Format removido (Finalize formata)
+
+- **problema:** o menu tinha **Format** e **Finalize**; o Finalize já roda o style commit (`workvm-host-card-format`) sozinho, e o fluxo pedia Format à mão antes.
+- **por que é um problema:** passo duplicado no manager; prompts ainda mandavam “rode Format” depois do Typecheck.
+- **resolvido como:** `Format` sai de `manager.sh` (o `actions/format.sh` permanece para o Finalize). `typecheck.md` / `workflow.md` / `host.md` apontam só para Finalize.
+
+## Host-card: PHPStan `storage/phpstan` ainda sujava o Source Control
+
+- **problema:** `CLONE_GIT_EXCLUDES` (`/storage/phpstan/`) só era aplicado no `project-setup` / `project-start` da base `~/git/olie/api-main`. O clone do host-card (e bases que nunca rodaram start depois do conf) ficavam sem a linha em `.git/info/exclude`; o Typecheck do manager gerava untracked `storage/phpstan/`. Mesmo com exclude, o cache ficava no disco e aparecia no Explorer / abas do Cursor.
+- **por que é um problema:** todo card com Typecheck poluía o git status e a UI; o exclude da base às vezes nem existia (start não reaplicado), e `seal_clone` no resume do clone não refrescaava o exclude.
+- **resolvido como:** `workvm_host_card_apply_clone_git_excludes` no ensure (lê `project.conf`, aplica na base e em `worktree/<basename>`); resume de clone chama `seal_clone` de novo; `workvm_git_exclude_add` usa `--absolute-git-dir` (path relativo `.git` gravava o exclude no CWD do caller, não no clone). Typecheck apaga `storage/phpstan` após o analyse; o `.code-workspace` do card ganha `files.exclude` / `search.exclude` / `files.watcherExclude` para `**/storage/phpstan`.
+
+## Coverage: breakdown de wall-clock no meta-repo
+
+- **problema:** o manager Coverage do DOP-1300 levou ~92 s; no chat parecia “Pest lento”, mas o Duration era ~2,5 s.
+- **por que é um problema:** benches soltos no HISTORICO / chat não viram série; o próximo card redescobre que ~90% é bootstrap (pool frio, import DB, sync).
+- **resolvido como:** log append-only em `olie/sandbox/TIMINGS.md` (primeira entrada: Coverage DOP-1300 pool frio, 2 jobs). Layout aponta o path. Medições futuras no topo do arquivo.
+
 ## Card DB cache: chave com caminho absoluto nunca reaproveitava o dump
 
 - **problema:** `workvm_olie_card_db_cache_key` (`olie/sandbox/card-db-cache.sh`) passava caminhos absolutos do worktree para `sha256sum`, e a saída inclui o path. O mesmo conteúdo em outro card gerava outra chave. No DOP-1300, `database/` do worktree e do clone `~/git/olie/api-main` eram idênticos e o HEAD também; as chaves saíram `9f552666…` × `7e44acdc…`. Além disso, `database/schema/mysql-schema.sql` (carregado pelo migrate antes das migrations) não entrava no hash.

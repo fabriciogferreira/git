@@ -66,7 +66,7 @@ After implementation (or correction) on the card:
 4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Tests parallel / finalize while the artifact is `needs_work`.
 5. **Tests** (any repo the card changed: `api-main` Pest, fronts/backoffice/landing/websocket lint+typecheck+tests, e2e) — user runs **Tests** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/tests-parallel.md` on `latest.json` only if red or on `i run`.
 6. **Typecheck** — user runs **Typecheck** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/typecheck.md` and fixes only the findings in the artifact. The agent does not run PHPStan, `vue-tsc`, or `tsc`.
-7. **Finalize** — user runs manager **Format** when PHP changed (style commit; the agent does not format). Agent writes the docs answers (`pre-qa-docs.json`) on `i run` after Tests and Typecheck are green, then follows `~/git/olie/prompts/finalize.md`: Phase A, user runs manager **Finalize** once (PRs + checklist + move to 'QA/CR'), Phase B (evidência). After validation and, when backend changed, Gap → Coverage → Mutation → Tests → Typecheck → Format (manager green).
+7. **Finalize** — agent writes the docs answers (`pre-qa-docs.json`) on `i run` after Tests and Typecheck are green, then follows `~/git/olie/prompts/finalize.md`: Phase A, user runs manager **Finalize** once (behavior commit + style commit + PRs + checklist + move to 'QA/CR'), Phase B (evidência). After validation and, when backend changed, Gap → Coverage → Mutation → Tests → Typecheck (manager green).
 
 Colleague 'QA/CR' uses `~/git/olie/prompts/colleague-review.md`.
 

@@ -55,6 +55,7 @@ falham mesmo com o binário na imagem.
 ## Arquivos
 
 - `ORCHESTRATION.md` — fan-out do colleague review
+- `TIMINGS.md` — log append-only de wall-clock (bootstrap vs Pest) dos gates no sandbox
 - `compose.slim.yml` — stack slim (mysql + redis + mongo + app + http + e2e)
 - `compose.gui.yml` — publish da porta API
 - `Dockerfile.app` — `olie/api-main` + PCOV + `git`
