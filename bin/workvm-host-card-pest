@@ -12,6 +12,8 @@
 # a cada run forçava migrate:fresh × N workers (~20 min). Default: reusa DBs
 # + warm de checksum (olie/sandbox/host-card-pest-db.sh). Opt-in recreate:
 # passe --recreate-databases nos args extras.
+# Problema (2026-12-05): clone frio ×22 ~5 min no 1º Tests — ensure dispara
+# pest-db-prewarm; este bin espera o flock antes do warm.
 # Problema (2026-11-28): `php artisan test` / ParaTest só aceitam um `path`;
 # Pest Changed passa N *Test.php → "Too many arguments, expected arguments path".
 # Com 2+ paths: `vendor/bin/pest` sem --parallel/--processes (ParaTest é 1 path;
@@ -193,7 +195,10 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
         docker compose --profile slim exec -T app \
             sh -c 'rm -f storage/app/migration-checksum_*.txt'
     else
-        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" || true
+        # Espera ensure-prewarm (mesmo lock) e só então confere/clona faltantes.
+        card_dir="$(workvm_host_card_dir "$project" "$id")"
+        workvm_olie_host_card_pest_warm_with_lock \
+            "$card_dir" "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" || true
     fi
 
     # -e no exec: workers do --parallel herdam o env do PHP pai.

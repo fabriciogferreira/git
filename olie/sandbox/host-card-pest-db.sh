@@ -10,7 +10,10 @@
 # Também: stamp==FastRefresh com seed ok NÃO basta — dump bom no cache
 # podia nunca ser reimportado enquanto workers/base ficavam com N-3
 # migrations (ex.: medias.sender_ref → QueryException em massa no Pest).
-# Sourced por bin/workvm-host-card-pest.
+# Clone dos workers (TIMINGS DOP-1301 ~5 min): preferir .sql.gz do
+# testing-db-cache; senão mysqldump *dentro* do container; imports paralelos
+# (default 8, WORKVM_HOST_CARD_PEST_CLONE_JOBS). Prewarm no ensure amortiza
+# o 1º Tests (pest-db-prewarm.lock). Sourced por bin/workvm-host-card-pest.
 
 workvm_olie_host_card_pest_db_slug() {
     local db="$1"
@@ -81,6 +84,71 @@ workvm_olie_host_card_pest_db_clone_from() {
     docker exec olie-hc-mysql mysqldump -uroot -psandbox \
         --single-transaction --routines --triggers --no-tablespaces \
         "$src" | docker exec -i olie-hc-mysql mysql -uroot -psandbox "$dst" || return 1
+}
+
+# Concorrência de import nos workers (MySQL shared; teto 16).
+workvm_olie_host_card_pest_clone_jobs() {
+    local n="${WORKVM_HOST_CARD_PEST_CLONE_JOBS:-8}"
+    case "$n" in
+        ''|*[!0-9]*) n=8 ;;
+    esac
+    if [ "$n" -lt 1 ]; then
+        n=8
+    fi
+    if [ "$n" -gt 16 ]; then
+        n=16
+    fi
+    printf '%s\n' "$n"
+}
+
+# Mesmo default de bin/workvm-host-card-pest (teto 22 no jarvis).
+workvm_olie_host_card_pest_default_procs() {
+    local n
+    n="$(nproc 2>/dev/null || echo 8)"
+    case "$n" in
+        ''|*[!0-9]*) n=8 ;;
+    esac
+    if [ "$n" -gt 22 ]; then
+        n=22
+    fi
+    n="${WORKVM_HOST_CARD_PEST_PROCESSES:-$n}"
+    case "$n" in
+        ''|*[!0-9]*) n=8 ;;
+    esac
+    printf '%s\n' "$n"
+}
+
+# Importa o mesmo SQL (host file ou path no container) em vários DBs.
+# src_kind=host-sql|container-sql; source=path; depois: api_main fr_sum db…
+workvm_olie_host_card_pest_db_parallel_import() {
+    local src_kind="$1"
+    local source="$2"
+    local api_main="$3"
+    local fr_sum="$4"
+    shift 4
+    local clone_jobs db pids=()
+    clone_jobs="$(workvm_olie_host_card_pest_clone_jobs)"
+    for db in "$@"; do
+        (
+            workvm_olie_host_card_pest_db_reset_empty "$db" || exit 1
+            if [ "$src_kind" = "host-sql" ]; then
+                docker exec -i olie-hc-mysql mysql -uroot -psandbox "$db" <"$source" || exit 1
+            else
+                docker exec olie-hc-mysql \
+                    sh -c "mysql -uroot -psandbox \"$db\" < \"$source\"" || exit 1
+            fi
+            workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
+        ) &
+        pids+=("$!")
+        if [ ${#pids[@]} -ge "$clone_jobs" ]; then
+            wait "${pids[0]}" || true
+            pids=("${pids[@]:1}")
+        fi
+    done
+    local pid
+    for pid in "${pids[@]+"${pids[@]}"}"; do
+        wait "$pid" || workvm_host_card_log "pest-db: clone worker falhou (pid $pid)"
+    done
 }
 
 # Checksum que o FastRefresh calcula AGORA neste worktree (mtimes no container).
@@ -297,34 +365,94 @@ workvm_olie_host_card_pest_warm() {
     done
 
     if [ ${#need_clone[@]} -gt 0 ]; then
-        local dump_sql
-        dump_sql="$(mktemp "${TMPDIR:-/tmp}/olie-pest-db.XXXXXX.sql")"
-        workvm_host_card_log "pest-db: dump ${testing_db} → ${#need_clone[@]} workers"
-        if ! docker exec olie-hc-mysql mysqldump -uroot -psandbox \
-            --single-transaction --routines --triggers --no-tablespaces \
-            "$testing_db" >"$dump_sql"; then
-            rm -f "$dump_sql"
-            workvm_host_card_log "pest-db: dump falhou; skip clone"
-            return 0
-        fi
-        local db pids=()
-        for db in "${need_clone[@]}"; do
-            (
-                workvm_olie_host_card_pest_db_reset_empty "$db" || exit 1
-                docker exec -i olie-hc-mysql mysql -uroot -psandbox "$db" <"$dump_sql" || exit 1
-                workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
-            ) &
-            pids+=("$!")
-            # Evita saturar o MySQL shared (22 dumps simultâneos).
-            if [ ${#pids[@]} -ge 4 ]; then
-                wait "${pids[0]}" || true
-                pids=("${pids[@]:1}")
+        local src_kind="" host_sql="" container_sql=""
+        # Preferir cache gzip (evita mysqldump live da base).
+        if [ -n "${dump_gz:-}" ] && [ -f "$dump_gz" ]; then
+            host_sql="$(mktemp "${TMPDIR:-/tmp}/olie-pest-db.XXXXXX.sql")"
+            workvm_host_card_log "pest-db: gunzip cache → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs))"
+            if gunzip -c "$dump_gz" >"$host_sql"; then
+                src_kind=host-sql
+            else
+                rm -f "$host_sql"
+                host_sql=""
+                workvm_host_card_log "pest-db: gunzip cache falhou; fallback dump-in-container"
             fi
-        done
-        for pid in "${pids[@]+"${pids[@]}"}"; do
-            wait "$pid" || workvm_host_card_log "pest-db: clone worker falhou (pid $pid)"
-        done
-        rm -f "$dump_sql"
+        fi
+        if [ -z "$src_kind" ]; then
+            # Dump no filesystem do MySQL — sem pipe host↔docker no mysqldump.
+            container_sql="/tmp/olie-pest-db-clone-$$.sql"
+            workvm_host_card_log "pest-db: dump-in-container ${testing_db} → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs))"
+            if docker exec olie-hc-mysql sh -c \
+                "mysqldump -uroot -psandbox --single-transaction --routines --triggers --no-tablespaces ${testing_db} > ${container_sql}"; then
+                src_kind=container-sql
+            else
+                workvm_host_card_log "pest-db: dump falhou; skip clone"
+                docker exec olie-hc-mysql rm -f "$container_sql" 2>/dev/null || true
+                return 0
+            fi
+        fi
+        if [ "$src_kind" = "host-sql" ]; then
+            workvm_olie_host_card_pest_db_parallel_import \
+                host-sql "$host_sql" "$api_main" "$fr_sum" "${need_clone[@]}"
+            rm -f "$host_sql"
+        else
+            workvm_olie_host_card_pest_db_parallel_import \
+                container-sql "$container_sql" "$api_main" "$fr_sum" "${need_clone[@]}"
+            docker exec olie-hc-mysql rm -f "$container_sql" 2>/dev/null || true
+        fi
     fi
     workvm_host_card_log "pest-db: warmed ${testing_db} + ${procs} workers (no recreate)"
+}
+
+# Lock compartilhado ensure-prewarm ↔ Tests (evita double-import no MySQL shared).
+workvm_olie_host_card_pest_db_prewarm_lock_path() {
+    local card_dir="$1"
+    printf '%s\n' "${card_dir}/pest-db-prewarm.lock"
+}
+
+workvm_olie_host_card_pest_db_prewarm_pid_path() {
+    local card_dir="$1"
+    printf '%s\n' "${card_dir}/pest-db-prewarm.pid"
+}
+
+# Warm sob flock bloqueante (Tests: espera prewarm em voo).
+workvm_olie_host_card_pest_warm_with_lock() {
+    local card_dir="$1"
+    local compose_dir="$2"
+    local pname="$3"
+    local testing_db="$4"
+    local procs="$5"
+    local api_main="$6"
+    local lock pid_file
+    lock="$(workvm_olie_host_card_pest_db_prewarm_lock_path "$card_dir")"
+    pid_file="$(workvm_olie_host_card_pest_db_prewarm_pid_path "$card_dir")"
+    mkdir -p "$card_dir"
+    if [ -f "$pid_file" ]; then
+        local pid
+        pid="$(tr -d '[:space:]' <"$pid_file" 2>/dev/null || true)"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            workvm_host_card_log "pest-db: waiting prewarm pid=$pid"
+        fi
+    fi
+    (
+        flock 9
+        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main"
+    ) 9>"$lock"
+}
+
+# Cancela prewarm em background (destroy do card).
+workvm_olie_host_card_pest_db_prewarm_cancel() {
+    local card_dir="$1"
+    local pid_file pid
+    pid_file="$(workvm_olie_host_card_pest_db_prewarm_pid_path "$card_dir")"
+    [ -f "$pid_file" ] || return 0
+    pid="$(tr -d '[:space:]' <"$pid_file" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        workvm_host_card_log "pest-db-prewarm: cancel pid=$pid"
+        kill "$pid" 2>/dev/null || true
+        pkill -P "$pid" 2>/dev/null || true
+        sleep 0.2
+        kill -9 "$pid" 2>/dev/null || true
+    fi
+    rm -f "$pid_file" 2>/dev/null || true
 }

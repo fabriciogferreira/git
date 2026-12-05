@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Aquecimento dos DBs Pest (testing_* + _test_1..N) após open/ensure.
+# Problema: 1º Tests clonava 22 workers no gate (~5 min, TIMINGS DOP-1301).
+# Este bin roda o warm em background; Tests espera o mesmo flock.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+# shellcheck source=../olie/sandbox/host-card-pest-db.sh
+source "$ROOT/olie/sandbox/host-card-pest-db.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-pest-db-prewarm — aquecer testing_*_test_1..N (Pest parallel)
+
+  workvm-host-card-pest-db-prewarm --project olie --code <CODE>
+      [--dry-run]     # só decide/log
+      [--worker]      # modo nohup (flock -n)
+
+  procs = min(nproc,22) / WORKVM_HOST_CARD_PEST_PROCESSES
+  Opt-out: WORKVM_HOST_CARD_PEST_DB_PREWARM=0
+  Lock: <card_dir>/pest-db-prewarm.lock
+EOF
+}
+
+project=""
+code=""
+dry_run=0
+worker=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --dry-run) dry_run=1; shift ;;
+        --worker) worker=1; shift ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$project" != "olie" ] || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie --code <CODE>"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+dir="$(workvm_host_card_dir "$project" "$id")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+log_file="${dir}/pest-db-prewarm.log"
+lock_file="$(workvm_olie_host_card_pest_db_prewarm_lock_path "$dir")"
+pid_file="$(workvm_olie_host_card_pest_db_prewarm_pid_path "$dir")"
+
+workvm_pest_db_prewarm_log() {
+    local line
+    line="$(date -Iseconds 2>/dev/null || date) $*"
+    mkdir -p "$dir" 2>/dev/null || true
+    printf '%s\n' "$line" >>"$log_file" 2>/dev/null || true
+    workvm_host_card_log "pest-db-prewarm: $*"
+}
+
+if [ "${WORKVM_HOST_CARD_PEST_DB_PREWARM:-1}" = "0" ]; then
+    workvm_pest_db_prewarm_log "skip disabled"
+    printf 'pest-db-prewarm=skip reason=disabled\n'
+    exit 0
+fi
+
+if [ ! -f "$meta" ]; then
+    workvm_pest_db_prewarm_log "skip no-meta"
+    printf 'pest-db-prewarm=skip reason=no-meta\n'
+    exit 0
+fi
+
+groups="$(python3 -c "import json;print(' '.join(json.load(open('$meta')).get('stack_groups') or []))" 2>/dev/null || true)"
+groups_norm=" $(printf '%s' "$groups" | tr '[:upper:]' '[:lower:]' | tr ',|' ' ') "
+has_back=0
+case "$groups_norm" in
+    *" back "*|*" api "*) has_back=1 ;;
+esac
+if [ -n "$(printf '%s' "$groups" | tr -d '[:space:]')" ] && [ "$has_back" -eq 0 ]; then
+    workvm_pest_db_prewarm_log "skip front-only groups=$groups"
+    printf 'pest-db-prewarm=skip reason=front-only log=%s\n' "$log_file"
+    exit 0
+fi
+
+compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
+pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
+testing_db="$(python3 -c "import json;print(json.load(open('$meta')).get('testing_database') or '')")"
+api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
+[ -n "$compose_dir" ] || compose_dir="${dir}/compose"
+[ -n "$pname" ] || pname="hc-${id}"
+[ -n "$testing_db" ] || testing_db="testing"
+if [ -d "${api_worktree}/api-main" ]; then
+    api_main="${api_worktree}/api-main"
+else
+    api_main="${api_worktree:-$dir/worktree}"
+fi
+
+if [ ! -f "${api_main}/artisan" ]; then
+    workvm_pest_db_prewarm_log "skip no-api api_main=${api_main}"
+    printf 'pest-db-prewarm=skip reason=no-api log=%s\n' "$log_file"
+    exit 0
+fi
+
+if ! docker inspect olie-hc-mysql --format '{{.State.Running}}' 2>/dev/null | grep -q true; then
+    workvm_pest_db_prewarm_log "skip mysql-down"
+    printf 'pest-db-prewarm=skip reason=mysql-down log=%s\n' "$log_file"
+    exit 0
+fi
+
+procs="$(workvm_olie_host_card_pest_default_procs)"
+
+if [ "$dry_run" -eq 1 ]; then
+    workvm_pest_db_prewarm_log "dry-run would warm ${testing_db} + ${procs} workers"
+    printf 'pest-db-prewarm=dry-run procs=%s db=%s log=%s\n' "$procs" "$testing_db" "$log_file"
+    exit 0
+fi
+
+mkdir -p "$dir"
+exec 9>"$lock_file"
+if ! flock -n 9; then
+    workvm_pest_db_prewarm_log "skip flock-busy"
+    printf 'pest-db-prewarm=skip reason=flock-busy log=%s\n' "$log_file"
+    exit 0
+fi
+
+printf '%s\n' "$$" >"$pid_file"
+workvm_pest_db_prewarm_log "start db=${testing_db} procs=${procs} api=${api_main}"
+if [ "$worker" -eq 0 ]; then
+    printf 'pest-db-prewarm=started procs=%s db=%s log=%s\n' "$procs" "$testing_db" "$log_file"
+fi
+
+workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" || true
+
+workvm_pest_db_prewarm_log "done"
+rm -f "$pid_file" 2>/dev/null || true

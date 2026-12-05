@@ -835,6 +835,57 @@ workvm_host_card_sandbox_prewarm_kick() {
     esac
 }
 
+# Dispara prewarm dos DBs Pest (_test_1..N) em background após ensure.
+# Problema: 1º Tests pagava ~5 min de mysqldump×22 (TIMINGS DOP-1301).
+# Uso: workvm_host_card_pest_db_prewarm_kick <project> <code>
+workvm_host_card_pest_db_prewarm_kick() {
+    local project="$1"
+    local code="$2"
+    local id dir log_file bin meta_repo line
+    if [ "$project" != "olie" ]; then
+        return 0
+    fi
+    if [ "${WORKVM_HOST_CARD_PEST_DB_PREWARM:-1}" = "0" ]; then
+        printf 'pest-db-prewarm=skip reason=disabled\n'
+        return 0
+    fi
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    log_file="${dir}/pest-db-prewarm.log"
+    meta_repo="$(workvm_host_card_meta_repo)"
+    bin="${meta_repo}/bin/workvm-host-card-pest-db-prewarm"
+    if [ ! -x "$bin" ]; then
+        bin="$HOME/git/bin/workvm-host-card-pest-db-prewarm"
+    fi
+    if [ ! -x "$bin" ]; then
+        printf 'pest-db-prewarm=skip reason=no-bin\n'
+        return 0
+    fi
+    mkdir -p "$dir" 2>/dev/null || true
+    line="$("$bin" --project "$project" --code "$code" --dry-run 2>/dev/null | tail -n 1 || true)"
+    case "$line" in
+        pest-db-prewarm=skip*)
+            printf '%s\n' "$line"
+            return 0
+            ;;
+        pest-db-prewarm=dry-run*)
+            local procs_echo
+            procs_echo="$(printf '%s' "$line" | sed -n 's/.*procs=\([0-9][0-9]*\).*/\1/p')"
+            [ -n "$procs_echo" ] || procs_echo="?"
+            printf 'pest-db-prewarm=started procs=%s log=%s\n' "$procs_echo" "$log_file"
+            (
+                nohup "$bin" --project "$project" --code "$code" --worker \
+                    >>"$log_file" 2>&1
+            ) >/dev/null 2>&1 &
+            return 0
+            ;;
+        *)
+            printf 'pest-db-prewarm=skip reason=unknown line=%s\n' "${line:-empty}"
+            return 0
+            ;;
+    esac
+}
+
 # Para prewarm em voo + destroy dos slots cov-<code>-* (antes do rm -rf do card).
 workvm_host_card_sandbox_prewarm_cancel() {
     local project="$1"
@@ -854,6 +905,20 @@ workvm_host_card_sandbox_prewarm_cancel() {
             kill -9 "$pid" 2>/dev/null || true
         fi
         rm -f "$pid_file" 2>/dev/null || true
+    fi
+    # Pest-db prewarm (mesmo card dir; só cancela PID — DBs ficam até DROP do card).
+    local pest_pid_file pest_pid
+    pest_pid_file="${dir}/pest-db-prewarm.pid"
+    if [ -f "$pest_pid_file" ]; then
+        pest_pid="$(tr -d '[:space:]' <"$pest_pid_file" 2>/dev/null || true)"
+        if [ -n "$pest_pid" ] && kill -0 "$pest_pid" 2>/dev/null; then
+            workvm_host_card_log "pest-db-prewarm: cancel pid=$pest_pid"
+            kill "$pest_pid" 2>/dev/null || true
+            pkill -P "$pest_pid" 2>/dev/null || true
+            sleep 0.2
+            kill -9 "$pest_pid" 2>/dev/null || true
+        fi
+        rm -f "$pest_pid_file" 2>/dev/null || true
     fi
     if ! workvm_host_card_mutation_coverage_project_ok "$project"; then
         return 0
@@ -2029,6 +2094,8 @@ workvm_host_card_ensure() {
     printf 'state_dir=%s\n' "$dir"
     # Retoma/ensure sem open completo: mesmo prewarm (idempotente / flock).
     workvm_host_card_sandbox_prewarm_kick "$project" "$code" "${stack_groups_out:-}" || true
+    # Workers Pest (_test_1..N): fora do caminho crítico do 1º Tests.
+    workvm_host_card_pest_db_prewarm_kick "$project" "$code" || true
 }
 
 # add --group front|back: une ao meta.stack_groups e re-ensure (Olie).

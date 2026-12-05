@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Tests: clone MySQL ×22 no warm (~5 min) saiu do caminho crítico
+
+- **problema:** no DOP-1301 o manager Tests gastou ~293 s (~69% do wall) em `pest-db: dump testing_* → 22 workers` antes do Pest (~132 s). A base já estava ok; faltavam os workers.
+- **por que é um problema:** o gate parecia “travado” só com warning de senha mysql; re-run quente era rápido, mas o 1º Tests após open sempre pagava o clone.
+- **resolvido como:** ensure dispara `bin/workvm-host-card-pest-db-prewarm` (background + `pest-db-prewarm.lock`); `workvm-host-card-pest` espera o flock e só completa faltantes. Clone a frio: preferir gunzip do testing-db-cache; senão mysqldump dentro de `olie-hc-mysql`; imports paralelos default 8 (`WORKVM_HOST_CARD_PEST_CLONE_JOBS`). Opt-out `WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
+
 ## Mutation: dedupe por FQCN + Via hygiene no Coverage
 
 - **problema:** no DOP-1301 o Coverage sujou Create/Save/Patch/Reorder/StepChange com `use FunnelController` só para Via; a Mutation remutou a mesma classe ~6× (~390–460 mutantes/run) → ~22 min wall (`olie/sandbox/TIMINGS.md`).

@@ -146,6 +146,15 @@ bootstrap). Skip: front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`.
 Singleflight: `sandbox-prewarm.lock`; destroy cancela `sandbox-prewarm.pid`
 e derruba os `cov-*`. Eco no ensure: `prewarm=started|skip …`.
 
+**Pest-db prewarm (host-card Tests):** o mesmo ensure dispara
+`workvm-host-card-pest-db-prewarm` — warm de `testing_<card>` +
+`_test_1..N` (`N=min(nproc,22)`) em background. O 1º Tests espera
+`pest-db-prewarm.lock` e, com stamps alinhados, pula o clone (~5 min no
+DOP-1301). Clone a frio: preferir `.sql.gz` do testing-db-cache; senão
+`mysqldump` dentro de `olie-hc-mysql`; imports com
+`WORKVM_HOST_CARD_PEST_CLONE_JOBS` (default 8). Opt-out:
+`WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
+
 ---
 
 ## Coverage: warm pool + fila por lote Via
