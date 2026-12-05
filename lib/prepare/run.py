@@ -2,13 +2,13 @@
 """Prepare: deixa o card pronto para o prompt.
 
 Corrigir → Em progresso. Em progresso ou QA/CR → inicia a execução.
+Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 Outra etapa: não move e não executa.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,7 +16,13 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 
-from pre_qa.mgmt import get_project_details, load_mcp_token, mcp_call, move_project_mcp  # noqa: E402
+from pre_qa.mgmt import (  # noqa: E402
+    ensure_board_assignee,
+    get_project_details,
+    load_mcp_token,
+    mcp_call,
+    move_project_mcp,
+)
 from prepare.plan import dop_steps, plan  # noqa: E402
 
 
@@ -36,6 +42,19 @@ def _execution_summary(result: Any) -> str:
     return " ".join(bits)
 
 
+def _print_assignee(meta: dict[str, Any]) -> None:
+    status = meta.get("status")
+    if status == "ok":
+        print("Atribuído a: já preenchido.")
+        return
+    if status == "assigned":
+        who = meta.get("name") or meta.get("user_id") or "?"
+        print(f"Atribuído a: {who}.")
+        return
+    if status == "error":
+        print(f"Atribuído a: falhou ({meta.get('error')}).", file=sys.stderr)
+
+
 def prepare(code: str) -> int:
     token = load_mcp_token()
     project = get_project_details(token, code)
@@ -51,6 +70,15 @@ def prepare(code: str) -> int:
     if action == "none":
         print(f"Prepare não age em '{decision['step']}'.")
         return 2
+
+    assignee = ensure_board_assignee(token, project, code, dry_run=False)
+    _print_assignee(assignee)
+    if assignee.get("status") == "error":
+        print(
+            "Prepare parou: card sem 'atribuído a' e falha ao atribuir o usuário autenticado.",
+            file=sys.stderr,
+        )
+        return 1
 
     if action == "move":
         move_project_mcp(token, code, int(decision["funnel_step_id"]))

@@ -43,7 +43,6 @@ from pre_qa.plan import (  # noqa: E402
     pr_body,
     pr_decision,
     pr_field_updates,
-    project_has_assignee,
     repos_for,
     restriction_needs_assignee,
     review_destination,
@@ -52,13 +51,12 @@ from pre_qa.plan import (  # noqa: E402
     typecheck_blocks,
 )
 from pre_qa.mgmt import (  # noqa: E402
-    add_project_assignee,
+    ensure_board_assignee,
     get_project_details,
     get_project_http,
     load_mcp_token,
     load_mgmt_token,
     mcp_call,
-    me_user,
     move_project_http,
     move_project_mcp,
     toggle_checklist,
@@ -715,33 +713,6 @@ def run_format(project: str, code: str, dry_run: bool) -> dict[str, Any]:
     if cp.returncode != 0:
         return {"status": "needs_work", "exit": cp.returncode, "output": output[-500:]}
     return {"status": "ok", "exit": 0, "output": output[-500:]}
-
-
-def ensure_board_assignee(
-    mcp_token: str,
-    project: dict[str, Any],
-    code: str,
-    *,
-    dry_run: bool,
-) -> dict[str, Any]:
-    """Em progresso outgoing filter 8663: assignee is_not_null (creator ≠ assignee)."""
-    if project_has_assignee(project):
-        return {"status": "ok", "action": "already"}
-    if dry_run:
-        return {"status": "would_assign", "action": "missing"}
-    me = me_user(mcp_token)
-    user_id = str(me.get("id") or "").strip()
-    if not user_id:
-        return {"status": "error", "error": "me-tool sem user id para atribuir"}
-    try:
-        add_project_assignee(mcp_token, code, user_id)
-    except Exception as e:  # noqa: BLE001
-        return {"status": "error", "error": str(e)[:300], "user_id": user_id}
-    return {
-        "status": "assigned",
-        "user_id": user_id,
-        "name": me.get("name"),
-    }
 
 
 def _attempt_move(

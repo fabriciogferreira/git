@@ -106,6 +106,28 @@ class PlanTest(unittest.TestCase):
         )
         self.assertFalse(project_has_assignee({}))
 
+    def test_ensure_board_assignee_assigns_me_when_empty(self) -> None:
+        from unittest import mock
+
+        from pre_qa.mgmt import ensure_board_assignee
+
+        project = {"users": [{"pivot": {"role": "creator"}}]}
+        with (
+            mock.patch("pre_qa.mgmt.me_user", return_value={"id": "u-1", "name": "Eu"}),
+            mock.patch("pre_qa.mgmt.add_project_assignee") as add,
+        ):
+            out = ensure_board_assignee("tok", project, "DOP-1", dry_run=False)
+        self.assertEqual(out["status"], "assigned")
+        self.assertEqual(out["name"], "Eu")
+        add.assert_called_once_with("tok", "DOP-1", "u-1")
+
+    def test_ensure_board_assignee_skips_when_present(self) -> None:
+        from pre_qa.mgmt import ensure_board_assignee
+
+        project = {"users": [{"pivot": {"role": "assignee"}}]}
+        out = ensure_board_assignee("tok", project, "DOP-1", dry_run=False)
+        self.assertEqual(out, {"status": "ok", "action": "already"})
+
     def test_restriction_needs_assignee(self) -> None:
         self.assertTrue(
             restriction_needs_assignee(

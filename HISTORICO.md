@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Prepare: preenche 'atribuído a' quando vazio
+
+- **problema:** Prepare movia/iniciava execução com o card só com `creator`; 'atribuído a' ficava vazio até alguém preencher na UI ou o Finalize tentar o move Em progresso → QA/CR (filtro 8663).
+- **por que é um problema:** o timer rodava sem responsável no board; o Finalize depois falhava em `outgoing_restrictions` e o agente tinha que atribuir à mão.
+- **resolvido como:** `ensure_board_assignee` saiu de `lib/pre_qa/run.py` para `lib/pre_qa/mgmt.py` (shared). Prepare chama antes do move e do `start-project-execution-tool`: se não há assignee, `me-tool` + `edit-project-tool` atribui o usuário autenticado; se a atribuição falhar, Prepare para. Já preenchido → segue sem alterar.
+
 ## Host-card: prewarm do pool cov-* no open/ensure
 
 - **problema:** Coverage frio (DOP-1300) ~92 s wall, ~84 s (~91%) em create+DB+sync; Pest ~2,5 s (`olie/sandbox/TIMINGS.md`). O gate só reutilizava slots se já existissem.

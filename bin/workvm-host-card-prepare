@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Prepare: Corrigir → Em progresso; Em progresso e QA/CR iniciam a execução.
+# Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 # Problema: o prompt movia a etapa e o chat disparava o timer no meio do paste.
 # Não age em outra etapa. Não preenche form de incoming_restrictions.
 set -euo pipefail
@@ -16,9 +17,9 @@ workvm-host-card-prepare — deixa o card DOP pronto para o prompt
 
   workvm-host-card-prepare --project olie --code <CODE>
 
-  Corrigir        → move para Em progresso
-  Em progresso    → inicia a execução
-  QA/CR           → inicia a execução
+  Corrigir        → preenche assignee se vazio + move para Em progresso
+  Em progresso    → preenche assignee se vazio + inicia a execução
+  QA/CR           → preenche assignee se vazio + inicia a execução
   outra etapa     → não faz nada (exit 2)
 EOF
 }

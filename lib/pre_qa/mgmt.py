@@ -199,3 +199,36 @@ def add_project_assignee(mcp_token: str, code: str, user_id: str) -> Any:
             "users": [{"user_id": user_id, "role": "assignee", "action": "add"}],
         },
     )
+
+
+def ensure_board_assignee(
+    mcp_token: str,
+    project: dict[str, Any],
+    code: str,
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Se 'atribuído a' estiver vazio, atribui o usuário autenticado (me-tool).
+
+    Problema: Prepare/Finalize agiam com só creator; filtro 8663 e o board
+    pedem assignee. Shared com Finalize (outgoing Em progresso → QA/CR).
+    """
+    from pre_qa.plan import project_has_assignee
+
+    if project_has_assignee(project):
+        return {"status": "ok", "action": "already"}
+    if dry_run:
+        return {"status": "would_assign", "action": "missing"}
+    me = me_user(mcp_token)
+    user_id = str(me.get("id") or "").strip()
+    if not user_id:
+        return {"status": "error", "error": "me-tool sem user id para atribuir"}
+    try:
+        add_project_assignee(mcp_token, code, user_id)
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "error": str(e)[:300], "user_id": user_id}
+    return {
+        "status": "assigned",
+        "user_id": user_id,
+        "name": me.get("name"),
+    }

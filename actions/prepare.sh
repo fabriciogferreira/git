@@ -1,6 +1,7 @@
 #!/bin/sh
 # Menu Prepare: primeira ação. Deixa o card pronto para o prompt.
 # Problema: Corrigir, Em progresso e QA/CR pediam move ou timer dentro do paste.
+# Assignee vazio: o wrapper preenche com o usuário autenticado antes de agir.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
