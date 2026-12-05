@@ -33,6 +33,7 @@ from pre_qa.plan import (  # noqa: E402
     COMMIT_FILENAME,
     PR_BODY_FILENAME,
     REVIEW_OUTCOME_FILENAME,
+    assignee_github_hints,
     base_branch,
     commit_message_for,
     commit_message_problem,
@@ -42,17 +43,22 @@ from pre_qa.plan import (  # noqa: E402
     pr_body,
     pr_decision,
     pr_field_updates,
+    project_has_assignee,
     repos_for,
+    restriction_needs_assignee,
     review_destination,
+    reviewers_from_config,
     should_toggle_checklist,
     typecheck_blocks,
 )
 from pre_qa.mgmt import (  # noqa: E402
+    add_project_assignee,
     get_project_details,
     get_project_http,
     load_mcp_token,
     load_mgmt_token,
     mcp_call,
+    me_user,
     move_project_http,
     move_project_mcp,
     toggle_checklist,
@@ -116,41 +122,6 @@ def branch_from_forms(project: dict[str, Any]) -> str | None:
                 if isinstance(val, list) and val:
                     return str(val[0]).strip()
     return None
-
-
-def assignee_github_hints(project: dict[str, Any]) -> list[str]:
-    """Best-effort: env map or empty (gh --assignee may fail → artifact notes)."""
-    raw = os.environ.get("WORKVM_PR_ASSIGNEE", "").strip()
-    if raw:
-        return [x.strip() for x in raw.split(",") if x.strip()]
-    # Optional JSON map name→login
-    map_path = Path(os.environ.get("WORKVM_GITHUB_LOGIN_MAP", Path.home() / ".config/workvm/github-logins.json"))
-    mapping: dict[str, str] = {}
-    if map_path.is_file():
-        try:
-            mapping = json.loads(map_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            mapping = {}
-    out: list[str] = []
-    for u in project.get("users") or []:
-        role = norm(str((u.get("pivot") or {}).get("role") or ""))
-        if role and role not in ("assignee", "atribuido", "atribuído", "owner", "executor"):
-            # still try all users if map hits
-            pass
-        name = str(u.get("name") or "")
-        email = str(u.get("email") or "")
-        login = mapping.get(name) or mapping.get(email) or mapping.get(norm(name))
-        if login:
-            out.append(login)
-    return out
-
-
-def reviewers_from_env(exclude: list[str]) -> list[str]:
-    raw = os.environ.get("WORKVM_PR_REVIEWERS", "").strip()
-    if not raw:
-        return []
-    ex = {x.lower() for x in exclude}
-    return [x.strip() for x in raw.split(",") if x.strip() and x.strip().lower() not in ex]
 
 
 def label_from_branch(branch: str) -> str | None:
@@ -375,6 +346,48 @@ def existing_pr(slug: str, branch: str) -> dict[str, Any] | None:
     return items[0] if items else None
 
 
+def ensure_pr_people(
+    slug: str,
+    number: Any,
+    *,
+    assignees: list[str],
+    reviewers: list[str],
+    label: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Idempotent gh pr edit --add-assignee / --add-reviewer (and optional label)."""
+    meta: dict[str, Any] = {
+        "assignees": list(assignees),
+        "reviewers": list(reviewers),
+    }
+    if number is None:
+        meta["status"] = "skipped"
+        meta["reason"] = "missing pr number"
+        return meta
+    if dry_run:
+        meta["status"] = "would_edit"
+        return meta
+    if not assignees and not reviewers and not label:
+        meta["status"] = "skipped"
+        meta["reason"] = "nothing to add"
+        return meta
+    edit_cmd = ["gh", "pr", "edit", str(number), "--repo", slug]
+    for a in assignees:
+        edit_cmd.extend(["--add-assignee", a])
+    for r in reviewers:
+        edit_cmd.extend(["--add-reviewer", r])
+    if label:
+        edit_cmd.extend(["--add-label", label])
+    cp = run(edit_cmd)
+    meta["edit_exit"] = cp.returncode
+    if cp.returncode != 0:
+        meta["status"] = "needs_work"
+        meta["edit_stderr"] = (cp.stderr or "")[:400]
+        return meta
+    meta["status"] = "ok"
+    return meta
+
+
 def create_or_edit_pr(
     repo: dict[str, Any],
     *,
@@ -387,7 +400,13 @@ def create_or_edit_pr(
     known_prs: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     slug = repo_slug(repo["remote"] or "")
-    out: dict[str, Any] = {"repo": repo["name"], "slug": slug, "branch": repo["branch"]}
+    out: dict[str, Any] = {
+        "repo": repo["name"],
+        "slug": slug,
+        "branch": repo["branch"],
+        "assignees": list(assignees),
+        "reviewers": list(reviewers),
+    }
     if not slug:
         out["status"] = "error"
         out["error"] = "cannot parse github slug from remote"
@@ -419,7 +438,7 @@ def create_or_edit_pr(
                 out["error"] = "git push failed"
                 return out
 
-    if decision == "reuse":
+    if decision == "reuse" or open_pr:
         existing = open_pr
         if not existing:
             out["status"] = "needs_work"
@@ -428,36 +447,25 @@ def create_or_edit_pr(
         out["status"] = "exists"
         out["number"] = existing.get("number")
         out["url"] = existing.get("url")
-        if dry_run:
-            out["edit_planned"] = True
-            return out
-        edit_cmd = ["gh", "pr", "edit", str(existing["number"]), "--repo", slug]
-        for a in assignees:
-            edit_cmd.extend(["--add-assignee", a])
-        for r in reviewers:
-            edit_cmd.extend(["--add-reviewer", r])
-        if label:
-            edit_cmd.extend(["--add-label", label])
-        if len(edit_cmd) > 5:
-            cp = run(edit_cmd)
-            out["edit_exit"] = cp.returncode
-            if cp.returncode != 0:
-                out["edit_stderr"] = (cp.stderr or "")[:400]
-        return out
-
-    if open_pr:
-        out["status"] = "exists"
-        out["number"] = open_pr.get("number")
-        out["url"] = open_pr.get("url")
-        out["reason"] = "open pull request already exists"
+        if decision != "reuse":
+            out["reason"] = "open pull request already exists"
+        out["people"] = ensure_pr_people(
+            slug,
+            existing.get("number"),
+            assignees=assignees,
+            reviewers=reviewers,
+            label=label,
+            dry_run=dry_run,
+        )
+        if out["people"].get("status") == "needs_work":
+            out["status"] = "needs_work"
+            out["error"] = "gh pr edit assignees/reviewers failed"
         return out
 
     if dry_run:
         out["status"] = "would_create"
         out["title"] = title
         out["label"] = label
-        out["assignees"] = assignees
-        out["reviewers"] = reviewers
         return out
 
     cmd = [
@@ -521,6 +529,17 @@ def create_or_edit_pr(
     if again:
         out["number"] = again.get("number")
         out["url"] = again.get("url") or out["url"]
+    # create flags can silently skip people; ensure via edit
+    out["people"] = ensure_pr_people(
+        slug,
+        out.get("number"),
+        assignees=assignees,
+        reviewers=reviewers,
+        dry_run=False,
+    )
+    if out["people"].get("status") == "needs_work":
+        out["status"] = "needs_work"
+        out["error"] = "gh pr edit assignees/reviewers failed"
     return out
 
 
@@ -698,6 +717,68 @@ def run_format(project: str, code: str, dry_run: bool) -> dict[str, Any]:
     return {"status": "ok", "exit": 0, "output": output[-500:]}
 
 
+def ensure_board_assignee(
+    mcp_token: str,
+    project: dict[str, Any],
+    code: str,
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Em progresso outgoing filter 8663: assignee is_not_null (creator ≠ assignee)."""
+    if project_has_assignee(project):
+        return {"status": "ok", "action": "already"}
+    if dry_run:
+        return {"status": "would_assign", "action": "missing"}
+    me = me_user(mcp_token)
+    user_id = str(me.get("id") or "").strip()
+    if not user_id:
+        return {"status": "error", "error": "me-tool sem user id para atribuir"}
+    try:
+        add_project_assignee(mcp_token, code, user_id)
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "error": str(e)[:300], "user_id": user_id}
+    return {
+        "status": "assigned",
+        "user_id": user_id,
+        "name": me.get("name"),
+    }
+
+
+def _attempt_move(
+    *,
+    mcp_token: str,
+    mgmt_token: str,
+    project_id: str,
+    code: str,
+    step: dict[str, Any],
+) -> dict[str, Any]:
+    try:
+        res = move_project_http(mgmt_token, project_id, int(step["id"]))
+        return {
+            "status": "moved",
+            "via": "http",
+            "step_id": step.get("id"),
+            "step_name": step.get("name"),
+            "response": res if not isinstance(res, dict) else {k: res.get(k) for k in list(res)[:8]},
+        }
+    except Exception as e_http:  # noqa: BLE001
+        try:
+            res = move_project_mcp(mcp_token, code, int(step["id"]))
+            return {
+                "status": "moved",
+                "via": "mcp",
+                "step_id": step.get("id"),
+                "step_name": step.get("name"),
+                "response": str(res)[:400],
+            }
+        except Exception as e_mcp:  # noqa: BLE001
+            return {
+                "status": "error",
+                "error_http": str(e_http)[:500],
+                "error_mcp": str(e_mcp)[:500],
+            }
+
+
 def move_card(
     *,
     mcp_token: str,
@@ -708,40 +789,67 @@ def move_card(
     expect_name: str,
     dry_run: bool,
     skip: bool,
+    project: dict[str, Any] | None = None,
+    ensure_assignee: bool = False,
 ) -> dict[str, Any]:
     if skip:
         return {"status": "skipped"}
     if dry_run:
-        return {
+        out: dict[str, Any] = {
             "status": "would_move",
             "step_id": step.get("id"),
             "step_name": step.get("name"),
         }
-    try:
-        res = move_project_http(mgmt_token, project_id, int(step["id"]))
-        moved: dict[str, Any] = {
-            "status": "moved",
-            "via": "http",
-            "step_id": step.get("id"),
-            "step_name": step.get("name"),
-            "response": res if not isinstance(res, dict) else {k: res.get(k) for k in list(res)[:8]},
-        }
-    except Exception as e_http:  # noqa: BLE001
-        try:
-            res = move_project_mcp(mcp_token, code, int(step["id"]))
-            moved = {
-                "status": "moved",
-                "via": "mcp",
-                "step_id": step.get("id"),
-                "step_name": step.get("name"),
-                "response": str(res)[:400],
-            }
-        except Exception as e_mcp:  # noqa: BLE001
+        if ensure_assignee and project is not None:
+            out["assignee"] = ensure_board_assignee(mcp_token, project, code, dry_run=True)
+        return out
+
+    assignee_meta: dict[str, Any] | None = None
+    live = project
+    if ensure_assignee:
+        if live is None:
+            live = get_project_details(mcp_token, code)
+        assignee_meta = ensure_board_assignee(mcp_token, live, code, dry_run=False)
+        if assignee_meta.get("status") == "error":
             return {
                 "status": "error",
-                "error_http": str(e_http)[:300],
-                "error_mcp": str(e_mcp)[:300],
+                "assignee": assignee_meta,
+                "error": "card sem assignee e falha ao atribuir o usuário autenticado",
             }
+
+    moved = _attempt_move(
+        mcp_token=mcp_token,
+        mgmt_token=mgmt_token,
+        project_id=project_id,
+        code=code,
+        step=step,
+    )
+    if assignee_meta is not None:
+        moved["assignee"] = assignee_meta
+
+    # Retry once: first attempt may have raced before assignee write, or ensure was skipped.
+    if moved.get("status") == "error":
+        blob = f"{moved.get('error_http') or ''}\n{moved.get('error_mcp') or ''}"
+        if restriction_needs_assignee(blob):
+            retry_assign = ensure_board_assignee(
+                mcp_token,
+                get_project_details(mcp_token, code),
+                code,
+                dry_run=False,
+            )
+            moved = _attempt_move(
+                mcp_token=mcp_token,
+                mgmt_token=mgmt_token,
+                project_id=project_id,
+                code=code,
+                step=step,
+            )
+            moved["assignee"] = retry_assign
+            moved["assignee_retry"] = True
+
+    if moved.get("status") == "error":
+        return moved
+
     try:
         again = get_project_details(mcp_token, code)
         steps = [(s.get("id"), s.get("name")) for s in (again.get("funnel_steps") or [])]
@@ -1285,14 +1393,11 @@ def main(argv: list[str] | None = None) -> int:
             agent_actions.append("Manager Tests artifact missing — run Tests before claiming handoff complete.")
 
     assignees = assignee_github_hints(project)
-    reviewers = reviewers_from_env(assignees)
-    if not assignees:
-        agent_actions.append(
-            "Set WORKVM_PR_ASSIGNEE or ~/.config/workvm/github-logins.json to map card assignee → GitHub login."
-        )
+    reviewers = reviewers_from_config(assignees)
     if not reviewers:
         agent_actions.append(
-            "Set WORKVM_PR_REVIEWERS=login1,login2 for automatic reviewer add (optional)."
+            "Set WORKVM_PR_REVIEWERS=login1,login2 or ~/.config/workvm/pr-defaults.json "
+            '{"reviewers":["login"]} so Finalize requests GitHub reviewers.'
         )
 
     bodies = load_card_json(args.project, code, PR_BODY_FILENAME, args.cards_root)
@@ -1429,10 +1534,12 @@ def main(argv: list[str] | None = None) -> int:
         expect_name="QA/CR",
         dry_run=args.dry_run,
         skip=args.skip_move,
+        project=project,
+        ensure_assignee=True,
     )
     if artifact["move"].get("status") == "error":
         agent_actions.append(
-            "Move failed (often incoming_restrictions). Ensure docs were set; fill destination forms; re-run."
+            "Move failed. Check docs form (incoming), board assignee (Em progresso outgoing 8663), then re-run Finalize."
         )
     if artifact["move"].get("verified") is False:
         agent_actions.append(

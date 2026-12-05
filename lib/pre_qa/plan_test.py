@@ -1,6 +1,8 @@
+import os
 import unittest
 
 from pre_qa.plan import (
+    assignee_github_hints,
     base_branch,
     commit_message_for,
     commit_message_problem,
@@ -10,8 +12,11 @@ from pre_qa.plan import (
     pr_body,
     pr_decision,
     pr_field_updates,
+    project_has_assignee,
     repos_for,
+    restriction_needs_assignee,
     review_destination,
+    reviewers_from_config,
     should_toggle_checklist,
     typecheck_blocks,
 )
@@ -93,6 +98,49 @@ class PlanTest(unittest.TestCase):
         self.assertIn("api-main", repos_for("olie"))
         self.assertEqual(base_branch("televisao"), "preview")
         self.assertEqual(repos_for("unknown"), ())
+
+    def test_project_has_assignee(self) -> None:
+        self.assertFalse(project_has_assignee({"users": [{"pivot": {"role": "creator"}}]}))
+        self.assertTrue(
+            project_has_assignee({"users": [{"pivot": {"role": "assignee"}}, {"pivot": {"role": "creator"}}]})
+        )
+        self.assertFalse(project_has_assignee({}))
+
+    def test_restriction_needs_assignee(self) -> None:
+        self.assertTrue(
+            restriction_needs_assignee(
+                'outgoing_restrictions ... "id":8663,"name":"Para sair da etapa \\"em progresso\\" é preciso ter um usuário atribuído"'
+            )
+        )
+        self.assertTrue(restriction_needs_assignee('{"field":"assignee","operator":"is_not_null"}'))
+        self.assertFalse(restriction_needs_assignee("incoming_restrictions docs form"))
+
+    def test_assignee_defaults_to_me(self) -> None:
+        os.environ.pop("WORKVM_PR_ASSIGNEE", None)
+        self.assertEqual(assignee_github_hints({}, defaults={}, login_map={}), ["@me"])
+        self.assertEqual(
+            assignee_github_hints(
+                {"users": [{"name": "Fabricio Ferreira", "email": "a@b.c"}]},
+                defaults={},
+                login_map={"Fabricio Ferreira": "fabriciogferreira"},
+            ),
+            ["fabriciogferreira"],
+        )
+        self.assertEqual(
+            assignee_github_hints({}, defaults={"assignees": ["someone"]}, login_map={}),
+            ["someone"],
+        )
+
+    def test_reviewers_from_defaults_exclude_assignees(self) -> None:
+        os.environ.pop("WORKVM_PR_REVIEWERS", None)
+        self.assertEqual(
+            reviewers_from_config(
+                ["@me", "fabriciogferreira"],
+                defaults={"reviewers": ["viniciusrvcruz", "fabriciogferreira", "@me"]},
+            ),
+            ["viniciusrvcruz"],
+        )
+        self.assertEqual(reviewers_from_config(["@me"], defaults={}), [])
 
 
 if __name__ == "__main__":

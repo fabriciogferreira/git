@@ -31,9 +31,10 @@ Docs: no fim do implementation o agente grava pre-qa-docs.json; este script só 
 Saída:
   ~/.local/share/project-card-manager/pre-qa/olie/<CODE>/latest.json
 
-Env opcional:
+Env / config (assignee fallback @me; reviewers from file if env empty):
   WORKVM_PR_ASSIGNEE=login
   WORKVM_PR_REVIEWERS=login1,login2
+  WORKVM_PR_DEFAULTS=~/.config/workvm/pr-defaults.json
   WORKVM_GITHUB_LOGIN_MAP=~/.config/workvm/github-logins.json
 EOF
 }

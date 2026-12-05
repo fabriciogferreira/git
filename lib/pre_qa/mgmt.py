@@ -179,3 +179,23 @@ def move_project_mcp(mcp_token: str, code: str, step_id: int) -> Any:
             "force_funnel_link": False,
         },
     )
+
+
+def me_user(mcp_token: str) -> dict[str, Any]:
+    raw = mcp_call(mcp_token, "me-tool", {})
+    if isinstance(raw, dict):
+        user = raw.get("user") or raw.get("data") or raw
+        if isinstance(user, dict) and user.get("id"):
+            return user
+    return {}
+
+
+def add_project_assignee(mcp_token: str, code: str, user_id: str) -> Any:
+    return mcp_call(
+        mcp_token,
+        "edit-project-tool",
+        {
+            "project_identifier": code,
+            "users": [{"user_id": user_id, "role": "assignee", "action": "add"}],
+        },
+    )

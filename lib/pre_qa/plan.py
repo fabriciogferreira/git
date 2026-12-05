@@ -10,7 +10,10 @@ O agente grava três arquivos no Card Spec. O script só lê:
 from __future__ import annotations
 
 import json
+import os
 import re
+from pathlib import Path
+from typing import Any
 
 from olie_dev_funnel import normalize_step_name
 
@@ -118,6 +121,137 @@ def pr_decision(stage: str | None, prs: list[dict]) -> str:
 
 def should_toggle_checklist(project: str, created_new: bool) -> bool:
     return project == "olie" and created_new
+
+
+# Em progresso → QA/CR (filter 8663): assignee is_not_null. Creator alone does not count.
+_ASSIGNEE_ROLES = frozenset({"assignee", "atribuido", "atribuído", "executor"})
+
+
+def project_has_assignee(project: dict | None) -> bool:
+    if not isinstance(project, dict):
+        return False
+    for user in project.get("users") or []:
+        if not isinstance(user, dict):
+            continue
+        role = str((user.get("pivot") or {}).get("role") or "").strip().lower()
+        if role in _ASSIGNEE_ROLES:
+            return True
+    return False
+
+
+def restriction_needs_assignee(error_text: str) -> bool:
+    """True when outgoing_restrictions failed on the Em progresso assignee filter."""
+    text = (error_text or "").lower()
+    if "8663" in text:
+        return True
+    if "usuário atribuído" in text or "usuario atribuido" in text:
+        return True
+    if "assignee" in text and ("is_not_null" in text or "atribu" in text):
+        return True
+    return False
+
+
+def _csv_logins(raw: str) -> list[str]:
+    return [x.strip() for x in raw.split(",") if x.strip()]
+
+
+def load_pr_defaults(path: Path | None = None) -> dict[str, Any]:
+    """Optional ~/.config/workvm/pr-defaults.json: assignees / reviewers lists."""
+    target = path or Path(
+        os.environ.get(
+            "WORKVM_PR_DEFAULTS",
+            Path.home() / ".config/workvm/pr-defaults.json",
+        )
+    )
+    if not target.is_file():
+        return {}
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_github_login_map(path: Path | None = None) -> dict[str, str]:
+    """Optional name/email → GitHub login map (~/.config/workvm/github-logins.json)."""
+    target = path or Path(
+        os.environ.get(
+            "WORKVM_GITHUB_LOGIN_MAP",
+            Path.home() / ".config/workvm/github-logins.json",
+        )
+    )
+    if not target.is_file():
+        return {}
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, str] = {}
+    for key, value in data.items():
+        if str(key).startswith("_"):
+            continue
+        if isinstance(value, str) and value.strip():
+            out[str(key)] = value.strip()
+    return out
+
+
+def assignee_github_hints(
+    project: dict[str, Any] | None,
+    *,
+    defaults: dict[str, Any] | None = None,
+    login_map: dict[str, str] | None = None,
+) -> list[str]:
+    """GitHub logins for gh --assignee. Env → board map → defaults → @me."""
+    raw = os.environ.get("WORKVM_PR_ASSIGNEE", "").strip()
+    if raw:
+        return _csv_logins(raw)
+
+    mapping = login_map if login_map is not None else load_github_login_map()
+    out: list[str] = []
+    if isinstance(project, dict):
+        for user in project.get("users") or []:
+            if not isinstance(user, dict):
+                continue
+            name = str(user.get("name") or "")
+            email = str(user.get("email") or "")
+            login = (
+                mapping.get(name)
+                or mapping.get(email)
+                or mapping.get(name.strip().lower())
+            )
+            if login and login not in out:
+                out.append(login)
+    if out:
+        return out
+
+    cfg = defaults if defaults is not None else load_pr_defaults()
+    for login in cfg.get("assignees") or []:
+        if isinstance(login, str) and login.strip() and login.strip() not in out:
+            out.append(login.strip())
+    return out or ["@me"]
+
+
+def reviewers_from_config(
+    exclude: list[str],
+    *,
+    defaults: dict[str, Any] | None = None,
+) -> list[str]:
+    """GitHub reviewers for gh --reviewer. Env → pr-defaults.json; never the assignees."""
+    ex = {x.strip().lower() for x in exclude if x and x.strip()}
+    # @me is the author; never request review from self via that alias.
+    ex.add("@me")
+
+    raw = os.environ.get("WORKVM_PR_REVIEWERS", "").strip()
+    candidates = _csv_logins(raw) if raw else []
+    if not candidates:
+        cfg = defaults if defaults is not None else load_pr_defaults()
+        for login in cfg.get("reviewers") or []:
+            if isinstance(login, str) and login.strip():
+                candidates.append(login.strip())
+
+    return [x for x in candidates if x.lower() not in ex]
 
 
 def commit_message_for(payload: dict | None, repo: str) -> str | None:

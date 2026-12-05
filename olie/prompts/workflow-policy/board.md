@@ -40,8 +40,9 @@ Use when **finalize** owns the move (colleague Pass → 'Validação', productio
 1. `project_identifier` = card CODE (or UUID). `funnel_step_id` = catalog id for DOP, or live-resolved id otherwise. Never paste a Bearer token.
 2. **Name the destination** in any Auto-review / confirm UI (e.g. “Move DOP-1272 from QA/CR to Validação”), not only a numeric id.
 3. **Incoming restrictions:** if the destination requires forms, answer them first (`get-model-dynamic-forms-tool` → `set-form-answers-tool`). A move that returns `incoming_restrictions` is unanswered fields — fill, then retry once.
-4. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
-5. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
+4. **Em progresso → QA/CR assignee:** outgoing filter 8663 requires `assignee is_not_null` (creator alone does not count). Manager **Finalize** assigns the authenticated user before the move when the card has no assignee. The same handoff also sets GitHub PR **assignees** (fallback `@me`) and **reviewers** from env / `~/.config/workvm/pr-defaults.json`.
+5. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
+6. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
 
 ## Checklist items
 

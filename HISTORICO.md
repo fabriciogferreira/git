@@ -2,6 +2,18 @@
 
 Problema resolvido entra aqui.
 
+## Finalize: PR sem assignees/reviewers no GitHub
+
+- **problema:** no DOP-1300 o Finalize criou https://github.com/olie-ai/api-main/pull/776 sem assignees nem review requests. `WORKVM_PR_ASSIGNEE` / `WORKVM_PR_REVIEWERS` e `github-logins.json` não existiam; o script só anotava `agent_actions` e seguia.
+- **por que é um problema:** validation/`pr-packaging` espera people sensatos; o handoff do #747 (assignee=autor, reviewer=viniciusrvcruz) não se repetia; o agente tinha que editar o PR à mão.
+- **resolvido como:** `assignee_github_hints` / `reviewers_from_config` em `lib/pre_qa/plan.py` — env → mapa board → `~/.config/workvm/pr-defaults.json` → assignee fallback `@me`. `create_or_edit_pr` sempre aplica people via `gh pr edit --add-assignee/--add-reviewer` (create e reuse). Overlay versionado em `.config/workvm/` (reviewers Olie: `viniciusrvcruz`, `GuiHSilva`).
+
+## Finalize: move Em progresso → QA/CR sem assignee
+
+- **problema:** no DOP-1300 o Finalize commitou, abriu PR, preencheu docs e checklist, mas o move falhou com `outgoing_restrictions` — filtro 8663 exige `assignee is_not_null`; só havia `creator`.
+- **por que é um problema:** artefato `needs_work` com o mecânico quase todo feito; o agente tinha que atribuir à mão e remoção do card.
+- **resolvido como:** `lib/pre_qa` — antes do move autor→QA/CR, se não houver assignee, `me-tool` + `edit-project-tool` atribui o usuário autenticado; retry uma vez se o erro ainda citar o filtro de assignee.
+
 ## Menu Format removido (Finalize formata)
 
 - **problema:** o menu tinha **Format** e **Finalize**; o Finalize já roda o style commit (`workvm-host-card-format`) sozinho, e o fluxo pedia Format à mão antes.

@@ -32,7 +32,7 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso ou Corrigir | Typecheck `pass`/`empty`/`skipped`; commit; Format; PR se não houver um aberto; checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; move para QA/CR |
+| Em progresso ou Corrigir | Typecheck `pass`/`empty`/`skipped`; commit; Format; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso); move para QA/CR |
 | QA/CR | `pass` → Validação; `fail` → Corrigir |
 | Revisão produção | `pass` → Concluído; `fail` → Corrigir |
 
