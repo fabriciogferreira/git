@@ -780,6 +780,96 @@ workvm_host_card_mutation_coverage_default_jobs() {
     esac
 }
 
+# Dispara prewarm cov-<code>-i em background (create only; gate synca depois).
+# Problema: Coverage frio ~90% wall em bootstrap (TIMINGS). Open não espera.
+# Uso: workvm_host_card_sandbox_prewarm_kick <project> <code> [groups]
+workvm_host_card_sandbox_prewarm_kick() {
+    local project="$1"
+    local code="$2"
+    local groups="${3:-}"
+    local id dir log_file bin meta_repo line
+    if ! workvm_host_card_mutation_coverage_project_ok "$project"; then
+        return 0
+    fi
+    if [ "${WORKVM_HOST_CARD_PREWARM:-1}" = "0" ]; then
+        printf 'prewarm=skip reason=disabled\n'
+        return 0
+    fi
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    log_file="${dir}/sandbox-prewarm.log"
+    meta_repo="$(workvm_host_card_meta_repo)"
+    bin="${meta_repo}/bin/workvm-host-card-sandbox-prewarm"
+    if [ ! -x "$bin" ]; then
+        bin="$HOME/git/bin/workvm-host-card-sandbox-prewarm"
+    fi
+    if [ ! -x "$bin" ]; then
+        printf 'prewarm=skip reason=no-bin\n'
+        return 0
+    fi
+    mkdir -p "$dir" 2>/dev/null || true
+    # Decisão rápida (skip vs would start) sem create.
+    line="$("$bin" --project "$project" --code "$code" ${groups:+--groups "$groups"} --dry-run 2>/dev/null | tail -n 1 || true)"
+    case "$line" in
+        prewarm=skip*)
+            printf '%s\n' "$line"
+            return 0
+            ;;
+        prewarm=dry-run*)
+            # Extrai n= do dry-run se presente
+            local n_echo
+            n_echo="$(printf '%s' "$line" | sed -n 's/.*n=\([0-9][0-9]*\).*/\1/p')"
+            [ -n "$n_echo" ] || n_echo="${WORKVM_HOST_CARD_PREWARM_JOBS:-2}"
+            printf 'prewarm=started n=%s log=%s\n' "$n_echo" "$log_file"
+            (
+                # shellcheck disable=SC2086
+                nohup "$bin" --project "$project" --code "$code" ${groups:+--groups "$groups"} --worker \
+                    >>"$log_file" 2>&1
+            ) >/dev/null 2>&1 &
+            return 0
+            ;;
+        *)
+            printf 'prewarm=skip reason=unknown line=%s\n' "${line:-empty}"
+            return 0
+            ;;
+    esac
+}
+
+# Para prewarm em voo + destroy dos slots cov-<code>-* (antes do rm -rf do card).
+workvm_host_card_sandbox_prewarm_cancel() {
+    local project="$1"
+    local code="$2"
+    local id dir pid_file pid safe_code sid slot SB_BIN meta_repo
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    pid_file="${dir}/sandbox-prewarm.pid"
+    if [ -f "$pid_file" ]; then
+        pid="$(tr -d '[:space:]' <"$pid_file" 2>/dev/null || true)"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            workvm_host_card_log "prewarm: cancel pid=$pid"
+            kill "$pid" 2>/dev/null || true
+            # filhos create em paralelo
+            pkill -P "$pid" 2>/dev/null || true
+            sleep 0.2
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+        rm -f "$pid_file" 2>/dev/null || true
+    fi
+    if ! workvm_host_card_mutation_coverage_project_ok "$project"; then
+        return 0
+    fi
+    safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+    meta_repo="$(workvm_host_card_meta_repo)"
+    SB_BIN="${WORKVM_SANDBOX_BIN:-$meta_repo/bin/workvm-sandbox}"
+    [ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
+    [ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
+    [ -x "${SB_BIN:-}" ] || return 0
+    for slot in 0 1 2 3; do
+        sid="cov-${safe_code}-${slot}"
+        "$SB_BIN" destroy "$sid" 2>/dev/null || true
+    done
+}
+
 # Resolve Laravel API tree + sandbox --repo name for mutation/coverage.
 # Sets WORKVM_HC_API_MAIN and WORKVM_HC_API_REPO. Prefer card worktree, else clone.
 workvm_host_card_resolve_api_main() {
@@ -1742,6 +1832,7 @@ workvm_host_card_open() {
         printf 'workspace=%s\n' "$workspace"
         printf 'api_worktree=%s\n' "${wt_api}"
     fi
+    # Prewarm: disparado no fim do ensure (open sempre chama ensure).
 }
 
 # Garante o app do card de pé antes de qualquer exec.
@@ -1936,6 +2027,8 @@ workvm_host_card_ensure() {
     printf 'compose_project=%s\n' "$compose_project"
     printf 'stack_groups=%s\n' "${stack_groups_out:-}"
     printf 'state_dir=%s\n' "$dir"
+    # Retoma/ensure sem open completo: mesmo prewarm (idempotente / flock).
+    workvm_host_card_sandbox_prewarm_kick "$project" "$code" "${stack_groups_out:-}" || true
 }
 
 # add --group front|back: une ao meta.stack_groups e re-ensure (Olie).
@@ -2036,6 +2129,9 @@ workvm_host_card_destroy() {
     fi
     workspace="$(python3 -c "import json;print(json.load(open('$meta')).get('workspace',''))")"
     compose_project="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project',''))")"
+
+    # Para create em voo + limpa cov-<code>-* antes do teardown.
+    workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
 
     workvm_host_card_run_hook "$project" destroy "$id" "$dir" || true
 

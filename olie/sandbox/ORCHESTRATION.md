@@ -137,6 +137,15 @@ DOP-1183: bare → `0b2c8f77` develop; tip card `4cdc921c` → só com
 mesmo SHA pode falhar em `olie-fronts` (ref inexistente); para mutation/
 coverage o que importa é o `api-main` no tip.
 
+**Prewarm no open/ensure (host-card):** depois do ensure com API no worktree,
+`workvm-host-card-sandbox-prewarm` sobe em background `cov-<code>-0..N-1`
+(`N=2` default, `WORKVM_HOST_CARD_PREWARM_JOBS` override) com
+`--from-commit` — **só create**, sem sync. Coverage/Mutation reusam
+`ready`/`idle` e syncam dirty no gate (TIMINGS: ~90% do wall frio era
+bootstrap). Skip: front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`.
+Singleflight: `sandbox-prewarm.lock`; destroy cancela `sandbox-prewarm.pid`
+e derruba os `cov-*`. Eco no ensure: `prewarm=started|skip …`.
+
 ---
 
 ## Coverage: warm pool + fila por lote Via

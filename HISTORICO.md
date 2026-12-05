@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: prewarm do pool cov-* no open/ensure
+
+- **problema:** Coverage frio (DOP-1300) ~92 s wall, ~84 s (~91%) em create+DB+sync; Pest ~2,5 s (`olie/sandbox/TIMINGS.md`). O gate só reutilizava slots se já existissem.
+- **por que é um problema:** o tempo de implementação cobria o bootstrap, mas o open não aproveitava — o primeiro Coverage/Mutation sempre pagava create completo.
+- **resolvido como:** `bin/workvm-host-card-sandbox-prewarm` + kick no fim do `ensure` (open chama ensure). Com API no worktree: create paralelo `cov-<code>-0..N-1` (`N=2`, override `WORKVM_HOST_CARD_PREWARM_JOBS`), `--from-commit`, **sem sync**; flock + pidfile; destroy cancela PID e derruba `cov-*`. Skip front-only / sem artisan / `WORKVM_HOST_CARD_PREWARM=0`. Docs em ORCHESTRATION/README.
+
 ## Finalize: PR sem assignees/reviewers no GitHub
 
 - **problema:** no DOP-1300 o Finalize criou https://github.com/olie-ai/api-main/pull/776 sem assignees nem review requests. `WORKVM_PR_ASSIGNEE` / `WORKVM_PR_REVIEWERS` e `github-logins.json` não existiam; o script só anotava `agent_actions` e seguia.

@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Aquecimento do warm pool cov-<code>-i após open/ensure (background).
+# Problema: Coverage/Mutation pagavam ~90% do wall em create+DB (TIMINGS).
+# Este bin só faz create --from-commit (sem sync); o gate synca dirty depois.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-sandbox-prewarm — aquecer pool cov-<code>-i (create only)
+
+  workvm-host-card-sandbox-prewarm --project <olie|locav|televisao> --code <CODE>
+      [--groups back|front|…]   # front-only → skip
+      [--foreground]            # default: adequado a nohup
+      [--dry-run]               # só decide/log; não create
+
+  N default = 2 (override WORKVM_HOST_CARD_PREWARM_JOBS).
+  Opt-out: WORKVM_HOST_CARD_PREWARM=0.
+  Lock: <card_dir>/sandbox-prewarm.lock  Pid: sandbox-prewarm.pid
+  Log:  <card_dir>/sandbox-prewarm.log
+EOF
+}
+
+project=""
+code=""
+groups=""
+dry_run=0
+worker=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --groups) groups="${2:-}"; shift 2 ;;
+        --dry-run) dry_run=1; shift ;;
+        --worker) worker=1; shift ;;
+        --foreground) shift ;; # compat; create always runs in this process
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+dir="$(workvm_host_card_dir "$project" "$id")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+log_file="${dir}/sandbox-prewarm.log"
+lock_file="${dir}/sandbox-prewarm.lock"
+pid_file="${dir}/sandbox-prewarm.pid"
+
+workvm_prewarm_log() {
+    local line
+    line="$(date -Iseconds 2>/dev/null || date) $*"
+    mkdir -p "$dir" 2>/dev/null || true
+    printf '%s\n' "$line" >>"$log_file" 2>/dev/null || true
+    workvm_host_card_log "prewarm: $*"
+}
+
+if [ "${WORKVM_HOST_CARD_PREWARM:-1}" = "0" ]; then
+    workvm_prewarm_log "skip disabled (WORKVM_HOST_CARD_PREWARM=0)"
+    printf 'prewarm=skip reason=disabled\n'
+    exit 0
+fi
+
+if [ ! -f "$meta" ]; then
+    workvm_prewarm_log "skip no-meta"
+    printf 'prewarm=skip reason=no-meta\n'
+    exit 0
+fi
+
+# Groups: arg ou meta.stack_groups. Front-only → skip.
+if [ -z "$groups" ]; then
+    groups="$(python3 -c "import json;print(' '.join(json.load(open('$meta')).get('stack_groups') or []))" 2>/dev/null || true)"
+fi
+groups_norm=" $(printf '%s' "$groups" | tr '[:upper:]' '[:lower:]' | tr ',|' ' ') "
+has_back=0
+case "$groups_norm" in
+    *" back "*|*" api "*) has_back=1 ;;
+esac
+if [ -n "$(printf '%s' "$groups" | tr -d '[:space:]')" ] && [ "$has_back" -eq 0 ]; then
+    workvm_prewarm_log "skip front-only groups=$groups"
+    printf 'prewarm=skip reason=front-only log=%s\n' "$log_file"
+    exit 0
+fi
+
+workvm_host_card_resolve_api_main "$project" "$id" || true
+api_main="${WORKVM_HC_API_MAIN:-}"
+api_repo="${WORKVM_HC_API_REPO:-}"
+if [ -z "$api_main" ] || [ ! -f "${api_main}/artisan" ]; then
+    workvm_prewarm_log "skip no-api api_main=${api_main:-}"
+    printf 'prewarm=skip reason=no-api log=%s\n' "$log_file"
+    exit 0
+fi
+
+# N: prewarm conservador (2). Gate Coverage/Mutation ainda pode abrir até 4.
+n="${WORKVM_HOST_CARD_PREWARM_JOBS:-2}"
+case "$n" in
+    ''|*[!0-9]*) n=2 ;;
+esac
+if [ "$n" -lt 1 ]; then
+    n=2
+fi
+if [ "$n" -gt 4 ]; then
+    n=4
+fi
+# RAM apertada: força 2
+if [ -r /proc/meminfo ]; then
+    avail_kb="$(awk '/MemAvailable:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)"
+    if [ "${avail_kb:-0}" -gt 0 ] && [ "$avail_kb" -lt 8388608 ] && [ "$n" -gt 2 ]; then
+        workvm_prewarm_log "RAM MemAvailable=${avail_kb}kB < 8GiB → n=2"
+        n=2
+    fi
+fi
+
+safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+
+SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
+[ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
+[ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
+if [ ! -x "${SB_BIN:-}" ]; then
+    workvm_prewarm_log "skip no-sandbox-bin"
+    printf 'prewarm=skip reason=no-sandbox-bin log=%s\n' "$log_file"
+    exit 0
+fi
+
+# Já todos ready?
+all_ready=1
+for ((slot = 0; slot < n; slot++)); do
+    sid="cov-${safe_code}-${slot}"
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+        all_ready=0
+        break
+    fi
+done
+if [ "$all_ready" -eq 1 ]; then
+    workvm_prewarm_log "skip already-ready n=$n tip=${tip:-}"
+    printf 'prewarm=skip reason=already-ready n=%s log=%s\n' "$n" "$log_file"
+    exit 0
+fi
+
+if [ "$dry_run" -eq 1 ]; then
+    workvm_prewarm_log "dry-run would create cov-${safe_code}-0..$((n - 1)) tip=${tip:-} api=$api_repo"
+    printf 'prewarm=dry-run n=%s tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
+    exit 0
+fi
+
+mkdir -p "$dir"
+# Singleflight: segundo caller não cria em paralelo.
+exec 9>"$lock_file"
+if ! flock -n 9; then
+    workvm_prewarm_log "skip flock-busy"
+    printf 'prewarm=skip reason=flock-busy log=%s\n' "$log_file"
+    exit 0
+fi
+
+printf '%s\n' "$$" >"$pid_file"
+workvm_prewarm_log "start n=$n tip=${tip:-} api=$api_main bin=$SB_BIN"
+if [ "$worker" -eq 0 ]; then
+    printf 'prewarm=started n=%s tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
+fi
+
+create_one() {
+    local sid="$1"
+    local state
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    if [ "$state" = "ready" ] || [ "$state" = "idle" ] || [ "$state" = "running_job" ]; then
+        workvm_prewarm_log "$sid already $state"
+        return 0
+    fi
+    workvm_prewarm_log "$sid create (was ${state:-missing})"
+    "$SB_BIN" destroy "$sid" 2>/dev/null || true
+    if [ -n "$tip" ]; then
+        if ! "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip"; then
+            workvm_prewarm_log "$sid create --from-commit failed; retry bare"
+            "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+        fi
+    else
+        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || true
+    fi
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    workvm_prewarm_log "$sid state=${state:-unknown}"
+}
+
+pids=()
+for ((slot = 0; slot < n; slot++)); do
+    sid="cov-${safe_code}-${slot}"
+    (create_one "$sid") &
+    pids+=("$!")
+done
+rc=0
+for pid in "${pids[@]}"; do
+    wait "$pid" || rc=1
+done
+
+workvm_prewarm_log "done rc=$rc n=$n"
+rm -f "$pid_file" 2>/dev/null || true
+# flock liberado ao sair (fd 9)
+exit "$rc"
