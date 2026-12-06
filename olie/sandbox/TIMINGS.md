@@ -51,6 +51,15 @@ Hygiene + dedupe funcionaram (1× fat class). O custo residual é **Coverage rat
 
 ---
 
+## 2026-12-06 — Tests DOP-1302 (prewarm ok, Tests ainda clonou 21 workers)
+
+- **gate:** manager Tests; prewarm ensure `16:13`→`16:17` done; Tests `17:03`
+- **sintoma:** `gunzip cache → 21 workers` sem `checksum drift` / `reset+import` na base (~190 s antes do Pest)
+- **causa:** reuse lia só `storage/app/migration-checksum_*.txt` (efêmero); stamps do prewarm sumiram
+- **fix:** stamps em `<card_dir>/pest-db-stamps/` + dual-write FastRefresh (`host-card-pest-db.sh`); ver HISTORICO
+
+---
+
 ## 2026-12-05 — Tests DOP-1301 (demora antes do Pest: pest-db dump → 22 workers)
 
 - **gate:** manager Tests (`workvm-host-card-pest`, `--parallel --processes=22`)

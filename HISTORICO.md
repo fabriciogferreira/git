@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Tests: prewarm existia mas o 1º Pest ainda clonava ~21 workers
+
+- **problema:** no DOP-1302 o ensure prewarmou `testing_dop_1302` + 22 workers (`16:13`→`16:17`), mas o Tests das `17:03` ainda fez `gunzip cache → 21 workers` (~3 min) sem drift de checksum/schema na base.
+- **por que é um problema:** o prewarm parecia inútil; o gate parecia “travado” de novo só com warning mysql; a decisão de reuse lia `api-main/storage/app/migration-checksum_*.txt`, que some entre open e Tests (`storage/app` é gitignore `*` / efêmero no worktree).
+- **resolvido como:** `olie/sandbox/host-card-pest-db.sh` — stamps duráveis em `<card_dir>/pest-db-stamps/`; dual-write para `storage/app` (FastRefresh); warm/prewarm passam `stamp_dir`; log `reuse=N` / `stamp_missing|seed|migrations|…` quando clona. Docs: `olie/sandbox/ORCHESTRATION.md`, `TIMINGS.md`.
+
 ## Host-card: prewarm também do pool mut-* no open/ensure
 
 - **problema:** no DOP-1302 a 1ª Mutation pagou ~3 min de `mut-*-missing — recreate` apesar do Coverage já ter pool quente; o prewarm do ensure só criava `cov-<code>-i`.

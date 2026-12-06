@@ -14,6 +14,12 @@
 # testing-db-cache; senão mysqldump *dentro* do container; imports paralelos
 # (default 8, WORKVM_HOST_CARD_PEST_CLONE_JOBS). Prewarm no ensure amortiza
 # o 1º Tests (pest-db-prewarm.lock). Sourced por bin/workvm-host-card-pest.
+#
+# Problema (DOP-1302): prewarm gravava só em api-main/storage/app/migration-checksum_*.txt;
+# algo entre open e o 1º Tests apagava esses arquivos (storage/app é gitignore `*` /
+# efêmero no worktree) → Tests reclonava ~21 workers (~3 min) sem drift na base.
+# Decisão de reuse usa stamps duráveis em <card_dir>/pest-db-stamps/; storage/app
+# continua dual-write só para o FastRefresh do Pest.
 
 workvm_olie_host_card_pest_db_slug() {
     local db="$1"
@@ -119,13 +125,14 @@ workvm_olie_host_card_pest_default_procs() {
 }
 
 # Importa o mesmo SQL (host file ou path no container) em vários DBs.
-# src_kind=host-sql|container-sql; source=path; depois: api_main fr_sum db…
+# src_kind=host-sql|container-sql; source=path; depois: api_main fr_sum stamp_dir db…
 workvm_olie_host_card_pest_db_parallel_import() {
     local src_kind="$1"
     local source="$2"
     local api_main="$3"
     local fr_sum="$4"
-    shift 4
+    local stamp_dir="$5"
+    shift 5
     local clone_jobs db pids=()
     clone_jobs="$(workvm_olie_host_card_pest_clone_jobs)"
     for db in "$@"; do
@@ -137,7 +144,7 @@ workvm_olie_host_card_pest_db_parallel_import() {
                 docker exec olie-hc-mysql \
                     sh -c "mysql -uroot -psandbox \"$db\" < \"$source\"" || exit 1
             fi
-            workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
+            workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum" "$stamp_dir"
         ) &
         pids+=("$!")
         if [ ${#pids[@]} -ge "$clone_jobs" ]; then
@@ -196,15 +203,36 @@ PHP
     esac
 }
 
+# Stamps duráveis do warm (fora do worktree api-main — storage/app é efêmero).
+workvm_olie_host_card_pest_stamp_dir() {
+    local card_dir="$1"
+    printf '%s\n' "${card_dir}/pest-db-stamps"
+}
+
+workvm_olie_host_card_pest_stamp_file() {
+    local stamp_dir="$1"
+    local db="$2"
+    local slug
+    slug="$(workvm_olie_host_card_pest_db_slug "$db")"
+    printf '%s\n' "${stamp_dir}/migration-checksum_${slug}.txt"
+}
+
+# Dual-write: storage/app (FastRefresh) + stamp_dir durável (decisão de reuse).
+# stamp_dir vazio → só storage/app (compat).
 workvm_olie_host_card_pest_stamp() {
     local api_main="$1"
     local db="$2"
     local checksum="$3"
+    local stamp_dir="${4:-}"
     local slug file
     slug="$(workvm_olie_host_card_pest_db_slug "$db")"
     mkdir -p "${api_main}/storage/app"
     file="${api_main}/storage/app/migration-checksum_${slug}.txt"
     printf '%s' "$checksum" >"$file"
+    if [ -n "$stamp_dir" ]; then
+        mkdir -p "$stamp_dir"
+        printf '%s' "$checksum" >"$(workvm_olie_host_card_pest_stamp_file "$stamp_dir" "$db")"
+    fi
 }
 
 # Drop worker DBs além de --processes (restos de nproc maior / runs abortados).
@@ -229,15 +257,35 @@ workvm_olie_host_card_pest_prune_orphan_workers() {
     done <<<"$dbs"
 }
 
-# Stamp atual em storage/app (vazio se ainda não warmou).
+# Prefere stamp durável; fallback storage/app (legado / FastRefresh).
 workvm_olie_host_card_pest_read_stamp() {
     local api_main="$1"
     local db="$2"
+    local stamp_dir="${3:-}"
     local slug file
     slug="$(workvm_olie_host_card_pest_db_slug "$db")"
+    if [ -n "$stamp_dir" ]; then
+        file="$(workvm_olie_host_card_pest_stamp_file "$stamp_dir" "$db")"
+        if [ -f "$file" ]; then
+            tr -d '\r\n' <"$file"
+            return 0
+        fi
+    fi
     file="${api_main}/storage/app/migration-checksum_${slug}.txt"
     if [ -f "$file" ]; then
         tr -d '\r\n' <"$file"
+    fi
+}
+
+workvm_olie_host_card_pest_clear_stamp() {
+    local api_main="$1"
+    local db="$2"
+    local stamp_dir="${3:-}"
+    local slug
+    slug="$(workvm_olie_host_card_pest_db_slug "$db")"
+    rm -f "${api_main}/storage/app/migration-checksum_${slug}.txt"
+    if [ -n "$stamp_dir" ]; then
+        rm -f "$(workvm_olie_host_card_pest_stamp_file "$stamp_dir" "$db")"
     fi
 }
 
@@ -246,17 +294,24 @@ workvm_olie_host_card_pest_read_stamp() {
 # (senão rebase/migrate nova carimba checksum novo em schema velho → Pest pula
 # migrate:fresh e quebra com table/column missing, ex. push_subscriptions).
 # Fallback: testing-db-cache dump (build se miss). Sem fonte → não carimba.
+# $6 opcional: stamp_dir durável (<card_dir>/pest-db-stamps).
 workvm_olie_host_card_pest_warm() {
     local compose_dir="$1"
     local pname="$2"
     local testing_db="$3"
     local procs="$4"
     local api_main="$5"
-    local fr_sum dump_gz cache_key db old_stamp
+    local stamp_dir="${6:-}"
+    local fr_sum dump_gz cache_key db old_stamp reason
     local cache_sh base_ok=0 need_rebuild=0
+    local reused=0 n_stamp_miss=0 n_stamp_mis=0 n_seed=0 n_mig=0 n_rebuild=0
 
     docker inspect olie-hc-mysql --format '{{.State.Running}}' 2>/dev/null | grep -q true || return 0
     [ -d "${api_main}/database/migrations" ] || return 0
+
+    if [ -n "$stamp_dir" ]; then
+        mkdir -p "$stamp_dir"
+    fi
 
     workvm_olie_host_card_pest_prune_orphan_workers "$testing_db" "$procs"
 
@@ -286,7 +341,7 @@ workvm_olie_host_card_pest_warm() {
         return 0
     }
 
-    old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$testing_db" || true)"
+    old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$testing_db" "$stamp_dir" || true)"
     if ! workvm_olie_host_card_pest_db_seed_ok "$testing_db"; then
         need_rebuild=1
     elif [ -z "${old_stamp:-}" ] || [ "$old_stamp" != "$fr_sum" ]; then
@@ -342,34 +397,45 @@ workvm_olie_host_card_pest_warm() {
     if [ "$base_ok" -ne 1 ]; then
         workvm_host_card_log "pest-db: base ${testing_db} sem seed/schema atual; skip stamp (Pest migra a frio)"
         # Apaga stamp velho para não mascarar frio com checksum mentiroso.
-        rm -f "${api_main}/storage/app/migration-checksum_$(workvm_olie_host_card_pest_db_slug "$testing_db").txt"
+        workvm_olie_host_card_pest_clear_stamp "$api_main" "$testing_db" "$stamp_dir"
         return 0
     fi
 
-    workvm_olie_host_card_pest_stamp "$api_main" "$testing_db" "$fr_sum"
+    workvm_olie_host_card_pest_stamp "$api_main" "$testing_db" "$fr_sum" "$stamp_dir"
 
     local need_clone=()
     for db in $(seq -f "${testing_db}_test_%g" 1 "$procs"); do
-        old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$db" || true)"
+        old_stamp="$(workvm_olie_host_card_pest_read_stamp "$api_main" "$db" "$stamp_dir" || true)"
         # Base acabou de rebuildar → reclona todos os workers (stamp worker
         # podia já ser == FR com schema velho e pular o clone para sempre).
         if [ "$need_rebuild" -eq 1 ]; then
             need_clone+=("$db")
-        elif workvm_olie_host_card_pest_db_seed_ok "$db" \
-            && workvm_olie_host_card_pest_db_migrations_ok "$db" "$api_main" \
-            && [ -n "${old_stamp:-}" ] && [ "$old_stamp" = "$fr_sum" ]; then
-            workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum"
-        else
+            n_rebuild=$((n_rebuild + 1))
+        elif [ -z "${old_stamp:-}" ]; then
             need_clone+=("$db")
+            n_stamp_miss=$((n_stamp_miss + 1))
+        elif [ "$old_stamp" != "$fr_sum" ]; then
+            need_clone+=("$db")
+            n_stamp_mis=$((n_stamp_mis + 1))
+        elif ! workvm_olie_host_card_pest_db_seed_ok "$db"; then
+            need_clone+=("$db")
+            n_seed=$((n_seed + 1))
+        elif ! workvm_olie_host_card_pest_db_migrations_ok "$db" "$api_main"; then
+            need_clone+=("$db")
+            n_mig=$((n_mig + 1))
+        else
+            workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum" "$stamp_dir"
+            reused=$((reused + 1))
         fi
     done
 
     if [ ${#need_clone[@]} -gt 0 ]; then
         local src_kind="" host_sql="" container_sql=""
+        reason="rebuild=${n_rebuild} stamp_missing=${n_stamp_miss} stamp_mismatch=${n_stamp_mis} seed=${n_seed} migrations=${n_mig}"
         # Preferir cache gzip (evita mysqldump live da base).
         if [ -n "${dump_gz:-}" ] && [ -f "$dump_gz" ]; then
             host_sql="$(mktemp "${TMPDIR:-/tmp}/olie-pest-db.XXXXXX.sql")"
-            workvm_host_card_log "pest-db: gunzip cache → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs))"
+            workvm_host_card_log "pest-db: gunzip cache → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs); reuse=${reused}; ${reason})"
             if gunzip -c "$dump_gz" >"$host_sql"; then
                 src_kind=host-sql
             else
@@ -381,7 +447,7 @@ workvm_olie_host_card_pest_warm() {
         if [ -z "$src_kind" ]; then
             # Dump no filesystem do MySQL — sem pipe host↔docker no mysqldump.
             container_sql="/tmp/olie-pest-db-clone-$$.sql"
-            workvm_host_card_log "pest-db: dump-in-container ${testing_db} → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs))"
+            workvm_host_card_log "pest-db: dump-in-container ${testing_db} → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs); reuse=${reused}; ${reason})"
             if docker exec olie-hc-mysql sh -c \
                 "mysqldump -uroot -psandbox --single-transaction --routines --triggers --no-tablespaces ${testing_db} > ${container_sql}"; then
                 src_kind=container-sql
@@ -393,13 +459,15 @@ workvm_olie_host_card_pest_warm() {
         fi
         if [ "$src_kind" = "host-sql" ]; then
             workvm_olie_host_card_pest_db_parallel_import \
-                host-sql "$host_sql" "$api_main" "$fr_sum" "${need_clone[@]}"
+                host-sql "$host_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}"
             rm -f "$host_sql"
         else
             workvm_olie_host_card_pest_db_parallel_import \
-                container-sql "$container_sql" "$api_main" "$fr_sum" "${need_clone[@]}"
+                container-sql "$container_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}"
             docker exec olie-hc-mysql rm -f "$container_sql" 2>/dev/null || true
         fi
+    elif [ "$reused" -gt 0 ]; then
+        workvm_host_card_log "pest-db: reuse ${reused} workers (stamps ok; no clone)"
     fi
     workvm_host_card_log "pest-db: warmed ${testing_db} + ${procs} workers (no recreate)"
 }
@@ -436,7 +504,8 @@ workvm_olie_host_card_pest_warm_with_lock() {
     fi
     (
         flock 9
-        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main"
+        workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" \
+            "$(workvm_olie_host_card_pest_stamp_dir "$card_dir")"
     ) 9>"$lock"
 }
 

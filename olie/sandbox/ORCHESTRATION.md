@@ -155,6 +155,9 @@ DOP-1301). Clone a frio: preferir `.sql.gz` do testing-db-cache; senão
 `mysqldump` dentro de `olie-hc-mysql`; imports com
 `WORKVM_HOST_CARD_PEST_CLONE_JOBS` (default 8). Opt-out:
 `WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
+Stamps de **reuse** ficam em `<card_dir>/pest-db-stamps/` (duráveis);
+`api-main/storage/app/migration-checksum_*.txt` é só dual-write para o
+FastRefresh — não use storage/app como fonte da verdade do skip (DOP-1302).
 
 ---
 

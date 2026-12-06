@@ -134,7 +134,8 @@ if [ "$worker" -eq 0 ]; then
     printf 'pest-db-prewarm=started procs=%s db=%s log=%s\n' "$procs" "$testing_db" "$log_file"
 fi
 
-workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" || true
+workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" \
+    "$(workvm_olie_host_card_pest_stamp_dir "$dir")" || true
 
 workvm_pest_db_prewarm_log "done"
 rm -f "$pid_file" 2>/dev/null || true
