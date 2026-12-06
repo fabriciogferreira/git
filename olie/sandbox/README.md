@@ -26,10 +26,10 @@ o prompt manda **warm pool** `N = min(arquivos, 4)` (ou `2` se RAM apertada) e
 reuso de slot — ver ORCHESTRATION. Cap explícito: `WORKVM_SANDBOX_MAX=N`.
 
 Host-card **open/ensure** (com API) dispara em background:
-`bin/workvm-host-card-sandbox-prewarm` (`cov-<code>-0..1`, sem sync) e
-`bin/workvm-host-card-pest-db-prewarm` (DBs `testing_*_test_1..N` do Pest).
-Opt-out: `WORKVM_HOST_CARD_PREWARM=0` / `WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
-Detalhe: ORCHESTRATION.
+`bin/workvm-host-card-sandbox-prewarm` (`cov-<code>-0..1` **e**
+`mut-<code>-0..1`, sem sync) e `bin/workvm-host-card-pest-db-prewarm`
+(DBs `testing_*_test_1..N` do Pest). Opt-out: `WORKVM_HOST_CARD_PREWARM=0` /
+`WORKVM_HOST_CARD_PEST_DB_PREWARM=0`. Detalhe: ORCHESTRATION.
 
 Primeiro `create` / `host-card ensure` faz build de `olie/api-main-sandbox:latest`
 (PCOV + `git`). Rebuild automático se `Dockerfile.app` mudou (label

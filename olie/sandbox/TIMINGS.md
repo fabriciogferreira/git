@@ -14,6 +14,43 @@ notas. Entradas novas **no topo** (depois deste cabeçalho).
 
 ---
 
+## 2026-12-06 — Mutation DOP-1302 (Via hygiene ok; 1× FunnelController ainda ~3 min)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation`, jobs=2, pool frio recreate)
+- **host:** jarvis host-card `olie-dop-1302`
+- **tip:** `fba4a29e` (dirty sync; card Via só `ProjectFunnelTemplateProjectsTest` + MCP tools)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1302/20261206-163840`
+  (`plan.json` 16:38:40 → `latest.json` 16:45:16)
+- **wall:** ~**396 s** (~6,6 min)
+- **score:** `needs_work` (2 fail / 7 in-scope survivors) — fora do escopo deste log
+
+| Fase | Tempo (aprox.) | Fonte |
+| --- | ---: | --- |
+| Bootstrap pool `mut-dop-1302-{0,1}` (recreate + DB + sync) | ~**3,2 min** (16:38:40→16:41:53) | mtime plan → baseline done |
+| Baselines (2 testes em paralelo) | incluso no acima | `baseline/*.log` |
+| MCP slot: ManagementServer + Get/Replace tools + ToolProvider | ~**24 s** | `_by_class` logs 16:41:53→16:42:16 |
+| **`FunnelController` mutate ×1** (**664** mutantes; 143 tested / 521 untested) | **163,47 s** (~2,7 min) | `App_Http_Controllers_FunnelController.log` |
+| FunnelTemplateProjectResource | **0,61 s** | `_by_class` log |
+| Score / JSON | ~5 s | Funnel log end → `latest.json` |
+
+### O que as melhorias **evitaram** (vs DOP-1301 ~22 min)
+
+- Via hygiene: **não** sujamos Create/Save/Patch/Reorder → **1** job `FunnelController`, não ×6.
+- Dedupe `_by_class` + flock: mesma FQCN não remutada por Via paralelo.
+- Wall ~**3× menor** que DOP-1301 (~1326 s → ~396 s).
+
+### Por que **ainda** demorou
+
+1. **Pool frio** (~metade do wall): slots `missing — recreate` + import DB.
+2. **Ratchet de Coverage → smoke gordo no card test:** para subir `FunnelController` raw 59%→75% (≥65,6%), o Via do card passou a cobrir Create/Patch/restrições/etc. Pest `--covered-only` muta **todas** as linhas cobertas da classe (~664), não só os hunks in-scope do card (R7). ~0,25 s/mutante × 664 ≈ 163 s — isso sozinho é ~41% do wall.
+3. Hunks reais do card em `FunnelController` são poucos (L44, L217–221); o score in-scope filtra depois — o tempo de mutate **não**.
+
+### Conclusão
+
+Hygiene + dedupe funcionaram (1× fat class). O custo residual é **Coverage ratchet em monolito** × **`--covered-only` sem filtro de linha**: quanto mais o card test “compra” coverage barato no `FunnelController`, mais a Mutation paga mutantes out-of-scope. Mitigação futura real = filtro por linha no Pest (upstream) ou não empurrar raw % de classes gordas via smoke no Via do card.
+
+---
+
 ## 2026-12-05 — Tests DOP-1301 (demora antes do Pest: pest-db dump → 22 workers)
 
 - **gate:** manager Tests (`workvm-host-card-pest`, `--parallel --processes=22`)

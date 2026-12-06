@@ -780,8 +780,8 @@ workvm_host_card_mutation_coverage_default_jobs() {
     esac
 }
 
-# Dispara prewarm cov-<code>-i em background (create only; gate synca depois).
-# Problema: Coverage frio ~90% wall em bootstrap (TIMINGS). Open não espera.
+# Dispara prewarm cov-<code>-i + mut-<code>-i em background (create only; gate synca depois).
+# Problema: Coverage/Mutation frios ~90% wall em bootstrap (TIMINGS). Open não espera.
 # Uso: workvm_host_card_sandbox_prewarm_kick <project> <code> [groups]
 workvm_host_card_sandbox_prewarm_kick() {
     local project="$1"
@@ -886,11 +886,11 @@ workvm_host_card_pest_db_prewarm_kick() {
     esac
 }
 
-# Para prewarm em voo + destroy dos slots cov-<code>-* (antes do rm -rf do card).
+# Para prewarm em voo + destroy dos slots cov-/mut-<code>-* (antes do rm -rf do card).
 workvm_host_card_sandbox_prewarm_cancel() {
     local project="$1"
     local code="$2"
-    local id dir pid_file pid safe_code sid slot SB_BIN meta_repo
+    local id dir pid_file pid safe_code sid slot SB_BIN meta_repo prefix
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
     pid_file="${dir}/sandbox-prewarm.pid"
@@ -929,9 +929,11 @@ workvm_host_card_sandbox_prewarm_cancel() {
     [ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
     [ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
     [ -x "${SB_BIN:-}" ] || return 0
-    for slot in 0 1 2 3; do
-        sid="cov-${safe_code}-${slot}"
-        "$SB_BIN" destroy "$sid" 2>/dev/null || true
+    for prefix in cov mut; do
+        for slot in 0 1 2 3; do
+            sid="${prefix}-${safe_code}-${slot}"
+            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+        done
     done
 }
 

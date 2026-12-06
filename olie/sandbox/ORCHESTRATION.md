@@ -139,12 +139,13 @@ coverage o que importa é o `api-main` no tip.
 
 **Prewarm no open/ensure (host-card):** depois do ensure com API no worktree,
 `workvm-host-card-sandbox-prewarm` sobe em background `cov-<code>-0..N-1`
-(`N=2` default, `WORKVM_HOST_CARD_PREWARM_JOBS` override) com
-`--from-commit` — **só create**, sem sync. Coverage/Mutation reusam
-`ready`/`idle` e syncam dirty no gate (TIMINGS: ~90% do wall frio era
-bootstrap). Skip: front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`.
-Singleflight: `sandbox-prewarm.lock`; destroy cancela `sandbox-prewarm.pid`
-e derruba os `cov-*`. Eco no ensure: `prewarm=started|skip …`.
+**e** `mut-<code>-0..N-1` (`N=2` default → 4 sandboxes;
+`WORKVM_HOST_CARD_PREWARM_JOBS` override) com `--from-commit` — **só create**,
+sem sync. Pools continuam separados. Coverage/Mutation reusam `ready`/`idle`
+e syncam dirty no gate (TIMINGS: ~90% do wall frio era bootstrap). Skip:
+front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`. Singleflight:
+`sandbox-prewarm.lock`; destroy cancela `sandbox-prewarm.pid` e derruba
+`cov-*` **e** `mut-*`. Eco no ensure: `prewarm=started|skip …`.
 
 **Pest-db prewarm (host-card Tests):** o mesmo ensure dispara
 `workvm-host-card-pest-db-prewarm` — warm de `testing_<card>` +

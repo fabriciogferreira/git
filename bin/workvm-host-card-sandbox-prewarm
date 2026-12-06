@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Aquecimento do warm pool cov-<code>-i após open/ensure (background).
-# Problema: Coverage/Mutation pagavam ~90% do wall em create+DB (TIMINGS).
-# Este bin só faz create --from-commit (sem sync); o gate synca dirty depois.
+# Aquecimento dos warm pools cov-<code>-i e mut-<code>-i após open/ensure (background).
+# Problema: Coverage/Mutation pagavam ~90% do wall em create+DB (TIMINGS); Mutation
+# ficava de fora quando o prewarm só criava cov-*. Este bin só faz create --from-commit
+# (sem sync); o gate synca dirty depois. Pools continuam separados (não misturar).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,14 +11,14 @@ source "$ROOT/lib/host-card.sh"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-sandbox-prewarm — aquecer pool cov-<code>-i (create only)
+workvm-host-card-sandbox-prewarm — aquecer pools cov-<code>-i e mut-<code>-i (create only)
 
   workvm-host-card-sandbox-prewarm --project <olie|locav|televisao> --code <CODE>
       [--groups back|front|…]   # front-only → skip
       [--foreground]            # default: adequado a nohup
       [--dry-run]               # só decide/log; não create
 
-  N default = 2 (override WORKVM_HOST_CARD_PREWARM_JOBS).
+  N default = 2 (override WORKVM_HOST_CARD_PREWARM_JOBS) → 2 cov + 2 mut.
   Opt-out: WORKVM_HOST_CARD_PREWARM=0.
   Lock: <card_dir>/sandbox-prewarm.lock  Pid: sandbox-prewarm.pid
   Log:  <card_dir>/sandbox-prewarm.log
@@ -134,25 +135,34 @@ if [ ! -x "${SB_BIN:-}" ]; then
     exit 0
 fi
 
-# Já todos ready?
+workvm_prewarm_slot_warm() {
+    local sid="$1"
+    local state
+    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+    case "$state" in
+        ready|idle|running_job) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Já todos ready (cov + mut)?
 all_ready=1
 for ((slot = 0; slot < n; slot++)); do
-    sid="cov-${safe_code}-${slot}"
-    state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
-    if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+    if ! workvm_prewarm_slot_warm "cov-${safe_code}-${slot}" \
+        || ! workvm_prewarm_slot_warm "mut-${safe_code}-${slot}"; then
         all_ready=0
         break
     fi
 done
 if [ "$all_ready" -eq 1 ]; then
-    workvm_prewarm_log "skip already-ready n=$n tip=${tip:-}"
+    workvm_prewarm_log "skip already-ready n=$n prefixes=cov,mut tip=${tip:-}"
     printf 'prewarm=skip reason=already-ready n=%s log=%s\n' "$n" "$log_file"
     exit 0
 fi
 
 if [ "$dry_run" -eq 1 ]; then
-    workvm_prewarm_log "dry-run would create cov-${safe_code}-0..$((n - 1)) tip=${tip:-} api=$api_repo"
-    printf 'prewarm=dry-run n=%s tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
+    workvm_prewarm_log "dry-run would create cov|mut-${safe_code}-0..$((n - 1)) tip=${tip:-} api=$api_repo"
+    printf 'prewarm=dry-run n=%s prefixes=cov,mut tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
     exit 0
 fi
 
@@ -166,7 +176,7 @@ if ! flock -n 9; then
 fi
 
 printf '%s\n' "$$" >"$pid_file"
-workvm_prewarm_log "start n=$n tip=${tip:-} api=$api_main bin=$SB_BIN"
+workvm_prewarm_log "start n=$n prefixes=cov,mut tip=${tip:-} api=$api_main bin=$SB_BIN"
 if [ "$worker" -eq 0 ]; then
     printf 'prewarm=started n=%s tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
 fi
@@ -195,16 +205,18 @@ create_one() {
 
 pids=()
 for ((slot = 0; slot < n; slot++)); do
-    sid="cov-${safe_code}-${slot}"
-    (create_one "$sid") &
-    pids+=("$!")
+    for prefix in cov mut; do
+        sid="${prefix}-${safe_code}-${slot}"
+        (create_one "$sid") &
+        pids+=("$!")
+    done
 done
 rc=0
 for pid in "${pids[@]}"; do
     wait "$pid" || rc=1
 done
 
-workvm_prewarm_log "done rc=$rc n=$n"
+workvm_prewarm_log "done rc=$rc n=$n prefixes=cov,mut"
 rm -f "$pid_file" 2>/dev/null || true
 # flock liberado ao sair (fd 9)
 exit "$rc"

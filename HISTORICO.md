@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: prewarm também do pool mut-* no open/ensure
+
+- **problema:** no DOP-1302 a 1ª Mutation pagou ~3 min de `mut-*-missing — recreate` apesar do Coverage já ter pool quente; o prewarm do ensure só criava `cov-<code>-i`.
+- **por que é um problema:** Coverage e Mutation usam pools separados (`cov-*` ≠ `mut-*`); aquecer só Coverage deixava a 1ª Mutation sempre fria (~metade do wall do gate).
+- **resolvido como:** `bin/workvm-host-card-sandbox-prewarm` cria `cov-*` **e** `mut-*` (mesmo `N`, default 2+2); `already-ready` exige ambos; `workvm_host_card_sandbox_prewarm_cancel` destrói `mut-*` junto com `cov-*`. Docs em ORCHESTRATION/README.
+
 ## Prepare: Não iniciado → Em progresso + execução
 
 - **problema:** Prepare em 'Não iniciado' saía com exit 2 (`não age`); o card ficava sem assignee, sem move e sem timer até alguém mexer na UI ou o prompt antigo mover.
