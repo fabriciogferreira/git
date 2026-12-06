@@ -18,6 +18,15 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on `~/.local/share/project-card-manager/ledgers`**) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (allowlisted host verbs: `ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 
+**Pest / artisan on the card (silent sandbox):** prefer `~/git/bin/workvm-host-card-pest --project olie --code '{{ code }}' -- …` when `docker.sock` is visible. If the Shell still hides the sock after `all`, use the bridge:
+
+```bash
+~/git/bin/workvm-host-card agent-ensure --project olie --code '{{ code }}'
+~/git/bin/workvm-host-card agent-docker --project olie --code '{{ code }}' --container app -- php artisan test --compact --filter=…
+```
+
+Olie host-card PHP service is compose **`app`** (`hc-olie-<code>-app-1`). Do **not** use `olie-api-main` (VM name) or `web` (docker-workspace). The bridge remaps those two aliases to `app` for `project=olie`, injects the same Pest env as `workvm-host-card-pest` (`DB_DATABASE=testing_*`, `APP_ENV=testing`, `PEST_TIA_LOCALLY=0`, …), and waits on `pest-db-prewarm.lock` so FastRefresh does not race a mid-import schema (`ERROR 1050 Table already exists`).
+
 **Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/olie/api-main`. DNS: `http://devframe.{slug}.olie.localhost` / `http://api.{slug}.olie.localhost`.
 
 **Destroy** only on `finish card` / production Pass→done after user confirms. Then also:

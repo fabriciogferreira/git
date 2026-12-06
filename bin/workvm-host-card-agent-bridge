@@ -174,8 +174,9 @@ if any(not isinstance(a, str) for a in argv):
 if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
     raise SystemExit("env must be dict[str,str]")
 
-# Host-card compose injects DB_DATABASE=db_<card>; PHPUnit force=true does not
-# always win over that process env. Auto-inject testing_database for Pest/artisan test.
+# Host-card compose injects DB_DATABASE=db_<card> and PEST_TIA_LOCALLY=1;
+# PHPUnit force=true does not always win. Mirror workvm-host-card-pest defaults
+# so agent-docker Pest does not hit the app DB, TIA, or race a mid-import schema.
 joined = " ".join(argv)
 looks_like_test = (
     "artisan test" in joined
@@ -184,24 +185,39 @@ looks_like_test = (
     or joined.startswith("pest ")
     or "vendor/bin/pest" in joined
 )
-if looks_like_test and "DB_DATABASE" not in env:
-    slug = code.lower()
-    card_id = f"{project}-{slug}"
-    meta_path = host_card_root / project / card_id / "meta.json"
+# Olie host-card PHP service is compose `app` (hc-olie-<code>-app-1), not
+# docker-workspace `web` / VM `olie-api-main`.
+if project == "olie" and container in ("web", "olie-api-main"):
+    container = "app"
+slug = code.lower()
+card_id = f"{project}-{slug}"
+meta_path = host_card_root / project / card_id / "meta.json"
+if looks_like_test:
     testing_db = None
     if meta_path.is_file():
         try:
             testing_db = json.loads(meta_path.read_text(encoding="utf-8")).get("testing_database")
         except json.JSONDecodeError:
             testing_db = None
+    defaults = {
+        "APP_ENV": "testing",
+        "PEST_TIA_LOCALLY": "0",
+        "MANAGEMENT_URL": "http://{subdomain}.olie.localhost",
+        "RECAPTCHA_SECRET": "host-card-pest-rejects-invalid-tokens",
+        "TMPDIR": "/tmp/pest-hc",
+    }
     if testing_db:
-        env = {**env, "DB_DATABASE": str(testing_db)}
+        defaults["DB_DATABASE"] = str(testing_db)
+    for key, value in defaults.items():
+        if key not in env:
+            env[key] = value
 
 print(project)
 print(code)
 print(container)
 print(workdir)
 print(timeout_sec)
+print("1" if looks_like_test else "0")
 print(json.dumps(argv))
 print(json.dumps(env))
 PY
@@ -213,12 +229,14 @@ PY
         return 0
     fi
 
+    local looks_like_test=0
     {
         read -r project
         read -r code
         read -r container
         read -r workdir
         read -r timeout_sec
+        read -r looks_like_test
         read -r argv_json
         read -r env_json
     } <"$tmp"
@@ -228,6 +246,25 @@ PY
         write_json_result "$result" 2 /dev/null "{\"error\":\"container not in card\",\"container\":\"$container\"}" || true
         rm -f "$req"
         return 0
+    fi
+
+    # Wait for ensure pest-db-prewarm (same lock as workvm-host-card-pest) so
+    # FastRefresh schema load does not race reset+import → ERROR 1050.
+    if [ "$looks_like_test" = "1" ]; then
+        local slug id state_dir lock_path
+        slug="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]')"
+        id="${project}-${slug}"
+        state_dir="${HOST_CARD_ROOT}/${project}/${id}"
+        lock_path="${state_dir}/pest-db-prewarm.lock"
+        mkdir -p "$state_dir" "${result%/*}" 2>/dev/null || true
+        if [ -e "$lock_path" ] || [ -f "${state_dir}/pest-db-prewarm.pid" ]; then
+            log "docker pest: waiting pest-db-prewarm.lock ($lock_path)"
+            (
+                flock 9
+                true
+            ) 9>"$lock_path"
+        fi
+        docker exec "$resolved" mkdir -p /tmp/pest-hc >/dev/null 2>&1 || true
     fi
 
     log "docker exec $resolved ← $req"

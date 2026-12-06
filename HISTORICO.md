@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: agent-docker Pest sem env de teste / container errado / race do prewarm
+
+- **problema:** no DOP-1306 o Shell ficou sandboxed (sem `docker.sock`) mesmo com `all`; o agente tentava `docker exec olie-api-main` / `agent-docker --container web` (inexistentes no card) e, com `--container app`, rodava Pest sem `DB_DATABASE=testing_*` / com `PEST_TIA_LOCALLY=1`, ou no meio do `pest-db-prewarm` → `ERROR 1050 Table 'admins' already exists` no load do FastRefresh.
+- **por que é um problema:** atrito em todo card com silent sandbox; `workvm-host-card-pest` já fazia env+flock, mas `agent-docker` (caminho quando o sock some) só injetava `DB_DATABASE` e não esperava o prewarm; CLAUDE/`project.md` ainda citam `olie-api-main`.
+- **resolvido como:** `bin/workvm-host-card-agent-bridge` — para `artisan test`/Pest: defaults iguais ao `workvm-host-card-pest` (`APP_ENV=testing`, `PEST_TIA_LOCALLY=0`, `MANAGEMENT_URL`, `RECAPTCHA_SECRET`, `TMPDIR`, `DB_DATABASE` do `meta.json`), `flock` em `pest-db-prewarm.lock` antes do exec, remap `web`/`olie-api-main` → `app` quando `project=olie`. Docs: `olie/prompts/workflow-policy/host.md`, `.cursor/rules/stop-on-broken-tooling.mdc`. Reiniciar o user service `workvm-host-card-agent-bridge` após puxar o bin no host (`~/git`).
+
 ## Finalize: CaptainHook rejeita scope com hífen no api-main
 
 - **problema:** no DOP-1302 (e antes) o agente gravava `feat(project-funnel): …` em `finalize-commits.json`; o Finalize fazia `git add` e o CaptainHook/Ramsey (`scopeCase: lower`) rejeitava o commit — working tree ficava staged e o artefato `needs_work` com mensagem truncada.
