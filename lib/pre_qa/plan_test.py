@@ -60,10 +60,20 @@ class PlanTest(unittest.TestCase):
     def test_commit_message_must_be_conventional(self) -> None:
         payload = {"repos": {"api-main": "feat(funnel): count usage once\n\nWhy."}}
         message = commit_message_for(payload, "api-main")
-        self.assertIsNone(commit_message_problem(message))
+        self.assertIsNone(commit_message_problem(message, "api-main"))
         self.assertIsNone(commit_message_for(payload, "olie-fronts"))
         self.assertIn("missing", commit_message_problem(None) or "")
         self.assertIn("conventional", commit_message_problem("updated stuff") or "")
+
+    def test_api_main_scope_rejects_hyphen(self) -> None:
+        bad = "feat(project-funnel): nested template projects\n\nWhy."
+        problem = commit_message_problem(bad, "api-main")
+        self.assertIsNotNone(problem)
+        self.assertIn("scopeCase", problem or "")
+        self.assertIsNone(commit_message_problem(bad, "olie-fronts"))
+        self.assertIsNone(
+            commit_message_problem("feat(funnels): nested template projects\n\nWhy.", "api-main")
+        )
 
     def test_pr_body_required_for_locav_and_optional_for_olie(self) -> None:
         payload = {"repos": {"LocavApi": "## O que mudou\nok"}}

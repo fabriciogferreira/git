@@ -47,8 +47,11 @@ _PR_SLOT = {
 
 _CONVENTIONAL = re.compile(
     r"^(feat|fix|chore|refactor|docs|test|style|perf|ci|build|revert)"
-    r"(\([^)]+\))?(!)?: \S"
+    r"(?:\(([^)]+)\))?(!)?: \S"
 )
+
+# api-main CaptainHook (Ramsey scopeCase=lower) rejects hyphens/underscores/camelCase.
+_API_MAIN_SCOPE = re.compile(r"^[a-z]+$")
 
 _STAGE_PREFERENCE = ("Revisão produção", "QA/CR", "Corrigir", "Em progresso")
 
@@ -267,12 +270,19 @@ def commit_message_for(payload: dict | None, repo: str) -> str | None:
     return text or None
 
 
-def commit_message_problem(message: str | None) -> str | None:
+def commit_message_problem(message: str | None, repo: str | None = None) -> str | None:
     if not message:
         return "missing commit message in finalize-commits.json"
     first = message.splitlines()[0].strip()
-    if not _CONVENTIONAL.match(first):
+    matched = _CONVENTIONAL.match(first)
+    if not matched:
         return "commit subject is not a conventional commit"
+    scope = matched.group(2)
+    if repo == "api-main" and scope is not None and not _API_MAIN_SCOPE.fullmatch(scope):
+        return (
+            "api-main CaptainHook scopeCase=lower allows only one lowercase word "
+            f"(no hyphens/underscores/camelCase); got {scope!r} — e.g. feat(funnels): …"
+        )
     return None
 
 

@@ -2,11 +2,17 @@
 
 Problema resolvido entra aqui.
 
+## Finalize: CaptainHook rejeita scope com hífen no api-main
+
+- **problema:** no DOP-1302 (e antes) o agente gravava `feat(project-funnel): …` em `finalize-commits.json`; o Finalize fazia `git add` e o CaptainHook/Ramsey (`scopeCase: lower`) rejeitava o commit — working tree ficava staged e o artefato `needs_work` com mensagem truncada.
+- **por que é um problema:** re-run do menu parece “não commitou”; o agente repetia scope kebab-case porque o prompt só pedia “conventional commit”.
+- **resolvido como:** `olie/prompts/finalize.md` exige scope `[a-z]+` no api-main; `lib/pre_qa/plan.py` valida isso **antes** do `git add`; `agent_actions` cita o erro do repo; `ARTIFACT.md` + teste em `plan_test.py`.
+
 ## Tests: prewarm existia mas o 1º Pest ainda clonava ~21 workers
 
 - **problema:** no DOP-1302 o ensure prewarmou `testing_dop_1302` + 22 workers (`16:13`→`16:17`), mas o Tests das `17:03` ainda fez `gunzip cache → 21 workers` (~3 min) sem drift de checksum/schema na base.
 - **por que é um problema:** o prewarm parecia inútil; o gate parecia “travado” de novo só com warning mysql; a decisão de reuse lia `api-main/storage/app/migration-checksum_*.txt`, que some entre open e Tests (`storage/app` é gitignore `*` / efêmero no worktree).
-- **resolvido como:** `olie/sandbox/host-card-pest-db.sh` — stamps duráveis em `<card_dir>/pest-db-stamps/`; dual-write para `storage/app` (FastRefresh); warm/prewarm passam `stamp_dir`; log `reuse=N` / `stamp_missing|seed|migrations|…` quando clona. Docs: `olie/sandbox/ORCHESTRATION.md`, `TIMINGS.md`.
+- **resolvido como:** `olie/sandbox/host-card-pest-db.sh` — stamps duráveis em `<card_dir>/pest-db-stamps/`; dual-write para `storage/app` (FastRefresh); warm/prewarm passam `stamp_dir`; log `reuse=N` / `stamp_missing|seed|migrations|…` quando clona. `seed_ok` também exige ≥1 `project_funnels` no DEVELOPMENT_FRAME (dump incompleto sem FrameDataSeeder). Docs: `olie/sandbox/ORCHESTRATION.md`, `TIMINGS.md`.
 
 ## Host-card: prewarm também do pool mut-* no open/ensure
 

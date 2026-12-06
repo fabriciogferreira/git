@@ -34,16 +34,23 @@ workvm_olie_host_card_pest_db_table_count() {
 
 # Schema sozinho não basta: migrate abortado / dump incompleto deixa tables
 # sem TestingDatabaseSeeder útil. Exige tester + frame DEVELOPMENT_FRAME
-# (senão getTestFrame() → null e milhares de ErrorException).
+# (senão getTestFrame() → null e milhares de ErrorException) e ao menos 1
+# project_funnel no frame (DOP-1302: dump com user/frame sem FrameDataSeeder
+# funnels → PopulateProjectFunnelsTest e afins falham sob FastRefresh).
 workvm_olie_host_card_pest_db_seed_ok() {
     local db="$1"
     local frame="${2:-devframe}"
-    local n
+    local n funnels
     n="$(docker exec olie-hc-mysql mysql -uroot -psandbox -N -e \
         "SELECT COUNT(*) FROM \`${db}\`.users u
          JOIN \`${db}\`.frames f ON f.subdomain='${frame}'
          WHERE u.email='tester@olie.ai'" 2>/dev/null || echo 0)"
-    [ "${n:-0}" -ge 1 ] 2>/dev/null
+    [ "${n:-0}" -ge 1 ] 2>/dev/null || return 1
+    funnels="$(docker exec olie-hc-mysql mysql -uroot -psandbox -N -e \
+        "SELECT COUNT(*) FROM \`${db}\`.project_funnels pf
+         JOIN \`${db}\`.frames f ON f.id = pf.frame_id AND f.subdomain='${frame}'
+         WHERE pf.deleted_at IS NULL" 2>/dev/null || echo 0)"
+    [ "${funnels:-0}" -ge 1 ] 2>/dev/null
 }
 
 # Schema alinhado ao worktree: cada *.php do disco aparece em `migrations`.

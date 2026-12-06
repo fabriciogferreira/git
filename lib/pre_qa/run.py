@@ -662,7 +662,7 @@ def commit_dirty_repos(
             )
             continue
         message = commit_message_for(payload, name)
-        problem = commit_message_problem(message)
+        problem = commit_message_problem(message, name)
         if problem:
             results.append({"repo": name, "status": "needs_work", "error": problem})
             continue
@@ -1337,8 +1337,20 @@ def main(argv: list[str] | None = None) -> int:
     artifact["commits"] = commits
     if any(item.get("status") == "needs_work" for item in commits):
         artifact["status"] = "needs_work"
+        details: list[str] = []
+        for item in commits:
+            if item.get("status") != "needs_work":
+                continue
+            repo = item.get("repo") or "?"
+            err = (item.get("error") or "commit failed").strip()
+            stderr = item.get("stderr") or ""
+            if "Invalid Commit Message" in stderr:
+                err = "CaptainHook rejected the message (api-main scope = one [a-z]+ word, no hyphens)"
+            details.append(f"{repo}: {err}")
+        hint = "; ".join(details) if details else "commit needs_work"
         agent_actions.append(
-            f"Write {COMMIT_FILENAME} with repos.<clone> set to a conventional commit message, then re-run Finalize."
+            f"Fix {COMMIT_FILENAME} ({hint}), then re-run Finalize. "
+            "api-main scope must be one lowercase word (CaptainHook scopeCase=lower)."
         )
         artifact["agent_actions"] = agent_actions
         write_artifact(args.out_dir, artifact)

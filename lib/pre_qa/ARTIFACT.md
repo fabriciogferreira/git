@@ -19,7 +19,7 @@ No Card Spec (`<project>/cards/<CODE>/`):
 
 | Arquivo | Quando | Forma |
 | --- | --- | --- |
-| `finalize-commits.json` | saída do autor (Em progresso / Corrigir) | `{"version":1,"repos":{"api-main":"feat(scope): subject\n\nWhy."}}` |
+| `finalize-commits.json` | saída do autor (Em progresso / Corrigir) | `{"version":1,"repos":{"api-main":"feat(funnels): subject\n\nWhy."}}` — **api-main** scope = one `[a-z]+` word (CaptainHook `scopeCase: lower`; no `project-funnel`) |
 | `pr-bodies.json` | Locav e Televisão, ao criar PR | `{"version":1,"repos":{"LocavApi":"<template preenchido>"}}` |
 | `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
 | `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
