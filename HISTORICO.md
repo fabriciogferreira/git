@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Prepare: Não iniciado → Em progresso + execução
+
+- **problema:** Prepare em 'Não iniciado' saía com exit 2 (`não age`); o card ficava sem assignee, sem move e sem timer até alguém mexer na UI ou o prompt antigo mover.
+- **por que é um problema:** começar um card DOP pelo menu Prepare (fluxo natural) não preparava nada; só Corrigir/Em progresso/QA/CR agiam.
+- **resolvido como:** `plan` ganha `move_and_execute` para 'Não iniciado' — assignee se vazio, move para Em progresso e `start-project-execution-tool` no mesmo Prepare. Corrigir continua só move (rodar de novo para o timer).
+
 ## Tests: clone MySQL ×22 no warm (~5 min) saiu do caminho crítico
 
 - **problema:** no DOP-1301 o manager Tests gastou ~293 s (~69% do wall) em `pest-db: dump testing_* → 22 workers` antes do Pest (~132 s). A base já estava ok; faltavam os workers.

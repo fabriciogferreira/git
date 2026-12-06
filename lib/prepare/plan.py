@@ -9,6 +9,8 @@ from olie_dev_funnel import FUNNEL_ID, STEP_IDS, STEPS, normalize_step_name
 
 EXECUTE_STEPS = frozenset({"Em progresso", "QA/CR"})
 MOVE_FROM = "Corrigir"
+# Não iniciado: atribui + move + inicia execução num único Prepare.
+MOVE_AND_EXECUTE_FROM = "Não iniciado"
 MOVE_TO = "Em progresso"
 
 
@@ -33,6 +35,13 @@ def plan(step_name: str) -> dict[str, Any]:
     if canon == MOVE_FROM:
         return {
             "action": "move",
+            "from": canon,
+            "to": MOVE_TO,
+            "funnel_step_id": STEPS[MOVE_TO],
+        }
+    if canon == MOVE_AND_EXECUTE_FROM:
+        return {
+            "action": "move_and_execute",
             "from": canon,
             "to": MOVE_TO,
             "funnel_step_id": STEPS[MOVE_TO],

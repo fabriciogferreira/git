@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare: deixa o card pronto para o prompt.
 
+Não iniciado → Em progresso + inicia a execução.
 Corrigir → Em progresso. Em progresso ou QA/CR → inicia a execução.
 Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 Outra etapa: não move e não executa.
@@ -55,6 +56,17 @@ def _print_assignee(meta: dict[str, Any]) -> None:
         print(f"Atribuído a: falhou ({meta.get('error')}).", file=sys.stderr)
 
 
+def _start_execution(token: str, code: str, step_name: str, step_id: int) -> int:
+    result = mcp_call(
+        token,
+        "start-project-execution-tool",
+        {"project_identifier": code, "funnel_step_id": step_id},
+        req_id=2,
+    )
+    print(f"{step_name}: {_execution_summary(result)}")
+    return 0
+
+
 def prepare(code: str) -> int:
     token = load_mcp_token()
     project = get_project_details(token, code)
@@ -80,7 +92,7 @@ def prepare(code: str) -> int:
         )
         return 1
 
-    if action == "move":
+    if action in ("move", "move_and_execute"):
         move_project_mcp(token, code, int(decision["funnel_step_id"]))
         again = get_project_details(token, code)
         now = dop_steps(again)
@@ -91,17 +103,15 @@ def prepare(code: str) -> int:
             )
             return 1
         print(f"Movido de {name} para {decision['to']}.")
-        print("Rode Prepare de novo para iniciar a execução.")
-        return 0
+        if action == "move":
+            print("Rode Prepare de novo para iniciar a execução.")
+            return 0
+        # Não iniciado: inicia o timer na etapa Em progresso neste mesmo Prepare.
+        return _start_execution(
+            token, code, str(decision["to"]), int(decision["funnel_step_id"])
+        )
 
-    result = mcp_call(
-        token,
-        "start-project-execution-tool",
-        {"project_identifier": code, "funnel_step_id": step_id},
-        req_id=2,
-    )
-    print(f"{name}: {_execution_summary(result)}")
-    return 0
+    return _start_execution(token, code, name, step_id)
 
 
 def main(argv: list[str] | None = None) -> int:

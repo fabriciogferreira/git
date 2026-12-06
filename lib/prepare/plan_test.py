@@ -25,8 +25,15 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(qa["action"], "execute")
         self.assertEqual(qa["funnel_step_id"], 1452)
 
+    def test_nao_iniciado_moves_and_executes(self) -> None:
+        decision = plan("Não iniciado")
+        self.assertEqual(decision["action"], "move_and_execute")
+        self.assertEqual(decision["to"], "Em progresso")
+        self.assertEqual(decision["funnel_step_id"], 1450)
+        self.assertEqual(plan("nao iniciado")["action"], "move_and_execute")
+
     def test_other_stages_do_nothing(self) -> None:
-        for name in ("Não iniciado", "Validação", "Concluído", "Backlog"):
+        for name in ("Validação", "Concluído", "Backlog"):
             self.assertEqual(plan(name)["action"], "none")
 
     def test_dop_steps_ignore_other_funnels(self) -> None:
