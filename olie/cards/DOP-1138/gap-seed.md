@@ -1,8 +1,8 @@
 # Gap seed — DOP-1138
 
 - status: `ready`
-- measured_at: 2026-12-03T12:36:59
-- tip: `49cb868f3e7e7975a8f8c86bcd1ec15004557f8b`
+- measured_at: 2026-12-07T09:58:18
+- tip: `eee5b322dda70785dacf7790753f1ec2a9e612d4`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1138/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1138/worktree/git/olie/cards/DOP-1138`
 
@@ -38,6 +38,7 @@
 - `app/Mcp/Tools/IndexFunnelTagsTool.php`
 - `app/Mcp/Tools/RestoreFunnelStatusTool.php`
 - `app/Mcp/Tools/RestoreFunnelTagTool.php`
+- `app/Services/Billing/CycleService.php`
 - `app/Services/ProjectFunnel/FunnelStatus/DeleteFunnelStatus.php`
 - `app/Services/ProjectFunnel/FunnelStatus/GetFunnelStatus.php`
 - `app/Services/ProjectFunnel/FunnelStatus/IndexFunnelStatuses.php`
@@ -71,11 +72,15 @@
 - **it:** returns 404 for a status from another funnel
 - **it:** returns 404 for a funnel of another frame
 - **it:** denies create without project_funnels.edit permission
+- **it:** denies update delete and restore without project_funnels.edit while view remains
 - **it:** blocks delete when an automation component references the status
 - **it:** blocks delete while a step restriction targets the status
 - **it:** includes funnel_step_blockings on status show and index resources
 - **it:** rejects store and update payloads that break form request rules
 - **it:** defaults is_conclusive to false when omitted on store
+- **it:** rejects invalid service input for every funnel status rule
+- **it:** rejects a missing required service input for every funnel status rule
+- **it:** names the uuid rule when frame_id is not a uuid
 - **it:** denies index and show without view permission and mutate without edit
 - **it:** validates funnel status services when invoked directly
 - **it:** namespaces funnel status routes away from a bare statuses.* name
@@ -84,6 +89,15 @@
 - **it:** keeps mutation scoped production classes imported
 - **it:** treats a null automation_bypass as false over HTTP
 - **it:** keeps an existing automation_bypass when a later save omits it or sends null over HTTP
+- **it:** rejects invalid service input for every step blocking rule
+- **it:** rejects a missing required service input for every step blocking rule
+- **it:** accepts an explicit null on the other of tag or status
+- **it:** keeps separate step blockings for different tags and statuses on the same step
+- **it:** reports a non-integer funnel step id as an integer error
+- **it:** names the funnel step when it belongs to another funnel
+- **it:** returns the deleted step blocking in the destroy response for a tag and a status
+- **it:** names the uuid rule when frame_id is not a uuid
+- **it:** lists only the step blockings of the requested tag or status
 - **it:** does not create or delete step blockings through a funnel of another frame or another funnel
 - **it:** creates lists and deletes step blockings for a funnel tag
 - **it:** creates lists and deletes step blockings for a funnel status
@@ -93,6 +107,7 @@
 - **it:** returns 404 for step-blockings on a funnel of another frame
 - **it:** returns 404 when deleting a blocking that belongs to another parent
 - **it:** denies store without project_funnels.edit permission
+- **it:** denies destroy without project_funnels.edit while view remains
 - **it:** rejects store payloads that break form request rules
 - **it:** denies index without view and destroy without edit
 - **it:** validates step blocking services when invoked directly
@@ -110,10 +125,14 @@
 - **it:** returns 404 for a tag from another funnel
 - **it:** returns 404 for a funnel of another frame
 - **it:** denies create without project_funnels.edit permission
+- **it:** denies update delete and restore without project_funnels.edit while view remains
 - **it:** blocks delete when an automation component references the tag
 - **it:** still soft-deletes when only a step restriction is cleared first
 - **it:** includes funnel_step_blockings on tag show and index resources
 - **it:** rejects store and update payloads that break form request rules
+- **it:** rejects invalid service input for every funnel tag rule
+- **it:** rejects a missing required service input for every funnel tag rule
+- **it:** names the uuid rule when frame_id is not a uuid
 - **it:** denies index and show without view permission and mutate without edit
 - **it:** validates funnel tag services when invoked directly
 - **it:** does not steal the global tags.index route name from TagController
@@ -132,11 +151,13 @@
 - **it:** creates the same funnel tag shape via HTTP and MCP
 - **it:** returns the same funnel_tag_in_use slug via HTTP and MCP
 - **it:** denies MCP create without project_funnels.edit while view remains
+- **it:** denies MCP edit delete and restore without project_funnels.edit while view remains
 - **it:** treats null optional edit and create fields as not informed
 - **it:** indexes step blockings for a tag and a status through MCP
 - **it:** rejects a step blocking that names both a funnel tag and a funnel status through MCP
 - **it:** keeps an existing automation_bypass when a later MCP save omits it
 - **it:** does not delete or restore a tag or status of another funnel or frame through MCP
+- **it:** deletes a step blocking that belongs to a funnel tag through MCP
 
 ### `tests/Service/ProjectFunnel/GetFunnelStatusUsagesTest.php`
 - **it:** requires a funnel_status argument
@@ -154,6 +175,15 @@
 - **it:** lists automations whose components reference the tag
 - **it:** builds a funnel_tag_in_use exception with the usages payload
 
+### `tests/Unit/Billing/CycleServiceMysqlTimestampClampTest.php`
+- **it:** clamps expires_at to the MySQL TIMESTAMP maximum when max_cycles would overflow
+- **it:** returns clamped expires_at from computeDataForCycle without touching cycle bounds
+
+### `tests/Unit/Billing/SubscriptionFactoryTest.php`
+- **it:** never builds a subscription that has already reached max_cycles
+- **it:** keeps every named state consistent with the max_cycles invariant
+- **it:** keeps MONTH interval_count * max_cycles under the MySQL TIMESTAMP horizon
+
 ## Notebook titles
 
 - Caderno — index
@@ -168,7 +198,7 @@
 ```markdown
 # DOP-1138 — [Config IA] 1.4 Status e etiquetas do funil, com bloqueios por etapa
 
-_Dumped at 2026-12-03T12:02:02-03:00_
+_Dumped at 2026-12-07T09:41:53-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -185,9 +215,9 @@ Permite gerenciar status e etiquetas do funil e definir em quais etapas eles blo
 
 ## Current funnel step
 
-- `1451` Corrigir (catalog: **Corrigir**)
+- `1450` Em progresso (catalog: **Em progresso**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
