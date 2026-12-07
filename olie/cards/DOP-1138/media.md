@@ -1,6 +1,73 @@
 # Media — DOP-1138
 
-_filter=default · 37 items_
+_filter=default · 44 items_
+
+## 01a2507a-058d-731c-8809-41510614d2dc
+
+- at: `2026-12-07T12:28:23.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque a action [Tests](https://github.com/olie-ai/api-main/actions/runs/47818651913) **falhou** no PR [feat(funnel): status, etiquetas e bloqueios por etapa (DOP-1138)](https://github.com/olie-ai/api-main/pull/759) do **api-main**. Corrija e devolva o card para QA/CR.
+
+## 01a2507a-04cf-73f2-b590-8a6ffd7a5e72
+
+- at: `2026-12-07T12:28:23.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a2505b-daeb-7132-9f01-d950358507c4
+
+- at: `2026-12-07T11:55:26.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a2407f-3848-70e0-94c8-b32da4fc284f
+
+- at: `2026-12-04T10:00:09.000000Z`
+- by: —
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>, este item precisa de atenção pois resta 1 dia para finalizar o sprint atual.
+
+## 01a23d0e-a4df-7134-aaf7-80d601b4ce99
+
+- at: `2026-12-03T17:58:19.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23d0e-9d2f-7074-881e-c9a965004ca5
+
+- at: `2026-12-03T17:58:17.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23c78-e88a-71d8-8cf2-f1c548847e8e
+
+- at: `2026-12-03T15:14:46.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º Correção
+
+**Back**
+diff: 1f77cfff..49cb868f (alterações desta correção ainda não commitadas)
+
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | n/a |
+| mutation | não medido nesta passada (manager) |
+| coverage | não medido nesta passada (manager) |
+| all test | 1250 passed / 1252 total (escopo: funil, MCP e trava de etapa; 2 falhas em GetFormToolTest que já existem no branch sem a correção) |
 
 ## 01a23c0e-8b1f-7210-b555-f0461edd8988
 

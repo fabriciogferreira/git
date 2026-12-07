@@ -1,6 +1,14 @@
 # Media — DOP-1134
 
-_filter=default · 33 items_
+_filter=default · 34 items_
+
+## 01a2505b-dcce-70a7-bce9-87a7dff3bf09
+
+- at: `2026-12-07T11:55:27.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
 
 ## 01a23383-51ff-7286-9d13-d300bab52259
 
