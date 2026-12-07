@@ -10,16 +10,24 @@
 # Também: stamp==FastRefresh com seed ok NÃO basta — dump bom no cache
 # podia nunca ser reimportado enquanto workers/base ficavam com N-3
 # migrations (ex.: medias.sender_ref → QueryException em massa no Pest).
-# Clone dos workers (TIMINGS DOP-1301 ~5 min): preferir .sql.gz do
-# testing-db-cache; senão mysqldump *dentro* do container; imports paralelos
-# (default 8, WORKVM_HOST_CARD_PEST_CLONE_JOBS). Prewarm no ensure amortiza
-# o 1º Tests (pest-db-prewarm.lock). Sourced por bin/workvm-host-card-pest.
+# Clone dos workers (TIMINGS DOP-1301 ~5 min): com base saudável, mysqldump
+# *dentro* do container a partir da base; .sql.gz do cache só quando este warm
+# acabou de rebuildar a base a partir desse dump. Imports paralelos (default 8,
+# WORKVM_HOST_CARD_PEST_CLONE_JOBS). Prewarm no ensure amortiza o 1º Tests
+# (pest-db-prewarm.lock). Sourced por bin/workvm-host-card-pest.
 #
 # Problema (DOP-1302): prewarm gravava só em api-main/storage/app/migration-checksum_*.txt;
 # algo entre open e o 1º Tests apagava esses arquivos (storage/app é gitignore `*` /
 # efêmero no worktree) → Tests reclonava ~21 workers (~3 min) sem drift na base.
 # Decisão de reuse usa stamps duráveis em <card_dir>/pest-db-stamps/; storage/app
 # continua dual-write só para o FastRefresh do Pest.
+#
+# Problema (DOP-1138): parallel_import carimbava stamp sem seed_ok; clone dos
+# workers preferia cache gzip mesmo com base saudável → workers com schema+frame
+# e 0 project_funnels, stamp==FR. PopulateProjectFunnelsTest e o reject de
+# [edge,funnel] no AnswerPool sort falhavam (ids 1/1 colidem sem funnels seed).
+# Agora: só carimba após seed_ok+migrations_ok; clone da base quando base_ok;
+# retry da base se o lote falhar; sweep final apaga stamp mentiroso.
 
 workvm_olie_host_card_pest_db_slug() {
     local db="$1"
@@ -132,7 +140,9 @@ workvm_olie_host_card_pest_default_procs() {
 }
 
 # Importa o mesmo SQL (host file ou path no container) em vários DBs.
+# Só carimba stamp se seed_ok + migrations_ok (senão limpa stamp e exit 1).
 # src_kind=host-sql|container-sql; source=path; depois: api_main fr_sum stamp_dir db…
+# Retorna 0 se todos ok; 1 se algum worker falhou.
 workvm_olie_host_card_pest_db_parallel_import() {
     local src_kind="$1"
     local source="$2"
@@ -140,7 +150,7 @@ workvm_olie_host_card_pest_db_parallel_import() {
     local fr_sum="$4"
     local stamp_dir="$5"
     shift 5
-    local clone_jobs db pids=()
+    local clone_jobs db pids=() failed=0
     clone_jobs="$(workvm_olie_host_card_pest_clone_jobs)"
     for db in "$@"; do
         (
@@ -151,18 +161,34 @@ workvm_olie_host_card_pest_db_parallel_import() {
                 docker exec olie-hc-mysql \
                     sh -c "mysql -uroot -psandbox \"$db\" < \"$source\"" || exit 1
             fi
+            if ! workvm_olie_host_card_pest_db_seed_ok "$db"; then
+                workvm_host_card_log "pest-db: ${db} import sem seed (tester/funnels); não carimba"
+                workvm_olie_host_card_pest_clear_stamp "$api_main" "$db" "$stamp_dir"
+                exit 1
+            fi
+            if ! workvm_olie_host_card_pest_db_migrations_ok "$db" "$api_main"; then
+                workvm_host_card_log "pest-db: ${db} import sem migrations do disco; não carimba"
+                workvm_olie_host_card_pest_clear_stamp "$api_main" "$db" "$stamp_dir"
+                exit 1
+            fi
             workvm_olie_host_card_pest_stamp "$api_main" "$db" "$fr_sum" "$stamp_dir"
         ) &
         pids+=("$!")
         if [ ${#pids[@]} -ge "$clone_jobs" ]; then
-            wait "${pids[0]}" || true
+            if ! wait "${pids[0]}"; then
+                failed=1
+            fi
             pids=("${pids[@]:1}")
         fi
     done
     local pid
     for pid in "${pids[@]+"${pids[@]}"}"; do
-        wait "$pid" || workvm_host_card_log "pest-db: clone worker falhou (pid $pid)"
+        if ! wait "$pid"; then
+            failed=1
+            workvm_host_card_log "pest-db: clone worker falhou (pid $pid)"
+        fi
     done
+    return "$failed"
 }
 
 # Checksum que o FastRefresh calcula AGORA neste worktree (mtimes no container).
@@ -438,9 +464,12 @@ workvm_olie_host_card_pest_warm() {
 
     if [ ${#need_clone[@]} -gt 0 ]; then
         local src_kind="" host_sql="" container_sql=""
+        local retry=() db
         reason="rebuild=${n_rebuild} stamp_missing=${n_stamp_miss} stamp_mismatch=${n_stamp_mis} seed=${n_seed} migrations=${n_mig}"
-        # Preferir cache gzip (evita mysqldump live da base).
-        if [ -n "${dump_gz:-}" ] && [ -f "$dump_gz" ]; then
+        # Cache gzip só quando este warm rebuildou a base a partir desse dump
+        # (mesma geração). Com base já ok, clonar da base evita workers com
+        # stamp mentiroso / seed incompleto (DOP-1138).
+        if [ "$need_rebuild" -eq 1 ] && [ -n "${dump_gz:-}" ] && [ -f "$dump_gz" ]; then
             host_sql="$(mktemp "${TMPDIR:-/tmp}/olie-pest-db.XXXXXX.sql")"
             workvm_host_card_log "pest-db: gunzip cache → ${#need_clone[@]} workers (jobs=$(workvm_olie_host_card_pest_clone_jobs); reuse=${reused}; ${reason})"
             if gunzip -c "$dump_gz" >"$host_sql"; then
@@ -466,16 +495,53 @@ workvm_olie_host_card_pest_warm() {
         fi
         if [ "$src_kind" = "host-sql" ]; then
             workvm_olie_host_card_pest_db_parallel_import \
-                host-sql "$host_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}"
+                host-sql "$host_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}" || true
             rm -f "$host_sql"
+            host_sql=""
         else
             workvm_olie_host_card_pest_db_parallel_import \
-                container-sql "$container_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}"
+                container-sql "$container_sql" "$api_main" "$fr_sum" "$stamp_dir" "${need_clone[@]}" || true
+            docker exec olie-hc-mysql rm -f "$container_sql" 2>/dev/null || true
+            container_sql=""
+        fi
+
+        retry=()
+        for db in "${need_clone[@]}"; do
+            if ! workvm_olie_host_card_pest_db_seed_ok "$db" \
+                || ! workvm_olie_host_card_pest_db_migrations_ok "$db" "$api_main"; then
+                workvm_olie_host_card_pest_clear_stamp "$api_main" "$db" "$stamp_dir"
+                retry+=("$db")
+            fi
+        done
+        if [ ${#retry[@]} -gt 0 ] && [ "$src_kind" = "host-sql" ]; then
+            # Cache deixou workers sem seed — uma tentativa a partir da base viva.
+            container_sql="/tmp/olie-pest-db-retry-$$.sql"
+            workvm_host_card_log "pest-db: ${#retry[@]} workers sem seed após cache; retry dump-in-container ${testing_db}"
+            if docker exec olie-hc-mysql sh -c \
+                "mysqldump -uroot -psandbox --single-transaction --routines --triggers --no-tablespaces ${testing_db} > ${container_sql}"; then
+                workvm_olie_host_card_pest_db_parallel_import \
+                    container-sql "$container_sql" "$api_main" "$fr_sum" "$stamp_dir" "${retry[@]}" || true
+            else
+                workvm_host_card_log "pest-db: retry dump falhou"
+            fi
             docker exec olie-hc-mysql rm -f "$container_sql" 2>/dev/null || true
         fi
     elif [ "$reused" -gt 0 ]; then
         workvm_host_card_log "pest-db: reuse ${reused} workers (stamps ok; no clone)"
     fi
+
+    # Sweep: nunca deixar stamp==FR em worker sem funnels/tester.
+    local cleared=0
+    for db in $(seq -f "${testing_db}_test_%g" 1 "$procs"); do
+        if ! workvm_olie_host_card_pest_db_seed_ok "$db"; then
+            workvm_olie_host_card_pest_clear_stamp "$api_main" "$db" "$stamp_dir"
+            cleared=$((cleared + 1))
+        fi
+    done
+    if [ "$cleared" -gt 0 ]; then
+        workvm_host_card_log "pest-db: cleared ${cleared} lying worker stamp(s) (seed_ok fail)"
+    fi
+
     workvm_host_card_log "pest-db: warmed ${testing_db} + ${procs} workers (no recreate)"
 }
 

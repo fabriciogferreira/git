@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Tests: workers Pest com stamp e 0 project_funnels (DOP-1138)
+
+- **problema:** no DOP-1138 o gate Tests falhou em `PopulateProjectFunnelsTest` (0 funnels) e `ProjectQueryingFunnelAnswerPoolSortTest` (reject de `[edge,funnel]` não disparava: edge/funnel ambos id `1` sem seed de funnels). Só `testing_*_test_1` tinha funnels; workers 2–22 tinham schema+`devframe`+stamp==FR e **0** `project_funnels`. Tip igual a um pass anterior no mesmo dia.
+- **por que é um problema:** parece regressão do card (funnel/status); é infra. `parallel_import` carimbava stamp sem `seed_ok`; clone dos workers preferia cache gzip mesmo com base saudável → stamp mentiroso e suite flaky.
+- **resolvido como:** `olie/sandbox/host-card-pest-db.sh` — stamp só após `seed_ok`+`migrations_ok`; com base ok, clone via dump-in-container da base (cache gzip só se este warm rebuildou a base desse dump); retry da base se o lote do cache falhar; sweep final apaga stamp sem funnels. Warm do DOP-1138 reclona workers.
+
 ## Host-card: agent-docker Pest sem env de teste / container errado / race do prewarm
 
 - **problema:** no DOP-1306 o Shell ficou sandboxed (sem `docker.sock`) mesmo com `all`; o agente tentava `docker exec olie-api-main` / `agent-docker --container web` (inexistentes no card) e, com `--container app`, rodava Pest sem `DB_DATABASE=testing_*` / com `PEST_TIA_LOCALLY=1`, ou no meio do `pest-db-prewarm` → `ERROR 1050 Table 'admins' already exists` no load do FastRefresh.

@@ -151,10 +151,12 @@ front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`. Singleflight:
 `workvm-host-card-pest-db-prewarm` — warm de `testing_<card>` +
 `_test_1..N` (`N=min(nproc,22)`) em background. O 1º Tests espera
 `pest-db-prewarm.lock` e, com stamps alinhados, pula o clone (~5 min no
-DOP-1301). Clone a frio: preferir `.sql.gz` do testing-db-cache; senão
-`mysqldump` dentro de `olie-hc-mysql`; imports com
-`WORKVM_HOST_CARD_PEST_CLONE_JOBS` (default 8). Opt-out:
-`WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
+DOP-1301). Clone a frio: com base saudável, `mysqldump` dentro de
+`olie-hc-mysql` a partir da base; `.sql.gz` do cache só quando este warm
+rebuildou a base desse dump. Stamp só após `seed_ok` (tester + ≥1
+`project_funnels` no `devframe`) + migrations do disco; sweep apaga stamp
+mentiroso (DOP-1138). Imports com `WORKVM_HOST_CARD_PEST_CLONE_JOBS`
+(default 8). Opt-out: `WORKVM_HOST_CARD_PEST_DB_PREWARM=0`.
 Stamps de **reuse** ficam em `<card_dir>/pest-db-stamps/` (duráveis);
 `api-main/storage/app/migration-checksum_*.txt` é só dual-write para o
 FastRefresh — não use storage/app como fonte da verdade do skip (DOP-1302).
