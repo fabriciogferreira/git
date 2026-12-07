@@ -66,6 +66,6 @@ Workers never move the funnel. The coordinator records the outcome; `finalize.md
 | `finalize` | Close the current stage and move to the next (`finalize.md`). |
 | `finish card` | destroy card + main `docker compose down` (local only). |
 | `colleague review CODE` / `run prompt NAME CODE` | Load template; substitute CODE **in memory**; never write the file. |
-| `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). |
+| `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). `resolva` = no meta writes; `documente` / `resolva permanentemente` = workspace `git/` only, never bare `~/git`. |
 
 **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree — Read **one** module path when needed.

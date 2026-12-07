@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Prepare: Não iniciado → Em progresso + execução; Corrigir → Em progresso;
+# Prepare: Não iniciado/Corrigir → Em progresso + execução;
 # Em progresso e QA/CR iniciam a execução. Assignee vazio → usuário autenticado.
-# Problema: o prompt movia a etapa e o chat disparava o timer no meio do paste.
+# Em seguida roda Card Spec (mesmo dump do open) no worktree do card.
+# Problema: o prompt movia a etapa e o chat disparava o timer no meio do paste;
+# depois do Prepare ainda faltava um Card Spec manual para o agente ler o dump.
 # Não age em outra etapa. Não preenche form de incoming_restrictions.
 set -euo pipefail
 
@@ -18,10 +20,12 @@ workvm-host-card-prepare — deixa o card DOP pronto para o prompt
   workvm-host-card-prepare --project olie --code <CODE>
 
   Não iniciado    → assignee se vazio + move Em progresso + inicia execução
-  Corrigir        → preenche assignee se vazio + move para Em progresso
+  Corrigir        → assignee se vazio + move Em progresso + inicia execução
   Em progresso    → preenche assignee se vazio + inicia a execução
   QA/CR           → preenche assignee se vazio + inicia a execução
   outra etapa     → não faz nada (exit 2)
+
+  Depois do Prepare (qualquer exit do runner), atualiza o Card Spec no card.
 EOF
 }
 
@@ -51,10 +55,17 @@ if [ ! -f "$RUN_PY" ]; then
 fi
 
 id="$(workvm_host_card_id "$project" "$code")"
+dir="$(workvm_host_card_dir "$project" "$id")"
 meta="$(workvm_host_card_meta_path "$project" "$id")"
 if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager)"
     exit 1
 fi
 
-exec python3 "$RUN_PY" --project "$project" --code "$code"
+status=0
+python3 "$RUN_PY" --project "$project" --code "$code" || status=$?
+
+# Mesmo destino do open/menu Card Spec; falha do dump só avisa (não muda o exit).
+workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
+
+exit "$status"

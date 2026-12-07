@@ -1,6 +1,7 @@
 #!/bin/sh
-# Menu Prepare: primeira ação. Deixa o card pronto para o prompt.
-# Problema: Corrigir, Em progresso e QA/CR pediam move ou timer dentro do paste.
+# Menu Prepare: primeira ação. Deixa o card pronto para o prompt e roda Card Spec.
+# Problema: Corrigir, Em progresso e QA/CR pediam move ou timer dentro do paste;
+# depois ainda faltava Card Spec manual antes do prompt.
 # Assignee vazio: o wrapper preenche com o usuário autenticado antes de agir.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
@@ -72,11 +73,11 @@ manager_done_sound
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
-    printf 'Prepare OK.\n'
+    printf 'Prepare OK (Card Spec atualizado em seguida).\n'
 elif [ "$STATUS" -eq 2 ]; then
-    printf 'Prepare não age nesta etapa.\n'
+    printf 'Prepare não age nesta etapa (Card Spec atualizado em seguida).\n'
 else
-    printf 'Prepare falhou (exit %s).\n' "$STATUS"
+    printf 'Prepare falhou (exit %s); Card Spec ainda tentou atualizar.\n' "$STATUS"
 fi
 printf '========================================\n\n'
 printf 'Pressione Enter para continuar.'

@@ -1,3 +1,10 @@
+---
+description: >-
+  Host-card — write meta only under workspace git/ clone, never bare ~/git
+  (HISTORICO, rules, prompts, overlay); avoids outside-workspace prompts
+alwaysApply: true
+---
+
 # Host-card: meta-repo path (`~/git` vs clone do card)
 
 This window is a **host-card** workspace. The meta-repo root in the workspace is the
@@ -13,6 +20,8 @@ card, not `git worktree`s.
   `.cursor/rules`, `HISTORICO.md`, overlay, sandbox defs, layout rules, …).
 - When a prompt or habit says `~/git/...`, **resolve** it to the same path under
   the open workspace `git/` folder (same idea as `host-card-e2e-path` for e2e).
+- Prompt-health writes (`documente` / `resolva permanentemente`) use that same
+  workspace `git/` root — never bare `~/git`.
 
 ## Never (unless the user asks explicitly)
 

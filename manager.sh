@@ -23,9 +23,9 @@ trap 'exit 143' TERM
 
 terminal_init
 
-# Ordem: Prepare primeiro (etapa/timer), depois o fluxo own-card até Finalize.
+# Ordem: Prepare primeiro (etapa/timer + Card Spec), depois o fluxo até Finalize.
 # Format saiu do menu — Finalize roda o style commit (actions/format.sh) sozinho.
-# Card Spec: manual (o open também roda, workvm_host_card_refresh_card_spec).
+# Card Spec: manual ainda; Prepare e Open já rodam workvm_host_card_refresh_card_spec.
 cat > "$MAIN_MENU" <<'EOF'
 Prepare
 Gap

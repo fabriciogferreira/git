@@ -41,14 +41,21 @@ Layout and examples: `~/git/.config/environment.d/README.md`.
 
 If a request, **MCP call** (any configured server), shell command, Docker/compose wait, git/gh, or other step **this prompt assumes will work** fails or takes unusually long — or the same **recurring** host-card friction burns time on every card — **stop the prompt**. Do not silently work around it, swap tools to hide the break, or keep going. `olie-flow-ai` `needsAuth` while the Cursor desktop already shows that server authenticated is the **MCP auth** case in this module, not this stop — do not ask the user to sign in again for that case only. Host-card **sandbox permission cluster**: retry with `required_permissions: ["all"]` first (see **Host card environment** in `workflow-policy/host.md`); that is not “host broken”.
 
-Diagnose, then **wait** for one of `resolva` / `documente` / `resolva permanentemente` (**Chat commands** in `workflow-policy/gates.md`). Do not pick the path yourself.
+Diagnose **in chat only**, then **wait** for one of `resolva` / `documente` / `resolva permanentemente` (**Chat commands** in `workflow-policy/gates.md`). Do not pick the path yourself. Until the user picks one: **do not** create/edit meta files.
+
+Write targets when the user does pick:
+
+| Command | Writes |
+| --- | --- |
+| `resolva` | None in the meta-repo (session-only env/compose/command). |
+| `documente` / `resolva permanentemente` | Only the **workspace** meta root — host-card = folder `git/` (`host-card-meta-repo-path.mdc`). **Never** bare `~/git`. |
 
 Report:
 
 1. What you were doing
 2. The objective error (status, short message) or that it hung past a reasonable wait
 3. The most likely cause
-4. Whether `~/git/HISTORICO.md` or an existing rule/prompt **already documents** this — cite it if so
+4. Whether workspace `git/HISTORICO.md` (or an existing rule/prompt) **already documents** this — cite it if so; resolve habit `~/git/HISTORICO.md` → that workspace path
 5. The three commands (`resolva` / `documente` / `resolva permanentemente`) and that you are waiting
 
 Expected failures of the current task (e.g. testing an error path) can be reported and continued when that still makes sense.

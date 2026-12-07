@@ -2,6 +2,24 @@
 
 Problema resolvido entra aqui.
 
+## Prompt health: write só no git/ do workspace, nunca bare ~/git
+
+- **problema:** no stop de tooling o agente editava bare `~/git` (HISTORICO/rules/prompts/bin) sem esperar o comando; `host-card-meta-repo-path.mdc` estava sem frontmatter `alwaysApply`, então a rule de path não entrava no chat do card.
+- **por que é um problema:** atrito e permissão “fora do workspace” em todo card; solução durável ia para o checkout live em vez do clone `git/` do card.
+- **resolvido como:** frontmatter `alwaysApply: true` restaurado em `host-card-meta-repo-path.mdc`; `stop-on-broken-tooling.mdc` exige diagnóstico só no chat até o comando, define write targets (`resolva` = zero meta; `documente` / `resolva permanentemente` = meta do workspace/`git/`, nunca bare `~/git`); `workflow-policy/tools.md` + `gates.md` (Olie/Locav/Televisão) alinhados.
+
+## Prepare: Corrigir também inicia a execução
+
+- **problema:** Prepare em Corrigir só movia para Em progresso e pedia um segundo Prepare para o timer.
+- **por que é um problema:** o fluxo natural (Corrigir → Prepare → prompt) ficava sem execução até lembrar de rodar de novo.
+- **resolvido como:** `plan` trata Corrigir como `move_and_execute` (igual Não iniciado): move + `start-project-execution-tool` no mesmo Prepare.
+
+## Prepare: Card Spec logo em seguida
+
+- **problema:** depois do Prepare (etapa/timer/assignee) ainda era preciso abrir Card Spec no menu (ou confiar no dump do Open) antes do prompt ler `cards/<CODE>/`.
+- **por que é um problema:** um passo a mais no fluxo natural; dump velho no worktree do card se o Open foi antigo ou o Caderno mudou.
+- **resolvido como:** `bin/workvm-host-card-prepare` chama `workvm_host_card_refresh_card_spec` após o runner (mesmo destino do Open/menu). Falha do dump só avisa; o exit do Prepare permanece. Menu Card Spec continua para refresh manual.
+
 ## Tests: workers Pest com stamp e 0 project_funnels (DOP-1138)
 
 - **problema:** no DOP-1138 o gate Tests falhou em `PopulateProjectFunnelsTest` (0 funnels) e `ProjectQueryingFunnelAnswerPoolSortTest` (reject de `[edge,funnel]` não disparava: edge/funnel ambos id `1` sem seed de funnels). Só `testing_*_test_1` tinha funnels; workers 2–22 tinham schema+`devframe`+stamp==FR e **0** `project_funnels`. Tip igual a um pass anterior no mesmo dia.
@@ -36,7 +54,7 @@ Problema resolvido entra aqui.
 
 - **problema:** Prepare em 'Não iniciado' saía com exit 2 (`não age`); o card ficava sem assignee, sem move e sem timer até alguém mexer na UI ou o prompt antigo mover.
 - **por que é um problema:** começar um card DOP pelo menu Prepare (fluxo natural) não preparava nada; só Corrigir/Em progresso/QA/CR agiam.
-- **resolvido como:** `plan` ganha `move_and_execute` para 'Não iniciado' — assignee se vazio, move para Em progresso e `start-project-execution-tool` no mesmo Prepare. Corrigir continua só move (rodar de novo para o timer).
+- **resolvido como:** `plan` ganha `move_and_execute` para 'Não iniciado' — assignee se vazio, move para Em progresso e `start-project-execution-tool` no mesmo Prepare. (Corrigir passou a fazer o mesmo depois; ver entrada acima.)
 
 ## Tests: clone MySQL ×22 no warm (~5 min) saiu do caminho crítico
 

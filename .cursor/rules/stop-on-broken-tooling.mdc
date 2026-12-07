@@ -19,25 +19,28 @@ Este meta-repo existe para a VM / host-card e o fluxo de desenvolvimento já est
 ## O que fazer
 
 1. **Pare** a tarefa em curso (não “siga em frente” como se estivesse ok).
-2. **Diagnostique** em poucas linhas:
+2. **Diagnostique** em poucas linhas **só no chat** (sem editar arquivos):
    - o que estava fazendo
    - erro objetivo (status, mensagem curta) ou hang
    - hipótese mais provável
-   - se `HISTORICO.md` / rule / prompt **já documenta** isso — cite o path e use essa solução como base
+   - se `HISTORICO.md` / rule / prompt **já documenta** isso — cite o path (no host-card: workspace `git/HISTORICO.md`, não bare `~/git`) e use essa solução como base
 3. Ofereça **exatamente** estes três comandos de chat e **espere** (não escolha sozinho):
 
 | Comando | Significado |
 | --- | --- |
-| `resolva` | Corrige **só nesta sessão** (env/compose/comando local). Não grava solução permanente no meta-repo. Depois retoma o prompt. |
-| `documente` | Escreve o problema no `HISTORICO.md` (e nota curta em rule/prompt se ajudar) como issue conhecida / workaround. Se o fix for pequeno, desbloqueia agora; se for grande demais para este card, **só documenta** e para. |
-| `resolva permanentemente` | Desbloqueia agora **e** deixa a solução durável para o **próximo card**: `HISTORICO.md` (`problema` / `por que é um problema` / `resolvido como`) + artefato certo (`.cursor/rules`, `*/prompts/workflow-policy.md`, `bin/`/`lib/`, overlay, etc.). Prefira rule/script a prosa solta quando o erro for mecânico. |
+| `resolva` | Corrige **só nesta sessão** (env/compose/comando local). **Zero** write versionado no meta (`HISTORICO`, rules, prompts, `bin/`/`lib/`, overlay). Depois retoma o prompt. |
+| `documente` | Escreve o problema no `HISTORICO.md` (e nota curta em rule/prompt se ajudar) como issue conhecida / workaround. **Write target:** workspace meta root only — host-card = pasta `git/` do workspace; **nunca** bare `~/git`. Se o fix for pequeno, desbloqueia agora; se for grande demais para este card, **só documenta** e para. |
+| `resolva permanentemente` | Desbloqueia agora **e** deixa a solução durável para o **próximo card**: `HISTORICO.md` (`problema` / `por que é um problema` / `resolvido como`) + artefato certo (`.cursor/rules`, `*/prompts/workflow-policy.md`, `bin/`/`lib/`, overlay, etc.). **Mesmo write target:** só o meta do workspace (`git/` no host-card), **nunca** bare `~/git`. Prefira rule/script a prosa solta quando o erro for mecânico. |
+
+Até o usuário escolher um comando: **não** crie/edite/apague nada no meta (nem “só um HISTORICO”, nem patch “óbvio” em `bin/`/`lib/`/rules).
 
 ## O que não fazer
 
 - Engolir 401/timeout/exit ≠ 0 e continuar a feature
 - Trocar de ferramenta só para mascarar (ex.: outro MCP, outro path) sem dizer que a principal quebrou
 - Tratar falha de infra da VM como “limitação normal do chat”
-- Aplicar `resolva permanentemente` sem o usuário ter pedido esse comando
+- Aplicar `documente` ou `resolva permanentemente` sem o usuário ter pedido esse comando
+- Gravar meta em bare `~/git` (ou `/home/**/git` fora do clone do card) — ver `host-card-meta-repo-path.mdc`
 - Redocumentar do zero sem olhar o `HISTORICO.md` / rules existentes
 - Inventar `rsync`/`cp -a` para sandbox com dest calculado à mão — use só `~/git/bin/workvm-sandbox sync` / `path` (dest vazio → `/` apaga `$HOME`; ver HISTORICO DOP-1136)
 
@@ -46,4 +49,4 @@ Este meta-repo existe para a VM / host-card e o fluxo de desenvolvimento já est
 - Falha **esperada** do pedido atual (ex.: testar um caso de erro) — reporte e siga se ainda fizer sentido
 - Cluster de **sandbox do agent** (Permission denied em `~/.cursor` / `workvm` / `mcp.json` / `meta.json` / **`project-card-manager/ledgers`**, DNS/`gh`/`docker.sock` falsos, ou footer do Shell ainda “SANDBOXING” depois de pedir `all`): **nunca** sondar `workvm-host-card ensure|open|destroy` sem `all` na primeira chamada. Sequência: (1) retry com `required_permissions: ["all"]`; (2) se Auto-review **Ask**/bloquear o `all` (esperado para ensure — permissions.json) → `request_smart_mode_approval` no **mesmo** comando; (3) se o footer continuar sandboxed → `workvm-host-card agent-ensure` (bridge) ou `install-agent-bridge` sob shell unrestricted de verdade; (4) com stack já up e sock ainda oculto → `workvm-host-card agent-docker --project … --code … --container app -- <cmd>` (Olie PHP = compose `app`, não `web`/`olie-api-main`; Pest/artisan/bun via bridge — bridge injeta env de teste + espera `pest-db-prewarm.lock`); (5) **XDG ledger / Mutation `equivalent`** → `workvm-host-card agent-host --project … --code … -- ledger-upsert …` (nunca `Path.write` no ledger). Ver **Host card environment** / **Silent sandbox after `all`** no `workflow-policy` e `HISTORICO.md` (ensure sem `all`). Não é “host quebrado”; não peça chmod/DNS/`gh auth`
 - **Exceção — grupo `docker` no host:** sock **existe**, `all` já rodou unrestricted, e `id -nG` **não** tem `docker` (EACCES / ensure `sem acesso a /var/run/docker.sock`) → isso **é** host. Peça `sudo usermod -aG docker $USER` + re-login (`host-setup.md`). Não confunda com sandbox cluster nem com “imagem ausente”
-- **Exceção — `app` mut/host-card `unhealthy`:** serviço CLI `sleep infinity` herdava HEALTHCHECK nginx da imagem (`curl :8080`). Isso **não** bloqueia Mutation/Pest (`workvm-sandbox` state `idle` + `job run` CLI). Confirme artefato novo (`measured_at` / dir `YYYYMMDD-*`); se o status docker ainda assusta, o fix durável é `healthcheck: disable: true` em `olie/sandbox/compose.slim.yml` (ver `HISTORICO.md`). Não peça recreate de pool só por esse label.
+- **Exceção — `app` mut/host-card `unhealthy`:** serviço CLI `sleep infinity` herdava HEALTHCHECK nginx da imagem (`curl :8080`). Isso **não** bloqueia Mutation/Pest (`workvm-sandbox` state `idle` + `job run` CLI). Confirme artefato novo (`measured_at` / dir `YYYYMMDD-*`); se o status docker ainda assusta, o fix durável (só após `resolva permanentemente`) é `healthcheck: disable: true` em `olie/sandbox/compose.slim.yml` no meta do workspace (ver `HISTORICO.md`). Não peça recreate de pool só por esse label.

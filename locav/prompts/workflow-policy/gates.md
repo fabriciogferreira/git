@@ -44,6 +44,6 @@ Own-card: gap → coverage → mutation → `pest-parallel.md` → `pre-qa.md`. 
 | `open locav CODE` | `workvm-host-card open` |
 | `finish card` | destroy + Sail compose down |
 | `colleague review CODE` / `run prompt NAME CODE` | Substitute in memory; never write template |
-| `resolva` / `documente` / `resolva permanentemente` | Prompt-health |
+| `resolva` / `documente` / `resolva permanentemente` | Prompt-health: `resolva` = no meta writes; others = workspace `git/` only, never bare `~/git` |
 
 **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.

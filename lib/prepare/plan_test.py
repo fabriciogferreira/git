@@ -8,14 +8,14 @@ from prepare.plan import dop_steps, plan
 
 
 class PlanTest(unittest.TestCase):
-    def test_corrigir_moves_to_em_progresso(self) -> None:
+    def test_corrigir_moves_and_executes(self) -> None:
         decision = plan("Corrigir")
-        self.assertEqual(decision["action"], "move")
+        self.assertEqual(decision["action"], "move_and_execute")
         self.assertEqual(decision["to"], "Em progresso")
         self.assertEqual(decision["funnel_step_id"], 1450)
 
     def test_alias_corrigir_ou_melhorar(self) -> None:
-        self.assertEqual(plan("corrigir ou melhorar")["action"], "move")
+        self.assertEqual(plan("corrigir ou melhorar")["action"], "move_and_execute")
 
     def test_em_progresso_and_qa_execute(self) -> None:
         progress = plan("Em progresso")

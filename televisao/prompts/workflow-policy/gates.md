@@ -44,6 +44,6 @@ Own-card: gap → coverage → mutation → pest-parallel → pre-qa. Private e2
 | `open televisao CODE` | `workvm-host-card open` |
 | `finish card` | destroy + main compose down |
 | `colleague review CODE` / `run prompt NAME CODE` | In-memory substitute |
-| `resolva` / `documente` / `resolva permanentemente` | Prompt-health |
+| `resolva` / `documente` / `resolva permanentemente` | Prompt-health: `resolva` = no meta writes; others = workspace `git/` only, never bare `~/git` |
 
 **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.

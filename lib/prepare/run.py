@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare: deixa o card pronto para o prompt.
 
-Não iniciado → Em progresso + inicia a execução.
-Corrigir → Em progresso. Em progresso ou QA/CR → inicia a execução.
+Não iniciado ou Corrigir → Em progresso + inicia a execução.
+Em progresso ou QA/CR → inicia a execução.
 Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 Outra etapa: não move e não executa.
 """
@@ -92,7 +92,7 @@ def prepare(code: str) -> int:
         )
         return 1
 
-    if action in ("move", "move_and_execute"):
+    if action == "move_and_execute":
         move_project_mcp(token, code, int(decision["funnel_step_id"]))
         again = get_project_details(token, code)
         now = dop_steps(again)
@@ -103,10 +103,7 @@ def prepare(code: str) -> int:
             )
             return 1
         print(f"Movido de {name} para {decision['to']}.")
-        if action == "move":
-            print("Rode Prepare de novo para iniciar a execução.")
-            return 0
-        # Não iniciado: inicia o timer na etapa Em progresso neste mesmo Prepare.
+        # Timer na etapa Em progresso neste mesmo Prepare.
         return _start_execution(
             token, code, str(decision["to"]), int(decision["funnel_step_id"])
         )

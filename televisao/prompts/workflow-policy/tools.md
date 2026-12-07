@@ -30,14 +30,16 @@ Caderno / project media: prefer **Card Spec** dump on disk (`televisao/cards/<CO
 
 If a request, MCP call, shell command, Docker/compose wait, git/gh, or other step **this prompt assumes will work** fails or takes unusually long — or the same **recurring** host-card friction burns time on every card — **stop**. Do not silently work around it or swap tools to hide the break. `olie-flow-ai` `needsAuth` is the **MCP auth** case above, not this stop. Host-card sandbox permission cluster: retry with `required_permissions: ["all"]` first.
 
-Diagnose, then **wait** for `resolva` / `documente` / `resolva permanentemente` (table above). Do not pick the path yourself.
+Diagnose **in chat only**, then **wait** for `resolva` / `documente` / `resolva permanentemente` (table above). Do not pick the path yourself. Until the user picks one: **do not** create/edit meta files.
+
+Write targets: `resolva` → no meta writes; `documente` / `resolva permanentemente` → only workspace meta root (host-card = folder `git/`, never bare `~/git`; `host-card-meta-repo-path.mdc`).
 
 Report:
 
 1. What you were doing
 2. The objective error (status, short message) or that it hung past a reasonable wait
 3. The most likely cause
-4. Whether `~/git/HISTORICO.md` or an existing rule/prompt **already documents** this — cite it if so
+4. Whether workspace `git/HISTORICO.md` (or an existing rule/prompt) **already documents** this — cite it if so; resolve habit `~/git/HISTORICO.md` → that workspace path
 5. The three commands and that you are waiting
 
 Expected failures of the current task (e.g. testing an error path) can be reported and continued when that still makes sense.
