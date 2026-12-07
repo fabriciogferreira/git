@@ -1,6 +1,98 @@
 # Media — DOP-1139
 
-_filter=default · 25 items_
+_filter=default · 33 items_
+
+## 01a2505b-da4d-720c-8132-d91041f4a52d
+
+- at: `2026-12-07T11:55:26.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a2424e-b1b6-7291-8bfc-d0b03b434f1c
+
+- at: `2026-12-04T18:26:23.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a24219-3a62-726f-90b6-e977462baac4
+
+- at: `2026-12-04T17:27:59.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a240e3-602c-71c6-8c46-6e07d735b1fb
+
+- at: `2026-12-04T11:49:32.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a240e3-5a77-7123-be2f-7430d7159948
+
+- at: `2026-12-04T11:49:31.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, a entrega está boa. Voltou para correção por dois ajustes:
+
+- O PATCH não consegue voltar `hierarchy_depth` para "todos os níveis".
+- As tools MCP não descrevem o formato do filtro, como o card pede.
+
+Detalhes no review: https://github.com/olie-ai/api-main/pull/762
+
+## 01a240e3-4e7f-7370-b340-9d41ef7a6a20
+
+- at: `2026-12-04T11:49:28.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) recebeu uma revisão 
+
+A entrega está boa. O CRUD segue o mapa REST do épico, o escopo por frame está correto e o CI está verde. Faltam dois ajustes.
+
+## Bloqueantes
+
+### 1. O PATCH não volta `hierarchy_depth` para "todos os níveis"
+`UpdateStepRestriction.php:141` descarta `hierarchy_depth` quando o valor é `null`. Só que `null` é um valor válido nesse campo: significa "todos os níveis" na avaliação da restrição.
+
+**Cenário:** uma restrição de filtro com `descendants` tem profundidade 2. O `PATCH {"hierarchy_depth": null}` responde 200, mas a profundidade continua 2. O card pode avançar sem que os níveis abaixo sejam checados. O save antigo do funil grava `null` normalmente.
+
+**Sugestão:** tirar `hierarchy_depth` da lista de campos que ignoram `null`. O mesmo vale para `name`, que é opcional e hoje não pode ser limpo. Os testes que fixam esse comportamento precisam mudar junto.
+
+### 2. As tools MCP não descrevem o formato do filtro
+O card pede "o formato do filtro descrito na tool". Em `HasStepRestrictionWriteSchema.php`, `filter_objects` é uma lista de objetos sem propriedades. A descrição cita só o nome das chaves, sem os campos e operadores válidos.
+
+**Cenário:** o agente envia `operator: "="` e recebe 422, sem ter como saber o valor certo pela tool.
+
+**Sugestão:** reaproveitar o trait `DescribesQueryingFilters`, já usado em outras tools.
+
+## Não bloqueantes
+- Um PATCH com alvo de outro tipo (por exemplo, `target_tag_id` numa restrição de etapa, sem `restriction_type`) responde 200 e não muda nada. O ideal é recusar.
+- Nos FormRequests, a validação roda antes da checagem de frame e de permissão. Um payload inválido em funil de outro frame responde 422 em vez de 404.
+- No merge com #747 e #751 haverá conflito no `StepRestrictionResource`. Mantenha a versão deste PR, que inclui `target_saved_filter`.
+
+## 01a2407f-34ea-71a4-9122-6258ec1d80ac
+
+- at: `2026-12-04T10:00:08.000000Z`
+- by: —
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, este item precisa de atenção pois resta 1 dia para finalizar o sprint atual.
+
+## 01a23c39-8813-718b-b6ef-5c8c14e1ce5d
+
+- at: `2026-12-03T14:05:33.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a23766-e398-7080-8aca-6a03c12c7192
 

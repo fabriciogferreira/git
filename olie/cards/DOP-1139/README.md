@@ -1,6 +1,6 @@
 # Card dump — DOP-1139
 
-_Generated 2026-12-03T09:37:15-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-07T11:08:27-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 
@@ -10,6 +10,6 @@ Agent: read these files instead of calling get-project / notebook / media MCP.
 - [media.md](./media.md) — timeline (`filter=default`)
 - [prs.md](./prs.md) — PRs linkados: reviews, threads e comentários (via `gh`), com `- local:`
 - `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga
-- `pre-qa-docs.json` — written by **implementation** before manager Pre-QA (answers for form 762)
+- `pre-qa-docs.json` — written by **implementation** before manager Finalize (answers for form 762)
 
 - Parent dump: [`../DOP-1134/`](../DOP-1134/)

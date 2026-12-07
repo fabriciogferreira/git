@@ -1,6 +1,6 @@
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-03T09:37:15-03:00_
+_Dumped at 2026-12-07T11:08:27-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -19,7 +19,7 @@ Permite configurar as regras de entrada e saída de cada etapa, uma de cada vez.
 
 - `1452` QA/CR (catalog: **QA/CR**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
