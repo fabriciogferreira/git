@@ -1,6 +1,14 @@
 # Media — DOP-1138
 
-_filter=default · 44 items_
+_filter=default · 45 items_
+
+## 01a25083-d73a-71b7-a900-124d6dacce15
+
+- at: `2026-12-07T12:39:07.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a2507a-058d-731c-8809-41510614d2dc
 
