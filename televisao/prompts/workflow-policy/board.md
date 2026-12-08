@@ -1,50 +1,54 @@
-# Televisão Workflow Policy — Board
+# Televisão Workflow Policy — Board & funnel
 
-Load for stages, MCP moves, project execution.
+Load this module for stage names, MCP moves `finalize.md` still owns, and what **not** to do by hand. Mechanical handoff (PR checklist + move to 'QA/CR') is manager **Finalize** (`bin/workvm-host-card-pre-qa`) — do not paste curl recipes here.
 
 Index: `~/git/televisao/prompts/workflow-policy.md`
 
 ## Board stages
 
-The OlieFlowAi project funnel is the source of truth for stage display names and IDs. Read the card and its funnel before moving a card:
+For **Dev - Olie Principal** (DOP), stage **names and ids** live in [`live MCP resolve for the Dev funnel`](./live MCP resolve for the Dev funnel). That funnel rarely changes — use that table when the user cites a step by name.
 
-- Never hard-code a funnel-step ID.
-- Match a stage by its live display name, case-insensitively after trimming whitespace.
-- If no unique matching live stage exists, report the available stages and stop before moving the card.
+- Match a stage by display name (case-insensitive, trim) → `funnel_step_id` from that catalog.
+- If the name does not match the catalog (or another funnel), resolve live via MCP and stop if ambiguous.
+- Do **not** invent ids. Do **not** reuse DOP ids on Locav/Televisão/other funnels.
 
-Televisão develop lifecycle (logical key → live display name on this board):
+Logical lifecycle (live label wins; DOP ids in the catalog file):
 
-1. `not-started` — 'Não Iniciado'
-2. `in-progress` — 'Em andamento'
-3. `quality-review` — 'QA/CR'
-4. `changes-requested` — 'Corrigir'
-5. `validation` — 'Validação'
-6. `production-review` — 'Revisão de produção'
-7. `done` — 'Concluído'
+1. `not-started` — 'Não iniciado' (1449)
+2. `in-progress` — 'Em andamento' (1450)
+3. `quality-review` — 'QA/CR' (1452)
+4. `changes-requested` — 'Corrigir' (1451)
+5. `validation` — 'Validação' (1453)
+6. `production-review` — 'Revisão de produção' (1454)
+7. `done` — 'Concluído' (1455)
 
-Earlier board stages ('Backlog', 'Planejamento') and terminal 'Cancelado/Duplicado' are outside the develop handoff prompts. Do not take work from them unless the user explicitly asks.
+Also on the board: **Backlog** (1448).
 
-The live label wins if it differs from the examples above. Resolve the numeric step id from MCP / the live funnel at move time — never from memory.
+## Resolving funnel steps (MCP)
 
-## Resolving funnel steps and funnel statuses (MCP first)
+Follow **Tool preference** in `workflow-policy/tools.md`. Prefer MCP reads over shell curl.
 
-Follow **Tool preference**. Shell `curl` to `api.olie.ai` often triggers an unnecessary permission prompt for a read that MCP already covers.
-
-1. **Card + current step** — `get-project-details-tool` (or search then details). Use the card UUID and the linked `funnel_steps` / funnel pivot.
-2. **Board catalog (steps, tags, funnel statuses)** — `index-project-funnels-tool` only. Optional `search` (e.g. `Tele.Visão` or `Revisado`) or `id` of a known step/tag/status. From the matching funnel (`Dev - Tele.Visão` for this product):
-   - `steps[]` — board columns (`id`, `name`) for moves like 'Corrigir' / 'QA/CR'
-   - `funnel_status[]` — status badges (`id`, `name`) such as 'Revisado' (not a step)
-3. Match display names case-insensitively after trim. Never hard-code step or status ids.
-4. **Hard ban while MCP works:** do **not** call `GET /api/management/get-available-steps`, and do **not** open a shell/`curl` “fallback” for the step/status catalog, when `index-project-funnels-tool` has already returned successfully in this chat (including an empty `funnels: []` for a narrow `search`/`id`). Empty filter result ≠ MCP down. Retry: call again with **no** `search`/`id`, or a broader `search` (board name, `Revisado`, prefix `TV`), then pick the product funnel by display name. Management HTTP for this catalog is allowed **only** under **MCP auth** below (`needsAuth` / 401 on the tool itself), or when a write has no working MCP tool.
+1. Card + current step — `get-project-details-tool` (or Card Spec dump when the prompt says so).
+2. **DOP moves by name:** use [`live MCP resolve for the Dev funnel`](./live MCP resolve for the Dev funnel) — no need to re-fetch the full funnel catalog each time.
+3. Other funnels / unknown labels — `index-project-funnels-tool` (`steps[]`). Empty filter ≠ MCP down; broaden search before HTTP.
+4. While MCP works: do **not** call `GET .../get-available-steps` or curl the catalog.
 
 ## Moving a card (agent-owned moves)
 
-Resolve **card id** and **funnel steps** through MCP `olie-flow-ai`. Never hard-code `step_id`. Never paste a Bearer token into a prompt, chat, or repo file.
+Use when **finalize** owns the move (colleague Pass → 'Validação', production Pass → 'concluído', production or colleague Fail → 'Corrigir') and for implementation → 'Em andamento'. For the author handoff into **'QA/CR'**: user runs manager **Finalize** — agent does not move / toggle checklist / create PRs (see `finalize.md`).
 
-**Name the destination step when asking to approve a move.** Whenever you call `move-project-to-funnel-step-tool` (or equivalent), state the **live display name** of the destination (and current step when known). Example: “Move TV-16 from QA/CR to Validação”. Do **not** ask for confirmation with only a numeric `funnel_step_id`.
+1. `project_identifier` = card CODE (or UUID). `funnel_step_id` = catalog id for DOP, or live-resolved id otherwise. Never paste a Bearer token.
+2. **Name the destination** in any Auto-review / confirm UI (e.g. “Move DOP-1272 from QA/CR to Validação”), not only a numeric id.
+3. **Incoming restrictions:** if the destination requires forms, answer them first (`get-model-dynamic-forms-tool` → `set-form-answers-tool`). A move that returns `incoming_restrictions` is unanswered fields — fill, then retry once.
+4. **Em andamento → QA/CR assignee:** outgoing filter 8663 requires `assignee is_not_null` (creator alone does not count). Manager **Finalize** assigns the authenticated user before the move when the card has no assignee. The same handoff also sets GitHub PR **assignees** (fallback `@me`) and **reviewers** from env / `~/.config/workvm/pr-defaults.json`.
+5. **QA/CR → Validação / Corrigir Revisor:** outgoing filter 8665 (and Corrigir incoming 8664) require the funnel form field **Revisor** (form 254, edge 1463). Manager **Finalize** (colleague Pass/Fail, and production Fail → Corrigir) sets it to the authenticated user when empty, before the move.
+6. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
+7. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
 
-Prefer MCP move tools. Do **not** invent management HTTP / curl recipes in chat — QA/CR handoff checklist/PR writes are manager **Pre-QA** when that flow exists; other moves stay MCP. On failure or ambiguous funnel match: stop (prompt-health).
+## Checklist items
+
+Do **not** toggle funnel checklists (e.g. **Pull Request criado**) from the agent paste. Manager **Finalize** does that on the author → 'QA/CR' exit. If a checklist is wrong after Apply, tell the user to re-run **Finalize** (or fix in the board UI) — do not curl `toggle-funnel-checklist`.
 
 ## Project execution
 
-Do not start or end a project execution. Do not POST `project-executions` and do not call an MCP tool that starts one. The Opbed Job page (`/job`) owns that request. Continue the card work without waiting for an execution to start.
+Manager **Prepare** starts the timer when the card is already on 'Em andamento' or 'QA/CR'; on 'Não iniciado' it assigns (if empty), moves to 'Em andamento', and starts the timer in one run; on 'Corrigir' it moves to 'Em andamento' (run again to start the timer). If **atribuído a** is empty, Prepare assigns the authenticated user before moving or starting the timer. Do not start or end a project execution from the chat. Do not POST `project-executions` / MCP that starts one. The Opbed Job page (`/job`) still owns the board queue. Continue card work without waiting for an execution.

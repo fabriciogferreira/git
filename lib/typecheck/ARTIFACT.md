@@ -13,10 +13,12 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/typecheck/<project>/<code-
   <timestamp>/   # cópia + um .log por repo
 ```
 
-## O que roda (Olie)
+## O que roda
 
 Só repo alterado (commits vs base + staged + unstaged + untracked) que tenha
 arquivo de tipo no change-set.
+
+### Olie
 
 | Repo | Checador | Quando |
 | --- | --- | --- |
@@ -26,8 +28,23 @@ arquivo de tipo no change-set.
 | `backoffice` / `landing` | `pnpm typecheck` | `.ts`/`.vue` alterado |
 | `websocket` | `npx tsc --noEmit` | `.ts`/`.tsx` alterado |
 
-Node roda em container efêmero, com o usuário do host, cache em `~/.cache/workvm-tests/`.
-`olie-e2e` não entra.
+### Locav
+
+| Repo | Checador | Quando |
+| --- | --- | --- |
+| `LocavApi` | skip (sem PHPStan no produto) | — |
+| `locav-front` | `bunx tsc --noEmit` | `.ts`/`.tsx`/`.vue` alterado |
+
+### Televisão
+
+| Repo | Checador | Quando |
+| --- | --- | --- |
+| `televisao-api` | PHPStan no `hc-<id>-backend-1` (`/srv`) | PHP em `app/` (e correlatos) |
+| `televisao-front` / `televisao-meet-core` | `bunx tsc --noEmit` | TS alterado |
+| `televisao-meet-front` | `bun run typecheck` | TS alterado |
+
+Node/Bun no host ou container efêmero; cache em `~/.cache/workvm-tests/`.
+E2E não entra.
 
 O gate olha só finding com `in_changeset: true`. Erro em arquivo que o card não
 mexeu fica no JSON com `in_changeset: false` e não muda `status` para `fail`.

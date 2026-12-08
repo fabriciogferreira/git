@@ -35,7 +35,7 @@ if [ ! -f "$HOST_CARD_TYPECHECK_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Typecheck - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0

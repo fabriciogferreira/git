@@ -6,42 +6,44 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `~/git/locav/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `locav/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
-Read `project.md`, `media.md`, `notebook/`. Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `locav/cards/{CODE}/`; never post to card content; no commit in this pass.
+Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present (reviews/threads already in dump — do not refetch GitHub mid-paste). Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `locav/cards/{CODE}/`; never post to card content; no commit in this pass.
+
+**Return from QA/CR:** if media includes **Testes esperados** and/or a Gap **Tests to add** list, treat that block as a **mandatory checklist** alongside product findings — implement the fix **and** the tests that prove each scenario before handoff.
 
 ### 1. Stage
 
-If still `changes-requested` → move to `in-progress` (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. No project execution.
+If still on 'Corrigir' / `changes-requested` → **stop**. Tell the user to run manager **Prepare** (moves to 'Em andamento'). Already 'Em andamento' → continue. Other stage → report and wait. Do not move and do not start a project execution.
 
-### 2. PR review feedback (before plan)
+### 2. Merge conflicts only
 
-From Card Spec forms/content, for **each** associated PR load **threads** and **reviews** (GitHub MCP; **Tool preference** in `workflow-policy/tools.md`). Empty threads ≠ no feedback if the review body has blockers. Every actionable thread/body point is a finding.
+If the return is conflicts: fetch/ff base, checkout the **existing** card branch, **start** rebase onto base, **do not** resolve markers / continue / abort — leave for the user and **stop**. When they resume: verify rebase finished; do corrections/TDD locally; **`--force-with-lease` last** after verification.
 
-### 3. Merge conflicts only
-
-If the return is conflicts: fetch/ff base branch, checkout the **existing** card branch, **start** rebase onto base, **do not** resolve markers / continue / abort — leave for the user and **stop**. When they resume: verify rebase finished; do corrections/TDD locally; **`--force-with-lease` last** after verification.
-
-### 4. Branches
+### 3. Branches
 
 Use the card/PR branch in every involved repo (`LocavApi`, `locav-front`, …). Preserve dirty work; never invent alternate branch names.
 
-### 5. Plan (Plan mode)
+### 4. Plan (Plan mode)
 
-`SwitchMode` → **plan**. Document: PRs checked (threads + bodies); each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log.
+`SwitchMode` → **plan**. Document: PRs checked; each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log. Include every **Testes esperados** / Gap item from the QA/CR return.
 
-**Scope triage** per item: in-scope / simple (fix here) / out-of-scope (propose card). If **>3 new** findings not in the return → stop and ask before expanding.
+**Scope triage** per item: in-scope / simple / out-of-scope. If **>3 new** findings not in the return → stop and ask before expanding.
 
 **Stop** until `next` (or explicit waive). Re-run budget: only what this correction changed (`workflow-policy/gates.md`).
 
-### 6. TDD + execute
+### 5. TDD + execute
 
-Per fix: Red (failing regression) → Green (minimal) → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts. Front fixes: Cypress as needed (**Running Cypress** in `workflow-policy/host.md`). API tests: Pest 4 + Drift only on files this card edits. Controlled mode: one item per `next`.
+Per fix: Red → Green → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts. Front: Cypress as needed (**Running Cypress** in `host.md`). API: Pest when editing `LocavApi`. Controlled mode: one item per `next`. Prefer red tests that match **Testes esperados** first when that packet exists.
 
-### 7. GitHub close — prepare only
+**Generate, do not format or typecheck.** No PHP CS Fixer, Prettier, `eslint --fix`; no PHPStan/`tsc`. Behavior tests still run. Style = manager **Format** (Finalize runs it). Ask before formatting.
 
-Do **not** Resolve threads or post review-body audit comments in this paste (**Closing PR review feedback** in `workflow-policy/card-context.md`). Draft the audit checklist in the chat report. Public close = `pre-qa.md` Phase B after Pre-QA + validations.
+### 6. GitHub close — prepare only
 
-### 8. Done
+Do **not** Resolve threads or post review-body audit comments here (**Closing PR review feedback** in `card-context.md`). Draft the audit checklist in the chat report. Public close = `finalize.md` Phase B after manager **Finalize**.
 
-Every finding addressed or documented (non-issue / out-of-scope); checklist verified; report triage + new-finding count + touched paths + tests. **Do not** commit/push/PR hint — next is `implementation-validation.md`. Post `### Evidência — {N}º Correção` now (`workflow-policy/evidence.md`); Pre-QA refreshes the same heading later.
+### 7. Done
+
+Every finding addressed or documented; **Testes esperados** / Gap checklist cleared or explicitly deferred with user OK. For each finding from `prs.md` closed this pass: set `- local: resolvido` and `prs-status.json` when those files exist.
+
+**Do not** commit/push/PR/Format here — next is `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'**. Manager **Finalize** owns commits/PRs/move. Post `### Evidência — {N}º Correção` now (`evidence.md`).

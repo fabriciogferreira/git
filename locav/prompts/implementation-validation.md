@@ -2,7 +2,7 @@
 
 Use **after** `implementation.md` / a code-changing correction, **before** handoff. Code-only while `in-progress` — not Validação, not QA/CR, not pre-QA, not production.
 
-**Reviewers only** — no full Pest here (`pest-parallel.md` after gap → coverage → mutation when those apply).
+**Reviewers only** — no full Pest here (`tests-parallel.md` after gap → coverage → mutation when those apply).
 
 If tooling fails/stalls: stop — treat as **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` → **MCP auth** (`workflow-policy/tools.md`).
 
@@ -18,8 +18,8 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 ### Next after Ready
 
-1. Backend and/or front touched → `test-gap-analysis.md`; if `LocavApi` also changed → `coverage-testing.md` → `mutation-testing.md` → `pest-parallel.md` → `pre-qa.md`. Only front → after gap → `pest-parallel.md` → `pre-qa.md`.
-2. Neither → `pre-qa.md`.
+1. Backend and/or front touched → `test-gap-analysis.md`; if `LocavApi` also changed → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → Tests → Typecheck → `finalize.md. Only front → after gap → `tests-parallel.md` → Tests → Typecheck → `finalize.md.
+2. Neither → Tests → Typecheck → `finalize.md.
 
 ## 1. Objective
 

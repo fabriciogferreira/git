@@ -1,50 +1,47 @@
 # Locav Workflow Policy — Card context
 
-Caderno, media, branch, PR forms, deferred decisions, card-vs-chat. Index: `workflow-policy.md`.
+Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-policy.md`.
 
 ## Caderno / media (Card Spec)
 
-Default: `locav/cards/<CODE>/notebook/` + `media.md` from **Card Spec**. No MCP-walk when dump exists. Missing → stop → Card Spec. Live media only if user asks: `get-project-media-tool` `filter: "default"`.
-
-## Card branch name
-
-Locav does not store the branch on the card. Same name in every touched repo:
-
-`{type}/{code}-{english-slug}`
-
-- `type`: Melhoria → `feature`; Bug → `bug` (`project.tags[].name`). Both → stop/report. Neither → infer from name/description and say why.
-- `code`: lowercase (`LCV-24` → `lcv-24`).
-- `english-slug`: `name` → English → kebab; letters/digits only.
-
-Example: Melhoria + `LCV-24` + “adicionar Botão de login…” → `feature/lcv-24-add-a-login-button-to-the-login-screen`.
-
-## Closing PR review feedback
-
-Inline threads → **Resolve** after fix + validation stack. Review body → one audit comment (`✅`/`⬜` + SHAs); do not dismiss. Timing: `correction.md` drafts only; public close = `pre-qa.md` before move. Load threads **and** reviews.
-
-## Code review form
-
-Fields: **Revisor(es)**, **Pull Request (front)**, **Pull Request (back)** via MCP (`get-model-dynamic-forms-tool` → `get-form-answers-tool` / `set-form-answers-tool`). Never hard-code form/funnel ids.
-
-- **Revisor(es):** JSON `{id,name}[]` → `gh --reviewer` only when `name` matches exactly one collaborator login; skip ambiguous; report skips.
-- **PR links:** front → `locav-front`; back → `LocavApi`; value `["https://..."]`. Unmatched repos → append to description (`edit-project-tool`), never invent fields.
-
-## Pull request body
-
-Fill each clone’s `.github` PR template (`LocavApi` / `locav-front`). Keep headings/checklist. Card link: `https://esolie.olie.ai/projects/{UUID}/details/overview`. Related PRs or **Não se aplica**. Title English.
+Default: `locav/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
 ## Prompt templates
 
-Keep `{{ code }}` on disk; substitute only in chat. Never commit substituted templates.
-
-## Deferred decisions
-
-Same contract as Olie card-context: stop on real forks; recommend + ask; at `pre-qa` post Decisões before Evidência when any answered this round.
-
-## Card content vs chat
-
-Private prompts — card gets findings + Decisões/Evidência only. Ban prompt paths, next-paste, sandbox/ledger jargon. Next prompt in chat only. No premature product commit/PR before `pre-qa`.
+Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` / `workvm-paste-prompt`). Never commit a substituted template — `git checkout -- path` if dirty. Rule: `prompt-templates-hands-off`.
 
 ## Card media analyses
 
-Commit under `locav/cards/{CODE}/` only at pre-qa handoff or closing colleague/production meta — not mid-impl/correction.
+Write under `locav/cards/{CODE}/` during media pass. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
+
+## Closing PR review feedback
+
+| Shape | Close how |
+| --- | --- |
+| Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
+| Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
+
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
+
+## PR links on the card
+
+Manager **Finalize** writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.
+
+## Deferred decisions
+
+Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork (not “email or phone required”).
+
+1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
+2. User chooses → record escolha + motivo curto no plan.
+3. At author `finalize`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+
+| Trigger | Heading |
+| --- | --- |
+| Implementation | `### Decisões — Implementation` |
+| Correção | `### Decisões — {N}º Correção` |
+
+Columns: `decisão` \| `opções` \| `escolha` \| `motivo`. Never description/Caderno/PR.
+
+## Card content vs chat
+
+`~/git/locav/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. On Corrigir from colleague review, also post **Testes esperados** (scenarios in pt-BR — not ledger paths). Gap/mutation/coverage detail stays in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before finalize.

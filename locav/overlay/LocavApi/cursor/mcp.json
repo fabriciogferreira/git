@@ -1,0 +1,13 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "${env:HOME}/git/bin/workvm-docker-mcp.sh",
+            "args": [
+                "locav-backend",
+                "php",
+                "artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}

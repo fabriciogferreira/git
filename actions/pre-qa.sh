@@ -106,11 +106,7 @@ if [ -f "$ART_MD" ]; then
 fi
 
 printf '\nJSON: %s\n' "$ART_JSON"
-PROMPT_FILE="finalize.md"
-if [ "$PROJECT" != "olie" ]; then
-    PROMPT_FILE="pre-qa.md"
-fi
-printf 'Cole no chat (%s/prompts/%s) — agente posta evidência / fecha gaps do artefato.\n' "$PROJECT" "$PROMPT_FILE"
+printf 'Cole no chat (%s/prompts/finalize.md) — agente posta evidência / fecha gaps do artefato.\n' "$PROJECT"
 printf '========================================\n\n'
 printf 'Pressione Enter para continuar.'
 read -r _

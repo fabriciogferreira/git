@@ -1,50 +1,47 @@
 # Televisão Workflow Policy — Card context
 
-Caderno, media, branch, PR forms, deferred decisions, card-vs-chat. Index: `workflow-policy.md`.
+Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-policy.md`.
 
 ## Caderno / media (Card Spec)
 
-Default: `televisao/cards/<CODE>/notebook/` + `media.md` from **Card Spec**. No MCP-walk when dump exists. Missing → stop → Card Spec. Live media only if user asks: `get-project-media-tool` `filter: "default"`.
-
-## Card branch name
-
-Televisão does not store the branch on the card. Same name in every touched repo:
-
-`{type}/{code}-{english-slug}`
-
-- `type`: Melhoria → `feature`; Bug → `bug` (`project.tags[].name`). Both → stop/report. Neither → infer and say why.
-- `code`: lowercase (`TV-24` → `tv-24`).
-- `english-slug`: `name` → English → kebab; letters/digits only.
-
-Example: Melhoria + `TV-24` + “adicionar Botão de login…” → `feature/tv-24-add-a-login-button-to-the-login-screen`.
-
-## Closing PR review feedback
-
-Inline → **Resolve** after fix + validation stack (Televisão may insert `recommendation.md` before validation). Review body → one audit comment; do not dismiss. Timing: `correction.md` drafts only; public close = `pre-qa.md` before move. Load threads **and** reviews.
-
-## Code review form
-
-Fields: **Revisor(es)**, **Pull Request (front)**, **Pull Request (back)** via MCP. Never hard-code form/funnel ids.
-
-- **Revisor(es):** match `name` to exactly one collaborator login for `gh --reviewer`; skip ambiguous.
-- **PR links:** front → `televisao-front`; back → `televisao-api`; meet repos only into a field whose label names that repo; value `["https://..."]`. Unmatched → append to description; never invent fields.
-
-## Pull request body
-
-Fill each clone’s `.github` PR template (`televisao-api`, `televisao-front`, `televisao-meet-front`, `televisao-meet-core`). Missing template → stop/report. Card link + related PRs or **Não se aplica**. Title English.
+Default: `televisao/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
 ## Prompt templates
 
-Keep `{{ code }}` on disk; substitute only in chat. Never commit substituted templates.
-
-## Deferred decisions
-
-Same contract as Olie card-context: stop on real forks; recommend + ask; at `pre-qa` post Decisões before Evidência when any answered this round.
-
-## Card content vs chat
-
-Private prompts — card gets findings + Decisões/Evidência only. Ban prompt paths, next-paste, sandbox/ledger jargon. Next prompt in chat only. No premature product commit/PR before `pre-qa`.
+Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` / `workvm-paste-prompt`). Never commit a substituted template — `git checkout -- path` if dirty. Rule: `prompt-templates-hands-off`.
 
 ## Card media analyses
 
-Commit under `televisao/cards/{CODE}/` only at pre-qa handoff or closing colleague/production meta — not mid-impl/correction.
+Write under `televisao/cards/{CODE}/` during media pass. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
+
+## Closing PR review feedback
+
+| Shape | Close how |
+| --- | --- |
+| Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
+| Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
+
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
+
+## PR links on the card
+
+Manager **Finalize** writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.
+
+## Deferred decisions
+
+Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork (not “email or phone required”).
+
+1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
+2. User chooses → record escolha + motivo curto no plan.
+3. At author `finalize`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+
+| Trigger | Heading |
+| --- | --- |
+| Implementation | `### Decisões — Implementation` |
+| Correção | `### Decisões — {N}º Correção` |
+
+Columns: `decisão` \| `opções` \| `escolha` \| `motivo`. Never description/Caderno/PR.
+
+## Card content vs chat
+
+`~/git/televisao/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. On Corrigir from colleague review, also post **Testes esperados** (scenarios in pt-BR — not ledger paths). Gap/mutation/coverage detail stays in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before finalize.

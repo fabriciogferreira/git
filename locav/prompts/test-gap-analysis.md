@@ -9,16 +9,16 @@ This prompt has **exactly two exits**:
 
 **Where the list goes** depends on the entry point:
 
-- **Own card (develop handoff)** — chat only. Do **not** write the list into the project/card content. The author closes those gaps in the same handoff before `pre-qa.md` / pull requests.
+- **Own card (develop handoff)** — chat only. Do **not** write the list into the project/card content. The author closes those gaps in the same handoff before Typecheck → `finalize.md` / pull requests.
 - **Colleague stack** — Cursor chat / scoreboard only by default. Write into the project/card **only** when **Colleague review outcome** moves to 'Corrigir' for a failure outside gap/mutation/coverage (see **Project content (gap / mutation / coverage)** in `workflow-policy/gates.md`).
 
 Do **not** invent a third exit. Do **not** implement the missing tests in this paste unless the user explicitly asks. Do not run mutation testing here.
 
-Run this **before** `~/git/locav/prompts/coverage-testing.md` when that step applies (own-card: gap → coverage → mutation → Pest parallel → pre-qa).
+Run this **before** `~/git/locav/prompts/coverage-testing.md` when that step applies (own-card: gap → coverage → mutation → Pest parallel → finalize).
 
 Two entry points:
 
-1. **Own card (develop handoff)** — after `~/git/locav/prompts/implementation-validation.md` passes, when the change set touched `LocavApi` and/or `locav-front`. Next: if `LocavApi` changed → `coverage-testing.md` → `mutation-testing.md` → `pest-parallel.md` → `pre-qa.md`; if only front → `pest-parallel.md` → `pre-qa.md`. Gaps stay in chat; close them before coverage / PRs.
+1. **Own card (develop handoff)** — after `~/git/locav/prompts/implementation-validation.md` passes, when the change set touched `LocavApi` and/or `locav-front`. Next: if `LocavApi` changed → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → Tests → Typecheck → `finalize.md; if only front → `tests-parallel.md` → Tests → Typecheck → `finalize.md. Gaps stay in chat; close them before coverage / PRs.
 2. **Colleague card in 'QA/CR'** — after `~/git/locav/prompts/colleague-review.md`, when backend and/or front changed, **before** mutation (mutation still only if `LocavApi` changed). Leave the card in 'QA/CR' until the remaining stack finishes. Gaps reported here feed the colleague scoreboard; **Colleague review outcome** decides Corrigir vs **reviewer-fix** (gap/mutation/coverage alone do not bounce the author).
 
 Chat commands: `~/git/locav/prompts/workflow-policy/gates.md` → **Chat commands**.
@@ -75,9 +75,9 @@ For every **missing** test, draft one list item:
 
 ## 5. Outcome (two exits only)
 
-1. **No tests to add** — Say so. In the **Cursor chat** only, if `LocavApi` changed, recommend `~/git/locav/prompts/coverage-testing.md`; if only front, recommend `pest-parallel.md`; else `pre-qa.md`.
+1. **No tests to add** — Say so. In the **Cursor chat** only, if `LocavApi` changed, recommend `~/git/locav/prompts/coverage-testing.md`; if only front, recommend `tests-parallel.md`; else `finalize.md`.
 2. **Tests to add** — In the chat report, list each missing test as **title** + **description**.
-   - **Own-card:** chat only — do **not** write into the card. Recommend mutation next in chat when backend applies; do not open `pre-qa.md` from this prompt when mutation still applies. Close the gaps (or have the author close them) before pre-QA / PRs.
+   - **Own-card:** chat only — do **not** write into the card. Recommend mutation next is manager **Tests** (`tests-parallel.md`) → **Typecheck** (`typecheck.md`) → Tests → Typecheck → `finalize.md from this prompt when mutation still applies. Close the gaps (or have the author close them) before pre-QA / PRs.
    - **Colleague stack:** leave 'QA/CR'; continue to mutation when backend applies. Keep the list in Cursor chat for the scoreboard / **reviewer-fix** path. Write into the card only when the combined outcome moves to 'Corrigir' (colleague review fail) and the author still needs those tests.
 
 Never invent a third exit or funnel path. Shared rules: `workflow-policy.md` index + modules.

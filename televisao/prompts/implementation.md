@@ -41,10 +41,10 @@ Per repo the card touches: preserve dirty work; update base (`project.md`); crea
 
 Default: one checklist item per `next`. Mark complete only after that item’s verification. Update the plan/issues log. On new scope/risk, stop and adjust the plan before continuing.
 
-Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`televisao-front` / `televisao-meet-front`:** Playwright specs in the matching meta-repo suite (private — chat only; never cite in card/PR). Run via **Running Playwright** in `workflow-policy/host.md`. **`televisao-api`:** Pest when installed; Drift only on PHPUnit files this card edits — do not install Pest/Drift if missing (stop/report). API contract changes: update Scribe annotations in the same change; regenerate at Pre-QA (**Scribe** in `workflow-policy/host.md`). Do not run Pint — manager **Format** makes the style commit.
+Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`televisao-front` / `televisao-meet-front`:** Playwright specs in the matching meta-repo suite (private — chat only; never cite in card/PR). Run via **Running Playwright** in `workflow-policy/host.md`. **`televisao-api`:** Pest when installed; Drift only on PHPUnit files this card edits — do not install Pest/Drift if missing (stop/report). API contract changes: update Scribe annotations in the same change; regenerate at Finalize (**Scribe** in `workflow-policy/host.md`). Do not run Pint — manager **Format** makes the style commit.
 
 Preview reports: reproduce on the hosted preview when the card says so; implement/test against the local stack in `project.md`.
 
 ### 5. Done
 
-Checklist complete + report (paths, tests, Playwright/Pest/Scribe notes, open issues). **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).
+Checklist complete + report (paths, tests, Playwright/Pest/Scribe notes, open issues). **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Finalize’s job (`workflow-policy/evidence.md`).

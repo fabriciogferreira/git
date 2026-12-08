@@ -10,19 +10,34 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 ```bash
 ~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'
-~/git/bin/workvm-host-card open --project locav --code '{{ code }}'
+~/git/bin/workvm-host-card open --project locav --code '{{ code }}'   # ensure + focus workspace
 ~/git/bin/workvm-host-card destroy --project locav --code '{{ code }}'
 ```
 
-**Open** already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id — no destroy mid-card.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
 
-**Shell:** first call with `required_permissions: ["all"]`. Sandbox cluster → retry `all` → approval → `agent-ensure` / `agent-docker`. Not “host broken”. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).
+**Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on ledgers**) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 
-**Paths:** edit meta under workspace `git/` only. Shared data: `hc-locav-data` on ensure. After destroy + `finish card`: also `docker compose -f ~/git/locav/LocavApi/docker-compose.yml down` (Sail). Do not tear down `hc-locav-data` while other Locav cards need it.
+**Pest / artisan on the card:** prefer host-card container `hc-<id>-app-1` when present. Locav ensure is still **shared-data-first** (namespaced Sail app may be missing) — fallback `locav-backend` (login Sail) only when that container is up. Prefer:
+
+```bash
+~/git/bin/workvm-host-card agent-docker --project locav --code '{{ code }}' --container app -- \
+  php artisan test --compact --parallel --processes=…
+```
+
+**Manager Tests / Typecheck:** run outside Cursor (`actions/tests.sh` / `typecheck.sh` → systemd unit). Agent only reads `latest.json` (`tests-parallel.md` / `typecheck.md`).
+
+**Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/locav/LocavApi` alone when a card is open.
+
+**Destroy** only on `finish card` / production Pass→done after user confirms. Then also:
+`docker compose -f ~/git/locav/LocavApi/docker-compose.yml down`
+Do **not** destroy on QA/CR / Validação / Corrigir / end of implement paste. Do not tear down `hc-locav-data` while other cards need it.
+
+**Several cards:** one ensure/workspace per CODE. No project-execution from this chat.
 
 ## Running Cypress
 
-Cypress is **inside** `locav-front` (company remote). Locav may cite Cypress in repos/PRs/card. Run on **host** (glibc), not inside Alpine `locav-frontend`:
+Cypress is **inside** `locav-front` (company remote). Locav may cite Cypress in repos/PRs/card. Author owns specs on the card branch. Run on **host** (glibc), not inside Alpine `locav-frontend`:
 
 ```bash
 cd ~/git/locav/locav-front
@@ -30,9 +45,11 @@ node node_modules/cypress/bin/cypress install
 node node_modules/cypress/bin/cypress run
 ```
 
-Needs `unzip` + `DISPLAY`. If `node_modules/cypress` missing: `docker exec locav-frontend bun install` then retry host.
+Needs `unzip` + `DISPLAY`. If `node_modules/cypress` missing: `docker exec locav-frontend bun install` then retry host. Manager **Tests** does **not** run Cypress — only `bun run lint` for the front.
 
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles: English; PR bodies per project habit.
-- No PHP CS Fixer in implementation unless asked. Pre-QA: CS Fixer on touched `LocavApi` PHP; formatting-only commit if needed.
+- **Generate, do not format or typecheck.** Implementation/correction/colleague write code and proving tests. They do **not** run PHP CS Fixer, Prettier, `eslint --fix`, PHPStan, or `tsc`.
+- **Typecheck is manager Typecheck.** `typecheck.md` fixes findings in the artifact only.
+- **Style commit is manager Finalize.** After the behavior commit it runs Format (PHP CS Fixer) and commits only style. Ask before formatting if you think a format run is needed.

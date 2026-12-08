@@ -22,12 +22,22 @@ workvm_locav_testing_db_cache_applied_dir() {
     printf '%s/applied\n' "$(workvm_locav_testing_db_cache_dir)"
 }
 
+# Dirty-aware: hash files on disk (rsync/card worktree muda morph/migrations
+# sem commit). Não usar `git rev-parse HEAD:...`: sandbox/card copy pode não
+# ter .git útil e a chave falhava (mesmo padrão olie/televisao).
 workvm_locav_testing_db_cache_key() {
     local api="$1"
-    local mig seeders key
-    mig="$(git -C "$api" rev-parse HEAD:database/migrations 2>/dev/null)" || return 1
-    seeders="$(git -C "$api" rev-parse HEAD:database/seeders 2>/dev/null)" || return 1
-    key="$(printf 'migrations:%s\nseeders:%s\n' "$mig" "$seeders" | sha256sum | awk '{print $1}')"
+    local key
+    [ -d "${api}/database/migrations" ] || return 1
+    [ -d "${api}/database/seeders" ] || return 1
+    key="$(
+        {
+            find "${api}/database/migrations" "${api}/database/seeders" \
+                -type f -name '*.php' -print0 2>/dev/null \
+                | sort -z \
+                | xargs -0 sha256sum 2>/dev/null
+        } | sha256sum | awk '{print $1}'
+    )" || return 1
     case "$key" in
         [a-f0-9][a-f0-9][a-f0-9][a-f0-9]*) printf '%s\n' "$key" ;;
         *) return 1 ;;

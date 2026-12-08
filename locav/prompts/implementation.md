@@ -45,4 +45,4 @@ Quality (short): smallest correct change; no unrelated refactors; tests for beha
 
 ### 5. Done
 
-Checklist complete + report (paths, tests, Cypress/Pest notes, open issues). **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Pre-QA’s job (`workflow-policy/evidence.md`).
+Checklist complete + report (paths, tests, Cypress/Pest notes, open issues). **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Finalize’s job (`workflow-policy/evidence.md`).

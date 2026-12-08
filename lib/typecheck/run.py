@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -47,13 +48,44 @@ from typecheck.plan import (  # noqa: E402
 VERSION = 1
 
 # (repo, branch base, kind). Igual ao Tests, sem e2e.
-REPOS: list[tuple[str, str, str]] = [
+OLIE_REPOS: list[tuple[str, str, str]] = [
     ("api-main", "develop", "phpstan"),
     ("olie-fronts", "develop", "yarn"),
     ("backoffice", "master", "pnpm"),
     ("landing", "develop", "pnpm"),
     ("websocket", "develop", "npm"),
 ]
+
+LOCAV_REPOS: list[tuple[str, str, str]] = [
+    ("LocavApi", "preview", "phpstan"),
+    ("locav-front", "preview", "bun_tsc"),
+]
+
+TELEVISAO_REPOS: list[tuple[str, str, str]] = [
+    ("televisao-api", "preview", "phpstan"),
+    ("televisao-front", "preview", "bun_tsc"),
+    ("televisao-meet-front", "preview", "bun_typecheck"),
+    ("televisao-meet-core", "preview", "bun_tsc"),
+]
+
+PROJECT_REPOS: dict[str, list[tuple[str, str, str]]] = {
+    "olie": OLIE_REPOS,
+    "locav": LOCAV_REPOS,
+    "televisao": TELEVISAO_REPOS,
+}
+
+# Host-card PHP container service name per project.
+PHP_CONTAINER_SERVICE = {
+    "olie": "app",
+    "locav": "app",
+    "televisao": "backend",
+}
+
+PHPSTAN_CONFIG = {
+    "api-main": "phpstan.app.dist",
+    "televisao-api": "phpstan.neon",
+    "LocavApi": "phpstan.neon",
+}
 
 YARN_CMD = {
     "management": "yarn workspace @olie/management ts-check",
@@ -120,18 +152,48 @@ def apply_judge(res: dict[str, Any], exit_code: int, findings: list[dict], parse
         res["reason"] = reason
 
 
-def run_phpstan(repo: Path, files: list[str], container: str, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
+def run_phpstan(
+    repo: Path,
+    files: list[str],
+    container: str,
+    log_path: Path,
+    res: dict[str, Any],
+    changed: list[str],
+    config: str = "phpstan.app.dist",
+) -> None:
     if not container_running(container):
         res.update(status="error", reason=f"container parado: {container}")
         return
+    # Prefer known workdirs when inspect fails (televisao /srv, locav Sail).
     workdir = container_workdir(container, repo)
     if not workdir:
-        res.update(status="error", reason=f"{container} não monta o api-main")
+        for candidate in ("/srv", "/var/www/html", "/app"):
+            probe = subprocess.run(
+                ["docker", "exec", container, "test", "-f", f"{candidate}/artisan"],
+                capture_output=True,
+            )
+            if probe.returncode == 0:
+                workdir = candidate
+                break
+    if not workdir:
+        res.update(status="error", reason=f"{container} não monta o API repo")
+        return
+    cfg = config
+    if not (repo / cfg).is_file():
+        for alt in ("phpstan.neon", "phpstan.neon.dist", "phpstan.app.dist"):
+            if (repo / alt).is_file():
+                cfg = alt
+                break
+        else:
+            res.update(status="skipped", reason="sem phpstan.neon no repo")
+            return
+    if not (repo / "vendor/bin/phpstan").is_file():
+        res.update(status="skipped", reason="vendor/bin/phpstan ausente")
         return
     argv = [
         "docker", "exec", "-w", workdir, container,
         "vendor/bin/phpstan", "analyse",
-        "--configuration=phpstan.app.dist",
+        f"--configuration={cfg}",
         "--error-format=json",
         "--no-progress",
         "--memory-limit=1G",
@@ -143,11 +205,40 @@ def run_phpstan(repo: Path, files: list[str], container: str, log_path: Path, re
     parsed = payload is not None and (code == 0 or bool(findings))
     apply_judge(res, code, findings, parsed, (workdir, str(repo)), changed)
     res["tool"] = "phpstan"
-    # phpstan.app.dist tmpDir=storage/phpstan — company .gitignore omits it.
-    # Remove after analyse so Explorer/open tabs do not keep the cache tree.
     cache = repo / "storage" / "phpstan"
     if cache.is_dir():
         shutil.rmtree(cache, ignore_errors=True)
+
+
+def run_bun_typecheck(
+    kind: str,
+    repo: Path,
+    log_path: Path,
+    res: dict[str, Any],
+    changed: list[str],
+) -> None:
+    """tsc / package typecheck via host bun or oven/bun."""
+    if kind == "bun_typecheck":
+        script = "bun run typecheck"
+    else:
+        script = "bunx tsc --noEmit"
+    bun = shutil.which("bun")
+    if bun:
+        argv = ["sh", "-c", f"cd {shlex.quote(str(repo))} && {script}"]
+    else:
+        argv = _docker_node("oven/bun:1", repo, f"cd /app && {script}", {str(CACHE_ROOT / "bun"): "/cache/bun"})
+    # _docker_node returns docker argv; host path is sh -c
+    if isinstance(argv, list) and argv and argv[0] == "docker":
+        code = run_logged(argv, log_path)
+    else:
+        code = run_logged(argv, log_path)
+    if code in (2, 125, 126, 127):
+        res.update(status="error", reason="ambiente: bun/docker falhou (veja o log)", exit_code=code)
+        return
+    text = read_log(log_path)
+    findings = tsc_findings(text)
+    apply_judge(res, code, findings, code == 0 or bool(findings), (), changed)
+    res["tool"] = "tsc"
 
 
 def run_tsc(kind: str, commands: list[tuple[str, str]], repo: Path, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
@@ -203,8 +294,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.project != "olie":
-        log("typecheck: só olie por enquanto")
+    if args.project not in PROJECT_REPOS:
+        log(f"typecheck: projeto sem runners: {args.project} (olie|locav|televisao)")
         return 1
     try:
         meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
@@ -218,7 +309,10 @@ def main(argv: list[str] | None = None) -> int:
     card_id = str(meta.get("id") or "")
     wt = meta.get("api_worktree") or ""
     wt_root = Path(wt) if wt else Path(args.meta).parent / "worktree"
-    container = f"hc-{card_id}-app-1"
+    service = PHP_CONTAINER_SERVICE.get(args.project, "app")
+    container = f"hc-{card_id}-{service}-1"
+    if args.project == "locav" and not container_running(container) and container_running("locav-backend"):
+        container = "locav-backend"
 
     data_dir = Path(args.data_dir)
     safe = re.sub(r"[^a-z0-9._-]+", "_", args.code.lower())
@@ -227,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     run_dir.mkdir(parents=True, exist_ok=True)
 
     repos: list[dict[str, Any]] = []
-    for name, base, kind in REPOS:
+    for name, base, kind in PROJECT_REPOS[args.project]:
         repo_dir = wt_root / name
         res: dict[str, Any] = {
             "name": name,
@@ -256,7 +350,8 @@ def main(argv: list[str] | None = None) -> int:
         log(f"[{name}] checando tipo ({kind})...")
         started = time.time()
         if kind == "phpstan":
-            run_phpstan(repo_dir, targets, container, log_path, res, paths)
+            cfg = PHPSTAN_CONFIG.get(name, "phpstan.neon")
+            run_phpstan(repo_dir, targets, container, log_path, res, paths, config=cfg)
         elif kind == "yarn":
             commands = [(pkg, YARN_CMD[pkg]) for pkg in targets]
             res["tool"] = "vue-tsc"
@@ -264,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
         elif kind == "pnpm":
             res["tool"] = "vue-tsc"
             run_tsc("pnpm", [("typecheck", "pnpm typecheck")], repo_dir, log_path, res, paths)
+        elif kind in ("bun_tsc", "bun_typecheck"):
+            run_bun_typecheck(kind, repo_dir, log_path, res, paths)
         else:
             res["tool"] = "tsc"
             run_tsc("npm", [("typecheck", "npx tsc --noEmit")], repo_dir, log_path, res, paths)

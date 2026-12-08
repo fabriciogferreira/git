@@ -47,7 +47,7 @@ if [ ! -f "$CARDS_FILE" ]; then
     exit 0
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "$LABEL - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0

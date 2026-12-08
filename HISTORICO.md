@@ -1,5 +1,12 @@
 # Histórico
 
+
+## Locav/Televisão alinhados ao pipeline Finalize/Tests/Typecheck da Olie
+
+- **problema:** prompts, policy e menus de Locav/Televisão ficaram atrás da Olie (pre-qa/pest-parallel, colleague sem classes, Tests/Typecheck só olie, sandbox Locav sem flock/chave on-disk).
+- **por que é um problema:** o manager já listava os três projetos em Finalize/Gap/Coverage/Mutation, mas o agente ainda rodava Pest no chat e o handoff não batia com Finalize/Typecheck; atrito e gates inconsistentes entre boards.
+- **resolvido como:** runners `lib/tests` + `lib/typecheck` + menus para locav/televisao; prompts `finalize.md` / `tests-parallel.md` / `typecheck.md` (aposentados `pre-qa.md` / `pest-parallel.md`); colleague coordinator+core com finding classes; workflow-policy portada; Locav shared-data `flock` + testing-db-cache on-disk + `ORCHESTRATION.md`; overlay content-language + LocavApi `mcp.json`.
+
 Problema resolvido entra aqui.
 
 ## Finalize colleague: setar Revisor antes do move

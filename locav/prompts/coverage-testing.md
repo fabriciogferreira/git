@@ -36,7 +36,7 @@ Default artifact path:
 - `vendor/bin/pest --coverage` as a substitute for the manager
 - Parallel subagent drain / “correct coverages” orchestration
 - Treating Pest suite `Total: X%` as the gate
-- Jumping to mutation / Pest / `pre-qa.md` while `latest.json` still has `fail` / `blocked` / `no_related_test` (unless the user explicitly skips coverage)
+- Jumping to mutation / Pest / `finalize.md` while `latest.json` still has `fail` / `blocked` / `no_related_test` (unless the user explicitly skips coverage)
 
 ## Chat commands (this stack)
 

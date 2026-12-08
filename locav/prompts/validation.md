@@ -7,7 +7,7 @@ Use this for a card in the logical `validation` stage ('Validação'). This is t
 This is **not**:
 
 - Code-only review after implementation → use `~/git/locav/prompts/implementation-validation.md`
-- Commits / PRs / forms creation → use `~/git/locav/prompts/pre-qa.md`
+- Commits / PRs / forms creation → use `~/git/locav/prompts/finalize.md`
 - Colleague 'QA/CR' → use `~/git/locav/prompts/colleague-review.md`
 - Production → use `~/git/locav/prompts/production-review.md`
 
@@ -28,7 +28,7 @@ Follow these steps in order. If card context is empty, stop and report that vali
 3. Confirm each required repository has a PR, that titles/bodies are usable, and that forms for this stage are done.
 4. Spot-check that the open PRs still match the card (wrong branch, empty PR, or obvious packaging gap). Do not re-run the full code rubric from implementation-validation.
 
-If PRs or forms are missing, **fail this validation** (or stop as blocked) and say to run or re-run `~/git/locav/prompts/pre-qa.md` — do not pretend this is still implementation-validation.
+If PRs or forms are missing, **fail this validation** (or stop as blocked) and say to run or re-run `~/git/locav/prompts/finalize.md` — do not pretend this is still implementation-validation.
 
 ## 3. Criteria
 

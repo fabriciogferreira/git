@@ -4,15 +4,21 @@ Shared Locav rules split so agents **open only the module the current prompt nee
 
 | Module | When to open |
 | --- | --- |
-| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference, GitHub MCP vs `gh`, MCP auth, tooling failures / `resolva` |
+| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference, GitHub MCP vs `gh`, MCP auth, tokens, tooling failures / `resolva` |
 | [`workflow-policy/gates.md`](./workflow-policy/gates.md) | Re-run budget, Pest TIA, backend change-set, colleague review outcome, chat commands |
-| [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, agent MCP moves (QA/CR handoff = manager Pre-QA when available) |
+| [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, moves that `finalize.md` owns, bans on hand checklist/curl (author → QA/CR = manager Finalize) |
 | [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, e2e runner, language/formatting |
-| [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback |
-| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables |
+| [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, project media, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback/links |
+| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`save-media-tool`) |
 
 Prompts should cite the **section name** and the **module path**. Legacy references to this file alone still mean: open the matching module — not the whole tree.
 
-**Never `@`-attach** this index, every `workflow-policy/` file, or ledger tables — `Read` **one** module path when needed.
+**Never `@`-attach** in chat:
 
-**Host-card path:** if this chat is a host-card workspace, edit Locav prompts / `HISTORICO` / overlay only under the workspace **`git/`** folder — never write bare `~/git/locav/…` or `~/git/olie/…` / `~/git/televisao/…` (outside workspace → permission prompts). Resolve `~/git/...` to that `git/` root. Shared rule: `host-card-meta-repo-path.mdc`.
+- this index, every file under `workflow-policy/`, or a “policy dump”
+- `mutation-ledger.md` / `coverage-ledger.md` / XDG `ledgers/locav/*` (manager tables — agent uses `latest.json`)
+- fat Card Spec trees beyond the card you are on
+
+Use **Read** on **one** module path when the paste needs it.
+
+**Host-card path:** if this chat is a host-card workspace, edit Locav prompts / `HISTORICO` / overlay only under the workspace **`git/`** folder — never write bare `~/git/locav/…` (outside workspace → permission prompts). Resolve `~/git/...` to that `git/` root. Shared rule: `host-card-meta-repo-path.mdc`.

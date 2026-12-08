@@ -22,17 +22,23 @@ workvm_host_card_locav_ensure_shared_data() {
     data_dir="$(workvm_host_card_locav_shared_data_dir)"
     mkdir -p "$data_dir"
 
-    cp -f "${meta_repo}/locav/sandbox/compose.host-data.yml" "$data_dir/compose.yaml"
-    {
-        printf 'COMPOSE_PROJECT_NAME=hc-locav-data\n'
-        printf 'COMPOSE_FILE=compose.yaml\n'
-    } >"$data_dir/.env"
-
-    workvm_host_card_heal_stale_network_endpoints \
-        hc-locav-data locav-hc-pgsql locav-hc-redis
-
-    workvm_host_card_log "shared data up (hc-locav-data → locav-hc-pgsql/redis)"
+    # flock: warm-pool / N cards chamam ensure em paralelo; compose up concorrente
+    # deixava containers órfãos (mesmo padrão olie/host-card-shared-data.sh).
     (
+        flock -w 300 9 || {
+            workvm_host_card_log "shared data: lock ocupado (${data_dir}/.ensure.lock)"
+            exit 1
+        }
+        cp -f "${meta_repo}/locav/sandbox/compose.host-data.yml" "$data_dir/compose.yaml"
+        {
+            printf 'COMPOSE_PROJECT_NAME=hc-locav-data\n'
+            printf 'COMPOSE_FILE=compose.yaml\n'
+        } >"$data_dir/.env"
+
+        workvm_host_card_heal_stale_network_endpoints \
+            hc-locav-data locav-hc-pgsql locav-hc-redis
+
+        workvm_host_card_log "shared data up (hc-locav-data → locav-hc-pgsql/redis)"
         cd "$data_dir"
         set -a
         # shellcheck disable=SC1091
@@ -40,7 +46,7 @@ workvm_host_card_locav_ensure_shared_data() {
         set +a
         export COMPOSE_PROJECT_NAME=hc-locav-data
         docker compose up -d --remove-orphans
-    ) || return 1
+    ) 9>"$data_dir/.ensure.lock" || return 1
 
     local i
     for i in $(seq 1 60); do

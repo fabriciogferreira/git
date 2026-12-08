@@ -66,8 +66,8 @@ After implementation (or correction) on the card:
 1. **Related improvements** — `~/git/televisao/prompts/recommendation.md` (analysis only; do not implement suggestions in that paste).
 2. **Implementation validation** — `~/git/televisao/prompts/implementation-validation.md` (code only; no PRs/forms/commits required). Run it after the recommendation paste.
 3. **Test gap analysis** (only if the card changed `televisao-api`) — `~/git/televisao/prompts/test-gap-analysis.md`. Skip when there is no backend. List missing use cases in chat (close before coverage / PRs).
-4. **Coverage → mutation → Pest parallel** (only if `televisao-api` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `pest-parallel.md`.
-5. **Pre-QA** — `~/git/televisao/prompts/pre-qa.md` after validation and, when backend changed, after gap → coverage → mutation → Pest parallel. When every applicable pre-QA check passes, that prompt **moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
+4. **Coverage → mutation → Pest parallel** (only if `televisao-api` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `tests-parallel.md`.
+5. **Tests → Typecheck → Finalize** — after validation and, when backend changed, after gap → coverage → mutation: user runs manager **Tests** then **Typecheck**; agent follows `tests-parallel.md` / `typecheck.md`, then `finalize.md` Phase A. Manager **Finalize** commits, formats, opens PRs, and **manager Finalize moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
 
 Colleague 'QA/CR' uses `~/git/televisao/prompts/colleague-review.md`.
 

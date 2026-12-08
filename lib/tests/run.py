@@ -34,6 +34,8 @@ VERSION = 2
 CACHE_ROOT = Path(os.environ.get("WORKVM_TESTS_CACHE", str(Path.home() / ".cache" / "workvm-tests")))
 LINT_EXT = (".js", ".mjs", ".cjs", ".ts", ".mts", ".vue", ".tsx", ".jsx")
 E2E_PREFIX = "olie/olie-e2e/"
+TV_FRONT_E2E_PREFIX = "televisao/televisao-front-e2e/"
+TV_MEET_E2E_PREFIX = "televisao/televisao-meet-front-e2e/"
 
 # Smoke pack — opt-in via E2E_SUITE=smoke. Manager Tests default is full suite.
 E2E_SMOKE_SPECS = [
@@ -44,7 +46,8 @@ E2E_SMOKE_SPECS = [
     "tests/features/dop-1233-project-executions-filters.spec.ts",
 ]
 
-# (repo, branch base do `base...HEAD`, runner). Olie: README/CLONE_REPOS em olie/project.conf.
+# (repo, branch base do `base...HEAD`, runner).
+# runner: pest | yarn | pnpm | npm | bun_lint | biome | bun_test | e2e | e2e_tv_front | e2e_tv_meet
 OLIE_REPOS: list[tuple[str, str, str]] = [
     ("api-main", "develop", "pest"),
     ("olie-fronts", "develop", "yarn"),
@@ -53,6 +56,38 @@ OLIE_REPOS: list[tuple[str, str, str]] = [
     ("websocket", "develop", "npm"),
     ("olie-e2e", "main", "e2e"),
 ]
+
+LOCAV_REPOS: list[tuple[str, str, str]] = [
+    ("LocavApi", "preview", "pest"),
+    ("locav-front", "preview", "bun_lint"),
+]
+
+TELEVISAO_REPOS: list[tuple[str, str, str]] = [
+    ("televisao-api", "preview", "pest"),
+    ("televisao-front", "preview", "biome"),
+    ("televisao-meet-front", "preview", "biome"),
+    ("televisao-meet-core", "preview", "bun_test"),
+    ("televisao-front-e2e", "main", "e2e_tv_front"),
+    ("televisao-meet-front-e2e", "main", "e2e_tv_meet"),
+]
+
+PROJECT_REPOS: dict[str, list[tuple[str, str, str]]] = {
+    "olie": OLIE_REPOS,
+    "locav": LOCAV_REPOS,
+    "televisao": TELEVISAO_REPOS,
+}
+
+# Pest API repo name + docker service/workdir for host-card (olie uses dedicated bin).
+PEST_API_REPO = {
+    "olie": "api-main",
+    "locav": "LocavApi",
+    "televisao": "televisao-api",
+}
+
+PEST_DOCKER = {
+    "locav": {"service": "app", "workdir": "/var/www/html", "fallback": "locav-backend"},
+    "televisao": {"service": "backend", "workdir": "/srv", "fallback": None},
+}
 
 
 def log(msg: str) -> None:
@@ -285,28 +320,107 @@ def pest_procs() -> str:
     return str(min(os.cpu_count() or 1, 22))
 
 
-def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
-    base = [ctx.pest_cmd, "--project", ctx.project, "--code", ctx.code]
-    log_path = ctx.run_dir / "api-main.log"
-    res["log"] = str(log_path)
+def _container_running(name: str) -> bool:
+    state = subprocess.run(
+        ["docker", "inspect", "-f", "{{.State.Running}}", name],
+        text=True,
+        capture_output=True,
+    )
+    return state.returncode == 0 and state.stdout.strip() == "true"
 
+
+def _pest_argv_olie(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str, Any]) -> list[str] | None:
+    base = [ctx.pest_cmd, "--project", ctx.project, "--code", ctx.code]
+    if ctx.mode != "changed":
+        return base
+    tests = sorted(p for p in paths if p.endswith("Test.php") and (repo_dir / p).is_file())
+    if not tests:
+        res.update(status="skipped", reason="nenhum *Test.php alterado")
+        return None
+    res["files"] = tests
+    return base + ["--", "--compact", "--parallel", f"--processes={pest_procs()}", *tests]
+
+
+def _pest_argv_compose(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str, Any]) -> list[str] | None:
+    """Pest for locav/televisao via host-card container (or Locav login fallback)."""
+    spec = PEST_DOCKER[ctx.project]
+    service = spec["service"]
+    workdir = spec["workdir"]
+    container = f"hc-{ctx.card_id}-{service}-1"
+    if not _container_running(container):
+        fallback = spec.get("fallback")
+        if fallback and _container_running(fallback):
+            container = fallback
+        else:
+            res.update(
+                status="error",
+                reason=(
+                    f"container {container} parado"
+                    + (f" (fallback {fallback} também ausente)" if fallback else "")
+                    + "; abra/ensure o card ou suba o stack"
+                ),
+            )
+            return None
+
+    procs = pest_procs()
     if ctx.mode == "changed":
         tests = sorted(p for p in paths if p.endswith("Test.php") and (repo_dir / p).is_file())
         if not tests:
             res.update(status="skipped", reason="nenhum *Test.php alterado")
-            return
+            return None
         res["files"] = tests
-        argv = base + ["--", "--compact", "--parallel", f"--processes={pest_procs()}", *tests]
+        artisan = [
+            "php", "-d", "memory_limit=2G", "artisan", "test",
+            "--compact", "--parallel", f"--processes={procs}", *tests,
+        ]
     else:
-        argv = base
+        artisan = [
+            "php", "-d", "memory_limit=2G", "artisan", "test",
+            "--compact", "--parallel", f"--processes={procs}",
+        ]
+
+    testing_db = str(ctx.meta.get("testing_database") or "testing")
+    return [
+        "docker", "exec", "-w", workdir,
+        "-e", f"DB_DATABASE={testing_db}",
+        "-e", "APP_ENV=testing",
+        "-e", "PEST_TIA_LOCALLY=0",
+        container,
+        *artisan,
+    ]
+
+
+def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
+    api_name = PEST_API_REPO.get(ctx.project, "api-main")
+    log_path = ctx.run_dir / f"{api_name}.log"
+    res["log"] = str(log_path)
+
+    if ctx.project == "olie":
+        argv = _pest_argv_olie(ctx, paths, repo_dir, res)
+    else:
+        argv = _pest_argv_compose(ctx, paths, repo_dir, res)
+    if argv is None:
+        return
+
+    # Clear config cache so testing DB env wins (olie bin does this; mirror here).
+    if ctx.project != "olie" and argv[:2] == ["docker", "exec"]:
+        cont_i = next(
+            (i for i, a in enumerate(argv) if a.startswith("hc-") or a == "locav-backend"),
+            None,
+        )
+        if cont_i is not None:
+            subprocess.run(
+                argv[: cont_i + 1] + ["php", "artisan", "config:clear"],
+                capture_output=True,
+                text=True,
+            )
 
     code = run_logged(argv, log_path)
     res["exit_code"] = code
     res["runner"] = "pest"
 
     if ctx.mode == "full":
-        # score.py: resumo/falhas do log + ledger XDG quando verde.
-        score_out = ctx.run_dir / "api-main-score"
+        score_out = ctx.run_dir / f"{api_name}-score"
         cmd = [
             sys.executable, str(ctx.score_py),
             "--project", ctx.project, "--code", ctx.code,
@@ -342,6 +456,48 @@ def run_node(ctx: Ctx, kind: str, name: str, repo_dir: Path, paths: list[str], r
     elif code in (2, 125, 126, 127):
         # 2 = install falhou; 125-127 = docker não rodou o container.
         res.update(status="error", reason="ambiente: install/docker falhou (veja o log)")
+    else:
+        res["status"] = "fail"
+
+
+def _host_or_docker_bun(repo_dir: Path, script: str) -> list[str]:
+    """Prefer host bun; else oven/bun image with the repo mounted."""
+    bun = shutil.which("bun") or shutil.which("bunx")
+    if bun and Path(bun).name == "bun":
+        return ["sh", "-c", f"cd {shlex.quote(str(repo_dir))} && {script}"]
+    if shutil.which("bunx") and "biome" in script:
+        return ["sh", "-c", f"cd {shlex.quote(str(repo_dir))} && {script}"]
+    return _docker_node(
+        "oven/bun:1",
+        repo_dir,
+        f"cd /app && {script}",
+        {str(CACHE_ROOT / "bun"): "/cache/bun"},
+    )
+
+
+def run_bun_cmd(ctx: Ctx, name: str, repo_dir: Path, paths: list[str], res: dict[str, Any], kind: str) -> None:
+    if ctx.mode == "changed" and not paths:
+        res.update(status="skipped", reason="nada a rodar no modo changed")
+        return
+    if kind == "bun_lint":
+        script = "bun run lint"
+    elif kind == "biome":
+        script = "bunx biome check ."
+    elif kind == "bun_test":
+        script = "bun test"
+    else:
+        res.update(status="error", reason=f"runner desconhecido: {kind}")
+        return
+    argv = _host_or_docker_bun(repo_dir, script)
+    log_path = ctx.run_dir / f"{name}.log"
+    res["log"] = str(log_path)
+    res["runner"] = kind
+    code = run_logged(argv, log_path)
+    res["exit_code"] = code
+    if code == 0:
+        res["status"] = "pass"
+    elif code in (2, 125, 126, 127):
+        res.update(status="error", reason="ambiente: bun/docker falhou (veja o log)")
     else:
         res["status"] = "fail"
 
@@ -428,32 +584,118 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
     res["status"] = "pass" if code == 0 else "fail"
 
 
+def _e2e_git_dir(ctx: Ctx, kind: str, name: str) -> Path:
+    """E2E suites live in the card meta clone under worktree/git/…"""
+    if kind == "e2e":
+        return ctx.wt_root / "git"
+    if kind in ("e2e_tv_front", "e2e_tv_meet"):
+        meta = ctx.wt_root / "git" / "televisao" / name
+        if (meta / ".git").exists() or (meta / "package.json").exists():
+            return meta
+        # Host-card may also clone e2e beside product repos.
+        sibling = ctx.wt_root / name
+        return sibling
+    return ctx.wt_root / name
+
+
+def run_e2e_tv(
+    ctx: Ctx,
+    name: str,
+    kind: str,
+    paths: list[str],
+    fronts_changed: bool,
+    res: dict[str, Any],
+) -> None:
+    """Playwright for televisao-*-e2e compose containers."""
+    prefix = TV_FRONT_E2E_PREFIX if kind == "e2e_tv_front" else TV_MEET_E2E_PREFIX
+    # paths are relative to the e2e package root when git_dir is the package itself.
+    specs = sorted(
+        p for p in paths
+        if p.endswith((".spec.ts", ".spec.js")) and not p.startswith("../")
+    )
+    # Also accept meta-relative paths if the scan was on git/
+    specs += sorted(
+        p[len(prefix):] for p in paths if p.startswith(prefix) and p.endswith((".spec.ts", ".spec.js"))
+    )
+    specs = sorted(set(specs))
+    if ctx.mode == "changed":
+        if not specs:
+            res.update(status="skipped", reason="nenhum spec e2e alterado")
+            return
+    elif not (fronts_changed or specs):
+        res.update(status="skipped", reason="sem front alterado nem spec e2e alterado")
+        return
+
+    # Compose project from E2E dirs tends to name containers after the folder.
+    candidates = [
+        f"hc-{ctx.card_id}-{name}-1",
+        f"{name}-1",
+        name,
+    ]
+    container = next((c for c in candidates if _container_running(c)), None)
+    if not container:
+        res.update(
+            status="error",
+            reason=f"container e2e ausente ({name}); suba E2E_COMPOSE_DIRS / Playwright MCP",
+        )
+        return
+
+    workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
+    argv = ["docker", "exec", "-w", "/app", container, "npx", "playwright", "test"]
+    if workers:
+        argv += ["--workers", str(workers)]
+    if ctx.mode == "changed":
+        argv += specs
+        res["files"] = specs
+    log_path = ctx.run_dir / f"{name}.log"
+    res["log"] = str(log_path)
+    res["runner"] = "playwright"
+    res["workers"] = workers
+    code = run_logged(argv, log_path)
+    res["exit_code"] = code
+    res["status"] = "pass" if code == 0 else "fail"
+
+
 def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
-    # Fase 1: o que cada repo alterou (e2e depende de olie-fronts).
+    repos_table = PROJECT_REPOS[ctx.project]
     info: dict[str, dict[str, Any]] = {}
-    for name, base, kind in OLIE_REPOS:
-        git_dir = ctx.wt_root / "git" if kind == "e2e" else ctx.wt_root / name
+    for name, base, kind in repos_table:
+        git_dir = _e2e_git_dir(ctx, kind, name)
         res: dict[str, Any] = {"name": name, "runner": kind, "status": "skipped", "reason": ""}
         info[name] = {"res": res, "git_dir": git_dir, "kind": kind, "paths": []}
-        if not (git_dir / ".git").exists():
+        is_e2e = kind.startswith("e2e")
+        if not ((git_dir / ".git").exists() or (is_e2e and (git_dir / "package.json").exists())):
             res["reason"] = "clone ausente no card"
             continue
-        paths, err = changed_paths(git_dir, base, base_required=kind != "e2e")
+        paths, err = changed_paths(git_dir, base, base_required=not is_e2e)
         if err:
             res.update(status="error", reason=err)
             continue
         if kind == "e2e":
             paths = [p for p in paths if p.startswith(E2E_PREFIX)]
+        elif kind == "e2e_tv_front":
+            # When scanning the package root, keep all; when scanning git/, filter prefix.
+            if git_dir.name == "git":
+                paths = [p for p in paths if p.startswith(TV_FRONT_E2E_PREFIX)]
+        elif kind == "e2e_tv_meet":
+            if git_dir.name == "git":
+                paths = [p for p in paths if p.startswith(TV_MEET_E2E_PREFIX)]
         res["changed_count"] = len(paths)
-        res["tip"], res["dirty"] = tip_and_dirty(git_dir)
+        res["tip"], res["dirty"] = tip_and_dirty(git_dir) if (git_dir / ".git").exists() else ("", False)
         info[name]["paths"] = paths
-        if not paths and kind != "e2e":
+        if not paths and not is_e2e:
             res["reason"] = "repo não alterado pelo card"
 
-    fronts_changed = bool(info["olie-fronts"]["paths"])
+    if ctx.project == "olie":
+        fronts_changed = bool(info.get("olie-fronts", {}).get("paths"))
+    elif ctx.project == "televisao":
+        fronts_changed = bool(info.get("televisao-front", {}).get("paths")) or bool(
+            info.get("televisao-meet-front", {}).get("paths")
+        )
+    else:
+        fronts_changed = bool(info.get("locav-front", {}).get("paths"))
 
-    # Fase 2: roda.
-    for name, base, kind in OLIE_REPOS:
+    for name, base, kind in repos_table:
         entry = info[name]
         res = entry["res"]
         if res["status"] == "error" or res["reason"] in (
@@ -464,12 +706,22 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
             continue
         repo_dir: Path = entry["git_dir"]
         paths = entry["paths"]
+        # e2e may still run when fronts changed even with empty e2e paths
+        if kind.startswith("e2e") and not paths and not fronts_changed:
+            res["reason"] = "repo não alterado pelo card"
+            log(f"[{name}] skipped: {res['reason']}")
+            continue
         log(f"[{name}] rodando ({kind}, {len(paths)} arquivo(s) alterado(s))...")
         started = time.time()
         if kind == "pest":
             run_pest(ctx, repo_dir, paths, res)
         elif kind == "e2e":
             run_e2e(ctx, paths, fronts_changed, res)
+        elif kind in ("e2e_tv_front", "e2e_tv_meet"):
+            front_key = "televisao-front" if kind == "e2e_tv_front" else "televisao-meet-front"
+            run_e2e_tv(ctx, name, kind, paths, bool(info.get(front_key, {}).get("paths")), res)
+        elif kind in ("bun_lint", "biome", "bun_test"):
+            run_bun_cmd(ctx, name, repo_dir, paths, res, kind)
         else:
             run_node(ctx, kind, name, repo_dir, paths, res)
         res["duration_s"] = round(time.time() - started, 1)
@@ -477,7 +729,7 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
             res["tail"] = tail(Path(res["log"])) if res.get("log") else []
         suffix = f" — {res['reason']}" if res.get("reason") else ""
         log(f"[{name}] {res['status']} ({res['duration_s']}s){suffix}")
-    return [info[n]["res"] for n, _, _ in OLIE_REPOS]
+    return [info[n]["res"] for n, _, _ in repos_table]
 
 
 def aggregate(repos: list[dict[str, Any]]) -> tuple[str, str | None]:
@@ -533,8 +785,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = p.parse_args(argv)
 
-    if args.project != "olie":
-        log("tests: só olie por enquanto (locav/televisao ainda não têm runners)")
+    if args.project not in PROJECT_REPOS:
+        log(f"tests: projeto sem runners: {args.project} (olie|locav|televisao)")
         return 1
     try:
         meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
@@ -556,7 +808,8 @@ def main(argv: list[str] | None = None) -> int:
     repos = run_repos(ctx)
     status, action = aggregate(repos)
 
-    api = next((r for r in repos if r["name"] == "api-main"), {})
+    api_name = PEST_API_REPO.get(args.project, "api-main")
+    api = next((r for r in repos if r["name"] == api_name), {})
     data = {
         "version": VERSION,
         "project": args.project,

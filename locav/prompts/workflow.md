@@ -62,8 +62,8 @@ After implementation (or correction) on the card:
 
 1. **Implementation validation** — `~/git/locav/prompts/implementation-validation.md` (code only; no PRs/forms/commits required).
 2. **Test gap analysis** — `~/git/locav/prompts/test-gap-analysis.md` when `LocavApi` and/or `locav-front` changed. List missing use cases in chat only (close before coverage / PRs).
-3. **Coverage → mutation → Pest parallel** (when `LocavApi` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `pest-parallel.md`. Skip backend gates when there is no `LocavApi` change (front-only: gap → pest-parallel lint → pre-qa).
-4. **Pre-QA** — `~/git/locav/prompts/pre-qa.md` (commits, PRs, and forms) after implementation-validation passes, and after gap analysis + mutation when those steps applied. When every applicable pre-QA check passes, that prompt **moves the card to 'QA/CR'**. The Dev - Locav funnel has no step checklists; do not mark 'Pull request created'.
+3. **Coverage → mutation → Pest parallel** (when `LocavApi` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `tests-parallel.md`. Skip backend gates when there is no `LocavApi` change (front-only: gap → tests-parallel lint → finalize).
+4. **Tests → Typecheck → Finalize** — after implementation-validation (and gap → coverage → mutation when `LocavApi` changed): user runs manager **Tests** then **Typecheck**; agent follows `tests-parallel.md` / `typecheck.md`, then `finalize.md` Phase A. Manager **Finalize** commits, formats, opens PRs, and **manager Finalize moves the card to 'QA/CR'**. The Dev - Locav funnel has no step checklists; do not mark 'Pull request created'.
 
 Colleague 'QA/CR' uses `~/git/locav/prompts/colleague-review.md`.
 

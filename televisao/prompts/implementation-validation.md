@@ -2,7 +2,7 @@
 
 Use **after** `implementation.md` / a code-changing correction, **before** handoff. Code-only while `in-progress` — not Validação, not QA/CR, not pre-QA, not production.
 
-**Reviewers only** — no full Pest here (`pest-parallel.md` after gap → coverage → mutation when backend applies).
+**Reviewers only** — no full Pest here (`tests-parallel.md` after gap → coverage → mutation when backend applies).
 
 If tooling fails/stalls: stop — treat as **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` → **MCP auth** (`workflow-policy/tools.md`).
 
@@ -18,8 +18,8 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 ### Next after Ready
 
-1. Backend touched (`televisao-api`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `pest-parallel.md` → `pre-qa.md`.
-2. No backend → `pre-qa.md` (front Playwright debt stays in chat / private suites — not a blocker for this verdict unless Requirements fail).
+1. Backend touched (`televisao-api`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → Tests → Typecheck → `finalize.md.
+2. No backend → Tests → Typecheck → `finalize.md (front Playwright debt stays in chat / private suites — not a blocker for this verdict unless Requirements fail).
 
 ## 1. Objective
 
@@ -52,7 +52,7 @@ Always: `autorizacao` (clinic/doctor/patient/consultation ownership leaks; front
 
 Optional: `segurança`, `integridade`, `requisitos`, `front-back`, `performance`.
 
-No solid spec in Card Spec media → say so for Requirements. API contract changes: expect Scribe source annotations (dedicated generate commit is Pre-QA).
+No solid spec in Card Spec media → say so for Requirements. API contract changes: expect Scribe source annotations (dedicated generate commit is Finalize).
 
 ## 6. Verdict
 

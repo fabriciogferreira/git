@@ -23,7 +23,7 @@ Default artifact:
 ## What you do
 
 1. Open `latest.json`.
-2. If `status` is `pass` or `empty` → report clean; next handoff is `pest-parallel.md` (then `pre-qa.md`) when that owns the chain. Stop.
+2. If `status` is `pass` or `empty` → report clean; next is manager **Tests** (`tests-parallel.md`) → **Typecheck** (`typecheck.md`) → Tests → Typecheck → `finalize.md) when that owns the chain. Stop.
 3. If `needs_work` / `error`:
    - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving, note `equivalent` + id/why.
    - Do **not** create sandboxes, do **not** run `pest --mutate`, do **not** chase out-of-scope survivors or Pest raw `%`.
@@ -35,7 +35,7 @@ Default artifact:
 - `vendor/bin/pest --mutate` as a substitute for the manager
 - Parallel subagent drain / “correct mutations” orchestration
 - `--everything` or whole change-set pool on every file
-- Jumping to Pest / `pre-qa.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
+- Jumping to Pest / `finalize.md` while `latest.json` still has `fail` / `blocked` (unless the user explicitly skips mutation)
 
 ## Chat commands (this stack)
 
@@ -44,6 +44,6 @@ Default artifact:
 | (user ran Mutation / pasted artifact) | Read `latest.json` and follow **What you do**. |
 | `try again` | After they re-ran Mutation: read the new artifact and continue. |
 | `skip mutation` | User opt-out: stop this stack. |
-| `next prompt` | Only when latest artifact is `pass`/`empty` (or skip). Then `pest-parallel.md` on develop handoff. |
+| `next prompt` | Only when latest artifact is `pass`/`empty` (or skip). Then `tests-parallel.md` on develop handoff. |
 
 Old commands `next mutation` / `correct mutations` mean: **user runs Mutation in the manager** (full drain). Do not re-enter the old sandbox loop.

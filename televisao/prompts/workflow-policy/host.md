@@ -10,25 +10,42 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 ```bash
 ~/git/bin/workvm-host-card ensure --project televisao --code '{{ code }}'
-~/git/bin/workvm-host-card open --project televisao --code '{{ code }}'
+~/git/bin/workvm-host-card open --project televisao --code '{{ code }}'   # ensure + focus workspace
 ~/git/bin/workvm-host-card destroy --project televisao --code '{{ code }}'
 ```
 
-**Open** already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id across days; destroy only on `finish card` / production Pass after confirm.
 
-**Shell:** `required_permissions: ["all"]` first; sandbox cluster → `all` → approval → `agent-ensure` / `agent-docker`. Edit meta under workspace `git/` only.
+**Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert`). Not “host broken”. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).
 
-**Destroy** only on `finish card` / production Pass→done. Then stop main project compose from `televisao/project.conf`. Do not tear down shared `hc-televisao-data` while other cards need it.
+**Pest / artisan on the card:** PHP service is compose **`backend`** (`hc-televisao-<slug>-backend-1`), workdir **`/srv`**. Prefer:
+
+```bash
+~/git/bin/workvm-host-card agent-docker --project televisao --code '{{ code }}' --container backend --workdir /srv -- \
+  php artisan test --compact --parallel --processes=…
+```
+
+Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan.
+
+**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`.
+
+**Paths:** edit meta under workspace `git/` only. Product work in card worktrees. Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (never bare `~/git/televisao/…-e2e` outside workspace).
+
+**Destroy** only on `finish card` / production Pass→done. Then stop main project compose from `televisao/project.conf`. Do not tear down `hc-televisao-data` while other cards need it.
+
+**Several cards:** one ensure/workspace per CODE.
 
 ## Running Playwright (private)
 
-Suites under meta (`televisao-*-e2e`). Writable root: workspace e2e folder when present. **Chat only** — never cite private Playwright paths on card, Caderno, company repos, or PR bodies.
+Suites under meta (`televisao-*-e2e`). Writable root: workspace e2e folder when present. **Chat only** — never cite private Playwright paths on card, Caderno, company repos, or PR bodies. Manager Tests may run Playwright when the matching front changed; results stay out of card content.
 
 ## Scribe
 
-API contract changes: update source annotations with the feature; regenerate at Pre-QA when the project requires a dedicated generate commit (**Formatting** / Pre-QA).
+API contract changes: update source annotations with the feature; regenerate at Finalize when the project requires a dedicated generate commit. Exclude Scribe-only noise from evidence `A..B` when documenting product diffs.
 
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles+bodies: English.
-- Do not run Pint in a prompt. Manager **Format** runs Pint on touched API PHP and makes the style commit. Pre-QA still regenerates Scribe when that needs its own commit.
+- **Generate, do not format or typecheck.** No PHP CS Fixer, Biome `--write`, PHPStan, or `tsc` in generating prompts.
+- **Typecheck is manager Typecheck.** `typecheck.md` fixes artifact findings only.
+- **Style commit is manager Finalize.** Format runs PHP CS Fixer; Finalize may also own the Scribe generate commit when required. Ask before formatting.

@@ -6,44 +6,69 @@ Index: `~/git/locav/prompts/workflow-policy.md`
 
 ## Expensive re-run budget
 
-Do not repeat an expensive step when nothing material changed.
+Do not repeat an expensive step when nothing material changed in this chat.
 
 | Step | Re-run only when |
 | --- | --- |
-| mutate / coverage | Blob/`sha:` changed, tooling fixed, or ≤1 re-measure after assert change |
-| Full Pest (`pest-parallel`) | Fix after red, or `try again` after that fix (always `--ci`) |
+| mutate / coverage measure | Blob/`sha:` changed, tooling fixed, or ≤1 re-measure after real assert change |
+| Tests (full) | Fix after red suite, or `try again` after that fix |
 | Gap / validation | Diff/requirements changed, or `try again` after `add` / `to correct` |
-| Colleague gates | User retries a failed gate |
-| Pre-QA / production | Code, PR, or deploy changed |
+| Colleague gates | User asks to retry a failed gate — not green ones “to confirm” |
+| Finalize / production smoke | Code, PR, or deploy changed |
 | Correction verify | Only what this correction changed |
+
+`try again` = after a real change/unblock — not the same measurement twice.
 
 ## Pest TIA (meta only)
 
-Do not edit company `tests/Pest.php`. Sandbox may use `PEST_TIA_LOCALLY=1`. Regression always `--ci`.
+Do not edit company `tests/Pest.php`. Sandbox may use `PEST_TIA_LOCALLY=1`. Regression (`host-card Pest / locav-backend fallback`) forces TIA off / no `--ci` on artisan.
 
 ## Backend change-set
 
-Prefer dump/PRs + gap seed. Empty `base...HEAD` alone ≠ no backend when the card says `LocavApi` changed — use dirty + merge-parent / `--grep=<CODE>` recipe (same spirit as Olie).
+Trust manager Gap/Coverage/Mutation artifacts (`app_files[]` / `tests[]`). Do not re-derive git recipes when a fresh seed exists. Empty `develop...HEAD` alone ≠ “no backend” if the card says LocavApi changed — re-run the manager gate.
 
 ## Colleague review outcome
 
-Wait for: colleague review → gap (API and/or front) → coverage/mutation when `LocavApi` → then Pass/Corrigir/reviewer-fix.
+Coordinator order (`colleague-review.md`):
 
-Own-card: gap → coverage → mutation → `pest-parallel.md` → `pre-qa.md`. Default drain: `correct coverages` / `correct mutations`; `next *` is one-file opt-in.
+1. **Core** (`colleague-review-core.md`) — product pass/fail + findings with class  
+2. **Gap** (backend, obrigatório) — manager seed; **Tests to add** / none  
+3. **Classify** — each finding: `tests_only` | `simple_fix` | `product_change` (doubt → `product_change`; Core Fail ⇒ at least one `product_change`)  
+4. **Branch** — Corrigir (author) **or** Reviewer (`tests_only` / `simple_fix` only)  
+5. **Coverage / Mutation / Tests / Typecheck** — manager measure only; revisor **asks** and closes gaps on the Reviewer branch via existing prompts — never measures inside the review paste  
 
-**Corrigir** only for product/core fail after gates finished. **Reviewer-fix:** personal gates open → stay QA/CR. **Pass:** approve PRs in `pre-qa.md` after manager **Finalize** has moved the card. Write `locav/cards/<CODE>/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`) and do not move here.
+`finalize` applies the outcome (author → 'QA/CR', colleague Pass → 'Validação', production Pass → 'Concluído'). The review paste does not move.
+
+**Corrigir** (`result: fail`) when Core Fail **or** any `product_change`. Revisor does **not** ship product fixes. Handoff **must** include the **test packet**: card block **Testes esperados** (scenarios) + chat/scoreboard Gap titles and Coverage/Mutation expectations after the fix (`colleague-review.md` §3a).  
+
+**Reviewer-fix** (`result: reviewer-fix`): Core Pass, only `tests_only` / `simple_fix` (or none), and gap/coverage/mutation/tests still open after the reviewer stops — stay QA/CR; no bounce for gate-only debt. Revisor may commit tests/simple fixes on that branch (`colleague-review.md` §3b).  
+
+**Pass** (`result: pass`): Core Pass and test gates clean/skipped (Reviewer branch finished, or nothing to fix). Approve PRs in `finalize.md` after manager **Finalize** has moved the card. Do not move here.
+
+**Bounce:** classify from Card Spec `media.md` system logs (+ forms). Production return prioritizes post-deploy evidence over local happy path. Scoreboard: `bounce=yes/no`.
+
+**Author reproduce-handoff (HARD RULE):** a comment like “não consegui reproduzir”, “não reproduzi”, “vou deixar em QA/CR pra você tentar”, “dá uma olhada pra ver se consegue reproduzir”, or “could not reproduce” is a **handoff to the reviewer**, never clearance. Force `bounce=yes`, quote the comment, and try the bounce scenario. Ignoring it and passing is a failed review. Local miss does not override unrebutted post-deploy media that still shows the defect.
+
+**Refuse Pass** when `bounce=yes` (or handoff present) and the packet lacks the triad: (1) quoted handoff or “none”, (2) bounce scenario tried, (3) each post-deploy media id disposed (reproduced / could not reproduce / newer fix landed). Missing triad → back to core as Fail; do not move to Validação. Scoreboard: `Author reproduce-handoff: yes/no`.
+
+Workers never move the funnel. The coordinator records the outcome; `finalize.md` applies the move.
 
 ## Chat commands
 
 | Command | Meaning |
 | --- | --- |
-| `next prompt` | Run next recommended prompt; refuse while coverage/mutation ledger/stack incomplete for touched API |
-| `next mutation` / `correct mutations` | Mutation stack (`mutation-testing.md`) |
-| `next coverage` / `correct coverages` | Coverage stack (`coverage-testing.md`) |
-| `try again` / `add` / `to correct` | Same spirit as Olie |
-| `open locav CODE` | `workvm-host-card open` |
-| `finish card` | destroy + Sail compose down |
-| `colleague review CODE` / `run prompt NAME CODE` | Substitute in memory; never write template |
-| `resolva` / `documente` / `resolva permanentemente` | Prompt-health: `resolva` = no meta writes; others = workspace `git/` only, never bare `~/git` |
+| `next prompt` | Run the next recommended prompt. Refuse if Coverage/Mutation/Tests `latest.json` is `needs_work` while backend changed. |
+| `next mutation` / `correct mutations` | User runs manager Mutation; agent reads artifact / implements gaps. |
+| `next coverage` / `correct coverages` | User runs manager Coverage; agent reads artifact / implements gaps. |
+| `try again` | Resume current prompt after unblock. |
+| `add` | Implement gap **Tests to add** only. Durante colleague review, o revisor (não autor) só commita `tests_only` (e `simple_fix` no branch elegível) — nunca `product_change` (`colleague-review.md`). |
+| `to correct` | Fix validation / Tests failures list only. |
+| `open locav CODE` | `workvm-host-card open` (CODE required for funnel). |
+| `add front` / `add back` | `workvm-host-card add --group …` |
+| `finalize` | Close the current stage and move to the next (`finalize.md`). |
+| `i run` | After the gate you just measured: read that artifact. After **Typecheck** green (+ Tests green), auto-run `finalize.md` Phase A and say when they may run the **Finalize** script — do not wait for “rode o finalize prompt”. |
+| `finish card` | destroy card + main `docker compose down` (local only). |
+| `colleague review CODE` / `run prompt NAME CODE` | Load template; substitute CODE **in memory**; never write the file. |
+| `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). `resolva` = no meta writes; `documente` / `resolva permanentemente` = workspace `git/` only, never bare `~/git`. |
 
-**Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
+**Do not** `@`-attach ledgers or the whole `workflow-policy/` tree — Read **one** module path when needed.

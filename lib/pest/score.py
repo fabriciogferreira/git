@@ -88,14 +88,20 @@ def resolve_api_main(git_root: Path, project: str, code: str) -> Path:
             data = json.loads(meta.read_text(encoding="utf-8"))
             wt = data.get("api_worktree") or ""
             if wt:
-                cand = Path(wt) / "api-main"
-                if cand.is_dir():
-                    return cand
+                for name in ("api-main", "LocavApi", "televisao-api"):
+                    cand = Path(wt) / name
+                    if cand.is_dir():
+                        return cand
                 if Path(wt).is_dir():
                     return Path(wt)
     except Exception:
         pass
-    return git_root / project / "api-main"
+    defaults = {
+        "olie": "api-main",
+        "locav": "LocavApi",
+        "televisao": "televisao-api",
+    }
+    return git_root / project / defaults.get(project, "api-main")
 
 
 def parse_log(text: str) -> tuple[dict[str, int], list[str]]:

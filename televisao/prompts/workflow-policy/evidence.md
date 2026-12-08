@@ -1,21 +1,38 @@
-# Televisão Workflow Policy — Evidence
+# Televisão Workflow Policy — Evidence tables
 
-Load for Decisions + Evidence tables.
+Load only when posting Decisões/Evidência to card content.
 
 Index: `~/git/televisao/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Same contract as Olie (`~/git/olie/prompts/workflow-policy/evidence.md` **Evidence table on project content**): post a Brazilian Portuguese evidence table into the **card content** with MCP **`save-media-tool`** at the end of **pre-qa** (Implementation), **correction**, **colleague-review** (Pass or Corrigir only — not mid reviewer-fix), and **production-review**. On **pre-qa**, if a **Decisions** table applies, post it **first**, then this evidence table. **Never** the project description, Caderno/notebook, or PR body. Refresh the same round by posting again with the same exact `###` heading (latest media wins).
+Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On `finalize.md`, Decisões first (if any) then Evidência (`card-context.md`).
 
-Televisão specifics:
+| Trigger | Heading |
+| --- | --- |
+| Implementation handoff (`finalize`, author → 'QA/CR') | `### Evidência — Implementation` |
+| Correction (and refresh on the following finalize) | `### Evidência — {N}º Correção` |
+| Colleague Pass or Corrigir | `### Evidência — {N}º QA/CR pelo {Nome}` |
+| Production review | `### Evidência — {N}º Revisão de produção` |
 
-- **Front e2e:** private Playwright — on the card use `verificado localmente (ok)` / `falhou` / `n/a` only; never name `televisao-*-e2e` or meta paths (**Running Playwright**).
-- **Back formatting / generated commits to exclude from diff `A..B`:** the Pint style commit from manager **Format**, and the dedicated Scribe output commit when present (**Scribe (API docs)** / **Formatting**).
-- **Back repo:** `televisao-api`. Front may include `televisao` Next app and/or meet fronts when touched — one **Front** section covering the changed front surface(s).
-- Still ban prompt paths, sandbox/VM/ledger jargon on the card.
+`{N}` = count of same heading kind in Card Spec `media.md` + 1 (reuse same `###` to refresh a round). No sandbox/ledger/prompt paths in values. E2E: `verificado localmente (ok)` etc. — never name `televisao-*-e2e` (**Private E2E** in `host.md`).
 
-### Template (Televisão)
+**Diff for % rows:** `A..B` = merge-base..last non-formatting commit. Exclude the style commit from manager **Format** (**Formatting** in `host.md`). State `diff: A..B` under the heading when Back % rows apply.
+
+Omit Front or Back section if that surface was not touched. UX rows when UI touched: contraste (claro+escuro, padrão Olie — no axe gate), feedback (loading/erro API), comportamento (aceite/overlay/clicável).
+
+### JS→TS / Options→Composition (Implementation / Correção, Olie fronts only)
+
+When front JS/Vue touched, after Front table add non-empty tables only:
+
+- Arquivos mexidos mas não convertidos para TypeScript | motivo  
+- Novos arquivos que nasceram em JavaScript | motivo  
+- Vue mexidos mas não convertidos para Composition | motivo  
+- Novos Vue em Options API | motivo  
+
+Omit empty tables. Converted / new TS / Composition need no success table on the card.
+
+### Template
 
 ```markdown
 ### Evidência — Implementation
@@ -27,14 +44,17 @@ Televisão specifics:
 | e2e | verificado localmente (ok) / falhou / n/a |
 | tsc | ok / falhou / n/a |
 | lint | ok / falhou / n/a |
+| contraste | ok claro+escuro / falhou / n/a |
+| feedback | loading+erro API ok / falhou / n/a |
+| comportamento | aceite+overlay+clicável ok / falhou / n/a |
 
 **Back**
-diff: abc1234..def5678 (sem Pint/Scribe)
+diff: abc1234..def5678 (sem Pint)
 | check | resultado |
 | --- | --- |
 | pint | ok / n/a |
 | phpstan | ok / falhou / n/a |
-| mutation | X% no diff; +Y pp; meta 1 pp: sim/não/n/a |
-| coverage | X% no diff; +Y pp; meta 1 pp: sim/não/n/a |
-| all test | X% (ou N passed / M total) |
+| mutation | X% no diff; meta 1 pp: sim/não/n/a |
+| coverage | X% no diff; meta 1 pp: sim/não/n/a |
+| all test | N passed / M total |
 ```

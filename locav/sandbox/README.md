@@ -28,10 +28,12 @@ Teto padrão: **2**. Override: `WORKVM_SANDBOX_MAX=N`.
 
 **Testing DB cache:** em **create** (`after_up`), **após cada `sync`** e
 **antes de cada job**, `testing-db-cache.sh` garante dump+import+patch TestCase:
-chave igual → reusa `pg_dump`; chave nova → rebuild (flock) → import. Reimporta
-se `applied/<db>.key` ≠ chave. Falha aborta create/sync/job. Cache:
+chave **on-disk** (hash de migrations/seeders — não `git rev-parse`) → reusa
+`pg_dump`; chave nova → rebuild (flock) → import. Reimporta se
+`applied/<db>.key` ≠ chave. Falha aborta create/sync/job. Cache:
 `~/.local/share/workvm/cache/locav-testing-db/`. Opt-out:
-`WORKVM_LOCAV_TESTING_DB_CACHE=0`.
+`WORKVM_LOCAV_TESTING_DB_CACHE=0`. Shared-data ensure usa `flock` (warm pool).
+Contrato de fan-out: `ORCHESTRATION.md`.
 
 ## Arquivos
 

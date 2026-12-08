@@ -16,9 +16,11 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/tests/<project>/<code-lowe
   <timestamp>/  # cópia + um .log por repo
 ```
 
-## O que roda (Olie)
+## O que roda
 
 Só repos que o card **alterou** (commits vs base + staged + unstaged + untracked).
+
+### Olie
 
 | Repo | Runner (full) | Test Changed |
 | --- | --- | --- |
@@ -29,11 +31,28 @@ Só repos que o card **alterou** (commits vs base + staged + unstaged + untracke
 | `websocket` | `npm run lint` | eslint nos arquivos alterados |
 | `olie-e2e` | Playwright suite completa (default; `E2E_SUITE=smoke` = pack curto) | só os specs alterados |
 
+### Locav
+
+| Repo | Runner (full) | Test Changed |
+| --- | --- | --- |
+| `LocavApi` | Pest no container host-card `app` (fallback `locav-backend`) | só `*Test.php` alterados |
+| `locav-front` | `bun run lint` | igual |
+
+Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
+
+### Televisão
+
+| Repo | Runner (full) | Test Changed |
+| --- | --- | --- |
+| `televisao-api` | Pest no `hc-<id>-backend-1` (`/srv`) | só `*Test.php` alterados |
+| `televisao-front` / `televisao-meet-front` | `bunx biome check .` | igual |
+| `televisao-meet-core` | `bun test` | igual |
+| `televisao-*-e2e` | Playwright quando o front correspondente mudou | só specs alterados |
+
 - Lint e typecheck contam como teste nos repos sem suíte.
 - `landing` `test:e2e` fica de fora (precisa do site no ar).
-- Node roda em container efêmero (`node:22-alpine`/`node:22`/`node:20`), com o usuário do host (arquivos root quebram o destroy) e cache em `~/.cache/workvm-tests/`.
-- **e2e** roda quando `olie-fronts` mudou ou há spec e2e alterado. Precisa do grupo `front` (`hc-<id>-olie-e2e-1` rodando); sem ele o resultado é `error`, não `skipped`.
-- `olie-e2e` é o clone do meta-repo do card (`worktree/git/olie/olie-e2e`): detecta mudanças não commitadas/não enviadas.
+- Node/Bun rodam no host ou em container efêmero; cache em `~/.cache/workvm-tests/`.
+- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`); Televisão usa containers dos `E2E_COMPOSE_DIRS`.
 
 ## `latest.json` (version 2)
 
