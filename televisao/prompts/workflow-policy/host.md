@@ -27,7 +27,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan.
 
-**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`.
+**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`.
 
 **Paths:** edit meta under workspace `git/` only. Product work in card worktrees. Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (never bare `~/git/televisao/…-e2e` outside workspace).
 

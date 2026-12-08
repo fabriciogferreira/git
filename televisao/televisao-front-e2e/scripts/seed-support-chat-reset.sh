@@ -16,28 +16,33 @@ if ! docker exec "$CONTAINER" php -v >/dev/null 2>&1; then
 fi
 
 # artisan tinker often exits 0 even on ModelNotFoundException — capture and fail hard.
+# Do NOT use Clinic/Doctor::supportChat() for purge: morphOne can compile to
+# `where support_chats.id is null` when the old support_chat_id column is gone,
+# leaving OPEN rows that /mine still returns → #support-chat-empty never shows.
 out="$(
   docker exec "$CONTAINER" php artisan tinker --execute "
-\$purgeChat = function (?\\App\\Models\\SupportChat \$chat): void {
-  if (\$chat === null) {
+\$purgeSupportable = function (string \$type, string \$id): void {
+  \$ids = \\App\\Models\\SupportChat::withTrashed()
+    ->where('supportable_type', \$type)
+    ->where('supportable_id', \$id)
+    ->pluck('id');
+  if (\$ids->isEmpty()) {
     return;
   }
-  \$chatId = \$chat->id;
-  \\App\\Models\\SupportChatRead::withTrashed()->where('support_chat_id', \$chatId)->forceDelete();
-  \\App\\Models\\SupportMessage::withTrashed()->where('support_chat_id', \$chatId)->forceDelete();
-  \\App\\Models\\SupportChat::withTrashed()->whereKey(\$chatId)->forceDelete();
+  \\App\\Models\\SupportChatRead::withTrashed()->whereIn('support_chat_id', \$ids)->forceDelete();
+  \\App\\Models\\SupportMessage::withTrashed()->whereIn('support_chat_id', \$ids)->forceDelete();
+  \\App\\Models\\SupportChat::withTrashed()->whereIn('id', \$ids)->forceDelete();
 };
 
 \$admin = \\App\\Models\\User::query()->where('email', '${CLINIC_ADMIN_EMAIL}')->firstOrFail();
 \$clinicId = \$admin->collaborator?->clinic_id;
 throw_if(\$clinicId === null, new \\RuntimeException('clinic admin has no clinic'));
-\$clinic = \\App\\Models\\Clinic::query()->findOrFail(\$clinicId);
-\$purgeChat(\$clinic->supportChat()->withTrashed()->first());
+\$purgeSupportable(\\App\\Models\\Clinic::class, (string) \$clinicId);
 
 \$doctorUser = \\App\\Models\\User::query()->where('email', '${DOCTOR_EMAIL}')->firstOrFail();
 \$doctor = \$doctorUser->doctor;
 throw_if(\$doctor === null, new \\RuntimeException('doctor user has no doctor row'));
-\$purgeChat(\$doctor->supportChat()->withTrashed()->first());
+\$purgeSupportable(\\App\\Models\\Doctor::class, (string) \$doctor->id);
 
 \$marker = 'E2E_ISOLATION_' . now()->format('YmdHis') . '_' . random_int(1000, 9999);
 \$otherClinic = \\App\\Models\\Clinic::factory()->create([

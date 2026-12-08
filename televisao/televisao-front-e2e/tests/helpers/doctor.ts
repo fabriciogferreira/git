@@ -10,15 +10,30 @@ export function doctorCredentials() {
 }
 
 /**
- * Ended consultation owned by doctor1 for checkout UI.
- * Seed locally: docker exec televisao-backend php artisan tinker --execute '...'
- * Override with E2E_CHECKOUT_CONSULTATION_ID.
+ * Ended consultation owned by doctor1 for checkout UI (read-only / smoke / TV-203).
+ * Seed: scripts/seed-ended-consultation.sh (wired in run.sh).
  */
 export function checkoutConsultationId(): string {
     const id = process.env.E2E_CHECKOUT_CONSULTATION_ID
     if (!id) {
         throw new Error(
             'E2E_CHECKOUT_CONSULTATION_ID is required (ended consultation for doctor1@doctor.test)'
+        )
+    }
+    return id
+}
+
+/**
+ * Separate ended consultation for the mutating TV-205 flow (create + conclude).
+ * Keeps smoke/TV-203 from racing a concluded checkout under parallel workers.
+ */
+export function checkoutFlowConsultationId(): string {
+    const id =
+        process.env.E2E_CHECKOUT_FLOW_CONSULTATION_ID ||
+        process.env.E2E_CHECKOUT_CONSULTATION_ID
+    if (!id) {
+        throw new Error(
+            'E2E_CHECKOUT_FLOW_CONSULTATION_ID is required (seed-ended-consultation.sh)'
         )
     }
     return id

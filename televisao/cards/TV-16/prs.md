@@ -19,14 +19,14 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 ### Reviews
 
 - **HenriqueAngelo** · `COMMENTED` · 2026-11-12T13:47:37Z · review `5875512797`
-- local: `aberto`
+- local: `resolvido`
 
 Revisei os achados e deixei dois comentários nas linhas afetadas, com o cenário que produz o problema e sugestões de correção.
 
 **Pendência de aceite — documentação da API:** o [card TV-16](https://esolie.olie.ai/projects/019d7372-8498-7206-8381-ad26ddbd621a/details/overview) pede explicitamente a atualização dos inputs, respostas e status HTTP de `support-chats` e `support-messages`. Os endpoints novos ainda não aparecem na documentação pública/Scribe versionada. Como esses artefatos já estavam desatualizados antes desta branch, este ponto fica como pendência de entrega do card. Para concluí-la, vale documentar os contratos e exemplos de resposta, incluindo os erros aplicáveis (403/404/409/422), e regenerar o Scribe; apenas inferir os parâmetros dos FormRequests pode deixar as respostas incompletas.
 
 - **HenriqueAngelo** · `APPROVED` · 2026-12-03T16:52:56Z · review `6174355320`
-- local: `aberto`
+- local: `resolvido`
 
 OK
 
@@ -81,7 +81,7 @@ _nenhum_
 ### Reviews
 
 - **HenriqueAngelo** · `COMMENTED` · 2026-11-12T14:09:11Z · review `5875836582`
-- local: `aberto`
+- local: `resolvido`
 
 ## Code review: TV-16 (chat de suporte clínica × super)
 
@@ -108,7 +108,7 @@ Um ponto para alinhar com o PO, sem ação de código por enquanto: o card diz *
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 - **HenriqueAngelo** · `APPROVED` · 2026-12-03T16:53:23Z · review `6174363140`
-- local: `aberto`
+- local: `resolvido`
 
 OK, só ver esse teste falhando do CI.
 

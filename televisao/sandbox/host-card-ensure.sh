@@ -185,10 +185,65 @@ PY
     ) || return 1
 
     workvm_host_card_televisao_wait_api "$compose_dir" "$pname" || return 1
+    # setup.sh only db:seeds when storage/app/.docker_initialized is missing —
+    # that flag lives on the shared live clone, while the card has a new DB →
+    # empty users and e2e seeds fail (Doctor/ModelNotFound).
+    workvm_host_card_televisao_ensure_db_seed "$id" || return 1
     workvm_host_card_proxy_ensure || workvm_host_card_log "proxy DNS falhou — use portas diretas"
+
+    # Playwright MCP + manager Tests: use card DNS (same origin as NEXT_PUBLIC_API_URL).
+    # Port URLs (:port_base) cross-origin the API DNS and break login e2e.
+    workvm_host_card_televisao_ensure_e2e "$front_url" "$app_url"
 
     workvm_host_card_log "API  ${app_url}  (→ :${port_base})"
     workvm_host_card_log "Front ${front_url}  (→ :$((port_base + 1)))"
+}
+
+# Seed the card DB when empty (login e2e users: doctor1@, clinic-admin@, …).
+workvm_host_card_televisao_ensure_db_seed() {
+    local id="$1"
+    local container="hc-${id}-backend-1"
+    local users
+
+    if ! docker exec "$container" php -v >/dev/null 2>&1; then
+        workvm_host_card_log "ensure_db_seed: container ausente (${container})"
+        return 1
+    fi
+    users="$(
+        docker exec "$container" php artisan tinker --execute 'echo \App\Models\User::count();' 2>/dev/null \
+            | tr -d '[:space:]' | grep -oE '^[0-9]+$' | tail -n1 || true
+    )"
+    if [ -n "${users:-}" ] && [ "$users" -gt 0 ] 2>/dev/null; then
+        workvm_host_card_log "DB já tem ${users} users — skip db:seed"
+        return 0
+    fi
+    workvm_host_card_log "DB sem users (card namespaced) — php artisan db:seed"
+    docker exec "$container" php artisan db:seed --force --no-interaction
+}
+
+# Sobe televisao-front-e2e (E2E_COMPOSE_DIRS) com URLs do card.
+# Problema: host-card ensure não subia o Playwright; Tests fechava error
+# "container e2e ausente" e o MCP apontava para stack :3000/:8000 ou nada.
+workvm_host_card_televisao_ensure_e2e() {
+    local front_url="$1" api_url="$2"
+    local git_root e2e_dir
+    git_root="$(workvm_host_card_git_root)"
+    e2e_dir="${git_root}/televisao/televisao-front-e2e"
+    if [ ! -d "$e2e_dir" ] || [ ! -f "${e2e_dir}/docker-compose.yml" ]; then
+        workvm_host_card_log "e2e dir ausente: ${e2e_dir}"
+        return 0
+    fi
+    mkdir -p "${e2e_dir}/test-results" "${e2e_dir}/playwright-report"
+    chmod -R a+rwX "${e2e_dir}/test-results" "${e2e_dir}/playwright-report" 2>/dev/null || true
+    workvm_host_card_log "e2e compose up (${e2e_dir}) → ${front_url} / ${api_url}"
+    (
+        unset COMPOSE_FILE
+        cd "$e2e_dir"
+        export E2E_BASE_URL="$front_url"
+        export E2E_API_URL="$api_url"
+        # Recreate so a previous login-stack env does not stick.
+        docker compose up -d --build --force-recreate --remove-orphans
+    ) || workvm_host_card_log "e2e compose failed at ${e2e_dir}; continuing"
 }
 
 # KEY=value no .env sem apagar o resto (sed in-place).

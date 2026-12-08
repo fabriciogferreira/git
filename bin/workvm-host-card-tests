@@ -11,16 +11,15 @@ source "$ROOT/lib/host-card.sh"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-tests — testes de todos os repos alterados pelo card (Olie)
+workvm-host-card-tests — testes de todos os repos alterados pelo card
 
-  workvm-host-card-tests --project olie --code <CODE> [--changed]
+  workvm-host-card-tests --project olie|locav|televisao --code <CODE> [--changed]
 
-  (sem flag)  suite completa dos repos alterados → tests/olie/<code>/latest.json (gate)
-  --changed   só o que cobre o diff           → tests/olie/<code>/changed.json (smoke)
+  (sem flag)  suite completa dos repos alterados → tests/<project>/<code>/latest.json (gate)
+  --changed   só o que cobre o diff           → tests/<project>/<code>/changed.json (smoke)
 
-Runners: api-main=Pest, olie-fronts=yarn lint (+cockpit/ui, .test.mjs),
-backoffice=pnpm typecheck+lint, landing=pnpm typecheck+lint+vitest,
-websocket=npm lint, olie-e2e=Playwright (precisa do grupo front).
+Runners (por projeto): lib/tests/run.py — Olie Pest/yarn/pnpm/npm/e2e;
+Locav Pest+bun lint; Televisão Pest/biome/bun test/e2e.
 EOF
 }
 
@@ -41,8 +40,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE> [--changed]"
+# lib/tests/run.py already has olie|locav|televisao; this gate was left olie-only
+# and rejected manager Tests for Locav/Televisão before any suite ran.
+project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--changed]"
+        exit 1
+        ;;
+esac
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--changed]"
     exit 1
 fi
 

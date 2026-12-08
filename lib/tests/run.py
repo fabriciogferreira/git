@@ -110,8 +110,57 @@ def resolve_base(repo: Path, base: str) -> str | None:
     return None
 
 
+def git_root() -> Path:
+    return Path(os.environ.get("GIT_ROOT") or str(Path.home() / "git")).expanduser()
+
+
+def _has_git(path: Path) -> bool:
+    return (path / ".git").exists()
+
+
+def _has_pkg(path: Path) -> bool:
+    return (path / "package.json").exists()
+
+
+def resolve_repo_dir(project: str, wt_root: Path, name: str, kind: str) -> Path:
+    """Prefer card worktree; Locav/Televisão fall back to shared ~/git/<project>/<repo>.
+
+    Televisão host-cards mount live clones (ensure), not per-card product worktrees —
+    without this fallback Tests/Typecheck finish in seconds with empty
+    `clone ausente no card`. Same pattern as workvm_host_card_resolve_api_main.
+    """
+    if kind == "e2e":
+        return wt_root / "git"
+
+    if kind in ("e2e_tv_front", "e2e_tv_meet"):
+        # Workspace + E2E_COMPOSE_DIRS use GIT_ROOT; meta also vendors a copy.
+        for cand in (
+            git_root() / "televisao" / name,
+            wt_root / "git" / "televisao" / name,
+            wt_root / name,
+        ):
+            if _has_git(cand) or _has_pkg(cand):
+                return cand
+        return git_root() / "televisao" / name
+
+    card = wt_root / name
+    if _has_git(card):
+        return card
+    if project in ("televisao", "locav"):
+        live = git_root() / project / name
+        if _has_git(live):
+            return live
+    return card
+
+
 def changed_paths(repo: Path, base: str, base_required: bool) -> tuple[list[str], str | None]:
     """Commits do card vs base + staged + unstaged + untracked."""
+    # Package-only trees (TV e2e under meta/live without own .git) must not
+    # inherit dirty files from the parent meta-repo via `git -C`.
+    if not _has_git(repo):
+        if base_required:
+            return [], f"clone git ausente em {repo}"
+        return [], None
     paths: set[str] = set()
     ref = resolve_base(repo, base)
     if ref is not None:
@@ -218,7 +267,14 @@ def build_node(kind: str, name: str, repo_dir: Path, paths: list[str], mode: str
 HEARTBEAT_S = int(os.environ.get("WORKVM_TESTS_HEARTBEAT_S", "30"))
 
 
-def run_logged(argv: list[str], log_path: Path, heartbeat_s: int = HEARTBEAT_S) -> int:
+def run_logged(
+    argv: list[str],
+    log_path: Path,
+    heartbeat_s: int = HEARTBEAT_S,
+    *,
+    env: dict[str, str] | None = None,
+    cwd: str | Path | None = None,
+) -> int:
     """Roda `argv` mostrando a saída no terminal e gravando em `log_path`.
 
     Problema: a saída ia só para o arquivo de log, então o gerenciador ficava
@@ -235,7 +291,13 @@ def run_logged(argv: list[str], log_path: Path, heartbeat_s: int = HEARTBEAT_S) 
         sys.stdout.write(header.decode("utf-8"))
         sys.stdout.flush()
         try:
-            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            proc = subprocess.Popen(
+                argv,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env=env,
+                cwd=str(cwd) if cwd is not None else None,
+            )
         except FileNotFoundError as e:
             msg = f"\ncomando ausente: {e}\n"
             fh.write(msg.encode("utf-8"))
@@ -584,18 +646,122 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
     res["status"] = "pass" if code == 0 else "fail"
 
 
-def _e2e_git_dir(ctx: Ctx, kind: str, name: str) -> Path:
-    """E2E suites live in the card meta clone under worktree/git/…"""
-    if kind == "e2e":
-        return ctx.wt_root / "git"
-    if kind in ("e2e_tv_front", "e2e_tv_meet"):
-        meta = ctx.wt_root / "git" / "televisao" / name
-        if (meta / ".git").exists() or (meta / "package.json").exists():
-            return meta
-        # Host-card may also clone e2e beside product repos.
-        sibling = ctx.wt_root / name
-        return sibling
-    return ctx.wt_root / name
+def _tv_e2e_urls(meta: dict[str, Any], name: str) -> tuple[str, str]:
+    """Host-card DNS from meta.json (same origin as NEXT_PUBLIC_API_URL).
+
+    Prefer `front_dns`/`api_dns` over `*_url` ports: Playwright on host network
+    opening :24901 while the Next bundle calls api.*.olie.localhost is cross-origin
+    → login waitForResponse timeouts and auth smoke flakes.
+    """
+    api = str(meta.get("api_dns") or meta.get("api_url") or "http://127.0.0.1:8000")
+    if name == "televisao-meet-front-e2e":
+        base = str(
+            os.environ.get("E2E_BASE_URL")
+            or meta.get("meet_front_url")
+            or "http://127.0.0.1:3001"
+        )
+    else:
+        base = str(meta.get("front_dns") or meta.get("front_url") or "http://127.0.0.1:3000")
+    return base, api
+
+
+def _tv_e2e_container_candidates(card_id: str, name: str) -> list[str]:
+    return [f"hc-{card_id}-{name}-1", f"{name}-1", name]
+
+
+def _tv_api_container(ctx: Ctx) -> str:
+    """Backend container for e2e seed scripts (artisan tinker)."""
+    hc = f"hc-{ctx.card_id}-backend-1"
+    if _container_running(hc):
+        return hc
+    if _container_running("televisao-backend"):
+        return "televisao-backend"
+    return hc
+
+
+def ensure_tv_db_seed(ctx: Ctx) -> str | None:
+    """Run DatabaseSeeder when the card DB has no users.
+
+    setup.sh skips db:seed when shared `storage/app/.docker_initialized` exists,
+    so a new host-card database stays empty and e2e seed scripts fail.
+    """
+    container = _tv_api_container(ctx)
+    if not _container_running(container):
+        return f"API container ausente ({container})"
+    count_cp = subprocess.run(
+        [
+            "docker", "exec", container,
+            "php", "artisan", "tinker", "--execute",
+            r"echo \App\Models\User::count();",
+        ],
+        text=True,
+        capture_output=True,
+    )
+    raw = (count_cp.stdout or "").strip().splitlines()
+    users = next((ln for ln in reversed(raw) if ln.isdigit()), "0")
+    if int(users) > 0:
+        log(f"[televisao-api] DB já tem {users} users — skip db:seed")
+        return None
+    log(f"[televisao-api] DB sem users — php artisan db:seed ({container})")
+    seed_cp = subprocess.run(
+        [
+            "docker", "exec", container,
+            "php", "artisan", "db:seed", "--force", "--no-interaction",
+        ],
+        text=True,
+        capture_output=True,
+    )
+    if seed_cp.returncode != 0:
+        tail_err = ((seed_cp.stderr or "") + (seed_cp.stdout or ""))[-800:]
+        return f"db:seed falhou em {container}: {tail_err}"
+    return None
+
+
+def ensure_tv_e2e_container(ctx: Ctx, name: str, e2e_dir: Path) -> str | None:
+    """Bring up shared televisao-*-e2e compose pointed at this card's ports.
+
+    Host-card ensure also does this; Tests retries here so a cold gate does not
+    die with `container e2e ausente` when the stack itself is already up.
+    """
+    candidates = _tv_e2e_container_candidates(ctx.card_id, name)
+    base, api = _tv_e2e_urls(ctx.meta, name)
+    running = next((c for c in candidates if _container_running(c)), None)
+    if running:
+        cur = subprocess.run(
+            ["docker", "exec", running, "printenv", "E2E_BASE_URL"],
+            text=True,
+            capture_output=True,
+        )
+        if (cur.stdout or "").strip() == base:
+            return running
+        log(f"[{name}] E2E_BASE_URL drift ({(cur.stdout or '').strip()!r} → {base}) — recreate")
+    compose = e2e_dir / "docker-compose.yml"
+    if not compose.is_file():
+        compose = e2e_dir / "compose.yml"
+    if not compose.is_file():
+        return None
+    (e2e_dir / "test-results").mkdir(parents=True, exist_ok=True)
+    (e2e_dir / "playwright-report").mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "E2E_BASE_URL": base, "E2E_API_URL": api}
+    env.pop("COMPOSE_FILE", None)
+    log(f"[{name}] docker compose up -d (E2E_BASE_URL={base} E2E_API_URL={api})")
+    cp = subprocess.run(
+        ["docker", "compose", "up", "-d", "--build", "--force-recreate", "--remove-orphans"],
+        cwd=str(e2e_dir),
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+    if cp.returncode != 0:
+        tail_err = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+        log(f"[{name}] compose up falhou: {tail_err}")
+        return None
+    for _ in range(45):
+        running = next((c for c in candidates if _container_running(c)), None)
+        if running:
+            return running
+        time.sleep(1)
+    return None
 
 
 def run_e2e_tv(
@@ -626,32 +792,69 @@ def run_e2e_tv(
         res.update(status="skipped", reason="sem front alterado nem spec e2e alterado")
         return
 
-    # Compose project from E2E dirs tends to name containers after the folder.
-    candidates = [
-        f"hc-{ctx.card_id}-{name}-1",
-        f"{name}-1",
-        name,
-    ]
-    container = next((c for c in candidates if _container_running(c)), None)
+    e2e_dir = resolve_repo_dir(ctx.project, ctx.wt_root, name, kind)
+    seed_err = ensure_tv_db_seed(ctx)
+    if seed_err:
+        res.update(status="error", reason=seed_err)
+        return
+    container = ensure_tv_e2e_container(ctx, name, e2e_dir)
     if not container:
         res.update(
             status="error",
-            reason=f"container e2e ausente ({name}); suba E2E_COMPOSE_DIRS / Playwright MCP",
+            reason=(
+                f"container e2e ausente ({name}); "
+                "ensure/compose up falhou — veja E2E_COMPOSE_DIRS / Docker"
+            ),
         )
         return
 
-    workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
-    argv = ["docker", "exec", "-w", "/app", container, "npx", "playwright", "test"]
-    if workers:
-        argv += ["--workers", str(workers)]
-    if ctx.mode == "changed":
-        argv += specs
-        res["files"] = specs
+    # Prefer WORKVM_TV_E2E_WORKERS / E2E_WORKERS; default 12 (menu Tests).
+    workers = (
+        os.environ.get("WORKVM_TV_E2E_WORKERS")
+        or os.environ.get("E2E_WORKERS")
+        or "12"
+    )
+    base, api = _tv_e2e_urls(ctx.meta, name)
+    api_ctr = _tv_api_container(ctx)
+    run_sh = e2e_dir / "run.sh"
     log_path = ctx.run_dir / f"{name}.log"
     res["log"] = str(log_path)
     res["runner"] = "playwright"
     res["workers"] = workers
-    code = run_logged(argv, log_path)
+
+    # Official path is ./run.sh (seeds E2E_* + chromium). Bare docker exec
+    # skipped seeds → mass "E2E_* is required" / empty-login flakes.
+    if run_sh.is_file():
+        env = {**os.environ}
+        env.pop("COMPOSE_FILE", None)
+        env.update(
+            {
+                "E2E_BASE_URL": base,
+                "E2E_API_URL": api,
+                "E2E_API_CONTAINER": api_ctr,
+                "E2E_WORKERS": str(workers),
+                # Container already up with card URLs from ensure_tv_e2e_container.
+                "E2E_SKIP_COMPOSE": "1",
+            }
+        )
+        argv = ["bash", str(run_sh)]
+        if ctx.mode == "changed":
+            argv += specs
+            res["files"] = specs
+        log(f"[{name}] via run.sh (API={api_ctr} BASE={base})")
+        code = run_logged(argv, log_path, env=env, cwd=e2e_dir)
+    else:
+        argv = [
+            "docker", "exec", "-u", "pwuser", "-w", "/app", container,
+            "npx", "playwright", "test", "--project=chromium",
+        ]
+        if workers:
+            argv += ["--workers", str(workers)]
+        if ctx.mode == "changed":
+            argv += specs
+            res["files"] = specs
+        code = run_logged(argv, log_path)
+
     res["exit_code"] = code
     res["status"] = "pass" if code == 0 else "fail"
 
@@ -660,11 +863,11 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
     repos_table = PROJECT_REPOS[ctx.project]
     info: dict[str, dict[str, Any]] = {}
     for name, base, kind in repos_table:
-        git_dir = _e2e_git_dir(ctx, kind, name)
+        git_dir = resolve_repo_dir(ctx.project, ctx.wt_root, name, kind)
         res: dict[str, Any] = {"name": name, "runner": kind, "status": "skipped", "reason": ""}
         info[name] = {"res": res, "git_dir": git_dir, "kind": kind, "paths": []}
         is_e2e = kind.startswith("e2e")
-        if not ((git_dir / ".git").exists() or (is_e2e and (git_dir / "package.json").exists())):
+        if not (_has_git(git_dir) or (is_e2e and _has_pkg(git_dir))):
             res["reason"] = "clone ausente no card"
             continue
         paths, err = changed_paths(git_dir, base, base_required=not is_e2e)

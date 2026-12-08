@@ -1,6 +1,54 @@
 # Histórico
 
 
+## E2E TV-16: seed reset não apagava support_chat (morphOne morto)
+
+- **problema:** com workers=1, `support-chat.01-tv-16` ainda falhava em `#support-chat-empty` — a UI mostrava thread OPEN com mensagens de runs anteriores. `seed-support-chat-reset.sh` usava `$clinic->supportChat()`; a relation compilava `where support_chats.id is null` (legado `support_chat_id`), então o purge no-op e `/mine` ainda achava o row por `supportable_*`.
+- **por que é um problema:** TV-16/TV-41 create-on-first-message nunca fica verde no gate após o 1º run.
+- **resolvido como:** purge por `supportable_type`+`supportable_id` (forceDelete reads/messages/chats). TV-201: regex do botão aceita “da consulta” no copy atual.
+
+## Tests Televisão: e2e w6 cruzava support-chat (inbox)
+
+- **problema:** com DNS/seed ok, o gate ainda falhava TV-16/TV-41: o inbox do super mostrava `e2e-clinic-reopen-…` de outro spec em paralelo em vez da mensagem do teste. Menu default `E2E_WORKERS=6` no mesmo DB/clínica.
+- **por que é um problema:** falso-negativo de produto; suite privada compartilhada não é isolada por worker.
+- **resolvido como:** default serial `E2E_WORKERS=1` (depois subiu para **8** com purge `supportable_*` no seed); `run_e2e_tv` usa `WORKVM_TV_E2E_WORKERS` / `E2E_WORKERS` / default do menu.
+
+## Tests Televisão: e2e em :port vs API DNS (CORS / login timeout)
+
+- **problema:** com DB seeded e `run.sh` ok, o Tests ainda falhava ~38 specs (`waitForResponse` `/users/login`, auth smoke). `E2E_BASE_URL` era `http://127.0.0.1:24901` enquanto o Next do card chama `http://api.<slug>.olie.localhost/api/` → cross-origin.
+- **por que é um problema:** gate vermelho sem regressão do card; parece flaky de produto.
+- **resolvido como:** `_tv_e2e_urls` e ensure e2e preferem `front_dns`/`api_dns`; recreate do container se `E2E_BASE_URL` divergir.
+
+## Host-card Televisão: DB do card sem `db:seed` (e2e Doctor missing)
+
+- **problema:** `run.sh` do Tests morria no 1º seed (`No query results for model [Doctor]`); `User::count()=0` no `hc-…-backend-1`. O `setup.sh` do produto só faz `db:seed` na 1ª vez (`storage/app/.docker_initialized` no clone live compartilhado); o card tem DB namespaced novo e herda a flag → migrate sem users.
+- **por que é um problema:** todo card Televisão novo falha o gate e2e/MCP sem regressão de código.
+- **resolvido como:** `workvm_host_card_televisao_ensure_db_seed` após wait API no ensure; `ensure_tv_db_seed` no Tests antes do `run.sh` — se `User::count()==0`, `php artisan db:seed --force`.
+
+## Tests Televisão: e2e sem seeds (`run.sh`)
+
+- **problema:** com o container Playwright no ar, o Tests TV ainda falhava ~38 specs (`E2E_SUPPORT_CHAT_ISOLATION_MARKER is required`, checkout/join/TV-189 IDs, auth timeouts). O runner fazia `docker exec … playwright test` e pulava o `./run.sh` que gera os seeds e passa `E2E_*` + `--project=chromium`.
+- **por que é um problema:** gate `needs_work` sem regressão do card; parece falha de produto em todo front alterado.
+- **resolvido como:** `run_e2e_tv` invoca `./run.sh` com `E2E_BASE_URL`/`E2E_API_URL` do card, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`; `run.sh` respeita skip e reencaminha `E2E_BASE_URL`/`E2E_API_URL` no `compose exec`. `run_logged` aceita `env`/`cwd`.
+
+## Tests Televisão: container e2e ausente (host-card)
+
+- **problema:** no TV-16 o Tests passou Biome no front e fechou `error`: `container e2e ausente (televisao-front-e2e)`. O ensure do host-card subia só API/front; o Playwright (`E2E_COMPOSE_DIRS`) só subia no `project-start` de login (URLs :3000/:8000), não no card (`port_base`).
+- **por que é um problema:** todo card Televisão com front alterado falha o gate sem regressão de código; MCP Playwright também fica sem container ou aponta para o stack errado.
+- **resolvido como:** `workvm_host_card_televisao_ensure_e2e` no ensure hook (compose up com portas do card); `ensure_tv_e2e_container` no `lib/tests/run.py` se ainda ausente; `restart: "no"` no compose e2e (evita órfão após stop, como olie-e2e); exec `-u pwuser`.
+
+## Tests/Typecheck: Televisão `clone ausente` (live GIT_ROOT)
+
+- **problema:** após aceitar `--project televisao`, o Tests do TV-16 fechava em ~1 s com `status: empty` e todos os repos `skipped: clone ausente no card`. O card só tem `worktree/git` (meta); produto e e2e do workspace estão em `~/git/televisao/*`.
+- **por que é um problema:** gate falso-vazio em todo card Televisão (e Locav sem worktree): parece Tests verde/rápido sem Biome/Pest/Playwright; Typecheck teria o mesmo path.
+- **resolvido como:** `resolve_repo_dir` em `lib/tests/run.py` (Typecheck importa) — worktree do card, senão `$GIT_ROOT/<project>/<repo>` (mesmo padrão `workvm_host_card_resolve_api_main`); e2e TV prefere live `E2E_COMPOSE_DIRS`; `changed_paths` não herda dirty do meta-pai em árvores só com `package.json`. Teste `lib/tests/resolve_repo_test.py`; nota em `ARTIFACT.md`.
+
+## Tests/Typecheck: bins só olie rejeitavam Locav/Televisão
+
+- **problema:** menu Tests em Televisão/TV-16 chamava o bin do meta do card com `--project televisao`, mas `bin/workvm-host-card-tests` (e `workvm-host-card-typecheck`) exigiam `project == olie` e saíam com `uso: --project olie --code <CODE>` antes de qualquer suite. Sem `latest.json`.
+- **por que é um problema:** atrito em todo card L/T após implementation-validation: o manager lista os três projetos e o Python (`lib/tests` / `lib/typecheck`) já tem runners, mas o wrapper bash ainda bloqueava — parece “Tests não rodou”.
+- **resolvido como:** bins aceitam `olie|locav|televisao` (mesmo padrão Prepare/Gap); usage aponta artefato `tests|typecheck/<project>/<code>/`. Runners Python já cobriam L/T.
+
 ## Prepare/Gap: menu e bin só olie quebravam contexto Locav/Televisão
 
 - **problema:** com host-card Televisão aberto, Prepare ainda mostrava “Select project” (só `olie` no menu). `menu_auto_answer` exige o projeto do contexto na lista. O bin `workvm-host-card-prepare` e o runner rejeitavam `--project` ≠ olie; Gap tinha o mesmo menu/bin olie-only. Catálogo Prepare hardcodava Em progresso (Olie), não Em andamento (L/T).

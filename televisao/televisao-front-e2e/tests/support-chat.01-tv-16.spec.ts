@@ -5,6 +5,7 @@ import {
     openClinicSupportChat,
     openSuperSupportInbox,
     sendSupportChatMessage,
+    supportChatInboxItemByPreview,
     supportChatIsolationMarker,
 } from './helpers/support-chat'
 
@@ -15,8 +16,8 @@ import {
  * Seed: `scripts/seed-support-chat-reset.sh` (wired in run.sh) clears the
  * clinic-admin chat and creates an isolation marker on another clinic.
  *
- * Filename `01-` keeps this suite before `clinic-lifecycle` alphabetically so a
- * shared clinic-admin DB still starts empty for create-on-first-message.
+ * Project `support-chat-tv-16` runs before `support-chat-clinic-lifecycle`
+ * (playwright dependencies) so create-on-first-message still sees an empty chat.
  */
 test.describe('TV-16 clinic support chat', () => {
     test.describe.configure({ mode: 'serial', timeout: 180_000 })
@@ -59,11 +60,9 @@ test.describe('TV-16 clinic support chat', () => {
         await openSuperSupportInbox(page)
 
         await page.locator('#support-chat-filter-all').click()
-        const inboxItem = page.locator(
-            '#support-chat-inbox-sidebar button[id^="support-chat-inbox-item-"]'
-        ).filter({ hasText: /Clínica Tele\.Visão|Tele\.Visão/i })
+        // Filter by message preview — clinic name matches the isolation seed too.
+        const inboxItem = supportChatInboxItemByPreview(page, clinicMessage)
         await expect(inboxItem.first()).toBeVisible({ timeout: 30_000 })
-        await expect(inboxItem.first()).toContainText(clinicMessage)
 
         await inboxItem.first().click()
 
@@ -113,11 +112,11 @@ test.describe('TV-16 clinic support chat', () => {
             await loginAsE2EUser(superPage)
             await openSuperSupportInbox(superPage)
             await superPage.locator('#support-chat-filter-all').click()
-            const inboxItem = superPage
-                .locator(
-                    '#support-chat-inbox-sidebar button[id^="support-chat-inbox-item-"]'
-                )
-                .filter({ hasText: /Clínica Tele\.Visão|Tele\.Visão/i })
+            // Preview shows the latest message (super reply), not the clinic opener.
+            const inboxItem = supportChatInboxItemByPreview(
+                superPage,
+                superReply
+            )
             await expect(inboxItem.first()).toBeVisible({ timeout: 30_000 })
             await inboxItem.first().click()
             await expect(superPage.locator('#support-chat-thread')).toBeVisible({

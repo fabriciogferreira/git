@@ -9,6 +9,9 @@ import {
 /**
  * TV-205 — unify nova receita / post-consultation checkout.
  * Requires an ended consultation for doctor1 (see helpers/doctor.ts).
+ *
+ * Edit-consultation is locked once the consultation has ended / doctor left
+ * (same gate as checkout-ready), so no edit CTA on this page.
  */
 test.describe('TV-205 post-consultation checkout', () => {
     test.describe.configure({ timeout: 120_000 })
@@ -33,11 +36,12 @@ test.describe('TV-205 post-consultation checkout', () => {
             page.getByRole('heading', { name: /Receita da consulta|Nova receita/i })
         ).toBeVisible({ timeout: 20_000 })
 
-        await expect(
-            page.locator('#prescription-checkout-edit-consultation-button')
-        ).toBeVisible()
         await expect(page.locator('#prescription-form-submit-button')).toBeVisible()
         await expect(page.locator('#checkout-conclude-button')).toBeVisible()
+        await expect(
+            page.locator('#prescription-checkout-edit-consultation-button')
+        ).toHaveCount(0)
+        await expect(page.locator('#checkout-edit-consultation-button')).toHaveCount(0)
 
         await expect(
             page.getByRole('heading', { name: /Visão de longe/i })
@@ -51,27 +55,6 @@ test.describe('TV-205 post-consultation checkout', () => {
         await expect(
             page.locator('[data-prescription-document]')
         ).toBeVisible()
-    })
-
-    test('edit consultation from checkout returns with returnTo=checkout', async ({
-        page,
-    }) => {
-        const consultationId = checkoutConsultationId()
-        await page.goto(
-            `/dashboard/consultations/${consultationId}/post-consultation`
-        )
-
-        await expect(
-            page.locator('#prescription-checkout-edit-consultation-button')
-        ).toBeVisible({ timeout: 30_000 })
-        await page.locator('#prescription-checkout-edit-consultation-button').click()
-
-        await expect(page).toHaveURL(
-            new RegExp(
-                `/dashboard/consultations/edit/${consultationId}\\?returnTo=checkout`
-            ),
-            { timeout: 20_000 }
-        )
     })
 
     for (const theme of ['light', 'dark'] as const) {

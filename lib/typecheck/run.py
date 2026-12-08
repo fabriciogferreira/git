@@ -29,8 +29,10 @@ from tests.run import (  # noqa: E402
     CACHE_ROOT,
     PNPM_PRELUDE,
     _docker_node,
+    _has_git,
     _node_script,
     changed_paths,
+    resolve_repo_dir,
     run_logged,
     tail,
     tip_and_dirty,
@@ -322,7 +324,8 @@ def main(argv: list[str] | None = None) -> int:
 
     repos: list[dict[str, Any]] = []
     for name, base, kind in PROJECT_REPOS[args.project]:
-        repo_dir = wt_root / name
+        # Same live-clone fallback as Tests (Televisão/Locav shared GIT_ROOT).
+        repo_dir = resolve_repo_dir(args.project, wt_root, name, kind)
         res: dict[str, Any] = {
             "name": name,
             "tool": kind,
@@ -331,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
             "findings": [],
         }
         repos.append(res)
-        if not (repo_dir / ".git").exists():
+        if not _has_git(repo_dir):
             res["reason"] = "clone ausente no card"
             continue
         paths, err = changed_paths(repo_dir, base, base_required=True)

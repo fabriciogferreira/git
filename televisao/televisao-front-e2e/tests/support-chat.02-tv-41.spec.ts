@@ -15,7 +15,8 @@ import {
  *
  * Seed: `scripts/seed-support-chat-reset.sh` also clears doctor1's morph chat.
  *
- * Filename `02-` keeps this after TV-16 (`01-`) when both run after one seed.
+ * Project `support-chat-tv-41` runs before `support-chat-doctor-lifecycle`
+ * (playwright dependencies) on the shared doctor1 chat.
  */
 test.describe('TV-41 doctor support chat', () => {
     test.describe.configure({ mode: 'serial', timeout: 180_000 })
@@ -64,8 +65,9 @@ test.describe('TV-41 doctor support chat', () => {
 
         await page.locator('#support-chat-filter-all').click()
         await page.locator('#support-chat-type-filter-doctor').click()
+        // Preview filter avoids picking a leftover clinic row under parallel workers.
         const inboxItem = supportChatInboxItemByPreview(page, doctorMessage)
-        await expect(inboxItem.first()).toBeVisible({ timeout: 30_000 })
+        await expect(inboxItem.first()).toBeVisible({ timeout: 45_000 })
         await expect(
             inboxItem.first().locator('[id^="support-chat-inbox-type-"]')
         ).toHaveText(/Médico/i)

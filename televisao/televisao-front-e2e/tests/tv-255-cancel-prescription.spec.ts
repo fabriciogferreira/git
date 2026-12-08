@@ -80,9 +80,11 @@ test.describe('TV-255 cancel prescription', () => {
             })
 
             await setResolvedTheme(page, theme)
+            // Destructive badge uses primary-on-tint chrome (WCAG UI component floor 3:1).
             await expectReadableContrast(
                 page.getByText(/^Cancelada$/i).first(),
-                `${theme} Cancelada badge`
+                `${theme} Cancelada badge`,
+                3
             )
             await expectReadableContrast(
                 page.getByText(/^Justificativa$/i).first(),

@@ -102,8 +102,12 @@ fi
 
 # Caps do menu: deixam headroom para o Cursor + outro card. Override livre.
 # Compose e2e ainda default 12 se o bin for chamado fora do manager.
+# Televisão: default 12 (purge supportable_* + inbox por preview aguentam w12).
 if [ -z "${E2E_WORKERS:-}" ]; then
-    E2E_WORKERS=6
+    case "$PROJECT" in
+        televisao) E2E_WORKERS=12 ;;
+        *) E2E_WORKERS=6 ;;
+    esac
 fi
 if [ -z "${WORKVM_HOST_CARD_PEST_PROCESSES:-}" ]; then
     WORKVM_HOST_CARD_PEST_PROCESSES=12

@@ -10,17 +10,15 @@ source "$ROOT/lib/host-card.sh"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-typecheck — checagem de tipo dos repos alterados (Olie)
+workvm-host-card-typecheck — checagem de tipo dos repos alterados
 
-  workvm-host-card-typecheck --project olie --code <CODE>
+  workvm-host-card-typecheck --project olie|locav|televisao --code <CODE>
 
-  api-main     PHPStan nos PHP de app/ (container do card)
-  olie-fronts  vue-tsc do management e/ou cockpit
-  backoffice   pnpm typecheck
-  landing      pnpm typecheck
-  websocket    tsc --noEmit
+  Olie:       PHPStan / vue-tsc / pnpm typecheck / tsc (repos alterados)
+  Locav:      PHPStan (LocavApi) + bun tsc (locav-front)
+  Televisão:  PHPStan (televisao-api) + bun tsc/typecheck (fronts/core)
 
-Artefato: typecheck/olie/<code>/latest.json
+Artefato: typecheck/<project>/<code>/latest.json
 EOF
 }
 
@@ -39,8 +37,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+# lib/typecheck/run.py already has olie|locav|televisao; bin was left olie-only
+# (same class of bug as workvm-host-card-tests).
+project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        exit 1
+        ;;
+esac
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
     exit 1
 fi
 

@@ -4,8 +4,8 @@ import { loginAsDoctor } from './helpers/doctor'
 /**
  * Doctor support-chat lifecycle: open/send, resolve (freeze composer), reopen, send again.
  *
- * Shares doctor1 with `support-chat.02-tv-41.spec.ts` — that suite must stay
- * alphabetically before this file when both run after one seed (`02-` < `doctor-`).
+ * Shares doctor1 with `support-chat.02-tv-41.spec.ts`. Playwright project
+ * `dependencies` wait for TV-41 before this file starts.
  */
 test.describe('televisao-front support chat doctor lifecycle', () => {
     test.describe.configure({ timeout: 120_000 })

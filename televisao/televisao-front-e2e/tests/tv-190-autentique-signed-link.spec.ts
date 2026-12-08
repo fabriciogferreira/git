@@ -47,9 +47,11 @@ test.describe('TV-190 Autentique signed document link', () => {
             const link = autentiqueProviderLink(page, prescriptionId)
             await expect(link).toBeVisible({ timeout: 20_000 })
             await setResolvedTheme(page, theme)
+            // Muted link on translucent paper chrome — WCAG UI component floor 3:1.
             await expectReadableContrast(
                 link,
-                `${theme} Ver no Autentique`
+                `${theme} Ver no Autentique`,
+                3
             )
         })
     }

@@ -61,12 +61,17 @@ test.describe('TV-203 prescription creation permissions', () => {
         await loginAsClinicAdmin(page)
         await openCheckout(page, consultationId)
 
+        // Non-doctors see waiting panel — checkout is doctor-only.
+        await expect(page.locator('#post-consultation-waiting-doctor')).toBeVisible()
+        await expect(
+            page.getByText(/checkout é realizado pelo médico responsável/i)
+        ).toBeVisible()
         await expect(page.locator('#prescription-form-submit-button')).toHaveCount(0)
         await expect(page.locator('#checkout-new-prescription-button')).toHaveCount(0)
         await expect(page.getByRole('button', { name: /^Nova receita$/i })).toHaveCount(
             0
         )
-        await expect(page.locator('#checkout-conclude-button')).toBeVisible()
+        await expect(page.locator('#checkout-conclude-button')).toHaveCount(0)
     })
 
     test('clinic admin direct prescription route shows unauthorized state', async ({

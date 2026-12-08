@@ -49,10 +49,16 @@ Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 | `televisao-meet-core` | `bun test` | igual |
 | `televisao-*-e2e` | Playwright quando o front correspondente mudou | só specs alterados |
 
+Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV monta live),
+usa `$GIT_ROOT/televisao/<repo>` — o mesmo fallback do `resolve_api_main`. Sem isso
+o gate fecha `empty` com `clone ausente no card` em segundos. Locav idem
+(`$GIT_ROOT/locav/<repo>`). E2E TV: `$GIT_ROOT/televisao/televisao-*-e2e` (compose)
+antes da cópia no meta.
+
 - Lint e typecheck contam como teste nos repos sem suíte.
 - `landing` `test:e2e` fica de fora (precisa do site no ar).
 - Node/Bun rodam no host ou em container efêmero; cache em `~/.cache/workvm-tests/`.
-- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`); Televisão usa containers dos `E2E_COMPOSE_DIRS`.
+- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`). Televisão: `televisao-front-e2e` via `E2E_COMPOSE_DIRS`; ensure/Tests sobem o compose com **DNS do card** (`front_dns`/`api_dns`, mesma origem que `NEXT_PUBLIC_API_URL` — não usar só `:port`); se o DB do card estiver sem users, rodam `php artisan db:seed`; a suite vai via `./run.sh` (seeds `E2E_*` + chromium, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`). **Workers:** menu Tests default `E2E_WORKERS=12` na Televisão (override com `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`).
 
 ## `latest.json` (version 2)
 

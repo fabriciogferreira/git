@@ -7,22 +7,39 @@ import {
 } from './helpers/join-meeting'
 import { expectReadableContrast, setResolvedTheme } from './helpers/theme'
 
+/** Visible CTA copy on the join button (includes "da consulta"). */
+const JOIN_CTA = /Chamada de vídeo(?: da consulta)? disponível/i
+
 /**
  * TV-201 — join call at the five-minute boundary.
  * Seed: `scripts/seed-join-meeting-window.sh` (wired in run.sh).
+ *
+ * Join opens a popup to NEXT_PUBLIC_MEET_URL with pathname
+ * `/consultation/{id}?token=` (not same-tab `/meet/`).
  */
 test.describe('TV-201 join meeting window', () => {
     test.describe.configure({ timeout: 120_000 })
 
     test('shows join button and issues meeting-token at the five-minute boundary', async ({
         page,
+        context,
     }) => {
         const consultationId = joinMeetingInsideConsultationId()
         await openConsultationView(page, consultationId)
 
         const button = joinMeetingButton(page, consultationId)
         await expect(button).toBeVisible({ timeout: 20_000 })
-        await expect(button).toContainText(/Chamada de vídeo disponível/i)
+        await expect(button).toContainText(JOIN_CTA)
+
+        // Stub meet host — card NEXT_PUBLIC_MEET_URL often points at a down
+        // localhost:3001; we only need the navigated /consultation/{id}?token=.
+        await context.route(/\/consultation\//, async route => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/html',
+                body: '<!doctype html><title>e2e-meet</title>',
+            })
+        })
 
         const tokenResponsePromise = page.waitForResponse(
             r =>
@@ -32,6 +49,7 @@ test.describe('TV-201 join meeting window', () => {
                 r.request().method() === 'POST',
             { timeout: 30_000 }
         )
+        const popupPromise = context.waitForEvent('page', { timeout: 30_000 })
 
         await button.click()
         const tokenResponse = await tokenResponsePromise
@@ -40,9 +58,16 @@ test.describe('TV-201 join meeting window', () => {
             `meeting-token status ${tokenResponse.status()}`
         ).toBeTruthy()
 
-        await expect(page).toHaveURL(/\/meet\//, { timeout: 20_000 })
-        expect(page.url()).toMatch(/token=/)
-        expect(page.url()).toContain(`consultationId=${consultationId}`)
+        const meetingPage = await popupPromise
+        await meetingPage.waitForURL(
+            new RegExp(`/consultation/${consultationId}`),
+            { timeout: 20_000 }
+        )
+        expect(meetingPage.url()).toMatch(/token=/)
+        // Origin stays on consultation view; meet loads in the popup.
+        await expect(page).toHaveURL(
+            new RegExp(`/dashboard/consultations/view/${consultationId}`)
+        )
     })
 
     test('hides join button before the five-minute window opens', async ({ page }) => {
@@ -50,7 +75,7 @@ test.describe('TV-201 join meeting window', () => {
         await openConsultationView(page, consultationId)
 
         await expect(joinMeetingButton(page, consultationId)).toHaveCount(0)
-        await expect(page.getByText(/Chamada de vídeo disponível/i)).toHaveCount(0)
+        await expect(page.getByText(JOIN_CTA)).toHaveCount(0)
     })
 
     for (const theme of ['light', 'dark'] as const) {
@@ -70,7 +95,7 @@ test.describe('TV-201 join meeting window', () => {
 
             // Primary CTA uses design-system tokens; WCAG UI component floor is 3:1.
             await expectReadableContrast(
-                button.getByText(/Chamada de vídeo disponível/i),
+                button.getByText(JOIN_CTA),
                 `${theme} join meeting CTA`,
                 3
             )

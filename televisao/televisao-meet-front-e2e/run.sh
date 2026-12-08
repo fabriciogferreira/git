@@ -22,5 +22,8 @@ if ! curl -fsS --connect-timeout 2 "${E2E_BASE_URL:-http://localhost:3001}/" >/d
     exit 1
 fi
 
-docker compose up -d --build
+# Manager Tests may set E2E_SKIP_COMPOSE=1 after ensure already brought the runner up.
+if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
+    docker compose up -d --build
+fi
 docker compose exec -T -u pwuser e2e npx playwright test --project=chromium "$@"

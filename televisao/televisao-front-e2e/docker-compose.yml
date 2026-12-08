@@ -16,7 +16,9 @@ services:
     network_mode: host
     # Start as root so entrypoint can fix bind-mount perms, then drop to pwuser.
     user: "0:0"
-    restart: unless-stopped
+    # Host-card / login stack share this name; unless-stopped orphans e2e after
+    # card stop (same class as olie-e2e). ensure/Tests bring it up when needed.
+    restart: "no"
     env_file:
       - path: .env
         required: false

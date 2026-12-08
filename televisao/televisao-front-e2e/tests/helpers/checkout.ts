@@ -1,7 +1,22 @@
 import { type Locator, type Page, expect } from '@playwright/test'
 
-/** Open post-consultation checkout (destination after doctor leaves the meet). */
+/**
+ * Open post-consultation checkout (destination after doctor leaves the meet).
+ * Doctors see the prescription chrome; clinic/other roles see the waiting-doctor panel.
+ */
 export async function openCheckout(page: Page, consultationId: string) {
+    await page.goto(
+        `/dashboard/consultations/${consultationId}/post-consultation`
+    )
+    await expect(
+        page
+            .locator('#post-consultation-waiting-doctor')
+            .or(page.getByText(/Checkout da receita|Prepare a receita/i).first())
+    ).toBeVisible({ timeout: 30_000 })
+}
+
+/** Doctor-only checkout chrome (prescription form / conclude). */
+export async function openDoctorCheckout(page: Page, consultationId: string) {
     await page.goto(
         `/dashboard/consultations/${consultationId}/post-consultation`
     )

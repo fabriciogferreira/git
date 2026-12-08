@@ -32,9 +32,38 @@ export default defineConfig({
         navigationTimeout: 45_000,
     },
     projects: [
+        // Shared clinic-admin / doctor1: lifecycle must not race TV-16/41 empty
+        // asserts under E2E_WORKERS>1. dependencies serialize across files
+        // (fullyParallel:false alone only orders tests inside one file).
+        {
+            name: 'support-chat-tv-16',
+            testMatch: '**/support-chat.01-tv-16.spec.ts',
+            use: { ...devices['Desktop Chrome'] },
+        },
+        {
+            name: 'support-chat-clinic-lifecycle',
+            testMatch: '**/support-chat.clinic-lifecycle.spec.ts',
+            dependencies: ['support-chat-tv-16'],
+            use: { ...devices['Desktop Chrome'] },
+        },
+        {
+            name: 'support-chat-tv-41',
+            testMatch: '**/support-chat.02-tv-41.spec.ts',
+            use: { ...devices['Desktop Chrome'] },
+        },
+        {
+            name: 'support-chat-doctor-lifecycle',
+            testMatch: '**/support-chat.doctor-lifecycle.spec.ts',
+            dependencies: ['support-chat-tv-41'],
+            use: { ...devices['Desktop Chrome'] },
+        },
         {
             name: 'chromium',
+            testIgnore:
+                /support-chat\.(01-tv-16|02-tv-41|clinic-lifecycle|doctor-lifecycle)\.spec\.ts/,
             use: { ...devices['Desktop Chrome'] },
         },
     ],
 })
+
+

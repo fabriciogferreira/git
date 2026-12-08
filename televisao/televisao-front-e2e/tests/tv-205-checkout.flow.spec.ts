@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test'
-import { checkoutConsultationId, loginAsDoctor } from './helpers/doctor'
+import { checkoutFlowConsultationId, loginAsDoctor } from './helpers/doctor'
 import {
     concludeCheckout,
     createPrescriptionFromCheckout,
     fillCheckoutPrescription,
-    openCheckout,
+    openDoctorCheckout,
     prescriptionCard,
 } from './helpers/checkout'
 import { expectReadableContrast, setResolvedTheme } from './helpers/theme'
@@ -16,6 +16,9 @@ import { expectReadableContrast, setResolvedTheme } from './helpers/theme'
  * E2E_CHECKOUT_CONSULTATION_ID to an ended consultation for doctor1.
  * Landing on /post-consultation is the same destination meet-front uses
  * after the doctor leaves the room.
+ *
+ * Edit-consultation is locked once ended/doctor-left (checkout-ready), so
+ * this flow covers create + conclude only.
  */
 test.describe('TV-205 checkout flow', () => {
     test.describe.configure({ mode: 'serial', timeout: 180_000 })
@@ -24,14 +27,14 @@ test.describe('TV-205 checkout flow', () => {
     const prescriptionName = `Receita E2E TV-205 ${Date.now()}`
 
     test.beforeAll(() => {
-        consultationId = checkoutConsultationId()
+        consultationId = checkoutFlowConsultationId()
     })
 
     test('doctor lands on unified checkout after consultation end', async ({
         page,
     }) => {
         await loginAsDoctor(page)
-        await openCheckout(page, consultationId)
+        await openDoctorCheckout(page, consultationId)
 
         await expect(
             page.getByRole('heading', { name: /Receita da consulta|Nova receita/i })
@@ -39,63 +42,16 @@ test.describe('TV-205 checkout flow', () => {
         await expect(page.locator('#prescription-form-submit-button')).toBeVisible()
         await expect(
             page.locator('#prescription-checkout-edit-consultation-button')
-        ).toBeVisible()
+        ).toHaveCount(0)
         await expect(page.locator('#checkout-conclude-button')).toBeVisible()
         await expect(
             page.getByRole('heading', { name: /^Prévia da receita$/i })
         ).toBeVisible()
     })
 
-    test('edit consultation from checkout and return with saved note', async ({
-        page,
-    }) => {
-        await loginAsDoctor(page)
-        await openCheckout(page, consultationId)
-
-        await page.locator('#prescription-checkout-edit-consultation-button').click()
-        await expect(page).toHaveURL(
-            new RegExp(
-                `/dashboard/consultations/edit/${consultationId}\\?returnTo=checkout`
-            ),
-            { timeout: 20_000 }
-        )
-
-        const note = `Nota checkout TV-205 ${Date.now()}`
-        const noteField = page
-            .locator('#consultation-data-section')
-            .getByRole('textbox', { name: /Observações/i })
-        await expect(noteField).toBeVisible({ timeout: 20_000 })
-        await noteField.fill(note)
-
-        const saveResponsePromise = page.waitForResponse(
-            r =>
-                r.url().includes(`/consultations/${consultationId}`) &&
-                r.request().method() === 'PUT',
-            { timeout: 30_000 }
-        )
-        await page
-            .locator(`#update-consultation-submit-button-${consultationId}`)
-            .click()
-        const saveResponse = await saveResponsePromise
-        expect(
-            saveResponse.ok(),
-            `PUT /consultations → ${saveResponse.status()} ${await saveResponse
-                .text()
-                .catch(() => '')}`
-        ).toBeTruthy()
-
-        await expect(page).toHaveURL(
-            new RegExp(`/dashboard/consultations/${consultationId}/post-consultation`),
-            { timeout: 20_000 }
-        )
-        await expect(
-            page.getByText(/Checkout da receita|Prepare a receita/i).first()
-        ).toBeVisible()
-    })
-
     test('create prescription on checkout then conclude', async ({ page }) => {
         await loginAsDoctor(page)
-        await openCheckout(page, consultationId)
+        await openDoctorCheckout(page, consultationId)
 
         // Form open when there are no prescriptions yet
         await fillCheckoutPrescription(page, {
@@ -123,25 +79,25 @@ test.describe('TV-205 checkout flow', () => {
         await concludeCheckout(page)
     })
 
-    test('reopening checkout shows saved prescription and allows conclude again', async ({
+    test('reopening completed checkout shows saved prescription without conclude', async ({
         page,
     }) => {
         await loginAsDoctor(page)
-        await openCheckout(page, consultationId)
+        await openDoctorCheckout(page, consultationId)
 
         await expect(prescriptionCard(page, prescriptionName)).toBeVisible({
             timeout: 20_000,
         })
-        await expect(page.locator('#checkout-new-prescription-button')).toBeVisible()
+        // checkout_completed_at set — manage CTAs swap to read-only chrome.
+        await expect(page.locator('#checkout-conclude-button')).toHaveCount(0)
+        await expect(page.locator('#checkout-view-consultation-button')).toBeVisible()
         await expect(page.locator('#prescription-form-submit-button')).toHaveCount(0)
-
-        await concludeCheckout(page)
     })
 
     for (const theme of ['light', 'dark'] as const) {
         test(`checkout text contrast holds in ${theme} theme`, async ({ page }) => {
             await loginAsDoctor(page)
-            await openCheckout(page, consultationId)
+            await openDoctorCheckout(page, consultationId)
             await setResolvedTheme(page, theme)
 
             await expectReadableContrast(

@@ -22,12 +22,18 @@ if ! curl -fsS --connect-timeout 2 "${E2E_BASE_URL:-http://localhost:3000}/login
     exit 1
 fi
 
-# Fresh ended consultation for TV-205 checkout flow (unless already provided).
+# Fresh ended consultations for checkout E2E (smoke/TV-203 vs mutating flow).
 if [[ -z "${E2E_CHECKOUT_CONSULTATION_ID:-}" ]] || [[ "${E2E_SEED_CHECKOUT:-1}" == "1" ]]; then
-    echo "→ seeding ended consultation for doctor checkout E2E"
+    echo "→ seeding ended consultation for doctor checkout smoke/TV-203 E2E"
     E2E_CHECKOUT_CONSULTATION_ID="$(./scripts/seed-ended-consultation.sh)"
     export E2E_CHECKOUT_CONSULTATION_ID
     echo "  consultation: ${E2E_CHECKOUT_CONSULTATION_ID}"
+fi
+if [[ -z "${E2E_CHECKOUT_FLOW_CONSULTATION_ID:-}" ]] || [[ "${E2E_SEED_CHECKOUT:-1}" == "1" ]]; then
+    echo "→ seeding ended consultation for TV-205 checkout flow E2E"
+    E2E_CHECKOUT_FLOW_CONSULTATION_ID="$(./scripts/seed-ended-consultation.sh)"
+    export E2E_CHECKOUT_FLOW_CONSULTATION_ID
+    echo "  flow consultation: ${E2E_CHECKOUT_FLOW_CONSULTATION_ID}"
 fi
 
 # TV-232: in-progress consultation so "Nova receita" stays locked until ended_at is set.
@@ -91,10 +97,17 @@ if [[ -z "${E2E_CANCEL_PRESCRIPTION_CONSULTATION_ID:-}" ]] || [[ -z "${E2E_CANCE
     echo "  prescription: ${E2E_CANCEL_PRESCRIPTION_ID}"
 fi
 
-docker compose up -d --build
+# Manager Tests / host-card ensure already `compose up` with card URLs.
+# E2E_SKIP_COMPOSE=1 avoids a second build that would drop seed env timing.
+if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
+    docker compose up -d --build
+fi
 docker compose exec -T -u pwuser \
     -e TZ=America/Sao_Paulo \
+    -e E2E_BASE_URL \
+    -e E2E_API_URL \
     -e E2E_CHECKOUT_CONSULTATION_ID \
+    -e E2E_CHECKOUT_FLOW_CONSULTATION_ID \
     -e E2E_OPEN_CONSULTATION_ID \
     -e E2E_JOIN_MEETING_INSIDE_ID \
     -e E2E_JOIN_MEETING_OUTSIDE_ID \
