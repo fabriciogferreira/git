@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: E2E_AUTH_TOKEN sem aspas quebra Pest (`source .env`)
+
+- **problema:** ensure minta Sanctum `id|hash` em `compose/.env` sem aspas. O menu Tests chama `workvm-host-card-pest`, que faz `source .env` no compose dir; o `|` vira pipe → `command not found` e exit 127 em ~0,2 s (api-main “não roda”).
+- **por que é um problema:** gate Tests fica vermelho no Pest sem suite; parece falha do card.
+- **resolvido como:** `olie/sandbox/host-card-ensure.sh` grava `E2E_AUTH_TOKEN='…'` / `E2E_USER_ID='…'` (aspas simples). Sessão: requotar o `.env` do card já aberto.
+
 ## Host-card: http cpus 8 + APP_DEBUG=false + config/route cache
 
 - **problema:** com `E2E_WORKERS=16` o `http` batia ~600% (teto de 6 CPUs); API avg ~0,7–0,8 s e 34 fails; wall não ganhava vs w8 verde.

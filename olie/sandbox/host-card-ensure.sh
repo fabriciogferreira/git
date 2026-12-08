@@ -615,10 +615,19 @@ PHPEOF
         uid_line="$(printf '%s\n' "$mint_out" | grep '^E2E_USER_ID=' | tail -1 || true)"
         if [ -n "$token_line" ] && [ -n "$uid_line" ]; then
             # Upsert into compose .env (olie-e2e interpolates ${E2E_AUTH_TOKEN}).
+            # Sanctum plainTextToken is `id|hash` — must be single-quoted: pest
+            # (`workvm-host-card-pest`) does `source .env` and bare `|` is a pipe.
+            local token_val uid_val
+            token_val="${token_line#E2E_AUTH_TOKEN=}"
+            uid_val="${uid_line#E2E_USER_ID=}"
+            token_val="${token_val#\'}"
+            token_val="${token_val%\'}"
+            uid_val="${uid_val#\'}"
+            uid_val="${uid_val%\'}"
             grep -v '^E2E_AUTH_TOKEN=' .env | grep -v '^E2E_USER_ID=' >.env.hostcard.tmp || true
             mv .env.hostcard.tmp .env
-            printf '%s\n%s\n' "$token_line" "$uid_line" >>.env
-            workvm_host_card_log "E2E_AUTH_TOKEN gravado no compose .env"
+            printf "E2E_AUTH_TOKEN='%s'\nE2E_USER_ID='%s'\n" "$token_val" "$uid_val" >>.env
+            workvm_host_card_log "E2E_AUTH_TOKEN gravado no compose .env (quoted)"
         else
             workvm_host_card_log "mint E2E_AUTH_TOKEN falhou (seguindo sem token)"
         fi

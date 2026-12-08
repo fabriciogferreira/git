@@ -2141,8 +2141,11 @@ workvm_host_card_add() {
         return 1
     fi
     existing="$(python3 -c "import json;print(' '.join(json.load(open('$meta')).get('stack_groups') or ['back']))" 2>/dev/null || echo back)"
+    # Prefer card meta clone (same as run_hook) so unpushed ensure fixes apply.
     # shellcheck source=/dev/null
-    source "$(workvm_host_card_meta_repo)/olie/sandbox/host-card-ensure.sh"
+    source "$(workvm_host_card_prefer_meta_file "$project" "$id" \
+        "git/${project}/sandbox/host-card-ensure.sh" \
+        "$(workvm_host_card_meta_repo)/${project}/sandbox/host-card-ensure.sh")"
     # shellcheck disable=SC2086
     merged="$(workvm_host_card_olie_normalize_stack_groups $existing $group)"
     workvm_host_card_log "add group=$group → stack_groups=$merged"
