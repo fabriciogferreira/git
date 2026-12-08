@@ -394,6 +394,7 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
     workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
     # chromium (+ setup dep) covers shared-seed storageState; chromium-auth is
     # real/stub login specs without storageState.
+    projects = ["--project=chromium", "--project=chromium-auth"]
     argv = [
         "docker",
         "exec",
@@ -403,8 +404,7 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
         "npx",
         "playwright",
         "test",
-        "--project=chromium",
-        "--project=chromium-auth",
+        *projects,
     ]
     if workers:
         argv += ["--workers", str(workers)]
@@ -456,7 +456,10 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
     for name, base, kind in OLIE_REPOS:
         entry = info[name]
         res = entry["res"]
-        if res["status"] == "error" or res["reason"] in ("clone ausente no card", "repo não alterado pelo card"):
+        if res["status"] == "error" or res["reason"] in (
+            "clone ausente no card",
+            "repo não alterado pelo card",
+        ):
             log(f"[{name}] {res['status']}: {res['reason']}")
             continue
         repo_dir: Path = entry["git_dir"]

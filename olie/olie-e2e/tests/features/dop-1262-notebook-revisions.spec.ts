@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Page } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import { requireVisible } from '../helpers/feature'
 import { ensureAppDocument } from '../helpers/page-storage'
 import { createE2EProject, openProjectDetailsTab } from '../helpers/project'
@@ -11,6 +11,8 @@ import { createE2EProject, openProjectDetailsTab } from '../helpers/project'
  * (keep local edits), restore from history, and waiting for an in-flight save.
  *
  * Skips when the Histórico control is missing (front without this branch).
+ *
+ * Isolated work frame per worker — avoids shared-seed create/find races under purge.
  */
 
 const CONFLICT_TITLE =
@@ -37,21 +39,35 @@ function apiHostFromPage(_page: Page): string {
     return 'api.olie.localhost'
 }
 
+async function dismissProjectNotFoundIfAny(page: Page) {
+    const dialog = page.getByRole('dialog').filter({
+        hasText: /O projeto não foi encontrado|project not found|Opss/i,
+    })
+    if (await dialog.isVisible({ timeout: 500 }).catch(() => false)) {
+        await dialog.getByRole('button', { name: /^OK$/i }).click().catch(() => undefined)
+        await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined)
+    }
+}
+
 async function openOrCreateNotebook(page: Page, projectId: string) {
-    for (let attempt = 1; attempt <= 5; attempt++) {
+    // openProjectDetailsTab already retries 404/429 — keep outer loop short so we
+    // don't burn the 180s test budget on waitForTimeout (that was the 1262 flake).
+    for (let attempt = 1; attempt <= 3; attempt++) {
         try {
             await openProjectDetailsTab(page, projectId, 'forum')
         } catch (error) {
-            // Shared-seed create → find can 404 under parallel suite pressure.
-            if (attempt === 5) throw error
-            await page.waitForTimeout(Math.min(12_000, 2_000 * 2 ** (attempt - 1)))
+            await dismissProjectNotFoundIfAny(page)
+            if (attempt === 3) throw error
+            await page.waitForTimeout(1_500 * attempt)
             continue
         }
 
+        await dismissProjectNotFoundIfAny(page)
+
         const loadError = page.getByText(/error_loading_forum|Erro ao carregar o caderno/i)
         if (await loadError.isVisible({ timeout: 1_500 }).catch(() => false)) {
-            if (attempt === 5) break
-            await page.waitForTimeout(2_000 * attempt)
+            if (attempt === 3) break
+            await page.waitForTimeout(1_500 * attempt)
             continue
         }
 
@@ -64,8 +80,8 @@ async function openOrCreateNotebook(page: Page, projectId: string) {
             await expect(page.locator('.ProseMirror').last()).toBeVisible({ timeout: 30_000 })
             return
         } catch (error) {
-            if (attempt === 5) throw error
-            await page.waitForTimeout(2_000 * attempt)
+            if (attempt === 3) throw error
+            await page.waitForTimeout(1_500 * attempt)
         }
     }
 
@@ -259,11 +275,10 @@ function historyMenu(page: Page) {
 }
 
 test.describe('DOP-1262 notebook revisions', () => {
-    // Forum create + save is sensitive to parallel API pressure on this VM.
-    test.describe.configure({ timeout: 180_000, mode: 'serial' })
+    // Isolated frame per worker — parallel within the file is OK.
+    test.describe.configure({ timeout: 180_000 })
 
     test('shows last-updated stamp and lists revisions after save', async ({ page }) => {
-        await loginAsE2EUser(page)
         const projectId = await createE2EProject(page, {
             name: `e2e-dop1262-stamp-${Date.now()}`,
         })
@@ -293,7 +308,6 @@ test.describe('DOP-1262 notebook revisions', () => {
     })
 
     test('conflict dialog lets the user keep local edits', async ({ page }) => {
-        await loginAsE2EUser(page)
         const projectId = await createE2EProject(page, {
             name: `e2e-dop1262-conflict-${Date.now()}`,
         })
@@ -331,7 +345,6 @@ test.describe('DOP-1262 notebook revisions', () => {
     })
 
     test('history restore brings back an older revision', async ({ page }) => {
-        await loginAsE2EUser(page)
         const projectId = await createE2EProject(page, {
             name: `e2e-dop1262-restore-${Date.now()}`,
         })
@@ -412,7 +425,6 @@ test.describe('DOP-1262 notebook revisions', () => {
     })
 
     test('leaving the page waits for an in-flight save', async ({ page }) => {
-        await loginAsE2EUser(page)
         const projectId = await createE2EProject(page, {
             name: `e2e-dop1262-inflight-${Date.now()}`,
         })

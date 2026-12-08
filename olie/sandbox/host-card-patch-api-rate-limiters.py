@@ -34,16 +34,19 @@ MAGIC_BLOCK = re.compile(
     re.S,
 )
 
+# Defaults = product (8 / 10). Host-card e2e raises via env on the *http*
+# service only (compose.host-card-shared-data). Pest runs in *app* and must
+# keep prod defaults — otherwise LoginIdentify/MagicLink 429 tests get 200.
 LOGIN_REPL = f"""RateLimiter::for('login', function (Request $request) {{
             // {MARKER}: host-card e2e (N workers, same IP). Not for product PR.
-            $max = max(1, (int) env('LOGIN_THROTTLE_PER_MINUTE', 10000));
+            $max = max(1, (int) env('LOGIN_THROTTLE_PER_MINUTE', 8));
 
             return Limit::perMinute($max)->by($request->user()?->id ?: $request->ip());
         }});"""
 
 MAGIC_REPL = f"""RateLimiter::for('magic-link', function (Request $request) {{
             // {MARKER}: also backs POST /login/identify. Not for product PR.
-            $max = max(1, (int) env('MAGIC_LINK_THROTTLE_PER_MINUTE', 10000));
+            $max = max(1, (int) env('MAGIC_LINK_THROTTLE_PER_MINUTE', 10));
 
             return Limit::perMinute($max)->by('magic-link:'.$request->ip());
         }});"""
@@ -61,7 +64,19 @@ def apply(api_main: pathlib.Path) -> int:
 
     text = path.read_text(encoding="utf-8")
     if MARKER in text:
-        print("already patched")
+        # Older patch used env default 10000 — that poisoned Pest on `app`.
+        fixed = text.replace(
+            "env('LOGIN_THROTTLE_PER_MINUTE', 10000)",
+            "env('LOGIN_THROTTLE_PER_MINUTE', 8)",
+        ).replace(
+            "env('MAGIC_LINK_THROTTLE_PER_MINUTE', 10000)",
+            "env('MAGIC_LINK_THROTTLE_PER_MINUTE', 10)",
+        )
+        if fixed != text:
+            path.write_text(fixed, encoding="utf-8")
+            print("updated throttle env defaults to product 8/10")
+        else:
+            print("already patched")
         git(api_main, "update-index", "--skip-worktree", "app/Providers/RouteServiceProvider.php")
         return 0
 

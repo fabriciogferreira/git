@@ -1,5 +1,5 @@
-import { test, expect, type Page, type Response, type Locator } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Page, type Response, type Locator } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import { requireFeature } from '../helpers/feature'
 import {
     createE2EProject,
@@ -16,9 +16,7 @@ import {
  * - Option on (+ Swal confirm): project leaves source funnel, keeps target.
  * - Target === source: “Desvincular do funil atual” is hidden.
  *
- * Uses shared seed login (not isolated-user) while landing register recaptcha
- * rejects the e2e token in this docker stack. Reuses two active funnels because
- * new funnels on a full frame become INACTIVE (FrameMaxLimitException).
+ * Isolated work frame per worker — getTwoFunnelSteps creates funnels on empty frames.
  */
 
 const OPTIONS_BTN = /^(Opções|Options)$/i
@@ -267,10 +265,9 @@ async function openLinkAnotherFunnelFromDetails(page: Page, funnelId: number) {
 }
 
 test.describe('OS-561 link to another funnel / unlink current', () => {
-    test.describe.configure({ timeout: 180_000, mode: 'serial', retries: 1 })
+    test.describe.configure({ timeout: 180_000, retries: 1 })
 
     test.beforeEach(async ({ page }) => {
-        await loginAsE2EUser(page)
         await page.evaluate(() => {
             localStorage.removeItem('project_funnel_fast_link_last_values')
         })
@@ -305,7 +302,7 @@ test.describe('OS-561 link to another funnel / unlink current', () => {
                     const funnels = await getE2EProjectFunnels(page, projectId)
                     return funnels.map(f => f.id).sort((a, b) => a - b)
                 },
-                { timeout: 20_000 }
+                { timeout: 45_000 }
             )
             .toEqual([source.funnelId, target.funnelId].sort((a, b) => a - b))
     })
@@ -341,13 +338,15 @@ test.describe('OS-561 link to another funnel / unlink current', () => {
 
         await expect(modal).toBeHidden({ timeout: 20_000 })
 
+        // Under full-suite load, membership can lag after bulk unlink — poll longer
+        // and let getE2EProjectFunnels retry transient project_model_not_found.
         await expect
             .poll(
                 async () => {
                     const funnels = await getE2EProjectFunnels(page, projectId)
                     return funnels.map(f => f.id).sort((a, b) => a - b)
                 },
-                { timeout: 20_000 }
+                { timeout: 45_000 }
             )
             .toEqual([target.funnelId])
 

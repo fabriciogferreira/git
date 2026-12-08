@@ -38,10 +38,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: "null"
       REDIS_PREFIX: ${SB_REDIS_PREFIX}
-      # Suite e2e paralela no host: identify/login compartilham IP → 10/min e 8/min
-      # estouram (password step nunca aparece, ~20s/teste). Prod defaults intactos.
-      LOGIN_THROTTLE_PER_MINUTE: "10000"
-      MAGIC_LINK_THROTTLE_PER_MINUTE: "10000"
+      # NÃO subir LOGIN_/MAGIC_LINK_ aqui: Pest roda no `app` e os testes de
+      # 429 (LoginIdentify / MagicLink) precisam dos defaults de produto (8/10).
+      # O raise 10000 fica só no serviço `http` (tráfego Playwright).
       MAIL_MAILER: smtp
       MAIL_HOST: olie-hc-mailhog
       MAIL_PORT: "1025"
@@ -87,6 +86,8 @@ services:
       REDIS_PASSWORD: "null"
       REDIS_PREFIX: ${SB_REDIS_PREFIX}
       APP_DEBUG: "false"
+      # Playwright (mesmo IP, N workers): identify/login sem estes → 429.
+      # Defaults no patch = 8/10 (Pest no `app`). Só o `http` recebe 10000.
       LOGIN_THROTTLE_PER_MINUTE: "10000"
       MAGIC_LINK_THROTTLE_PER_MINUTE: "10000"
       MAIL_MAILER: smtp

@@ -10,6 +10,13 @@ function isRateLimited(error: string | null | undefined) {
     return /too_many_requests|too many requests|429/i.test(error ?? '')
 }
 
+/** Unlink / bulk-move can briefly 404 the project while membership settles. */
+function isTransientProjectLookupError(error: string | null | undefined) {
+    return /project_model_not_found|project find failed \(status=404\)|model_not_found/i.test(
+        error ?? ''
+    )
+}
+
 async function sleep(ms: number) {
     await new Promise(r => setTimeout(r, ms))
 }
@@ -21,13 +28,26 @@ function isProjectLimitExceeded(status: number, error: string | null | undefined
 /**
  * Soft-delete disposable e2e projects (name contains `e2e-`) to free plan slots.
  * Local frames fill up quickly after stress suites.
+ *
+ * Under parallel workers a broad purge used to delete projects another worker
+ * had just created → GET /projects/{id} 404 / "O projeto não foi encontrado".
+ * Skip names with a fresh Date.now() suffix (last `protectRecentMs`) unless the
+ * filter looks like a single unique name (long + exact-ish).
  */
-export async function purgeE2EProjects(page: Page, nameContains = 'e2e-'): Promise<number> {
+export async function purgeE2EProjects(
+    page: Page,
+    nameContains = 'e2e-',
+    options: { protectRecentMs?: number } = {}
+): Promise<number> {
     await ensureAppDocument(page)
     const apiUrl = apiBaseUrl()
+    // Broad prefixes (e2e-, e2e-dop-1257-) protect siblings; exact unique names may delete now.
+    const uniqueFilter = nameContains.length >= 24 && /\d{10,}$/.test(nameContains)
+    const protectRecentMs =
+        options.protectRecentMs ?? (uniqueFilter ? 0 : 10 * 60 * 1000)
 
     return page.evaluate(
-        async ({ apiUrl, nameContains }) => {
+        async ({ apiUrl, nameContains, protectRecentMs }) => {
             const token = localStorage.getItem('token')
             if (!token) return 0
 
@@ -59,12 +79,24 @@ export async function purgeE2EProjects(page: Page, nameContains = 'e2e-'): Promi
             const projects = searchData?.projects ?? []
             let deleted = 0
             const maxDelete = 30
+            const now = Date.now()
+            const needle = nameContains.toLowerCase()
 
             for (const project of projects) {
                 if (deleted >= maxDelete) break
                 if (!project.id) continue
-                const label = `${project.name ?? ''} ${project.code ?? ''}`.toLowerCase()
-                if (!label.includes(nameContains.toLowerCase())) continue
+                const label = `${project.name ?? ''} ${project.code ?? ''}`
+                if (!label.toLowerCase().includes(needle)) continue
+
+                if (protectRecentMs > 0) {
+                    const tsMatch = label.match(/(?:^|[^\d])(\d{13})(?:\D|$)/)
+                    if (tsMatch) {
+                        const ts = Number(tsMatch[1])
+                        if (Number.isFinite(ts) && now - ts >= 0 && now - ts < protectRecentMs) {
+                            continue
+                        }
+                    }
+                }
 
                 const del = await fetch(`${apiUrl}/api/management/projects/${project.id}`, {
                     method: 'DELETE',
@@ -77,7 +109,7 @@ export async function purgeE2EProjects(page: Page, nameContains = 'e2e-'): Promi
 
             return deleted
         },
-        { apiUrl, nameContains }
+        { apiUrl, nameContains, protectRecentMs }
     )
 }
 
@@ -148,9 +180,9 @@ export async function createE2EProject(
 
         if (result.ok && result.projectId) {
             // Quick-store can acknowledge before GET /projects/{id} is readable
-            // under parallel suite pressure — poll briefly so callers don't 404.
+            // under parallel suite pressure — never hand callers an ID that 404s.
             const projectId = result.projectId
-            for (let ready = 1; ready <= 6; ready++) {
+            for (let ready = 1; ready <= 12; ready++) {
                 const found = await page.evaluate(
                     async ({ apiUrl, projectId }) => {
                         const token = localStorage.getItem('token')
@@ -171,9 +203,17 @@ export async function createE2EProject(
                 if (found) {
                     return projectId
                 }
-                await sleep(Math.min(5_000, 400 * 2 ** (ready - 1)))
+                await sleep(Math.min(8_000, 500 * 2 ** (ready - 1)))
             }
-            return projectId
+            // Still unreadable: another worker may have purged it, or find is stuck.
+            // Fail this attempt instead of returning a ghost id (that caused "Opss… não encontrado").
+            if (attempt < maxAttempts) {
+                await sleep(2_000)
+                continue
+            }
+            throw new Error(
+                `quick-store returned ${projectId} but GET /projects/{id} never became readable`
+            )
         }
 
         const rateLimited =
@@ -486,24 +526,52 @@ async function listAvailableFunnelSteps(page: Page): Promise<AvailableFunnelStep
  * First funnel step from `/get-available-steps` (includes nested `steps`).
  * GET `/get-project-funnels` does NOT load steps — only listing metadata.
  * Retries on API rate limit so suite noise does not mask DOP-1145.
+ * Empty isolated frames get one disposable funnel created on demand.
  */
 export async function getFirstFunnelStepId(page: Page): Promise<AvailableFunnelStep> {
-    const items = await listAvailableFunnelSteps(page)
+    let items = await listAvailableFunnelSteps(page)
     if (!items.length) {
-        throw new Error('get-available-steps failed: no funnel with steps')
+        const stamp = Date.now()
+        // No step forms — auto funnels must not block kanban/link moves with
+        // "Vincular cliente/contato" (OS-561 / DOP-1145 / DOP-1239).
+        await createE2EFunnelWithStepFormFlags(page, {
+            name: `e2e-auto-funnel-${stamp}`,
+            stepName: `e2e-auto-step-${stamp}`,
+            show_customer_form: false,
+            show_contact_form: false,
+        })
+        items = await listAvailableFunnelSteps(page)
+    }
+    if (!items.length) {
+        throw new Error('get-available-steps failed: no funnel with steps after create')
     }
     return items[0]
 }
 
 /**
- * Two distinct active funnels (first step each). Prefer over creating funnels on
- * shared seed frames that already hit `FrameMaxLimitException` (inactive funnels).
+ * Two distinct active funnels (first step each).
+ * Shared seed: reuse existing actives (creating hits FrameMaxLimit → inactive).
+ * Isolated empty frames: create the missing funnels.
  */
 export async function getTwoFunnelSteps(page: Page): Promise<{
     source: AvailableFunnelStep
     target: AvailableFunnelStep
 }> {
-    const items = await listAvailableFunnelSteps(page)
+    let items = await listAvailableFunnelSteps(page)
+    while (items.length < 2) {
+        const stamp = `${Date.now()}-${items.length}`
+        await createE2EFunnelWithStepFormFlags(page, {
+            name: `e2e-auto-funnel-${stamp}`,
+            stepName: `e2e-auto-step-${stamp}`,
+            show_customer_form: false,
+            show_contact_form: false,
+        })
+        const next = await listAvailableFunnelSteps(page)
+        if (next.length <= items.length) {
+            break
+        }
+        items = next
+    }
     if (items.length < 2) {
         throw new Error(
             `need at least 2 active funnels with steps (found=${items.length})`
@@ -875,7 +943,9 @@ export async function getE2EProjectFunnels(
             return result.funnels
         }
 
-        if (isRateLimited(result.error) && attempt < maxAttempts) {
+        const retryable =
+            isRateLimited(result.error) || isTransientProjectLookupError(result.error)
+        if (retryable && attempt < maxAttempts) {
             await sleep(Math.min(15_000, 3_000 * 2 ** (attempt - 1)))
             continue
         }
@@ -955,6 +1025,25 @@ export async function openProjectFunnelKanban(
             .toBe(true)
     }
 
+    const funnelIsSelected = async () => {
+        // Opções can be visible on the WRONG funnel; require the query id (and name when known).
+        if (!page.url().includes(`project_funnel=${funnelId}`)) {
+            return false
+        }
+        if (!funnelName) {
+            return true
+        }
+        const combo = page.locator('.kanban-funnel-select').getByRole('combobox').first()
+        if (!(await combo.isVisible().catch(() => false))) {
+            return true
+        }
+        const label = ((await combo.textContent().catch(() => '')) ?? '').trim()
+        if (!label) {
+            return true
+        }
+        return label.toLowerCase().includes(funnelName.toLowerCase())
+    }
+
     for (let attempt = 1; attempt <= 3; attempt++) {
         await page.goto(`${origin}/projects/funnels?project_funnel=${funnelId}`, {
             waitUntil: 'domcontentloaded',
@@ -962,10 +1051,15 @@ export async function openProjectFunnelKanban(
         await expect(page).toHaveURL(/\/projects\/funnels/)
         await ensureKanbanVision()
 
-        // Query-param selection often lands Opções without a manual pick.
+        // Query-param selection often lands Opções — but only accept the RIGHT funnel.
         try {
-            await optionsBtn.first().waitFor({ state: 'visible', timeout: attempt === 3 ? 25_000 : 12_000 })
-            return
+            await optionsBtn.first().waitFor({
+                state: 'visible',
+                timeout: attempt === 3 ? 25_000 : 12_000,
+            })
+            if (await funnelIsSelected()) {
+                return
+            }
         } catch {
             /* select manually */
         }
@@ -973,6 +1067,16 @@ export async function openProjectFunnelKanban(
         try {
             await selectFunnelFromCombobox()
             await expect(optionsBtn.first()).toBeVisible({ timeout: 30_000 })
+            if (await funnelIsSelected()) {
+                return
+            }
+            // Combobox click may have selected by id regex against the wrong option —
+            // last attempt: still require URL param after selection.
+            await expect
+                .poll(() => page.url().includes(`project_funnel=${funnelId}`), {
+                    timeout: 10_000,
+                })
+                .toBe(true)
             return
         } catch (error) {
             if (attempt === 3) {

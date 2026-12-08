@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import {
     channelManageAudienceSelect,
     channelManageOperationSelect,
@@ -13,13 +13,13 @@ import {
  *
  * Covers the configure UI: operations, audience, channel name, and client-create fields.
  * Skips via requireVisible when the component is absent (e.g. develop without the branch).
+ *
+ * Isolated work frame per worker — avoids shared-seed modal/mask races.
  */
 test.describe('DOP-1154 channel manage action', () => {
-    // Modal/picker is fragile under parallel shared-seed clicks (mask intercept).
-    test.describe.configure({ timeout: 90_000, mode: 'serial' })
+    test.describe.configure({ timeout: 90_000 })
 
     test.beforeEach(async ({ page }) => {
-        await loginAsE2EUser(page)
         await openChannelManageAction(page)
     })
 

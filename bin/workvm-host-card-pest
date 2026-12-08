@@ -213,6 +213,8 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
     # PEST_TIA_LOCALLY=0: artisan não aceita --ci; env desliga TIA even if
     # compose still sets PEST_TIA_LOCALLY=1 (sandbox / slim host-card).
     set +e
+    # LOGIN_/MAGIC_LINK_ no http sobem p/ e2e; Pest precisa dos defaults de
+    # produto senão testes de 429 recebem 200. Force even if app env drifts.
     docker compose --profile slim exec -T \
         -e TMPDIR=/tmp/pest-hc \
         -e DB_DATABASE="$testing_db" \
@@ -220,6 +222,8 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
         -e MANAGEMENT_URL='http://{subdomain}.olie.localhost' \
         -e RECAPTCHA_SECRET='host-card-pest-rejects-invalid-tokens' \
         -e PEST_TIA_LOCALLY=0 \
+        -e LOGIN_THROTTLE_PER_MINUTE=8 \
+        -e MAGIC_LINK_THROTTLE_PER_MINUTE=10 \
         app \
         "${runner[@]}" "${run_args[@]}"
     pest_rc=$?

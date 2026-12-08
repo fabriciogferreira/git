@@ -1,7 +1,8 @@
-import { test, expect, type Page, type Request } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Request } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import {
     createE2EProject,
+    getFirstFunnelStepId,
     openProjectFunnelKanban,
     purgeE2EProjects,
 } from '../helpers/project'
@@ -13,16 +14,9 @@ import {
  * a numeric step_id. Strict equality made the next page post sorting: null,
  * so the API ignored the order the user had just chosen.
  *
- * Real login against api-main. The local RECAPTCHA_SECRET must be Google's
- * test secret (see ~/git/olie/prompts/workflow-policy.md). Shared seed —
- * run this file serial (or `--workers=1`) to avoid kanban race on devframe:
- *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
- *     tests/features/dop-1239-manual-step-sort-scroll.spec.ts
+ * Isolated work frame per worker — creates a funnel when the frame is empty.
  */
 
-test.describe.configure({ mode: 'serial' })
-
-const API = process.env.E2E_API_URL || 'http://api.olie.localhost'
 const PROJECT_PREFIX = 'e2e-dop-1239-'
 
 type StepPayload = {
@@ -46,56 +40,6 @@ function stepFromRequest(request: Request, stepId: number): StepPayload | null {
     return body.steps?.find(step => Number(step.id) === stepId) ?? null
 }
 
-async function firstFunnelStep(
-    page: Page
-): Promise<{ funnelId: number; stepId: number } | null> {
-    return page.evaluate(async api => {
-        const token = localStorage.getItem('token')
-        if (!token) return null
-
-        const headers = {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        }
-
-        const listRes = await fetch(`${api}/api/management/get-project-funnels`, { headers })
-        const list = (await listRes.json().catch(() => null)) as {
-            project_funnels?: Array<{ id?: number }> | { data?: Array<{ id?: number }> }
-            data?: Array<{ id?: number }>
-        } | null
-
-        const raw = list?.project_funnels ?? list?.data ?? []
-        const funnels = Array.isArray(raw) ? raw : (raw.data ?? [])
-
-        for (const funnel of funnels.slice(0, 8)) {
-            if (typeof funnel.id !== 'number') continue
-
-            const detailRes = await fetch(`${api}/api/management/get-project-funnels`, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    project_funnel_id: funnel.id,
-                    include_automations: false,
-                    with_trashed_relations: false,
-                }),
-            })
-            const detail = (await detailRes.json().catch(() => null)) as {
-                project_funnel?: { steps?: Array<{ id?: number }> }
-            } | null
-            const stepId = detail?.project_funnel?.steps?.find(
-                step => typeof step.id === 'number'
-            )?.id
-
-            if (typeof stepId === 'number') {
-                return { funnelId: funnel.id, stepId }
-            }
-        }
-
-        return null
-    }, API)
-}
-
 test('kanban scroll keeps the visual step sort', async ({ page }) => {
     test.setTimeout(120_000)
 
@@ -103,11 +47,7 @@ test('kanban scroll keeps the visual step sort', async ({ page }) => {
     let created = false
 
     try {
-        await loginAsE2EUser(page)
-
-        const target = await firstFunnelStep(page)
-        test.skip(!target, 'DOP-1239 no funnel step on this frame — skipped')
-        if (!target) return
+        const target = await getFirstFunnelStepId(page)
 
         await createE2EProject(page, {
             name: projectName,

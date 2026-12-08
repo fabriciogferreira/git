@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Page } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import {
     createE2EProject,
     createE2ETemplate,
@@ -21,6 +21,8 @@ import {
  * #652/#658 mitigaram corridas de SPA (KeepAlive, loadRequestId, skip emit).
  *
  * Não usar `/overview` como base — a overview faz `replace` de query e aborta pushes.
+ *
+ * Isolated work frame per worker — getFirstFunnelStepId creates a funnel if empty.
  */
 
 async function assertProjectShowsFunnel(page: Page, funnelName: string) {
@@ -59,15 +61,7 @@ async function delayProjectFind(page: Page, projectId: string, delayMs: number) 
 }
 
 test.describe('DOP-1145 project details funnels after SPA navigation', () => {
-    // Independent tests: a setup flake must not skip the rest of the suite.
-    // Shared seed + SPA find timeouts inflate wall when parallelized.
-    test.describe.configure({ timeout: 180_000, mode: 'serial' })
-
-    test.beforeEach(async ({ page }) => {
-        await loginAsE2EUser(page)
-        // Do not purge here — search+delete of dozens of projects trips API 429.
-        // createE2EProject purges only when hitting project_max_limit (402).
-    })
+    test.describe.configure({ timeout: 180_000 })
 
     /**
      * Option A contract: clone with funnel_step_id returns pivots; ProjectDetails

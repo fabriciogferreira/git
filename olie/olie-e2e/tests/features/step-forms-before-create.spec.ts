@@ -108,10 +108,8 @@ const TEMPLATE_SEARCH_PLACEHOLDER = /Pesquisar templates|Search templates/i
 const CLONE_MODAL_CREATE_BTN = /^(Criar|Create)$/i
 
 test.describe('Step customer/contact forms before project create', () => {
-    // Serial within the file: each test creates funnels/templates; under high
-    // worker counts parallel mode contended the FPM + Vite enough to leave the
-    // page opaque (SecurityError) or time out waits.
-    test.describe.configure({ mode: 'serial', timeout: 180_000, retries: 1 })
+    // Isolated frame per worker — tests create their own funnels/templates.
+    test.describe.configure({ timeout: 180_000, retries: 1 })
 
     test('Opções → Criar: customer modal before quick-store; no sort error', async ({
         page,

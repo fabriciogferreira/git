@@ -1,5 +1,5 @@
 import { type Page, expect } from '@playwright/test'
-import { resolvePageOrigin } from './navigation'
+import { openProjectDetailsTab } from './project'
 
 export type ContentFilter = 'default' | 'content' | 'logs'
 
@@ -21,31 +21,54 @@ export async function setContentFilter(page: Page, filter: ContentFilter) {
         localStorage.setItem('selected_project_content_filter', JSON.stringify(value))
     }, filter)
 
+    // Trial/empty-frame banners (isolated companies) sit above the feed and
+    // intercept option clicks — dismiss soft overlays before opening the select.
+    const dismiss = page.getByRole('button', { name: /^OK$|Fechar|Close|Entendi/i })
+    if (await dismiss.first().isVisible({ timeout: 500 }).catch(() => false)) {
+        await dismiss.first().click({ force: true }).catch(() => undefined)
+    }
+
     const select = page.locator('.content-toolbar .p-select').first()
     await expect(select).toBeVisible({ timeout: 15_000 })
-    await select.click()
-    await page.getByRole('option', { name: FILTER_OPTION_NAME[filter] }).click()
+    await select.click({ force: true })
+    const option = page.getByRole('option', { name: FILTER_OPTION_NAME[filter] })
+    await expect(option).toBeVisible({ timeout: 10_000 })
+    await option.click({ force: true })
     await expect(select).toHaveText(FILTER_OPTION_NAME[filter])
 }
 
-async function openWithFeed(page: Page, path: string, feedSelector: string) {
-    await page.goto(`${resolvePageOrigin(page)}${path}`)
+async function dismissProjectNotFoundIfAny(page: Page) {
+    const dialog = page.getByRole('dialog').filter({
+        hasText: /O projeto não foi encontrado|project not found|Opss/i,
+    })
+    if (await dialog.isVisible({ timeout: 500 }).catch(() => false)) {
+        await dialog.getByRole('button', { name: /^OK$/i }).click().catch(() => undefined)
+        await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined)
+    }
+}
+
+async function openWithFeed(page: Page, projectId: string, tab: string, feedSelector: string) {
+    // Wait for GET /projects/{id} (retries 404/429) — raw goto used to land on
+    // "O projeto não foi encontrado" and never find #project_media_content.
+    await openProjectDetailsTab(page, projectId, tab)
+    await dismissProjectNotFoundIfAny(page)
+
     const feed = page.locator(feedSelector)
     try {
         await expect(feed).toBeVisible({ timeout: 35_000 })
     } catch {
-        // Blank shell (KeepAlive / slow get-auth-user) — one reload within the 90s budget.
-        await page.reload()
+        await dismissProjectNotFoundIfAny(page)
+        await openProjectDetailsTab(page, projectId, tab)
         await expect(feed).toBeVisible({ timeout: 35_000 })
     }
 }
 
 export async function openProjectOverview(page: Page, projectId: string) {
-    await openWithFeed(page, `/projects/${projectId}/details/overview`, '#project_media_content')
+    await openWithFeed(page, projectId, 'overview', '#project_media_content')
 }
 
 export async function openProjectContentTab(page: Page, projectId: string) {
-    await openWithFeed(page, `/projects/${projectId}/details/content`, '#media_conversation_content')
+    await openWithFeed(page, projectId, 'content', '#media_conversation_content')
 }
 
 export async function sendMediaMessage(page: Page, message: string) {

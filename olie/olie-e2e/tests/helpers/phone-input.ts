@@ -38,15 +38,23 @@ export function customerFormModal(page: Page) {
 }
 
 /**
- * Isolated / empty frames land on ContactsIntro; frames with contacts show the list
- * "Novo contato" button. Both dispatch the same Bootstrap `#contact_form_modal`.
+ * Isolated / empty frames land on ContactsIntro ("Criar contato"); frames with
+ * contacts show the list ("Novo contato"). Both open `#contact_form_modal`.
+ * Intro markup can stay in the DOM while hidden — never click `.first()` blind.
  */
+async function clickVisibleCreate(
+    page: Page,
+    name: RegExp,
+    featureId: string
+) {
+    const createBtn = page.getByRole('button', { name }).filter({ visible: true })
+    await requireVisible(page, featureId, createBtn, 20_000)
+    await createBtn.first().click()
+}
+
 export async function openContactCreatePhoneInput(page: Page) {
     await page.goto(`${resolvePageOrigin(page)}/contacts/index`)
-
-    const createBtn = page.getByRole('button', { name: CREATE_CONTACT })
-    await requireVisible(page, 'OS-557 contact create', createBtn, 20_000)
-    await createBtn.first().click({ force: true })
+    await clickVisibleCreate(page, CREATE_CONTACT, 'OS-557 contact create')
 
     const modal = contactFormModal(page)
     await requireVisible(page, 'OS-557 contact form modal', modal, 15_000)
@@ -61,10 +69,7 @@ export async function openContactCreatePhoneInput(page: Page) {
 
 export async function openCustomerCreatePhoneInput(page: Page) {
     await page.goto(`${resolvePageOrigin(page)}/customers/index`)
-
-    const createBtn = page.getByRole('button', { name: CREATE_CUSTOMER })
-    await requireVisible(page, 'OS-557 customer create', createBtn, 20_000)
-    await createBtn.first().click({ force: true })
+    await clickVisibleCreate(page, CREATE_CUSTOMER, 'OS-557 customer create')
 
     const modal = customerFormModal(page)
     await requireVisible(page, 'OS-557 customer form modal', modal, 15_000)

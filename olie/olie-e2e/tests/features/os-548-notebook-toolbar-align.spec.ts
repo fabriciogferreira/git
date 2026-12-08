@@ -1,22 +1,43 @@
-import { test, expect, type Page } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Page } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import { createE2EProject, openProjectDetailsTab } from '../helpers/project'
 
 /**
  * OS-548 — Caderno title and TipTap Bold icon must share the same left edge.
  * Resting toolbar buttons are transparent `btn-icon`; align the glyph, not the box.
  * Header uses Metronic `padding: 0 2.25rem`; toolbar uses `ps-5 pe-9` on BaseForum.
+ *
+ * Isolated work frame per worker — avoids shared-seed project find 404 under purge.
  */
 
+async function dismissProjectNotFoundIfAny(page: Page) {
+    const dialog = page.getByRole('dialog').filter({
+        hasText: /O projeto não foi encontrado|project not found|Opss/i,
+    })
+    if (await dialog.isVisible({ timeout: 500 }).catch(() => false)) {
+        await dialog.getByRole('button', { name: /^OK$/i }).click().catch(() => undefined)
+        await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined)
+    }
+}
+
 async function openOrCreateNotebook(page: Page, projectId: string) {
-    // Same retry pattern as DOP-1262: transient forum load blips show error_loading_forum.
+    // openProjectDetailsTab already retries find 404/429; keep outer loop light.
     for (let attempt = 1; attempt <= 3; attempt++) {
-        await openProjectDetailsTab(page, projectId, 'forum')
+        try {
+            await openProjectDetailsTab(page, projectId, 'forum')
+        } catch (error) {
+            await dismissProjectNotFoundIfAny(page)
+            if (attempt === 3) throw error
+            await page.waitForTimeout(1_500 * attempt)
+            continue
+        }
+
+        await dismissProjectNotFoundIfAny(page)
 
         const loadError = page.getByText(/error_loading_forum|Erro ao carregar o caderno/i)
         if (await loadError.isVisible({ timeout: 1_500 }).catch(() => false)) {
             if (attempt === 3) break
-            await page.waitForTimeout(2_000 * attempt)
+            await page.waitForTimeout(1_500 * attempt)
             continue
         }
 
@@ -30,7 +51,7 @@ async function openOrCreateNotebook(page: Page, projectId: string) {
             return
         } catch (error) {
             if (attempt === 3) throw error
-            await page.waitForTimeout(2_000 * attempt)
+            await page.waitForTimeout(1_500 * attempt)
         }
     }
 
@@ -41,7 +62,6 @@ test.describe('OS-548 notebook title/toolbar alignment', () => {
     test.describe.configure({ timeout: 120_000 })
 
     test('title and first Bold icon share the same left edge', async ({ page }) => {
-        await loginAsE2EUser(page)
         const projectId = await createE2EProject(page, {
             name: `e2e-os548-align-${Date.now()}`,
         })

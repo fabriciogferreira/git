@@ -14,6 +14,14 @@ notas. Entradas novas **no topo** (depois deste cabeçalho).
 
 ---
 
+## 2026-12-08 — e2e w8: http NÃO satura (skip multi-container)
+
+- **card:** DOP-1139; subset Playwright w8 (dop-1158 + os-561 + dop-1262 + step-forms) + burst `get-auth-user`×24
+- **idle ×48 auth:** p50 **0,21 s** / p95 **0,39 s**
+- **under e2e:** FPM pool max **17/32**; CPU pico **~288%** (teto 800%); auth p50 **0,12 s** / p95 **0,25 s** / max **0,32 s**
+- **subset:** **21/21** em **~1,3 min**
+- **conclusão:** headroom FPM/CPU sobra; **não** vale N×`http` atrás do Caddy. Wall do full suite (~5,8m) é flake/retry, não fila PHP.
+
 ## 2026-12-07 — http combo barato (cpus 8 + debug off + optimize)
 
 - **mudança:** `compose.host-card-shared-data.yml` — `cpus: 8.0`, `APP_DEBUG=false`,

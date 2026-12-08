@@ -2,6 +2,24 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: Pest 429 vs e2e (LOGIN_/MAGIC_LINK_=10000 no `app`)
+
+- **problema:** ensure/patch sobe `LOGIN_THROTTLE_PER_MINUTE`/`MAGIC_LINK_*=10000` no compose e o RateLimiter lê `env(..., 10000)`. O serviço `app` (Pest) herdava o mesmo → `LoginIdentifyTest` / `MagicLinkControllerTest` esperavam 429 e recebiam 200 (3 fails no gate Tests). Multiplicar containers `http` não ajuda.
+- **por que é um problema:** api-main vermelho no manager sem regressão de produto; parece falha do card.
+- **resolvido como:** defaults do patch = produto (8/10); env 10000 **só no `http`**; `workvm-host-card-pest` / `agent-bridge` forçam `-e LOGIN_=8` / `MAGIC_=10`. Patch “already patched” corrige default antigo 10000→8/10.
+
+## Host-card: e2e OS-561 `project_model_not_found` sob suite cheia
+
+- **problema:** sob full suite w8, `os-561` “option on” falhava com `getE2EProjectFunnels failed: project_model_not_found` (retry do Playwright não bastava — o helper lançava na 1ª 404). Spec sozinho passava.
+- **por que é um problema:** 1 fail + retries alongam wall (~5.8m vs TIMINGS ~3m40s).
+- **resolvido como:** `getE2EProjectFunnels` retenta `project_model_not_found`/404; poll OS-561 20s→45s.
+
+## Host-card: medição — `http` NÃO satura sob e2e w8 (skip multi-API)
+
+- **problema:** hipótese “API satura → subir N containers http”. Bench DOP-1139 sob subset e2e w8: FPM pool max **17/32**, CPU pico **~288%** de 800%, `get-auth-user` under load p50 **122ms** / p95 **249ms**. Idle ×48 p50 ~212ms.
+- **por que é um problema:** multi-http atrás do Caddy compartilha MySQL/Redis, complica ensure, e não ataca Pest 429 nem flakes OS-561.
+- **resolvido como:** **não** escalar réplicas. Manter 1× http (8 cpu, max_children 32). Wall residual = flakes/retries, não fila FPM. Ver `olie/sandbox/TIMINGS.md`.
+
 ## Host-card: Caddyfile sem `*.{slug}` (e2e isolado 200 vazio / wall ~15 min)
 
 - **problema:** o gerador em `lib/host-card-proxy.sh` já emitia `http://*.{slug}.olie.localhost`, mas o Caddyfile live em `~/.local/share/workvm/host-cards/proxy/` ficou só com `api.` + `devframe.`. Frames isolados (`e2e….dop-1139.olie.localhost`) recebiam **HTTP 200 com corpo 0** (Caddy sem reverse_proxy) → Playwright `/auth` em branco → timeout 20s × retries → wall ~15 min / 5.8m com dezenas de fails; `devframe` e a API (nginx+FPM) continuavam rápidos. `proxy_probe` antigo só testava `devframe` e passava.

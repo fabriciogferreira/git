@@ -1,7 +1,8 @@
-import { expect, type Page, test } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { expect, type Page } from '@playwright/test'
+import { test } from '../fixtures/isolated'
 import { requireFeature } from '../helpers/feature'
 import {
+    createE2EFunnelWithStepFormFlags,
     createE2EProject,
     openProjectFunnelKanban,
     purgeE2EProjects,
@@ -15,66 +16,17 @@ import { setResolvedTheme } from '../helpers/theme'
  * and isFetching silently blocked start. After the fix: POST starts, card badge
  * + outline appear, navbar shows the running code.
  *
+ * Isolated work frame per worker — avoids shared-seed purge/kanban races.
+ *
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
  *     tests/features/dop-1257-run-project-button-small-screens.spec.ts
  */
 
 const API = process.env.E2E_API_URL || 'http://api.olie.localhost'
-const PROJECT_PREFIX = 'e2e-dop-1257-'
+const KANBAN_PREFIX = 'e2e-dop-1257-kanban-'
+const MODAL_PREFIX = 'e2e-dop-1257-modal-'
 /** Matches HEADER_FULL_MIN_WIDTH in InternalContainer.vue */
 const COMPACT_VIEWPORT = { width: 900, height: 900 }
-
-async function firstExecutableFunnelStep(
-    page: Page
-): Promise<{ funnelId: number; stepId: number } | null> {
-    return page.evaluate(async api => {
-        const token = localStorage.getItem('token')
-        if (!token) return null
-
-        const headers = {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        }
-
-        const listRes = await fetch(`${api}/api/management/get-project-funnels`, { headers })
-        const list = (await listRes.json().catch(() => null)) as {
-            project_funnels?: Array<{ id?: number }> | { data?: Array<{ id?: number }> }
-            data?: Array<{ id?: number }>
-        } | null
-
-        const raw = list?.project_funnels ?? list?.data ?? []
-        const funnels = Array.isArray(raw) ? raw : (raw.data ?? [])
-
-        for (const funnel of funnels.slice(0, 12)) {
-            if (typeof funnel.id !== 'number') continue
-
-            const detailRes = await fetch(`${api}/api/management/get-project-funnels`, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    project_funnel_id: funnel.id,
-                    include_automations: false,
-                    with_trashed_relations: false,
-                }),
-            })
-            const detail = (await detailRes.json().catch(() => null)) as {
-                project_funnel?: {
-                    steps?: Array<{ id?: number; allow_execution?: boolean }>
-                }
-            } | null
-
-            const step = detail?.project_funnel?.steps?.find(
-                s => typeof s.id === 'number' && s.allow_execution !== false
-            )
-            if (typeof step?.id === 'number') {
-                return { funnelId: funnel.id, stepId: step.id }
-            }
-        }
-
-        return null
-    }, API)
-}
 
 async function stopCurrentExecutionIfAny(page: Page) {
     await page.evaluate(async api => {
@@ -105,25 +57,26 @@ async function stopCurrentExecutionIfAny(page: Page) {
 }
 
 test.describe('DOP-1257 run project button on compact screens', () => {
-    test.describe.configure({ timeout: 150_000 })
+    test.describe.configure({ timeout: 180_000 })
 
     test('starts execution from kanban card under compact header', async ({ page }) => {
         await page.setViewportSize(COMPACT_VIEWPORT)
-        await loginAsE2EUser(page)
-        await purgeE2EProjects(page, PROJECT_PREFIX)
+        await purgeE2EProjects(page, KANBAN_PREFIX)
 
-        const step = await firstExecutableFunnelStep(page)
-        test.skip(!step, 'No funnel step with allow_execution on this frame')
+        const funnel = await createE2EFunnelWithStepFormFlags(page, {
+            name: `e2e-1257-funnel-${Date.now()}`,
+            stepName: `e2e-1257-step-${Date.now()}`,
+        })
 
-        const projectName = `${PROJECT_PREFIX}${Date.now()}`
+        const projectName = `${KANBAN_PREFIX}${Date.now()}`
         const projectId = await createE2EProject(page, {
             name: projectName,
             prefix: 'E2E',
-            funnel_step_id: step!.stepId,
+            funnel_step_id: funnel.stepId,
         })
 
         await stopCurrentExecutionIfAny(page)
-        await openProjectFunnelKanban(page, step!.funnelId)
+        await openProjectFunnelKanban(page, funnel.funnelId, funnel.funnelName)
 
         await requireFeature(page, {
             id: 'DOP-1257',
@@ -201,21 +154,22 @@ test.describe('DOP-1257 run project button on compact screens', () => {
 
     test('header modal starts execution under compact header', async ({ page }) => {
         await page.setViewportSize(COMPACT_VIEWPORT)
-        await loginAsE2EUser(page)
-        await purgeE2EProjects(page, PROJECT_PREFIX)
+        await purgeE2EProjects(page, MODAL_PREFIX)
 
-        const step = await firstExecutableFunnelStep(page)
-        test.skip(!step, 'No funnel step with allow_execution on this frame')
+        const funnel = await createE2EFunnelWithStepFormFlags(page, {
+            name: `e2e-1257-modal-funnel-${Date.now()}`,
+            stepName: `e2e-1257-modal-step-${Date.now()}`,
+        })
 
-        const projectName = `${PROJECT_PREFIX}modal-${Date.now()}`
+        const projectName = `${MODAL_PREFIX}${Date.now()}`
         const projectId = await createE2EProject(page, {
             name: projectName,
             prefix: 'E2E',
-            funnel_step_id: step!.stepId,
+            funnel_step_id: funnel.stepId,
         })
 
         await stopCurrentExecutionIfAny(page)
-        await openProjectFunnelKanban(page, step!.funnelId)
+        await openProjectFunnelKanban(page, funnel.funnelId, funnel.funnelName)
 
         const headerPlay = page.getByRole('button', { name: /Executar projeto/i }).first()
         await requireFeature(page, {

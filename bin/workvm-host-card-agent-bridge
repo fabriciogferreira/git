@@ -205,6 +205,9 @@ if looks_like_test:
         "MANAGEMENT_URL": "http://{subdomain}.olie.localhost",
         "RECAPTCHA_SECRET": "host-card-pest-rejects-invalid-tokens",
         "TMPDIR": "/tmp/pest-hc",
+        # Prod throttle defaults — http raises to 10000 for e2e; Pest must not.
+        "LOGIN_THROTTLE_PER_MINUTE": "8",
+        "MAGIC_LINK_THROTTLE_PER_MINUTE": "10",
     }
     if testing_db:
         defaults["DB_DATABASE"] = str(testing_db)
