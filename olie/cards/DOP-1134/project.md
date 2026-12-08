@@ -1,6 +1,6 @@
 # DOP-1134 — Configuração de funis reorganizada por partes no padrão REST (base para agentes de IA)
 
-_Dumped at 2026-12-08T13:53:17-03:00_
+_Dumped at 2026-12-08T15:05:46-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
