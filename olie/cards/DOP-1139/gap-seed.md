@@ -1,7 +1,7 @@
 # Gap seed — DOP-1139
 
 - status: `ready`
-- measured_at: 2026-12-07T11:13:49
+- measured_at: 2026-12-08T15:12:15
 - tip: `70bae3feceb7c2c47b4edafcff5546986f8ebce1`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/git/olie/cards/DOP-1139`
@@ -23,6 +23,7 @@
 - `app/Mcp/Tools/EditStepRestrictionTool.php`
 - `app/Mcp/Tools/GetStepRestrictionTool.php`
 - `app/Mcp/Tools/IndexStepRestrictionsTool.php`
+- `app/Models/StepRestriction.php`
 - `app/Rules/ScalarFilterValue.php`
 - `app/Services/AI/Providers/ToolProvider.php`
 - `app/Services/ProjectFunnel/StepRestriction/DeleteStepRestriction.php`
@@ -34,14 +35,20 @@
 ## Tests (change-set)
 
 ### `tests/Feature/Mcp/Tools/HasStepRestrictionWriteSchemaTest.php`
+- **it:** boots the querying-filter description trait used by the write schema
+- **it:** lists every filter_objects item rule for create and edit validation
 - **it:** exposes every writable step restriction field on create and edit
 - **it:** marks direction and restriction_type as required only on create
 - **it:** keeps the target and filter fields optional on create and edit
 - **it:** promises to clear name and hierarchy_depth only on edit
+- **it:** documents filter_objects with the step-restriction lead and querying filter sections
+- **it:** lists project filter field names from ProjectQuerying
+- **it:** lowercases every relational operator name for the filter item enum
 
 ### `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php`
 - **it:** registers the step restriction tools on the management server
 - **it:** registers only read step restriction tools on ToolProvider
+- **it:** requires direction and restriction_type only on the create tool write schema
 - **it:** declares schema and failureContext for step restriction tools
 - **it:** creates indexes shows edits and hard-deletes a restriction through MCP with HTTP parity
 - **it:** creates a filter restriction through MCP and deletes the owned saved filter
@@ -63,6 +70,8 @@
 - **it:** stores a filter item with a real argument on create and edit
 - **it:** treats null and blank optional arguments on create as not informed
 - **it:** publishes every relational operator and the argument shape in the filter item schema
+- **it:** excludes inactive restrictions from the active scope and stamps activity with the frame id
+- **it:** runs index and get step-restriction tools as an agent through ToolProvider
 
 ### `tests/Feature/Rules/ScalarFilterValueTest.php`
 - **it:** accepts a single scalar as a filter value
@@ -70,6 +79,9 @@
 
 ### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
+- **it:** snapshots validation rules on step-restriction services
+- **it:** lists filter_objects rules and required_if targets on form requests
+- **it:** throws when step-restriction services are called without required keys
 - **it:** validates identifier types at the delete service boundary
 - **it:** creates lists shows updates and hard-deletes a step-type restriction
 - **it:** creates tag and status restrictions with targets in the same funnel
@@ -90,6 +102,14 @@
 - **it:** refuses a patch whose target or filter does not belong to the resulting type
 - **it:** accepts a type switch that sends null for the targets of the other types
 - **it:** clears the name when patched with an empty string and clears name and depth together
+- **it:** returns null for a loaded missing saved filter on the resource
+- **it:** patches direction and hierarchy_scope when they are sent with a real value
+- **it:** requires a target when switching type without a previous target of that type
+- **it:** requires a step target when switching to step without keeping the previous one
+- **it:** updates a status restriction target and refuses an empty filter_objects list
+- **it:** defaults hierarchy_scope when a filter restriction has none and filter_objects are missing
+- **it:** loads target relations and filters by the active scope
+- **it:** exposes saved-filter item keys on the resource and omits items when the relation is not loaded
 
 ## Notebook titles
 
@@ -105,7 +125,7 @@
 ```markdown
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-07T11:09:30-03:00_
+_Dumped at 2026-12-08T15:08:39-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
