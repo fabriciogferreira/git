@@ -26,7 +26,7 @@ No product repos. Private e2e only (**Private E2E** in `workflow-policy/host.md`
 
 **Generate, do not format or typecheck.** Specs only. No Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter. No PHPStan, `vue-tsc`, `tsc`, or other type checker. No style commit here (**Formatting** in `workflow-policy/host.md` — manager **Format** only). If you think a format run is needed, ask the user in chat and wait for the answer; do not run it.
 
-Card findings via OlieFlowAi: product behavior only — no e2e/host-card/ledger jargon (`workflow-policy/card-context.md`).
+Card findings via OlieFlowAi: product behavior only — no e2e/host-card/ledger jargon (`workflow-policy/card-context.md`). On the card, do **not** write class labels (`tests_only` / `simple_fix` / `product_change`); those stay in the return to the coordinator.
 
 ## 4. Branches
 
@@ -41,10 +41,26 @@ Prefer Open checkout. Else author’s card branch; never rename/commit on it. Un
 
 **Bounce:** reproduce post-deploy scenario first. Reproduced → Fail (+ media ids). Cannot reproduce → say what you tried; unrebutted production evidence still Fail unless a newer fix cleared it. Prefer e2e locking the regression.
 
-## 6. Out of scope / re-run
+## 6. Classify each finding (return to coordinator)
 
-No author code fixes; no funnel move/approve; no related-improvements search; no measure gates / MCP dump rebuild. One Pass/Fail per diff unless user retries (`gates.md` re-run budget).
+Every actionable finding gets **exactly one** class. Doubt → `product_change`. Heuristic: *without the patch, can the user/API still get the wrong behavior?* → yes = `product_change`.
 
-## 7. Return to coordinator
+| Class | When | Who acts later |
+| --- | --- | --- |
+| `tests_only` | Behavior already correct; missing assert/scenario only. Requires Core **Pass** for this item. | Reviewer (`add`) |
+| `simple_fix` | Core **Pass**; tiny patch; **no** change to HTTP/MCP contract, slug, status, envelope, or business rule (typo, defensive null-guard, flaky assert). | Reviewer |
+| `product_change` | Rule/contract/side-effect changes, **or** this item (or Core overall) is a product **Fail**. | Author → Corrigir |
 
-Code · owners · repos/branches · bounce path/media · Pass/Fail (+ bounce reproduce?) · UX/E2E/payment/CAPTCHA · checks skipped. Fail → write findings on card; do not approve.
+Core overall **Fail** ⇒ at least one finding is `product_change` (never classify the Fail set as only `tests_only` / `simple_fix`).
+
+For each finding return: short title · class · one-line why · (optional) expected test scenario if already obvious.
+
+## 7. Out of scope / re-run
+
+No author product-code fixes here; no funnel move/approve; no related-improvements search; no measure gates / MCP dump rebuild. One Pass/Fail per diff unless user retries (`gates.md` re-run budget). Classification + e2e specs only as above.
+
+## 8. Return to coordinator
+
+Code · owners · repos/branches · bounce path/media · Pass/Fail (+ bounce reproduce?) · UX/E2E/payment/CAPTCHA · checks skipped · **findings[] with class** (`tests_only` / `simple_fix` / `product_change`).
+
+Fail → write **product** findings on card (no class labels / no gate jargon); do not approve. Coordinator adds the **Testes esperados** packet and outcome.

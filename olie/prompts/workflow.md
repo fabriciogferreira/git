@@ -22,7 +22,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 | --- | --- | --- |
 | 'Não iniciado' | Tech lead places the card. You take it when it is your turn to develop. | The field 'atribuído a' says who must solve it. |
 | 'Em progresso' | You | Execute the card. |
-| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap/Coverage/Mutation when backend, and Tests), then paste `colleague-review.md`. The review records Pass, Corrigir, or reviewer-fix and does not move. `finalize` applies it: Pass → 'Validação'; core fail → 'Corrigir'. |
+| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap/Coverage/Mutation when backend, and Tests), then paste `colleague-review.md`. Classifies findings (`tests_only` / `simple_fix` / `product_change`). Product fail → Corrigir with **Testes esperados**; reviewer may close only tests/simple fixes then ask for gates. Records Pass, Corrigir, or reviewer-fix; does not move. `finalize` applies it: Pass → 'Validação'; fail → 'Corrigir'. |
 | `changes-requested` (normally 'corrigir ou melhorar') | The person who owns the card | The review failed. Fix it. |
 | 'validação' | Tech lead | Approve or send it back. Use `~/git/olie/prompts/validation.md`. |
 | 'Revisão de Produção' | You, once the change is in production | Confirm production behavior. Local success is not enough. The review records Pass, Fail, or Blocked and does not move. `finalize` applies a Pass → 'concluído' or a Fail → 'corrigir'. |
@@ -35,12 +35,12 @@ Review cards sitting in 'QA/CR' that belong to colleagues. Use `~/git/olie/promp
 For each colleague card in 'QA/CR': run manager **Prepare** (starts the execution), **Card Spec** (and **Gap** / **Coverage** / **Mutation** when backend, plus **Tests**), then paste `~/git/olie/prompts/colleague-review.md`. That coordinator:
 
 1. Reads the Card Spec dump (`olie/cards/<CODE>/`); does not MCP-rebuild.
-2. Runs `colleague-review-core.md` (product review + e2e). Optional gap: agent reads manager **Gap** seed.
-3. Takes Gap/Coverage/Mutation/Tests from manager artifacts (pending until you run them).
+2. Runs `colleague-review-core.md` (product review + e2e + finding classes), then Gap seed, then classifies.
+3. **Corrigir branch** (Core Fail / `product_change`): findings + mandatory **Testes esperados** (Gap/Coverage/Mutation expectations); no product fix by reviewer. **Reviewer branch** (`tests_only` / `simple_fix`): plan → commit tests/simple fixes → ask you for Coverage → Mutation → Tests → Typecheck (agent does not measure).
 4. Prints one scoreboard and applies **Colleague review outcome** in `workflow-policy/gates.md`. Do not approve PRs and do not move. The user sends `finalize` (`~/git/olie/prompts/finalize.md`):
    - Pass → approve PRs and move to 'Validação'.
-   - Core fail → move to 'Corrigir'.
-   - Reviewer-fix: core Pass but gap/coverage/mutation/Tests open → stay 'QA/CR'.
+   - Fail (product) → move to 'Corrigir' (author uses the test packet).
+   - Reviewer-fix: core Pass but gates still open → stay 'QA/CR'.
 
 ## 2. Production review
 

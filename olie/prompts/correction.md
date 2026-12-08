@@ -1,14 +1,16 @@
 # Card Correction Workflow
 
-Fix card `dop-1138` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
+Fix card `{{ code }}` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth**.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/dop-1138/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/`, and `prs.md` (reviews, threads inline e comentários de cada PR linkado — já vem no dump, não buscar no GitHub). Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). Every actionable point in `prs.md` with `local: aberto` is a finding. `local: resolvido` is already closed. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `olie/cards/{CODE}/`; never post to card content; no commit in this pass.
+
+**Return from QA/CR:** if media (or the latest review note) includes **Testes esperados** and/or a Gap **Tests to add** list from colleague review, treat that block as a **mandatory checklist** alongside product findings — implement the fix **and** the tests that prove each scenario before handoff. Do not rediscover from scratch when the packet is already on the card.
 
 ### 1. Stage
 
@@ -24,7 +26,7 @@ Use the card/PR branch in every involved repo (incl. private e2e root — `workf
 
 ### 4. Plan (Plan mode)
 
-`SwitchMode` → **plan**. Document: PRs checked (`prs.md`: reviews, threads, comentários); each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log.
+`SwitchMode` → **plan**. Document: PRs checked (`prs.md`: reviews, threads, comentários); each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log. Include every **Testes esperados** / Gap item from the QA/CR return.
 
 **Scope triage** per item: in-scope / simple (fix here) / out-of-scope (propose card). If **>3 new** findings not in the return → stop and ask before expanding.
 
@@ -32,7 +34,7 @@ Use the card/PR branch in every involved repo (incl. private e2e root — `workf
 
 ### 5. TDD + execute
 
-Per fix: Red (failing regression) → Green (minimal) → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts; `pt-br.json` only. Controlled mode: one item per `next`.
+Per fix: Red (failing regression) → Green (minimal) → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts; `pt-br.json` only. Controlled mode: one item per `next`. Prefer red tests that match **Testes esperados** first when that packet exists.
 
 **Generate, do not format or typecheck.** Same ban as `implementation.md`: no Pint, Prettier, php-cs-fixer, `eslint --fix`, or other formatter; no PHPStan, `vue-tsc`, `tsc`, or other type checker. Behavior tests still run. The style commit is manager **Format** only (`workflow-policy/host.md` **Formatting**) — do not make it here. If you think a format run is needed, ask the user in chat and wait for the answer; do not run it.
 
@@ -44,10 +46,10 @@ Do **not** Resolve threads or post review-body audit comments in this paste (**C
 
 ### 7. Done
 
-Every finding addressed or documented (non-issue / out-of-scope); checklist verified; report triage + new-finding count + touched paths + tests.
+Every finding addressed or documented (non-issue / out-of-scope); **Testes esperados** / Gap checklist cleared or explicitly deferred with user OK; checklist verified; report triage + new-finding count + touched paths + tests.
 
 For each finding from `prs.md` closed this pass (fixed, non-issue, or out-of-scope): set its `- local:` line to `` `resolvido` `` and write the same id in `prs-status.json` (`status: resolvido`, one-line `note`). One mark per review, thread, or comment id — shape is in the header of `prs.md`. A review body with several points stays `aberto` until every point in it is closed; record partial progress in `note`. Do not call GitHub here — Resolve stays in finalize Phase B. The next Card Spec keeps `resolvido`.
 
-Refresh `olie/cards/dop-1138/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
+Refresh `olie/cards/{{ code }}/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
 
 **Do not** commit/push/PR hint — next is `implementation-validation.md`. Post `### Evidência — {N}º Correção` now (`workflow-policy/evidence.md`); finalize refreshes the same heading later.
