@@ -1,6 +1,6 @@
 # DOP-1306 — [Config IA] 1.13 Assistentes da etapa
 
-_Dumped at 2026-12-06T18:27:12-03:00_
+_Dumped at 2026-12-08T17:03:40-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -17,14 +17,24 @@ Permite consultar e gerenciar assistentes de uma etapa pelas rotas REST aninhada
 
 ## Current funnel step
 
-- `1449` Não iniciado (catalog: **Não iniciado**)
+- `1450` Em progresso (catalog: **Em progresso**)
 
 ## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
-- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): —
-- **Adicione informações sobre o que precisa ser atualizado** (`4164`): —
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): ## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
 
 ## Parent
 

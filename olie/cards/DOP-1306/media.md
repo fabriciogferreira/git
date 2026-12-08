@@ -1,6 +1,177 @@
 # Media — DOP-1306
 
-_filter=default · 14 items_
+_filter=default · 29 items_
+
+## 01a25741-2ecd-73c4-a55e-d24444526a94
+
+- at: `2026-12-08T20:03:39.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a251b5-7a3f-7073-8e58-1bca49923654
+
+- at: `2026-12-07T18:12:57.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a251b5-7770-7152-ad86-d7e923c42f01
+
+- at: `2026-12-07T18:12:56.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+Fabrício, voltou para correção por 1 ponto:
+- O PATCH aceita desligar os dois destinos de resultado (mídia e formulário). Nesse estado o assistente roda, gasta crédito de IA e descarta o resultado. Precisa responder 422.
+- O resto está aderente ao padrão REST do épico, e o cross-frame está ok.
+
+Detalhes no review: https://github.com/olie-ai/api-main/pull/779
+
+## 01a251b5-756c-729d-b139-3d28364d4aa2
+
+- at: `2026-12-07T18:12:56.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1306: api-main handoff](https://github.com/olie-ai/api-main/pull/779) recebeu uma revisão 
+
+Revisão do DOP-1306. Há um bloqueante; o resto segue o contrato REST do épico (rotas aninhadas, Resource, Service por ação, tools MCP sobre os mesmos Services, cross-frame correto).
+
+## Bloqueante: o PATCH deixa o assistente sem destino de resultado
+
+No create, `result_as_media` ou `result_as_dynamic_form` é obrigatório (`required_without`). No PATCH as regras são `sometimes` e o `fill` aplica sem checar o estado final:
+- `app/Services/ProjectFunnel/StepAssistant/UpdateStepAssistant.php:39-40` e `:77`
+- `app/Http/Requests/ProjectFunnel/UpdateProjectFunnelStepAssistantRequest.php:40-41`
+
+Exemplo: um assistente com só formulário recebe `{"result_as_dynamic_form": null}`, ou um com só mídia recebe `{"result_as_media": false}`. A API responde 200, e o assistente continua ativo. Ele roda o agente e gasta crédito de IA. Depois o `StepAssistantResultTreaterJob` não grava o resultado em lugar nenhum, e o log fica como sucesso. Pelo MCP, um agente chega a esse estado com facilidade.
+
+O teste `tests/Feature/Mcp/Tools/StepAssistantToolsTest.php:701` cria exatamente esse estado (media=false + form=null) e o trata como esperado.
+
+Correção sugerida: validar no Service a regra sobre o estado mesclado (atual + payload). Se os dois destinos ficarem vazios, responder 422. Ajustar o teste para cobrir o 422 no REST e no MCP.
+
+## Não bloqueantes (não voltam sozinhos)
+- A descrição da tool diz que `result_as_dynamic_form` é exclusivo com `result_as_media`, mas o código aceita os dois. Ajustar o texto.
+- O DELETE responde 200 com o recurso; a rota antiga respondia 204. Vale alinhar com os PRs irmãos.
+- Descrição do PR: hoje está só "handoff". Pelo CLAUDE.md, ela deve estar em pt-BR e explicar o que mudou e por quê.
+- Ordem de merge: este PR deve entrar depois do #751 (DOP-1137), com rebase. Os conflitos com os irmãos são simples (listas de tools e rotas, `StepAssistantResource` idêntico).
+
+## 01a250e1-372e-7054-8dfd-1eb5d0692cf9
+
+- at: `2026-12-07T14:21:06.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a250d1-5ecf-73fb-b810-4ca026bd404b
+
+- at: `2026-12-07T14:03:48.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Vinicius Cruz</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
+
+## 01a2505b-d1c7-70c7-9128-05d078aa1330
+
+- at: `2026-12-07T11:55:24.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a24d6c-9e91-72d5-b72a-e87e172d6891
+
+- at: `2026-12-06T22:14:53.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — Implementation
+
+**Back**
+diff: fba4a29e..d29271c7 (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | ok |
+| mutation | 100% no diff; meta 1 pp: n/a |
+| coverage | 100% no diff; meta 1 pp: n/a |
+| all test | 13733 passed / 13741 total (8 skipped) |
+
+## 01a24d6c-3c4c-711b-9482-cfd741a13f36
+
+- at: `2026-12-06T22:14:28.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24d6c-3add-703c-b48f-06f4cd1dccaf
+
+- at: `2026-12-06T22:14:28.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24d6c-3822-71f5-adc9-fdfe246a2fd5
+
+- at: `2026-12-06T22:14:27.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Adicione informações sobre o que precisa ser atualizado</b> alterada de <s>vazio</s> para <b>## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24d6c-380e-7227-bc8f-b11f60ef7a02
+
+- at: `2026-12-06T22:14:27.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Precisa atualizar a documentação do api-main no Postman?</b> alterada de <s>vazio</s> para <b>Sim</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24d6c-2c6e-73d7-89c8-f8fe09e63d89
+
+- at: `2026-12-06T22:14:24.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ feature/DOP-1306-manage-step-assistants] [DOP-1306: api-main handoff](https://github.com/olie-ai/api-main/pull/779) foi aberto no GitHub pelo usuário [@fabriciogferreira](https://github.com/fabriciogferreira) no repositório [api-main](https://github.com/olie-ai/api-main)
+
+
+Conteúdo: Card `DOP-1306`.
+
+Handoff for `api-main` (`feature/DOP-1306-manage-step-assistants` → `develop`).
+
+## 01a24d6c-2b81-71ff-97ee-13bca9bd16b3
+
+- at: `2026-12-06T22:14:24.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>vazio</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/779 |</b>. Ação de: Aplicação n8n olietech
+
+## 01a24d41-901b-737b-aad0-32630ed7eba6
+
+- at: `2026-12-06T21:27:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a23397-7791-7044-b9fd-cae0d3bd040f
 

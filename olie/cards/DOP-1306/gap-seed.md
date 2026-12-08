@@ -1,8 +1,8 @@
 # Gap seed — DOP-1306
 
 - status: `ready`
-- measured_at: 2026-12-06T18:43:51
-- tip: `fba4a29e4ada3e855ecd3298c4a69dd379716852`
+- measured_at: 2026-12-08T17:26:20
+- tip: `18f42a0b85dcab8b66f8963613663a3e4bc9d82e`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1306/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1306/worktree/git/olie/cards/DOP-1306`
 
@@ -39,6 +39,13 @@
 - **it:** creates a step assistant with result_as_dynamic_form via MCP
 - **it:** rejects ai_agent_id from another frame on MCP create
 - **it:** rejects invalid failure_funnel_step_id on MCP create and edit
+- **it:** declares schemas for index get create edit and delete step assistant tools
+- **it:** rejects invalid MCP write payloads and exposes failureContext keys
+- **it:** clears failure_funnel_step_id and result_as_dynamic_form with null via edit tool
+- **it:** rejects edit that leaves the assistant without a result destination via MCP
+- **it:** creates the same assistant shape via nested HTTP and MCP
+- **it:** returns the same foreign-agent validation key on nested HTTP and MCP create
+- **it:** registers step assistant tools on ToolProvider
 
 ### `tests/Feature/Mcp/Tools/ToolAnnotationsTest.php`
 - **describe:** mcp tool contract
@@ -57,6 +64,27 @@
 - **it:** creates a nested assistant with result_as_dynamic_form
 - **it:** rejects ai_agent_id from another frame on create
 - **it:** rejects failure_funnel_step_id from another frame or the same step
+- **it:** clears failure_funnel_step_id on patch and covers nullable step rule branches
+- **it:** rejects patch that leaves the assistant without a result destination
+- **it:** resolves route step id when the route parameter is a scalar
+- **it:** resolves route step id from a bound FunnelStep model
+- **it:** rejects a bound step object that has no id when resolving routeStepId
+- **it:** declares nested store and update validation rules
+- **it:** fails existsStepRule with a translated missing-step message
+
+### `tests/Feature/Seeder/PopulateProjectFunnelsTest.php`
+- **describe:** project funnel seeder
+- **it:** should populate project funnels correctly
+
+### `tests/Unit/ProjectQueryingFunnelAnswerPoolSortTest.php`
+- **it:** sorts projects by funnel form answer with raw positional arguments
+- **it:** sorts projects by funnel form answer when object args follow filter key order
+- **it:** sorts projects by funnel form answer when object argument keys are shuffled
+- **it:** rejects incomplete funnel form answer sort arguments
+- **it:** rejects legacy bare edge-then-funnel sort argument order
+- **it:** rejects funnel form answer sort when the funnel belongs to another frame
+- **it:** rejects funnel form answer sort when the edge belongs to another frame
+- **it:** declares funnel form answer sort arguments in metadata matching the filter
 
 ## Notebook titles
 
@@ -72,7 +100,7 @@
 ```markdown
 # DOP-1306 — [Config IA] 1.13 Assistentes da etapa
 
-_Dumped at 2026-12-06T18:27:12-03:00_
+_Dumped at 2026-12-08T17:03:40-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -89,14 +117,24 @@ Permite consultar e gerenciar assistentes de uma etapa pelas rotas REST aninhada
 
 ## Current funnel step
 
-- `1449` Não iniciado (catalog: **Não iniciado**)
+- `1450` Em progresso (catalog: **Em progresso**)
 
 ## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
-- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): —
-- **Adicione informações sobre o que precisa ser atualizado** (`4164`): —
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): ## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
 
 ## Parent
 
