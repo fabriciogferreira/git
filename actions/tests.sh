@@ -4,6 +4,12 @@
 # landing/websocket/e2e passava sem teste. O wrapper roda o runner de cada repo
 # alterado e grava um artefato único (lib/tests/ARTIFACT.md).
 #
+# Também: no terminal integrado do Cursor o runner vive no cgroup
+# app-cursor-*.scope. Pest(22)+Playwright(E2E_WORKERS=12) estoura RAM e o
+# Electron morre → todas as janelas fecham e o docker exec do e2e morre junto.
+# Por isso o menu lança o wrapper num transient systemd --user (fora do
+# Cursor), com caps conservadores, a menos que WORKVM_TESTS_FOREGROUND=1.
+#
 #   tests.sh            suite dos repos alterados → latest.json (fecha o gate)
 #   tests.sh --changed  só o que cobre o diff     → changed.json (smoke)
 
@@ -94,21 +100,143 @@ if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
     exit 1
 fi
 
+# Caps do menu: deixam headroom para o Cursor + outro card. Override livre.
+# Compose e2e ainda default 12 se o bin for chamado fora do manager.
+if [ -z "${E2E_WORKERS:-}" ]; then
+    E2E_WORKERS=6
+fi
+if [ -z "${WORKVM_HOST_CARD_PEST_PROCESSES:-}" ]; then
+    WORKVM_HOST_CARD_PEST_PROCESSES=12
+fi
+export E2E_WORKERS
+export WORKVM_HOST_CARD_PEST_PROCESSES
+
+ART_DIR="$DATA_DIR/tests/$PROJECT/$SAFE_CODE"
+mkdir -p "$ART_DIR"
+RUN_LOG="$ART_DIR/manager-run.log"
+RUN_EXIT="$ART_DIR/manager-run.exit"
+UNIT="workvm-pcm-tests-${PROJECT}-${SAFE_CODE}"
+# systemd unit: só [a-z0-9._@-]
+UNIT=$(printf '%s' "$UNIT" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._@-' '-')
+
 terminal_normal
 manager_banner "$PROJECT" "$CODE"
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
 printf 'Modo:     %s\n' "$MODE"
 printf 'Bin:      %s\n' "$HOST_CARD_TESTS_CMD"
-printf 'Artefato: %s\n\n' "$ART_JSON"
+printf 'Artefato: %s\n' "$ART_JSON"
+printf 'E2E_WORKERS=%s  WORKVM_HOST_CARD_PEST_PROCESSES=%s\n\n' \
+    "$E2E_WORKERS" "$WORKVM_HOST_CARD_PEST_PROCESSES"
+
+run_tests_foreground() {
+    # shellcheck disable=SC2086
+    bash "$HOST_CARD_TESTS_CMD" \
+        --project "$PROJECT" \
+        --code "$CODE" \
+        $EXTRA
+}
+
+run_tests_detached() {
+    if systemctl --user is-active --quiet "$UNIT.service" 2>/dev/null \
+        || systemctl --user is-activating --quiet "$UNIT.service" 2>/dev/null; then
+        printf 'Já há um Tests neste card (%s).\n' "$UNIT"
+        printf 'Aguarde ou: systemctl --user stop %s.service\n' "$UNIT"
+        return 1
+    fi
+    systemctl --user reset-failed "$UNIT.service" 2>/dev/null || true
+    rm -f "$RUN_EXIT"
+    : > "$RUN_LOG"
+
+    # Transient service no user.slice — sobrevive se o Cursor (app-cursor-*.scope) morrer.
+    systemd-run --user \
+        --unit="$UNIT" \
+        --collect \
+        --working-directory="$SCRIPT_DIR" \
+        --setenv=HOME="$HOME" \
+        --setenv=USER="${USER:-}" \
+        --setenv=PATH="$PATH" \
+        --setenv=XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+        --setenv=XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}" \
+        --setenv=E2E_WORKERS="$E2E_WORKERS" \
+        --setenv=WORKVM_HOST_CARD_PEST_PROCESSES="$WORKVM_HOST_CARD_PEST_PROCESSES" \
+        --setenv=E2E_SUITE="${E2E_SUITE:-}" \
+        /bin/bash -c '
+            set +e
+            cmd=$1; project=$2; code=$3; extra=$4; log=$5; exitf=$6
+            if [ -n "$extra" ]; then
+                bash "$cmd" --project "$project" --code "$code" "$extra" >>"$log" 2>&1
+            else
+                bash "$cmd" --project "$project" --code "$code" >>"$log" 2>&1
+            fi
+            ec=$?
+            printf "%s\n" "$ec" >"$exitf"
+            exit "$ec"
+        ' bash "$HOST_CARD_TESTS_CMD" "$PROJECT" "$CODE" "$EXTRA" "$RUN_LOG" "$RUN_EXIT" \
+        || true
+
+    printf 'Executando %s fora do cgroup do Cursor (unit %s).\n' "$LABEL" "$UNIT"
+    printf 'Se o Cursor fechar, o gate continua. Log: %s\n\n' "$RUN_LOG"
+
+    # Espelha o log no terminal do manager enquanto a unit roda.
+    tail -n +1 -F "$RUN_LOG" 2>/dev/null &
+    TAIL_PID=$!
+    # shellcheck disable=SC2064
+    trap "kill $TAIL_PID 2>/dev/null || true; rm -f \"$PROJECT_MENU\" \"$CARD_MENU\"; terminal_cleanup" EXIT
+
+    waited=0
+    while [ ! -f "$RUN_EXIT" ]; do
+        if ! systemctl --user is-active --quiet "$UNIT.service" 2>/dev/null \
+            && ! systemctl --user is-activating --quiet "$UNIT.service" 2>/dev/null; then
+            # Unit sumiu (--collect) ou falhou ao subir — dá um tempo ao .exit
+            slept=0
+            while [ ! -f "$RUN_EXIT" ] && [ "$slept" -lt 20 ]; do
+                sleep 0.25
+                slept=$((slept + 1))
+            done
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+        # Evita hang infinito se a unit travar sem gravar .exit
+        if [ "$waited" -ge 7200 ]; then
+            printf '\nTimeout (2h) aguardando %s — confira: systemctl --user status %s.service\n' \
+                "$UNIT" "$UNIT"
+            kill "$TAIL_PID" 2>/dev/null || true
+            return 124
+        fi
+    done
+
+    kill "$TAIL_PID" 2>/dev/null || true
+    wait "$TAIL_PID" 2>/dev/null || true
+    # Restaura trap original do script
+    trap 'rm -f "$PROJECT_MENU" "$CARD_MENU"; terminal_cleanup' EXIT
+
+    if [ -f "$RUN_EXIT" ]; then
+        read -r STATUS < "$RUN_EXIT" || STATUS=1
+    else
+        STATUS=1
+        printf '\nSem %s — a unit provavelmente não subiu (systemd-run / journalctl --user -u %s).\n' \
+            "$RUN_EXIT" "$UNIT"
+    fi
+    return "${STATUS:-1}"
+}
+
 printf 'Executando %s (repos alterados pelo card)...\n\n' "$LABEL"
 
-# shellcheck disable=SC2086
-bash "$HOST_CARD_TESTS_CMD" \
-    --project "$PROJECT" \
-    --code "$CODE" \
-    $EXTRA
-STATUS=$?
+if [ "${WORKVM_TESTS_FOREGROUND:-0}" = "1" ]; then
+    printf '(WORKVM_TESTS_FOREGROUND=1 — no cgroup do terminal atual)\n\n'
+    run_tests_foreground
+    STATUS=$?
+elif ! command -v systemd-run >/dev/null 2>&1; then
+    printf '(systemd-run ausente — foreground)\n\n'
+    run_tests_foreground
+    STATUS=$?
+else
+    run_tests_detached
+    STATUS=$?
+fi
+
 manager_done_sound
 
 printf '\n========================================\n'

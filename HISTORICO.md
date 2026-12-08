@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Manager Tests: Cursor fecha todas as janelas (cgroup + RAM)
+
+- **problema:** ao rodar **Tests** no `manager.sh` (terminal integrado do Cursor), no meio do e2e (Playwright) **todas** as janelas do Cursor fechavam; o gate ficava sem `latest.json` (e2e parado a meio, ex. 111/219).
+- **por que é um problema:** o runner vivia no cgroup `app-cursor-*.scope`. Pest (`min(nproc,22)`) + `E2E_WORKERS=12` (Chromium×N) + Cursor multi-janela (+ outro card em Coverage/Mutation) estourava memória; o Electron morria e levava o `docker exec playwright` junto. Não era `closewindow` do meta.
+- **resolvido como:** `actions/tests.sh` (1) lança `workvm-host-card-tests` via `systemd-run --user` (unit `workvm-pcm-tests-<project>-<code>`, fora do cgroup do Cursor — se o IDE cair o gate segue); (2) caps do menu quando unset: `E2E_WORKERS=6`, `WORKVM_HOST_CARD_PEST_PROCESSES=12` (override livre; `WORKVM_TESTS_FOREGROUND=1` volta ao foreground). Nota em `olie/prompts/workflow-policy/host.md` + atrito em `stop-on-broken-tooling.mdc`. Log: `…/tests/<project>/<code>/manager-run.log`.
+
 ## Host-card: Pest 429 vs e2e (LOGIN_/MAGIC_LINK_=10000 no `app`)
 
 - **problema:** ensure/patch sobe `LOGIN_THROTTLE_PER_MINUTE`/`MAGIC_LINK_*=10000` no compose e o RateLimiter lê `env(..., 10000)`. O serviço `app` (Pest) herdava o mesmo → `LoginIdentifyTest` / `MagicLinkControllerTest` esperavam 429 e recebiam 200 (3 fails no gate Tests). Multiplicar containers `http` não ajuda.
