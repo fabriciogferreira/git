@@ -1,6 +1,155 @@
 # Media — DOP-1137
 
-_filter=default · 45 items_
+_filter=default · 57 items_
+
+## 01a2528f-65b1-722d-9188-681d3c25e82c
+
+- at: `2026-12-07T22:10:59.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2522f-47bb-7222-8eea-871f4a620681
+
+- at: `2026-12-07T20:25:59.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a251d1-f65d-7151-acf4-1556e29ff1f7
+
+- at: `2026-12-07T18:44:04.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a2505b-db88-716f-bbd6-db825dc807d7
+
+- at: `2026-12-07T11:55:26.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a24218-b3ae-719a-8caf-c235442b1cd7
+
+- at: `2026-12-04T17:27:24.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2417c-6eb4-7365-b9c0-e8e67f38c07d
+
+- at: `2026-12-04T14:36:43.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a240e3-5df2-7226-8f74-0327bc40c6c6
+
+- at: `2026-12-04T11:49:32.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a240e3-5428-706a-801a-e3d5426b89da
+
+- at: `2026-12-04T11:49:29.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, os pontos anteriores foram tratados. Voltou para correção por dois ajustes:
+
+- Criar funil com etapa inválida consome a cota do plano, mesmo sem criar o funil.
+- `sort_config` aceita `arguments: []` em campos que exigem argumento.
+
+Atenção à ordem de merge: o #747 (DOP-1136) precisa entrar antes.
+
+Detalhes no review: https://github.com/olie-ai/api-main/pull/751
+
+## 01a240e3-4b1c-7024-8e9c-bacd4d69a7e3
+
+- at: `2026-12-04T11:49:27.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1137 [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança](https://github.com/olie-ai/api-main/pull/751) recebeu uma revisão 
+
+Os 3 pontos da revisão anterior foram tratados: metas viraram impedimento, a última etapa não pode ser excluída e o `sort_config` sem `arguments` é recusado. Faltam dois ajustes e um cuidado com a ordem de merge.
+
+## Bloqueantes
+
+### 1. Criar funil com etapa inválida consome a cota do plano
+`StoreProjectFunnel.php:97-100` salva o funil e só depois valida cada etapa no `StoreFunnelStep`. O `save()` dispara o `ProjectFunnelUsageObserver::creating`, que soma 1 no contador de uso. Esse contador fica no cache, então o rollback do banco não o desfaz.
+
+**Cenário:** o plano permite 5 funis e o cliente tem 4. Ele envia uma etapa com `sort_config` sem `arguments` pelo MCP e recebe 422. Corrige, tenta de novo e recebe 402 de limite atingido, mesmo com 4 funis.
+
+**Sugestão:** validar todas as etapas antes do `save()` do funil, ou devolver a cota quando a transação falhar. O teste de rollback deve conferir também o contador de uso.
+
+### 2. `sort_config` aceita `arguments: []` em campos que exigem argumento
+`FunnelStepSortConfigRules.php:43` só exige que `arguments` seja um array. Campos como `answer_pool` precisam do id da pergunta e lançam `ValidationException` quando ele não vem.
+
+**Cenário:** um POST de etapa com `{"field": "answer_pool", "direction": "asc", "arguments": []}` é gravado. Depois, mover um card para essa etapa responde 422, mas o card já foi movido, porque a ordenação roda depois da transação (`LinkProjectToFunnelStep`).
+
+**Sugestão:** exigir os argumentos dos campos que dependem deles, já na escrita da etapa. Adicionar teste.
+
+## Ordem de merge
+Este PR contém commits do #747 (DOP-1136) até `c51c264d`, sem as correções feitas depois. O #747 precisa entrar em `develop` primeiro. Em seguida, atualize esta branch. Há conflito em 3 arquivos de teste, e os testes do #747 que criam funil sem `steps` vão precisar de ajuste.
+
+## Não bloqueante
+- Dois DELETE simultâneos pelo MCP podem deixar o funil sem etapas. O `DeleteFunnelStepTool` abre a transação e lê dados antes do lock, então a contagem de etapas pode usar um snapshot antigo.
+
+## 01a2407f-354e-70c3-8d7c-e76cf63b9370
+
+- at: `2026-12-04T10:00:08.000000Z`
+- by: —
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, este item precisa de atenção pois resta 1 dia para finalizar o sprint atual.
+
+## 01a23864-e08f-7399-afda-d956576fc46f
+
+- at: `2026-12-02T20:14:24.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a23864-7843-72b5-9a18-8b4e22432f14
+
+- at: `2026-12-02T20:13:58.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: d1536afa..6d8d9ee (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | ok |
+| mutation | 100% no diff; meta 1 pp: sim |
+| coverage | 100% no diff; meta 1 pp: sim |
+| all test | 13974 passed / 13982 total |
+
 
 ## 01a237ae-b2de-702b-b5a9-3d158a2597d3
 

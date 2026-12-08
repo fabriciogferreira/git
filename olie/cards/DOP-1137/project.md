@@ -1,6 +1,6 @@
 # DOP-1137 — [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança
 
-_Dumped at 2026-12-02T17:06:21-03:00_
+_Dumped at 2026-12-08T15:22:24-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -19,7 +19,7 @@ Permite criar, editar, reordenar e excluir etapas uma a uma, sem reenviar o funi
 
 - `1452` QA/CR (catalog: **QA/CR**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
