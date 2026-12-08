@@ -24,13 +24,8 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from olie_dev_funnel import (  # noqa: E402
-    DOCS_FORM_ID,
-    FUNNEL_ID,
-    ID_TO_NAME,
-    PROJECT_SLIM_FILENAME,
-    STEP_IDS,
-)
+import dev_funnel  # noqa: E402
+from olie_dev_funnel import PROJECT_SLIM_FILENAME  # noqa: E402 — shared filename
 
 MCP_URL = os.environ.get("OLIE_MCP_URL", "https://api.olie.ai/mcp/management")
 ENV_D = Path.home() / ".config" / "environment.d"
@@ -144,8 +139,11 @@ def md_escape_fence(text: str) -> str:
     return text.replace("```", "``\u200b`")
 
 
-def slim_project(project: dict[str, Any]) -> dict[str, Any]:
+def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
     """Keep only fields the agent/pre-qa contract needs (see teste.json shape)."""
+    step_ids = funnel.STEP_IDS
+    id_to_name = funnel.ID_TO_NAME
+    docs_form_id = funnel.DOCS_FORM_ID
     steps_out: list[dict[str, Any]] = []
     for step in project.get("funnel_steps") or []:
         if not isinstance(step, dict):
@@ -155,28 +153,29 @@ def slim_project(project: dict[str, Any]) -> dict[str, Any]:
             sid_i = int(sid)
         except (TypeError, ValueError):
             continue
-        if sid_i not in STEP_IDS:
+        if sid_i not in step_ids:
             raise SystemExit(
                 f"error: current funnel_step id {sid_i} ({step.get('name')!r}) "
-                f"is not in Dev - Olie Principal catalog {sorted(STEP_IDS)}"
+                f"is not in {funnel.FUNNEL_NAME} catalog {sorted(step_ids)}"
             )
         # Keep live step object; annotate catalog name for humans
         slim_step = dict(step)
-        slim_step["catalog_name"] = ID_TO_NAME.get(sid_i)
+        slim_step["catalog_name"] = id_to_name.get(sid_i)
         steps_out.append(slim_step)
 
     docs_blocks: list[dict[str, Any]] = []
-    for block in project.get("all_forms_answers") or []:
-        if not isinstance(block, dict):
-            continue
-        form = block.get("form") or {}
-        form_id = block.get("form_id") or form.get("id")
-        try:
-            if int(form_id) != DOCS_FORM_ID:
+    if docs_form_id is not None:
+        for block in project.get("all_forms_answers") or []:
+            if not isinstance(block, dict):
                 continue
-        except (TypeError, ValueError):
-            continue
-        docs_blocks.append(block)
+            form = block.get("form") or {}
+            form_id = block.get("form_id") or form.get("id")
+            try:
+                if int(form_id) != int(docs_form_id):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            docs_blocks.append(block)
 
     return {
         "project": {
@@ -191,8 +190,8 @@ def slim_project(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def write_project_slim(out: Path, project: dict[str, Any]) -> dict[str, Any]:
-    payload = slim_project(project)
+def write_project_slim(out: Path, project: dict[str, Any], funnel: Any) -> dict[str, Any]:
+    payload = slim_project(project, funnel)
     (out / PROJECT_SLIM_FILENAME).write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -200,9 +199,10 @@ def write_project_slim(out: Path, project: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str) -> None:
+def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: Any) -> None:
     project = slim.get("project") or slim
     code = project.get("code") or ""
+    docs_form_id = funnel.DOCS_FORM_ID
     lines = [
         f"# {code} — {project.get('name') or ''}",
         "",
@@ -217,7 +217,7 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str) -> None:
         f"- id: `{project.get('id')}`",
         f"- code: `{code}`",
         f"- parent_id: `{project.get('parent_id')}`",
-        f"- funnel: `{FUNNEL_ID}` Dev - Olie Principal",
+        f"- funnel: `{funnel.FUNNEL_ID}` {funnel.FUNNEL_NAME}",
         "",
         "## Description",
         "",
@@ -237,10 +237,16 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str) -> None:
     lines += ["", "## Docs form (Finalize)", ""]
     blocks = project.get("all_forms_answers") or []
     if not blocks:
-        lines.append(
-            f"_No form `{DOCS_FORM_ID}` answers on card yet "
-            "(agent writes `pre-qa-docs.json` before Finalize)._"
-        )
+        if docs_form_id is None:
+            lines.append(
+                f"_No docs form on {funnel.FUNNEL_NAME} "
+                "(Finalize does not require pre-qa-docs.json)._"
+            )
+        else:
+            lines.append(
+                f"_No form `{docs_form_id}` answers on card yet "
+                "(agent writes `pre-qa-docs.json` before Finalize)._"
+            )
         lines.append("")
     for block in blocks:
         form = block.get("form") or {}
@@ -710,14 +716,16 @@ def dump_card(
     code_or_id: str,
     cards_root: Path,
     *,
+    host_project: str = "olie",
     with_parent: bool = True,
     _seen: set[str] | None = None,
 ) -> Path:
+    funnel = dev_funnel.load(host_project)
     token = load_token()
     dumped_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
     seen = _seen if _seen is not None else set()
 
-    print(f"dump {code_or_id} → {cards_root}/…", file=sys.stderr)
+    print(f"dump {code_or_id} ({host_project}) → {cards_root}/…", file=sys.stderr)
     details = mcp_call(
         token, "get-project-details-tool", {"project_identifier": code_or_id}, 1
     )
@@ -734,8 +742,8 @@ def dump_card(
     out = cards_root / code
     out.mkdir(parents=True, exist_ok=True)
 
-    slim = write_project_slim(out, project)
-    write_project_md(out, slim, dumped_at)
+    slim = write_project_slim(out, project, funnel)
+    write_project_md(out, slim, dumped_at, funnel)
 
     model_id = project.get("id") or code
     notebook = mcp_call(
@@ -764,7 +772,13 @@ def dump_card(
         parent_proj = parent_details.get("project") or parent_details
         parent_code = str(parent_proj.get("code") or "").strip().upper() or None
         if parent_code:
-            dump_card(parent_code, cards_root, with_parent=False, _seen=seen)
+            dump_card(
+                parent_code,
+                cards_root,
+                host_project=host_project,
+                with_parent=False,
+                _seen=seen,
+            )
 
     write_index(out, code, dumped_at, parent_code=parent_code)
 
@@ -798,6 +812,12 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--code", required=True, help="Card code or UUID, e.g. DOP-1136")
     p.add_argument(
+        "--project",
+        default="olie",
+        choices=("olie", "locav", "televisao"),
+        help="Host-card project → funnel catalog (default: olie)",
+    )
+    p.add_argument(
         "--cards-root",
         default=str(Path.home() / "git" / "olie" / "cards"),
         help="Directory that holds per-card folders",
@@ -809,7 +829,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Also dump parent_id with the same script (default: true)",
     )
     args = p.parse_args(argv)
-    dump_card(args.code, Path(args.cards_root), with_parent=bool(args.with_parent))
+    dump_card(
+        args.code,
+        Path(args.cards_root),
+        host_project=str(args.project),
+        with_parent=bool(args.with_parent),
+    )
     return 0
 
 

@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Card Spec: catálogo de funil por projeto (Locav/Televisão)
+
+- **problema:** `olie_card_dump.py` validava `funnel_steps` só contra `olie_dev_funnel` (Dev - Olie Principal, ids 1448–1455). Card Spec / open dump de Televisão (ex. TV-16 em QA/CR `4151`) ou Locav falhava com `is not in Dev - Olie Principal catalog`. O menu passava `--project` só no path; o bash não encaminhava `--project` ao Python.
+- **por que é um problema:** todo Card Spec Locav/Televisão quebrava; correction/implementation paravam em “Spec ausente”; Prepare/Open avisavam dump falho e o agente pedia Card Spec de novo.
+- **resolvido como:** `lib/televisao_dev_funnel.py` (funil 728) + `lib/locav_dev_funnel.py` (funil 333) + `lib/dev_funnel.load(project)`; dump/`workvm-olie-card-dump`/`actions/card-spec.sh` passam `--project` até o slim; docs form 762 só no catálogo Olie. Teste `lib/dev_funnel_test.py`.
+
 ## Locav/Televisão alinhados ao pipeline Finalize/Tests/Typecheck da Olie
 
 - **problema:** prompts, policy e menus de Locav/Televisão ficaram atrás da Olie (pre-qa/pest-parallel, colleague sem classes, Tests/Typecheck só olie, sandbox Locav sem flock/chave on-disk).

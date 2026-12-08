@@ -67,4 +67,4 @@ for conf in "${HOME}/.config/environment.d/"*.conf; do
 done
 set +a
 
-exec python3 "$PY" --code "$code" --cards-root "$cards_root" "${parent_flag[@]}"
+exec python3 "$PY" --code "$code" --project "$project" --cards-root "$cards_root" "${parent_flag[@]}"

@@ -97,7 +97,7 @@ printf 'Card:    %s\n' "$CODE"
 printf 'Destino: %s\n\n' "$OUT_DIR"
 printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
 
-bash "$DUMP_CMD" --code "$CODE" --cards-root "$CARDS_ROOT"
+bash "$DUMP_CMD" --code "$CODE" --project "$PROJECT" --cards-root "$CARDS_ROOT"
 STATUS=$?
 
 printf '\n========================================\n'
