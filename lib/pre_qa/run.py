@@ -21,13 +21,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 
+from dev_funnel import load as load_funnel  # noqa: E402
 from olie_dev_funnel import (  # noqa: E402
     DOCS_FIELD_DETAIL,
     DOCS_FIELD_RADIO,
     DOCS_FORM_ID,
     PRE_QA_DOCS_FILENAME,
-    STEPS,
-    normalize_step_name,
 )
 from pre_qa.plan import (  # noqa: E402
     COMMIT_FILENAME,
@@ -90,8 +89,10 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "").strip().lower())
 
 
-def find_qa_step(project_http: dict[str, Any]) -> dict[str, Any] | None:
-    qa_id = STEPS["QA/CR"]
+def find_qa_step(
+    project_http: dict[str, Any], *, project: str = "olie"
+) -> dict[str, Any] | None:
+    qa_id = load_funnel(project).STEPS["QA/CR"]
     for funnel in project_http.get("funnels") or []:
         for step in funnel.get("steps") or []:
             try:
@@ -620,10 +621,16 @@ def funnel_step_names(*sources: dict[str, Any]) -> list[str]:
     return names
 
 
-def find_named_step(project_http: dict[str, Any], canonical: str) -> dict[str, Any] | None:
+def find_named_step(
+    project_http: dict[str, Any],
+    canonical: str,
+    *,
+    project: str = "olie",
+) -> dict[str, Any] | None:
+    normalize = load_funnel(project).normalize_step_name
     for funnel in project_http.get("funnels") or []:
         for step in funnel.get("steps") or []:
-            if normalize_step_name(str(step.get("name") or "")) == canonical:
+            if normalize(str(step.get("name") or "")) == canonical:
                 return step
     return None
 
@@ -829,6 +836,7 @@ def move_card(
     project: dict[str, Any] | None = None,
     ensure_assignee: bool = False,
     ensure_revisor: bool = False,
+    host_project: str = "olie",
 ) -> dict[str, Any]:
     if skip:
         return {"status": "skipped"}
@@ -926,8 +934,9 @@ def move_card(
         again = get_project_details(mcp_token, code)
         steps = [(s.get("id"), s.get("name")) for s in (again.get("funnel_steps") or [])]
         moved["verified_steps"] = steps
-        expect = normalize_step_name(expect_name)
-        found = {normalize_step_name(str(name)) for _, name in steps}
+        normalize = load_funnel(host_project).normalize_step_name
+        expect = normalize(expect_name)
+        found = {normalize(str(name)) for _, name in steps}
         moved["verified"] = expect in found
     except Exception as e:  # noqa: BLE001
         moved["verify_error"] = str(e)[:200]
@@ -1321,7 +1330,7 @@ def main(argv: list[str] | None = None) -> int:
     if not project.get("all_forms_answers") and project_http.get("all_forms_answers"):
         project["all_forms_answers"] = project_http["all_forms_answers"]
 
-    stage = pick_stage(funnel_step_names(project, project_http))
+    stage = pick_stage(funnel_step_names(project, project_http), args.project)
     artifact["stage"] = stage
     kind = handoff_kind(stage)
     artifact["handoff"] = kind
@@ -1423,7 +1432,7 @@ def main(argv: list[str] | None = None) -> int:
                     write_artifact(args.out_dir, artifact)
                     return 1
 
-        step = find_named_step(project_http, dest_name)
+        step = find_named_step(project_http, dest_name, project=args.project)
         if not step:
             artifact["status"] = "blocked"
             artifact["error"] = f"funnel step {dest_name} not found"
@@ -1442,6 +1451,7 @@ def main(argv: list[str] | None = None) -> int:
             skip=args.skip_move,
             project=project,
             ensure_revisor=need_revisor,
+            host_project=args.project,
         )
         if artifact["move"].get("status") == "error":
             agent_actions.append(
@@ -1473,7 +1483,9 @@ def main(argv: list[str] | None = None) -> int:
         write_artifact(args.out_dir, artifact)
         return 1
 
-    qa_step = find_named_step(project_http, "QA/CR") or find_qa_step(project_http)
+    qa_step = find_named_step(
+        project_http, "QA/CR", project=args.project
+    ) or find_qa_step(project_http, project=args.project)
     if not qa_step:
         artifact["status"] = "blocked"
         artifact["error"] = "QA/CR step not found on live funnel"
@@ -1594,7 +1606,14 @@ def main(argv: list[str] | None = None) -> int:
                 f"Card `{code}`.\n\n"
                 f"Handoff for `{repo['name']}` (`{repo['branch']}` → `{repo['base']}`)."
             )
-            if decision == "create" and body_err:
+            ahead = int(repo.get("commits_ahead") or 0)
+            # Merged prior PR + tip already on base: don't demand pr-bodies / empty create.
+            if decision == "create" and ahead <= 0:
+                entry["pr"] = {
+                    "status": "skipped",
+                    "reason": "no commits ahead of base (nothing to open)",
+                }
+            elif decision == "create" and body_err:
                 entry["pr"] = {"status": "needs_work", "error": body_err}
                 agent_actions.append(
                     f"Fill {PR_BODY_FILENAME} repos.{repo['name']} from that repo's pull request template, then re-run Finalize."
@@ -1705,6 +1724,7 @@ def main(argv: list[str] | None = None) -> int:
         skip=args.skip_move,
         project=project,
         ensure_assignee=True,
+        host_project=args.project,
     )
     if artifact["move"].get("status") == "error":
         agent_actions.append(

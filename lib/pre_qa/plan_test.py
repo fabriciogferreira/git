@@ -28,9 +28,14 @@ class PlanTest(unittest.TestCase):
     def test_stage_prefers_the_active_handoff(self) -> None:
         self.assertEqual(pick_stage(["Backlog", "QA/CR"]), "QA/CR")
         self.assertEqual(pick_stage(["em progresso"]), "Em progresso")
+        self.assertEqual(
+            pick_stage(["em andamento"], project="televisao"), "Em andamento"
+        )
         self.assertEqual(handoff_kind("Corrigir"), "author")
+        self.assertEqual(handoff_kind("Em andamento"), "author")
         self.assertEqual(handoff_kind("QA/CR"), "colleague")
         self.assertEqual(handoff_kind("Revisão produção"), "production")
+        self.assertEqual(handoff_kind("Revisão de produção"), "production")
         self.assertEqual(handoff_kind("Concluído"), "stop")
 
     def test_review_destination(self) -> None:
@@ -53,6 +58,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(pr_decision("Corrigir", [{"state": "MERGED"}]), "create")
         self.assertEqual(pr_decision("Em progresso", []), "create")
         self.assertEqual(pr_decision("Em progresso", [{"state": "OPEN"}]), "reuse")
+        self.assertEqual(pr_decision("Em andamento", []), "create")
+        self.assertEqual(pr_decision("Em andamento", [{"state": "OPEN"}]), "reuse")
 
     def test_checklist_only_for_new_olie_pr(self) -> None:
         self.assertTrue(should_toggle_checklist("olie", True))

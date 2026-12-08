@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Finalize: menu Televisão/Locav rejeitado pelo bin (só olie) + stage Em andamento
+
+- **problema:** `actions/pre-qa.sh` lista `olie|locav|televisao`, mas `bin/workvm-host-card-pre-qa` exigia `--project olie` e hardcodava `…/git/olie/cards`. TV-16 → exit imediato, sem `pre-qa/televisao/tv-16/`. Depois do bin, dry-run ainda `blocked` com `Finalize does not move from stage unknown`: `plan._AUTHOR_STAGES` / `_STAGE_PREFERENCE` só tinham Olie (`Em progresso`), e `move_card` verificava etapa com funil Olie.
+- **por que é um problema:** Finalize do manager é morto para Locav/Televisão; handoff autor→QA/CR não fecha mesmo com Typecheck/Tests verdes.
+- **resolvido como:** bin aceita os três; `cards-root` = `worktree/git/<project>/cards`; sem `api_worktree` no meta, L/TV usam `GIT_ROOT/<project>`. `plan.py` reconhece `Em andamento` / `Revisão de produção`; `move_card(..., host_project=)` usa `dev_funnel.load` no verify; `create` com `commits_ahead==0` vira skip (api mergeado sem tip novo não pede `pr-bodies`); `actions/pre-qa.sh` faz `prefer_meta` do bin (como Tests); testes em `plan_test.py`.
+
 ## Card Spec / correction: conflito de merge só no chat (TV-16)
 
 - **problema:** o Card Spec gravava reviews/threads em `prs.md`, mas **não** o `mergeable`/`mergeStateStatus` do GitHub. O plano de correção do TV-16 ignorou “arrumar conflito do front” do `media.md` e, sem comentários humanos, não teria visto o PR `#118` `CONFLICTING`.

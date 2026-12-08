@@ -32,9 +32,9 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty; Format (commit próprio); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso); move para QA/CR |
+| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty; Format (commit próprio); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso / equivalente L/T); move para QA/CR |
 | QA/CR | `pass` → commit dirty + Format (commit próprio) + push tip; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit) |
-| Revisão produção | `pass` → Concluído; `fail` → Corrigir (move-only; sem commit/Format) |
+| Revisão produção / Revisão de produção (L/T) | `pass` → Concluído; `fail` → Corrigir (move-only; sem commit/Format) |
 
 ## `latest.json` (version 1)
 
@@ -57,6 +57,7 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 
 ```
 workvm-host-card-pre-qa --project olie|locav|televisao --code CODE \
+
   [--docs sim|nao] [--cards-root DIR] [--dry-run] [--skip-pr] [--skip-move] [--skip-checklist]
 ```
 

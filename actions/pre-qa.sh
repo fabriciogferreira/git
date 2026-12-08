@@ -27,13 +27,6 @@ if [ ! -f "$CARDS_FILE" ]; then
     exit 0
 fi
 
-if [ ! -f "$HOST_CARD_PRE_QA_CMD" ] && [ ! -x "$HOST_CARD_PRE_QA_CMD" ]; then
-    terminal_normal
-    printf "Wrapper Finalize não encontrado: %s\n" "$HOST_CARD_PRE_QA_CMD"
-    read -r _
-    exit 1
-fi
-
 printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Finalize - Select project"
 PROJECT="$MENU_RESULT"
@@ -55,6 +48,30 @@ printf 'Back\n' >> "$CARD_MENU"
 menu "$CARD_MENU" "Finalize - Select card"
 CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
+
+# Preferir bin/lib do meta worktree do card (Finalize L/T + Em andamento unpushed).
+# host-card.sh é bash — não source direto neste #!/bin/sh.
+HOST_CARD_PRE_QA_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-pre-qa" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_PRE_QA_CMD"
+) || HOST_CARD_PRE_QA_CMD="${HOST_CARD_PRE_QA_CMD:-$SCRIPT_DIR/bin/workvm-host-card-pre-qa}"
+
+if [ ! -f "$HOST_CARD_PRE_QA_CMD" ] && [ ! -x "$HOST_CARD_PRE_QA_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Finalize não encontrado: %s\n" "$HOST_CARD_PRE_QA_CMD"
+    read -r _
+    exit 1
+fi
 
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_JSON="$DATA_DIR/pre-qa/$PROJECT/$SAFE_CODE/latest.json"

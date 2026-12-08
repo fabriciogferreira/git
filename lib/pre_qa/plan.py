@@ -15,7 +15,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from olie_dev_funnel import REVISOR_FIELD_ID, normalize_step_name
+from dev_funnel import load as load_funnel
+from olie_dev_funnel import REVISOR_FIELD_ID
 
 COMMIT_FILENAME = "finalize-commits.json"
 PR_BODY_FILENAME = "pr-bodies.json"
@@ -53,7 +54,18 @@ _CONVENTIONAL = re.compile(
 # api-main CaptainHook (Ramsey scopeCase=lower) rejects hyphens/underscores/camelCase.
 _API_MAIN_SCOPE = re.compile(r"^[a-z]+$")
 
-_STAGE_PREFERENCE = ("Revisão produção", "QA/CR", "Corrigir", "Em progresso")
+# Olie: Em progresso / Revisão produção. Locav+Televisão: Em andamento /
+# Revisão de produção. Finalize must accept both (TV-16 stage was unknown).
+_AUTHOR_STAGES = frozenset({"Em progresso", "Em andamento", "Corrigir"})
+_PRODUCTION_STAGES = frozenset({"Revisão produção", "Revisão de produção"})
+_STAGE_PREFERENCE = (
+    "Revisão produção",
+    "Revisão de produção",
+    "QA/CR",
+    "Corrigir",
+    "Em progresso",
+    "Em andamento",
+)
 
 
 def repos_for(project: str) -> tuple[str, ...]:
@@ -64,10 +76,11 @@ def base_branch(project: str) -> str:
     return _BASE.get(project, "develop")
 
 
-def pick_stage(names: list[str]) -> str | None:
+def pick_stage(names: list[str], project: str = "olie") -> str | None:
+    funnel = load_funnel(project)
     canon: list[str] = []
     for name in names:
-        step = normalize_step_name(name)
+        step = funnel.normalize_step_name(name)
         if step and step not in canon:
             canon.append(step)
     for prefer in _STAGE_PREFERENCE:
@@ -77,11 +90,11 @@ def pick_stage(names: list[str]) -> str | None:
 
 
 def handoff_kind(stage: str | None) -> str:
-    if stage in ("Em progresso", "Corrigir"):
+    if stage in _AUTHOR_STAGES:
         return "author"
     if stage == "QA/CR":
         return "colleague"
-    if stage == "Revisão produção":
+    if stage in _PRODUCTION_STAGES:
         return "production"
     return "stop"
 
@@ -94,9 +107,9 @@ def review_destination(stage: str | None, result: str | None) -> str | None:
         return "Validação"
     if stage == "QA/CR" and value == "fail":
         return "Corrigir"
-    if stage == "Revisão produção" and value == "pass":
+    if stage in _PRODUCTION_STAGES and value == "pass":
         return "Concluído"
-    if stage == "Revisão produção" and value == "fail":
+    if stage in _PRODUCTION_STAGES and value == "fail":
         return "Corrigir"
     return None
 
@@ -112,12 +125,12 @@ def typecheck_blocks(status: str | None) -> str | None:
 def pr_decision(stage: str | None, prs: list[dict]) -> str:
     """create, reuse (PR aberto) ou skip.
 
-    Em progresso e Corrigir criam quando não há PR aberto. Correção com o
-    anterior já mergeado cai em create. PR aberto é reusado nos dois casos.
+    Em progresso/andamento e Corrigir criam quando não há PR aberto. Correção
+    com o anterior já mergeado cai em create. PR aberto é reusado nos dois casos.
     """
     if _open_pr(prs):
         return "reuse"
-    if stage not in ("Em progresso", "Corrigir"):
+    if stage not in _AUTHOR_STAGES:
         return "skip"
     return "create"
 

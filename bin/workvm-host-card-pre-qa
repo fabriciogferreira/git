@@ -2,6 +2,9 @@
 # Pre-QA mecânico: commitlint, gh PR, checklist, forms, move → artefato.
 # Problema: pre-qa.md misturava UX/evidência com I/O de board/PRs.
 # Manager roda isto; o agente só julga o resto (lib/pre_qa/ARTIFACT.md).
+#
+# Problema (TV-16): o menu Finalize lista olie/locav/televisao, mas este bin
+# rejeitava tudo que não fosse olie → zero artefato em pre-qa/televisao/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,23 +16,23 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-pre-qa — handoff mecânico para QA/CR (Olie host-card)
+workvm-host-card-pre-qa — handoff mecânico para QA/CR (host-card)
 
-  workvm-host-card-pre-qa --project olie --code <CODE> [options]
+  workvm-host-card-pre-qa --project olie|locav|televisao --code <CODE> [options]
 
 Options:
-  --docs sim|nao     Fallback se faltar olie/cards/<CODE>/pre-qa-docs.json
-  --cards-root DIR   Onde ler pre-qa-docs.json (default ~/git/olie/cards)
+  --docs sim|nao     Fallback se faltar olie/cards/<CODE>/pre-qa-docs.json (só Olie)
+  --cards-root DIR   Onde ler finalize-commits / pr-bodies / pre-qa-docs
   --dry-run          Só planeja (não cria PR / toggle / move)
   --skip-pr          Não cria/edita PRs
   --skip-move        Não move o card
   --skip-checklist   Não toggles "Pull Request criado"
   --skip-commitlint  Pula lint de commits
 
-Docs: no fim do implementation o agente grava pre-qa-docs.json; este script só POSTA.
+Docs: no fim do implementation o agente grava pre-qa-docs.json (Olie); este script só POSTA.
 
 Saída:
-  ~/.local/share/project-card-manager/pre-qa/olie/<CODE>/latest.json
+  ~/.local/share/project-card-manager/pre-qa/<project>/<code-lower>/latest.json
 
 Env / config (assignee fallback @me; reviewers from file if env empty):
   WORKVM_PR_ASSIGNEE=login
@@ -63,8 +66,15 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        exit 1
+        ;;
+esac
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
     exit 1
 fi
 
@@ -77,12 +87,19 @@ fi
 
 api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
 if [ -z "$api_worktree" ]; then
-    api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
+    # Olie: clones no worktree do card. Locav/Televisão: clones live em GIT_ROOT/<project>.
+    case "$project" in
+        olie)
+            api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
+            ;;
+        locav|televisao)
+            api_worktree="$(workvm_host_card_git_root)/$project"
+            ;;
+    esac
 fi
 
 # Card Spec vive no clone meta do card (refresh_card_spec no open), não no ~/git ao vivo.
-# Problema: o pre-qa lia ~/git/olie/cards e não achava o pre-qa-docs.json do card.
-card_spec_root="$(workvm_host_card_dir "$project" "$id")/worktree/git/olie/cards"
+card_spec_root="$(workvm_host_card_dir "$project" "$id")/worktree/git/$project/cards"
 cards_root_given=0
 for a in "${extra[@]+"${extra[@]}"}"; do
     [ "$a" = "--cards-root" ] && cards_root_given=1
@@ -104,7 +121,7 @@ for conf in "${HOME}/.config/environment.d/"*.conf; do
 done
 set +a
 
-workvm_host_card_log "pre-qa $id → $api_worktree"
+workvm_host_card_log "pre-qa $id → $api_worktree (cards=$card_spec_root)"
 set +e
 PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}" python3 "$RUN_PY" \
     --project "$project" \
