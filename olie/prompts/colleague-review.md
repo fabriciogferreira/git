@@ -49,8 +49,8 @@ Revisor **does not** fix product code, even if the patch looks small.
 1. Short plan in chat (what you will add/fix). Then implement:
    - `tests_only` → tests for Gap **Tests to add** (command `add`);
    - `simple_fix` → tiny non-contract patch.
-2. Keep changes in the working tree until ready; then commit **only** those tests/simple fixes on the card branch. Do not rewrite the author’s tests, do not create a new branch, do not push unless the user asks.
-3. **Generate, do not format or typecheck.** No Pint/Prettier/`eslint --fix`; no PHPStan/`vue-tsc`/`tsc`. Style = manager **Format**. Ask before formatting.
+2. Keep changes in the working tree until ready. Prefer leaving them uncommitted for manager **Finalize** (it commits via `finalize-commits.json`, then Format as a separate commit, then push). If you must commit yourself, commit **only** those tests/simple fixes on the card branch. Do not rewrite the author’s tests, do not create a new branch, do not push unless the user asks.
+3. **Generate, do not format or typecheck.** No Pint/Prettier/`eslint --fix`; no PHPStan/`vue-tsc`/`tsc`. Style = manager **Format** (Finalize runs it on Pass). Ask before formatting.
 4. You may run **only** the new/changed test to validate the commit. Do **not** measure Coverage/Mutation/full Tests.
 5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable). Close gaps via `next coverage` / `correct coverages` / `next mutation` / `correct mutations` / `to correct` / `typecheck.md` — same prompts as author handoff; entry is this reviewer branch.
 6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + evidence. If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt.
@@ -63,7 +63,7 @@ Do **not** approve PRs and do **not** move the card. Write `olie/cards/{{ code }
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. User runs manager **Finalize** (`finalize.md`): Pass → 'Validação'; `fail` (Corrigir branch) → 'Corrigir'; `reviewer-fix` stays.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). User runs manager **Finalize** (`finalize.md`): Pass → commit + Format commit + push → 'Validação'; `fail` → move-only 'Corrigir'; `reviewer-fix` stays.
 
 ## 5. Scoreboard
 

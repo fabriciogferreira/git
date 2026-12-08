@@ -39,7 +39,9 @@ You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). 
 
 ## Colleague → 'Validação' or 'Corrigir'
 
-The review prompt writes `olie/cards/{{ code }}/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`). The user runs manager **Finalize**. The script moves `pass` → 'Validação' and `fail` → 'Corrigir'. `reviewer-fix` stays on 'QA/CR'.
+The review prompt writes `olie/cards/{{ code }}/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`). When Pass leaves dirty product clones, also write `olie/cards/{{ code }}/finalize-commits.json` (same shape as author handoff — one conventional message per dirty directory; **api-main** scope = one `[a-z]+` word).
+
+The user runs manager **Finalize**. On `pass`: the script commits dirty clones, runs Format as its own commit, pushes the tip so open PRs update, then moves to 'Validação'. On `fail`: move-only to 'Corrigir' (no commit/Format). `reviewer-fix` stays on 'QA/CR'.
 
 After the artifact: on Pass, approve the card PRs and post evidence. On Fail, post evidence. Do not move again.
 

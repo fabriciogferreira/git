@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Finalize colleague Pass: commit + Format + push
+
+- **problema:** no handoff pós-`colleague-review.md`, o manager **Finalize** em QA/CR só lia `review-outcome.json` e movia Pass→Validação / Fail→Corrigir. WIP do reviewer (testes/`simple_fix`) e o Pint ficavam staged no clone; o tip do PR não atualizava.
+- **por que é um problema:** Validação/aprovação olhava um PR sem o trabalho da review; o autor/reviewer tinha que commitar/formatar/push na mão depois do move.
+- **resolvido como:** em `lib/pre_qa/run.py`, colleague **Pass** agora: `finalize-commits.json` → commit dirty → Format (commit próprio) → push tip → move Validação. Fail e production continuam move-only. Docs: `ARTIFACT.md`, `finalize.md`, `colleague-review.md`.
+
 ## Manager Tests: Cursor fecha todas as janelas (cgroup + RAM)
 
 - **problema:** ao rodar **Tests** no `manager.sh` (terminal integrado do Cursor), no meio do e2e (Playwright) **todas** as janelas do Cursor fechavam; o gate ficava sem `latest.json` (e2e parado a meio, ex. 111/219).

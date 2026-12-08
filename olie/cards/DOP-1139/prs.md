@@ -19,7 +19,7 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-04T11:49:25Z · review `6188398969`
-- local: `aberto`
+- local: `resolvido`
 
 A entrega está boa. O CRUD segue o mapa REST do épico, o escopo por frame está correto e o CI está verde. Faltam dois ajustes.
 

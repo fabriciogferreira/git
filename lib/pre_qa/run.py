@@ -715,6 +715,70 @@ def run_format(project: str, code: str, dry_run: bool) -> dict[str, Any]:
     return {"status": "ok", "exit": 0, "output": output[-500:]}
 
 
+def resolve_handoff_branch(
+    project: dict[str, Any],
+    project_http: dict[str, Any],
+    *,
+    worktree: Path,
+    project_name: str,
+) -> str | None:
+    branch = branch_from_forms(project) or branch_from_forms(project_http)
+    if branch:
+        return branch
+    for name in repos_for(project_name):
+        path = worktree / name
+        if not (path / ".git").exists():
+            continue
+        current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
+        if current and current not in ("develop", "preview", "master", "main"):
+            return current
+    return None
+
+
+def push_repos(repos: list[dict[str, Any]], *, dry_run: bool) -> list[dict[str, Any]]:
+    """Push card-branch tips so open PRs pick up colleague Pass commits / Format."""
+    results: list[dict[str, Any]] = []
+    for repo in repos:
+        out: dict[str, Any] = {
+            "repo": repo["name"],
+            "branch": repo["branch"],
+            "status": "ok",
+        }
+        if dry_run:
+            out["status"] = "would_push"
+            results.append(out)
+            continue
+        push = run(
+            ["git", "-C", repo["path"], "push", "-u", "origin", f"HEAD:{repo['branch']}"],
+        )
+        out["push_exit"] = push.returncode
+        if push.returncode != 0:
+            push2 = run(
+                ["git", "-C", repo["path"], "push", "-u", "origin", repo["branch"]],
+            )
+            out["push_exit"] = push2.returncode
+            out["push_stderr"] = (push2.stderr or push.stderr or "")[:400]
+            if push2.returncode != 0:
+                out["status"] = "needs_work"
+                out["error"] = "git push failed"
+        results.append(out)
+    return results
+
+
+def commit_needs_work_hint(commits: list[dict[str, Any]]) -> str:
+    details: list[str] = []
+    for item in commits:
+        if item.get("status") != "needs_work":
+            continue
+        repo = item.get("repo") or "?"
+        err = (item.get("error") or "commit failed").strip()
+        stderr = item.get("stderr") or ""
+        if "Invalid Commit Message" in stderr:
+            err = "CaptainHook rejected the message (api-main scope = one [a-z]+ word, no hyphens)"
+        details.append(f"{repo}: {err}")
+    return "; ".join(details) if details else "commit needs_work"
+
+
 def _attempt_move(
     *,
     mcp_token: str,
@@ -1252,6 +1316,76 @@ def main(argv: list[str] | None = None) -> int:
             )
             write_artifact(args.out_dir, artifact)
             return 1
+
+        # Colleague Pass: commit dirty product trees + Format (own commit) + push,
+        # then move — same as author handoff for WIP left after reviewer-fix.
+        # Fail and production stay move-only.
+        if kind == "colleague" and isinstance(result, str) and result == "pass":
+            branch = resolve_handoff_branch(
+                project,
+                project_http,
+                worktree=args.api_worktree,
+                project_name=args.project,
+            )
+            artifact["branch"] = branch
+            if not branch:
+                artifact["status"] = "blocked"
+                artifact["error"] = "Branch field missing on card; fill form or checkout card branch"
+                agent_actions.append("Fill Branch on the repository form, then re-run Finalize.")
+                write_artifact(args.out_dir, artifact)
+                return 1
+
+            commits = commit_dirty_repos(
+                project=args.project,
+                code=code,
+                worktree=args.api_worktree,
+                branch=branch,
+                cards_root=args.cards_root,
+                dry_run=args.dry_run,
+            )
+            artifact["commits"] = commits
+            if any(item.get("status") == "needs_work" for item in commits):
+                artifact["status"] = "needs_work"
+                hint = commit_needs_work_hint(commits)
+                agent_actions.append(
+                    f"Fix {COMMIT_FILENAME} ({hint}), then re-run Finalize. "
+                    "api-main scope must be one lowercase word (CaptainHook scopeCase=lower)."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
+
+            artifact["format"] = run_format(args.project, code, args.dry_run)
+            if artifact["format"].get("status") == "needs_work":
+                artifact["status"] = "needs_work"
+                agent_actions.append("Format failed. Open the card and re-run Finalize.")
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
+
+            repos = detect_repos(args.api_worktree, branch, args.project)
+            made_commits = any(
+                item.get("status") in ("committed", "would_commit") for item in commits
+            )
+            format_ok = (artifact["format"] or {}).get("status") == "ok"
+            if repos and (made_commits or format_ok):
+                pushes = push_repos(repos, dry_run=args.dry_run)
+                artifact["pushes"] = pushes
+                if any(item.get("status") == "needs_work" for item in pushes):
+                    artifact["status"] = "needs_work"
+                    failed = [
+                        f"{item.get('repo')}: {item.get('error') or 'push failed'}"
+                        for item in pushes
+                        if item.get("status") == "needs_work"
+                    ]
+                    agent_actions.append(
+                        "Push failed after colleague Pass commit/Format "
+                        f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
+                    )
+                    artifact["agent_actions"] = agent_actions
+                    write_artifact(args.out_dir, artifact)
+                    return 1
+
         step = find_named_step(project_http, dest_name)
         if not step:
             artifact["status"] = "blocked"
@@ -1281,16 +1415,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"status": artifact["status"], "out": str(args.out_dir / "latest.json")}))
         return 0 if artifact["status"] == "pass" else 1
 
-    branch = branch_from_forms(project) or branch_from_forms(project_http)
-    if not branch:
-        for name in repos_for(args.project):
-            path = args.api_worktree / name
-            if not (path / ".git").exists():
-                continue
-            current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
-            if current and current not in ("develop", "preview", "master", "main"):
-                branch = current
-                break
+    branch = resolve_handoff_branch(
+        project,
+        project_http,
+        worktree=args.api_worktree,
+        project_name=args.project,
+    )
     artifact["branch"] = branch
     if not branch:
         artifact["status"] = "blocked"
@@ -1337,17 +1467,7 @@ def main(argv: list[str] | None = None) -> int:
     artifact["commits"] = commits
     if any(item.get("status") == "needs_work" for item in commits):
         artifact["status"] = "needs_work"
-        details: list[str] = []
-        for item in commits:
-            if item.get("status") != "needs_work":
-                continue
-            repo = item.get("repo") or "?"
-            err = (item.get("error") or "commit failed").strip()
-            stderr = item.get("stderr") or ""
-            if "Invalid Commit Message" in stderr:
-                err = "CaptainHook rejected the message (api-main scope = one [a-z]+ word, no hyphens)"
-            details.append(f"{repo}: {err}")
-        hint = "; ".join(details) if details else "commit needs_work"
+        hint = commit_needs_work_hint(commits)
         agent_actions.append(
             f"Fix {COMMIT_FILENAME} ({hint}), then re-run Finalize. "
             "api-main scope must be one lowercase word (CaptainHook scopeCase=lower)."
