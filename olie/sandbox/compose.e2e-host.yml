@@ -35,8 +35,9 @@ services:
       # Landing Nuxt não sobe no host-card; auth.smoke "landing auth" faz skip.
       E2E_SKIP_LANDING: "1"
       # Sem mem_limit/cpus. Com http em nginx+php-fpm (não php -S).
-      # Override: E2E_WORKERS=N. Default 14 (nginx+php-fpm+OPcache; bench 12–24).
-      E2E_WORKERS: "${E2E_WORKERS:-14}"
+      # Override: E2E_WORKERS=N. Default 8 (TIMINGS ~3m40s full green; w12–20
+      # alonga wall com retry/flaky sem ganho real).
+      E2E_WORKERS: "${E2E_WORKERS:-8}"
       E2E_USER: ${E2E_USER:-tester@olie.ai}
       E2E_PASSWORD: ${E2E_PASSWORD:-password}
       # Host-published MailHog (olie-hc-mailhog :8025). Caddy mail.* devolve 200 vazio;

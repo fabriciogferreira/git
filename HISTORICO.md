@@ -2,6 +2,24 @@
 
 Problema resolvido entra aqui.
 
+## Host-card: Caddyfile sem `*.{slug}` (e2e isolado 200 vazio / wall ~15 min)
+
+- **problema:** o gerador em `lib/host-card-proxy.sh` já emitia `http://*.{slug}.olie.localhost`, mas o Caddyfile live em `~/.local/share/workvm/host-cards/proxy/` ficou só com `api.` + `devframe.`. Frames isolados (`e2e….dop-1139.olie.localhost`) recebiam **HTTP 200 com corpo 0** (Caddy sem reverse_proxy) → Playwright `/auth` em branco → timeout 20s × retries → wall ~15 min / 5.8m com dezenas de fails; `devframe` e a API (nginx+FPM) continuavam rápidos. `proxy_probe` antigo só testava `devframe` e passava.
+- **por que é um problema:** gate Tests e2e vermelho/lento sem regressão de produto; parece “API ok, e2e lento”. Qualquer ensure/reload que reescreva o Caddyfile a partir de um writer velho (ou deixe um arquivo stale) quebra todos os cards com isolated fixtures.
+- **resolvido como:** sessão — `workvm_host_card_proxy_write_caddyfile` + `caddy reload` (wildcards de volta). Durável — `workvm_host_card_proxy_assert_caddyfile_wildcards` após cada write (falha se faltar `*.{slug}` por card com `api.`); `proxy_probe` exige corpo não-vazio em `e2e-hc-probe.{slug}.olie.localhost/auth`. Nota em `olie/prompts/workflow-policy/host.md` + atrito em `stop-on-broken-tooling.mdc`.
+
+## Host-card: `http` volta a `php -S` (e2e ~15 min)
+
+- **problema:** suite e2e w8 ~15 min / dezenas de fails; API ×48 ~0,9–2 s. O container `http` rodava `php -S` (1 thread) apesar do slim/meta pedirem nginx+FPM. Causa: `prefer_meta` no ensure usava rel `git/olie/…` (meta_worktree já é `…/worktree/git`) → nunca achava o clone → `compose.yaml` do card ficava com slim antigo/`php -S`.
+- **por que é um problema:** wall e2e 4× o TIMINGS (~3m40s); retries por fila de request.
+- **resolvido como:** ensure `prefer_meta` sem prefixo `git/`; `compose.host-card-shared-data.yml` força `entrypoint`/`command` nginx+`/init` e limpa `user:`.
+
+## Host-card: `config:cache` do http envenena Pest (`api_*_test_N` Access denied)
+
+- **problema:** com AUTORUN `config:cache` no `http`, `bootstrap/cache/config.php` no bind mount fica com `DB_DATABASE=api_<slug>`. O menu Tests passa `-e DB_DATABASE=testing_*`, mas o cache vence → ParaTest faz `DROP DATABASE api_*_test_N` → Access denied (sandbox) e milhares de `QueryException` em ~30 s. No mesmo episódio, `prefer_meta_file` usava rel `git/olie/…` mas `meta_worktree` já é `…/worktree/git` → nunca achava o clone; ensure/reopen copiava compose stale do `~/git` (OPcache off).
+- **por que é um problema:** gate Tests vermelho no api-main sem falha de código; e2e volta a ficar lento após reboot/ensure.
+- **resolvido como:** `bin/workvm-host-card-pest` e `agent-bridge` fazem `php artisan config:clear` antes do Pest; o pest re-aplica `config:cache` no `http` depois (e2e). Comentário em `compose.host-card-shared-data.yml`. `prefer_meta` / `run_hook` / `add` / `workvm-host-card-tests` usam rel sem prefixo `git/`.
+
 ## Host-card: E2E_AUTH_TOKEN sem aspas quebra Pest (`source .env`)
 
 - **problema:** ensure minta Sanctum `id|hash` em `compose/.env` sem aspas. O menu Tests chama `workvm-host-card-pest`, que faz `source .env` no compose dir; o `|` vira pipe → `command not found` e exit 127 em ~0,2 s (api-main “não roda”).

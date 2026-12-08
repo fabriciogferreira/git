@@ -14,7 +14,7 @@ Este meta-repo existe para a VM / host-card e o fluxo de desenvolvimento já est
 - Docker / compose / URL de wait do projeto
 - Git remoto, gh, ou integração que o setup assume disponível
 - Env esperado (`environment.d`, token, path do projeto ativo)
-- Atritos **recorrentes** entre cards (reCAPTCHA local, permissões do agent shell / sandbox, path de worktree host-card, Pest/MySQL no jarvis, e2e fora do workspace, proxy Caddy `*.olie.localhost` / `ERR_CONNECTION_REFUSED`, e2e `EAI_AGAIN olie-api-main` / `429` / landing SPA no host-card, etc.) — inclusive se já houver entrada no `HISTORICO.md`
+- Atritos **recorrentes** entre cards (reCAPTCHA local, permissões do agent shell / sandbox, path de worktree host-card, Pest/MySQL no jarvis, e2e fora do workspace, proxy Caddy `*.olie.localhost` / `ERR_CONNECTION_REFUSED` / isolado **200 corpo vazio** no `/auth`, e2e `EAI_AGAIN olie-api-main` / `429` / landing SPA no host-card, etc.) — inclusive se já houver entrada no `HISTORICO.md`
 
 ## O que fazer
 

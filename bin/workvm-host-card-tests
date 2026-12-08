@@ -53,8 +53,18 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
-exec python3 "$ROOT/lib/tests/run.py" \
+# Prefer card meta clone so unpushed pest/tests fixes apply before push to ~/git.
+# meta_worktree já é …/worktree/git — rel sem prefixo "git/".
+run_py="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+    "lib/tests/run.py" \
+    "$ROOT/lib/tests/run.py")"
+pest_cmd="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+    "bin/workvm-host-card-pest" \
+    "$ROOT/bin/workvm-host-card-pest")"
+
+exec python3 "$run_py" \
     --project "$project" \
     --code "$code" \
     --meta "$meta" \
+    --pest-cmd "$pest_cmd" \
     ${changed[@]+"${changed[@]}"}

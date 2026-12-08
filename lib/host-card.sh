@@ -1563,8 +1563,10 @@ workvm_host_card_run_hook() {
     local dir="$4"
     local hook
     # Prefer card meta clone so unpushed ensure/destroy fixes apply on reopen.
+    # meta_worktree já é …/worktree/git — rel sem prefixo "git/" (senão nunca
+    # acha o clone e o ensure copia compose stale do ~/git live).
     hook="$(workvm_host_card_prefer_meta_file "$project" "$id" \
-        "git/${project}/sandbox/host-card-${phase}.sh" \
+        "${project}/sandbox/host-card-${phase}.sh" \
         "$(workvm_host_card_meta_repo)/${project}/sandbox/host-card-${phase}.sh")"
     if [ -f "$hook" ]; then
         # shellcheck source=/dev/null
@@ -2144,7 +2146,7 @@ workvm_host_card_add() {
     # Prefer card meta clone (same as run_hook) so unpushed ensure fixes apply.
     # shellcheck source=/dev/null
     source "$(workvm_host_card_prefer_meta_file "$project" "$id" \
-        "git/${project}/sandbox/host-card-ensure.sh" \
+        "${project}/sandbox/host-card-ensure.sh" \
         "$(workvm_host_card_meta_repo)/${project}/sandbox/host-card-ensure.sh")"
     # shellcheck disable=SC2086
     merged="$(workvm_host_card_olie_normalize_stack_groups $existing $group)"

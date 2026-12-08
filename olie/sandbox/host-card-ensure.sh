@@ -242,17 +242,20 @@ PY
     # Prefer card meta clone (worktree/git) over bare ~/git — otherwise a dirty
     # compose fix in the card is wiped on the next ensure before meta push.
     local compose_slim compose_gui compose_front compose_shared compose_e2e
+    # meta_worktree já é …/worktree/git — rel SEM prefixo "git/" (senão
+    # prefer_meta nunca acha o clone e copia slim/php -S stale do ~/git).
     compose_slim="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/compose.slim.yml "${meta_repo}/olie/sandbox/compose.slim.yml")"
+        olie/sandbox/compose.slim.yml "${meta_repo}/olie/sandbox/compose.slim.yml")"
     compose_gui="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/compose.gui.yml "${meta_repo}/olie/sandbox/compose.gui.yml")"
+        olie/sandbox/compose.gui.yml "${meta_repo}/olie/sandbox/compose.gui.yml")"
     compose_front="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/compose.front.yml "${meta_repo}/olie/sandbox/compose.front.yml")"
+        olie/sandbox/compose.front.yml "${meta_repo}/olie/sandbox/compose.front.yml")"
     compose_shared="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/compose.host-card-shared-data.yml \
+        olie/sandbox/compose.host-card-shared-data.yml \
         "${meta_repo}/olie/sandbox/compose.host-card-shared-data.yml")"
     compose_e2e="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/compose.e2e-host.yml "${meta_repo}/olie/sandbox/compose.e2e-host.yml")"
+        olie/sandbox/compose.e2e-host.yml "${meta_repo}/olie/sandbox/compose.e2e-host.yml")"
+    workvm_host_card_log "compose slim←$compose_slim"
     cp -f "$compose_slim" "$compose_dir/compose.yaml"
     cp -f "$compose_gui" "$compose_dir/compose.gui.yml"
     cp -f "$compose_front" "$compose_dir/compose.front.yml"
@@ -264,7 +267,7 @@ PY
     # RateLimiter login/magic-link no worktree (skip-worktree) — meta only, não PR.
     local patch_rl
     patch_rl="$(workvm_host_card_prefer_meta_file olie "$id" \
-        git/olie/sandbox/host-card-patch-api-rate-limiters.py \
+        olie/sandbox/host-card-patch-api-rate-limiters.py \
         "${meta_repo}/olie/sandbox/host-card-patch-api-rate-limiters.py")"
     if [ -f "$patch_rl" ]; then
         workvm_host_card_log "patch api-main RateLimiters (host-card e2e)"

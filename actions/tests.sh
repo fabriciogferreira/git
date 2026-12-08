@@ -41,14 +41,6 @@ if [ ! -f "$CARDS_FILE" ]; then
     exit 0
 fi
 
-if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
-    terminal_normal
-    printf "Wrapper Tests não encontrado: %s\n" "$HOST_CARD_TESTS_CMD"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 1
-fi
-
 printf 'olie\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "$LABEL - Select project"
 PROJECT="$MENU_RESULT"
@@ -77,11 +69,37 @@ SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-'
 ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/latest.json"
 [ "$MODE" = "changed" ] && ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/changed.json"
 
+# Preferir bin do meta worktree do card (pest/config:clear unpushed).
+# host-card.sh é bash — não source direto neste #!/bin/sh.
+HOST_CARD_TESTS_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-tests" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_TESTS_CMD"
+) || HOST_CARD_TESTS_CMD="${HOST_CARD_TESTS_CMD:-$SCRIPT_DIR/bin/workvm-host-card-tests}"
+
+if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Tests não encontrado: %s\n" "$HOST_CARD_TESTS_CMD"
+    printf "Pressione Enter para continuar."
+    read -r _
+    exit 1
+fi
+
 terminal_normal
 manager_banner "$PROJECT" "$CODE"
 printf 'Projeto:  %s\n' "$PROJECT"
 printf 'Card:     %s\n' "$CODE"
 printf 'Modo:     %s\n' "$MODE"
+printf 'Bin:      %s\n' "$HOST_CARD_TESTS_CMD"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Executando %s (repos alterados pelo card)...\n\n' "$LABEL"
 

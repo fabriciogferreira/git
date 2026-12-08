@@ -61,6 +61,11 @@ services:
     networks:
       sb_net:
       hc_olie_data:
+    # Força nginx+php-fpm da imagem mesmo se compose.yaml (slim) antigo ainda
+    # tiver `php -S` / entrypoint []. Sem isto o e2e serializa em 1 thread.
+    entrypoint: !override ["docker-php-serversideup-entrypoint"]
+    command: !override ["/init"]
+    user: !override ""
     # php -S ia embora no slim; host-card precisa de FPM concorrente p/ e2e.
     # w16 saturava 6 cpus (~600%); 8 cpus + APP_DEBUG=false + config/route cache
     # (serversideup AUTORUN) = combo barato sem Octane.
@@ -109,6 +114,9 @@ services:
       PHP_FPM_PM_MAX_SPARE_SERVERS: "16"
       # Imagem serversideup: entrypoint 50-laravel-automations (só com AUTORUN_ENABLED).
       # Migração NÃO — DB do card já vem do ensure/Pest warm.
+      # config:cache grava DB=api_* no volume compartilhado com `app` — Pest
+      # precisa de config:clear (workvm-host-card-pest / agent-bridge) senão
+      # ParaTest tenta DROP api_*_test_N (sandbox sem GRANT).
       AUTORUN_ENABLED: "true"
       AUTORUN_LARAVEL_MIGRATION: "false"
       AUTORUN_LARAVEL_STORAGE_LINK: "false"

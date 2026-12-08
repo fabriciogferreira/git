@@ -18,6 +18,10 @@
 # Pest Changed passa N *Test.php → "Too many arguments, expected arguments path".
 # Com 2+ paths: `vendor/bin/pest` sem --parallel/--processes (ParaTest é 1 path;
 # pest serial aceita vários). 0–1 path: artisan test como antes (com parallel).
+# Problema (2026-12-08): http AUTORUN `config:cache` grava bootstrap/cache/config.php
+# no volume compartilhado com `api_dop_*`. `-e DB_DATABASE=testing_*` no exec
+# não vence o cache → ParaTest tenta DROP `api_dop_*_test_N` (Access denied).
+# Sempre `config:clear` antes do Pest; re-cache no http depois (e2e).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -201,9 +205,14 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
             "$card_dir" "$compose_dir" "$pname" "$testing_db" "$procs" "$api_main" || true
     fi
 
+    # http AUTORUN pode ter config:cache'd DB_DATABASE=api_* no bind mount.
+    workvm_host_card_log "pest $id: config:clear (evita cache api_* vs testing_*)"
+    docker compose --profile slim exec -T app php artisan config:clear >/dev/null 2>&1 || true
+
     # -e no exec: workers do --parallel herdam o env do PHP pai.
     # PEST_TIA_LOCALLY=0: artisan não aceita --ci; env desliga TIA even if
     # compose still sets PEST_TIA_LOCALLY=1 (sandbox / slim host-card).
+    set +e
     docker compose --profile slim exec -T \
         -e TMPDIR=/tmp/pest-hc \
         -e DB_DATABASE="$testing_db" \
@@ -213,4 +222,12 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
         -e PEST_TIA_LOCALLY=0 \
         app \
         "${runner[@]}" "${run_args[@]}"
+    pest_rc=$?
+    set -e
+
+    # Devolve config cache ao http (e2e) se o serviço estiver up.
+    if docker compose --profile slim ps --status running --services 2>/dev/null | grep -qx http; then
+        docker compose --profile slim exec -T http php artisan config:cache >/dev/null 2>&1 || true
+    fi
+    exit "$pest_rc"
 )

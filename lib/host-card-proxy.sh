@@ -103,7 +103,36 @@ PY
     if ! grep -q 'reverse_proxy' "$caddy"; then
         printf 'http://host-card.olie.localhost {\n\trespond "no host-cards" 200\n}\n' >>"$caddy"
     fi
+
+    # Stale writers (or a half-applied Caddyfile) used to emit only api./devframe.
+    # Isolated e2e frames need *.{slug} — assert before reload so ensure fails loud.
+    workvm_host_card_proxy_assert_caddyfile_wildcards "$caddy" || return 1
+
     printf '%s\n' "$caddy"
+}
+
+# Every api.{slug} block must have a matching *.{slug} reverse_proxy.
+# Problema: Caddyfile sem wildcard → e2e isolado recebe 200 corpo vazio no /auth.
+workvm_host_card_proxy_assert_caddyfile_wildcards() {
+    local caddy="${1:-}"
+    local slug missing=0
+    [ -n "$caddy" ] && [ -f "$caddy" ] || {
+        workvm_host_card_log "proxy: assert wildcards — Caddyfile ausente"
+        return 1
+    }
+    while IFS= read -r slug; do
+        [ -n "$slug" ] || continue
+        if ! grep -qE "^http://\\*\\.${slug}\\.olie\\.localhost[[:space:]]*\\{" "$caddy"; then
+            workvm_host_card_log "proxy: Caddyfile sem wildcard *.${slug}.olie.localhost"
+            missing=1
+        fi
+    done < <(
+        grep -oE 'http://api\.[^./]+\.olie\.localhost' "$caddy" \
+            | sed -E 's|^http://api\.([^./]+)\.olie\.localhost$|\1|' \
+            | sort -u
+    )
+    [ "$missing" -eq 0 ] || return 1
+    return 0
 }
 
 # Remove exited/stopped proxy container so compose can recreate (name is fixed).
@@ -184,10 +213,12 @@ workvm_host_card_proxy_reload() {
 }
 
 # Probe DNS front for a slug (or first card). Non-zero → proxy/Caddy down.
-# Usado no ensure e em diagnose de e2e ERR_CONNECTION_REFUSED.
+# Também exige corpo não-vazio em *.{slug} (isolated e2e): 200 vazio = wildcard
+# ausente — devframe sozinho passa e o gate e2e estoura em login em branco.
+# Usado no ensure e em diagnose de e2e ERR_CONNECTION_REFUSED / blank /auth.
 workvm_host_card_proxy_probe() {
     local slug="${1:-}"
-    local url code
+    local url code iso_url iso_bytes
     if [ -z "$slug" ]; then
         slug="$(
             find "$(workvm_host_card_root)" -mindepth 3 -maxdepth 3 -name meta.json -print 2>/dev/null \
@@ -200,6 +231,18 @@ workvm_host_card_proxy_probe() {
     code="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 5 "$url" 2>/dev/null || true)"
     case "$code" in
         000|"") return 1 ;;
-        *) return 0 ;;
     esac
+
+    # Hostname fictício (não precisa existir como frame): só valida a rota *.slug.
+    iso_url="http://e2e-hc-probe.${slug}.olie.localhost/auth"
+    iso_bytes="$(
+        curl -sS -o /dev/null -w '%{size_download}' --connect-timeout 2 --max-time 5 "$iso_url" 2>/dev/null || true
+    )"
+    case "$iso_bytes" in
+        ""|0)
+            workvm_host_card_log "proxy: probe isolado ${iso_url} corpo vazio (wildcard Caddy?)"
+            return 1
+            ;;
+    esac
+    return 0
 }
