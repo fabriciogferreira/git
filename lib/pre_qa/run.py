@@ -45,6 +45,7 @@ from pre_qa.plan import (  # noqa: E402
     pr_field_updates,
     repos_for,
     restriction_needs_assignee,
+    restriction_needs_revisor,
     review_destination,
     reviewers_from_config,
     should_toggle_checklist,
@@ -52,6 +53,7 @@ from pre_qa.plan import (  # noqa: E402
 )
 from pre_qa.mgmt import (  # noqa: E402
     ensure_board_assignee,
+    ensure_board_revisor,
     get_project_details,
     get_project_http,
     load_mcp_token,
@@ -826,6 +828,7 @@ def move_card(
     skip: bool,
     project: dict[str, Any] | None = None,
     ensure_assignee: bool = False,
+    ensure_revisor: bool = False,
 ) -> dict[str, Any]:
     if skip:
         return {"status": "skipped"}
@@ -837,19 +840,35 @@ def move_card(
         }
         if ensure_assignee and project is not None:
             out["assignee"] = ensure_board_assignee(mcp_token, project, code, dry_run=True)
+        if ensure_revisor and project is not None:
+            out["revisor"] = ensure_board_revisor(
+                mcp_token, project, project_id, dry_run=True
+            )
         return out
 
     assignee_meta: dict[str, Any] | None = None
+    revisor_meta: dict[str, Any] | None = None
     live = project
-    if ensure_assignee:
+    if ensure_assignee or ensure_revisor:
         if live is None:
             live = get_project_details(mcp_token, code)
+    if ensure_assignee:
         assignee_meta = ensure_board_assignee(mcp_token, live, code, dry_run=False)
         if assignee_meta.get("status") == "error":
             return {
                 "status": "error",
                 "assignee": assignee_meta,
                 "error": "card sem assignee e falha ao atribuir o usuário autenticado",
+            }
+    if ensure_revisor:
+        revisor_meta = ensure_board_revisor(
+            mcp_token, live, project_id, dry_run=False
+        )
+        if revisor_meta.get("status") == "error":
+            return {
+                "status": "error",
+                "revisor": revisor_meta,
+                "error": "card sem Revisor e falha ao setar o usuário autenticado",
             }
 
     moved = _attempt_move(
@@ -861,8 +880,10 @@ def move_card(
     )
     if assignee_meta is not None:
         moved["assignee"] = assignee_meta
+    if revisor_meta is not None:
+        moved["revisor"] = revisor_meta
 
-    # Retry once: first attempt may have raced before assignee write, or ensure was skipped.
+    # Retry once: first attempt may have raced before assignee/revisor write.
     if moved.get("status") == "error":
         blob = f"{moved.get('error_http') or ''}\n{moved.get('error_mcp') or ''}"
         if restriction_needs_assignee(blob):
@@ -881,6 +902,22 @@ def move_card(
             )
             moved["assignee"] = retry_assign
             moved["assignee_retry"] = True
+        elif restriction_needs_revisor(blob):
+            retry_rev = ensure_board_revisor(
+                mcp_token,
+                get_project_details(mcp_token, code),
+                project_id,
+                dry_run=False,
+            )
+            moved = _attempt_move(
+                mcp_token=mcp_token,
+                mgmt_token=mgmt_token,
+                project_id=project_id,
+                code=code,
+                step=step,
+            )
+            moved["revisor"] = retry_rev
+            moved["revisor_retry"] = True
 
     if moved.get("status") == "error":
         return moved
@@ -1392,6 +1429,8 @@ def main(argv: list[str] | None = None) -> int:
             artifact["error"] = f"funnel step {dest_name} not found"
             write_artifact(args.out_dir, artifact)
             return 1
+        # Olie QA/CR outgoing 8665 / Corrigir incoming 8664: campo Revisor (form 254).
+        need_revisor = args.project == "olie" and dest_name in ("Validação", "Corrigir")
         artifact["move"] = move_card(
             mcp_token=mcp_token,
             mgmt_token=mgmt_token,
@@ -1401,9 +1440,14 @@ def main(argv: list[str] | None = None) -> int:
             expect_name=dest_name,
             dry_run=args.dry_run,
             skip=args.skip_move,
+            project=project,
+            ensure_revisor=need_revisor,
         )
         if artifact["move"].get("status") == "error":
-            agent_actions.append("Move failed. Fill incoming forms and re-run Finalize.")
+            agent_actions.append(
+                "Move failed. Olie: check Revisor (form 254 / filter 8665|8664) and "
+                "incoming forms, then re-run Finalize."
+            )
         if artifact["move"].get("verified") is False:
             agent_actions.append(f"Card not on {dest_name} after move; steps={artifact['move'].get('verified_steps')}")
         move_ok = args.skip_move or args.dry_run or (

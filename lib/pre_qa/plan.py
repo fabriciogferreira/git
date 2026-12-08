@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from olie_dev_funnel import normalize_step_name
+from olie_dev_funnel import REVISOR_FIELD_ID, normalize_step_name
 
 COMMIT_FILENAME = "finalize-commits.json"
 PR_BODY_FILENAME = "pr-bodies.json"
@@ -150,6 +150,66 @@ def restriction_needs_assignee(error_text: str) -> bool:
     if "usuário atribuído" in text or "usuario atribuido" in text:
         return True
     if "assignee" in text and ("is_not_null" in text or "atribu" in text):
+        return True
+    return False
+
+
+def _revisor_answer_has_user(raw: object) -> bool:
+    """True when form edge 1463 already holds at least one user id."""
+    if raw is None:
+        return False
+    if isinstance(raw, list):
+        rows = raw
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if not text or text in ("null", "[]"):
+            return False
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return bool(text)
+        rows = parsed if isinstance(parsed, list) else [parsed]
+    elif isinstance(raw, dict):
+        rows = [raw]
+    else:
+        return False
+    for row in rows:
+        if isinstance(row, dict) and str(row.get("id") or "").strip():
+            return True
+        if isinstance(row, str) and row.strip():
+            return True
+    return False
+
+
+def project_has_revisor(project: dict | None, *, field_id: int = REVISOR_FIELD_ID) -> bool:
+    """True when the funnel card form already has Revisor filled."""
+    if not isinstance(project, dict):
+        return False
+    for block in project.get("all_forms_answers") or []:
+        if not isinstance(block, dict):
+            continue
+        for ans in block.get("answers") or []:
+            if not isinstance(ans, dict):
+                continue
+            try:
+                aid = int(ans.get("id"))
+            except (TypeError, ValueError):
+                continue
+            if aid != int(field_id):
+                continue
+            if _revisor_answer_has_user(ans.get("answer")):
+                return True
+    return False
+
+
+def restriction_needs_revisor(error_text: str) -> bool:
+    """True when QA/CR→Validação / →Corrigir failed on the Revisor filter (8665/8664)."""
+    text = (error_text or "").lower()
+    if "8665" in text or "8664" in text:
+        return True
+    if "atribuir o revisor" in text or "atribuir revisor" in text:
+        return True
+    if "revisor" in text and ("outgoing_restrictions" in text or "incoming_restrictions" in text):
         return True
     return False
 

@@ -41,8 +41,9 @@ Use when **finalize** owns the move (colleague Pass → 'Validação', productio
 2. **Name the destination** in any Auto-review / confirm UI (e.g. “Move DOP-1272 from QA/CR to Validação”), not only a numeric id.
 3. **Incoming restrictions:** if the destination requires forms, answer them first (`get-model-dynamic-forms-tool` → `set-form-answers-tool`). A move that returns `incoming_restrictions` is unanswered fields — fill, then retry once.
 4. **Em progresso → QA/CR assignee:** outgoing filter 8663 requires `assignee is_not_null` (creator alone does not count). Manager **Finalize** assigns the authenticated user before the move when the card has no assignee. The same handoff also sets GitHub PR **assignees** (fallback `@me`) and **reviewers** from env / `~/.config/workvm/pr-defaults.json`.
-5. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
-6. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
+5. **QA/CR → Validação / Corrigir Revisor:** outgoing filter 8665 (and Corrigir incoming 8664) require the funnel form field **Revisor** (form 254, edge 1463). Manager **Finalize** (colleague Pass/Fail, and production Fail → Corrigir) sets it to the authenticated user when empty, before the move.
+6. Prefer `move-project-to-funnel-step-tool`. Verify the stage after the call.
+7. Do **not** invent management curl in chat. If MCP cannot write and the prompt still requires a move, stop (prompt-health) — do not paste ad-hoc HTTP. Manager **Finalize** / durable scripts own HTTP fallbacks.
 
 ## Checklist items
 

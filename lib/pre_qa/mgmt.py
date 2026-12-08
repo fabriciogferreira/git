@@ -232,3 +232,76 @@ def ensure_board_assignee(
         "user_id": user_id,
         "name": me.get("name"),
     }
+
+
+def ensure_board_revisor(
+    mcp_token: str,
+    project: dict[str, Any],
+    project_id: str,
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Se Revisor (form 254 / edge 1463) estiver vazio, seta o usuário autenticado.
+
+    Problema: Finalize colleague Pass→Validação (e Fail→Corrigir) falhava em
+    outgoing/incoming filter 8665/8664 sem preencher o campo Revisor.
+    """
+    from olie_dev_funnel import FUNNEL_CARD_FORM_ID, REVISOR_FIELD_ID
+    from pre_qa.plan import project_has_revisor
+
+    if project_has_revisor(project):
+        return {"status": "ok", "action": "already"}
+    if dry_run:
+        return {"status": "would_set", "action": "missing"}
+
+    me = me_user(mcp_token)
+    user_id = str(me.get("id") or "").strip()
+    if not user_id:
+        return {"status": "error", "error": "me-tool sem user id para Revisor"}
+
+    try:
+        forms = mcp_call(
+            mcp_token,
+            "get-model-dynamic-forms-tool",
+            {"model": "project", "model_id": project_id},
+        )
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "error": f"get-model-dynamic-forms: {e}"[:300]}
+
+    groups = (forms.get("forms") or forms) if isinstance(forms, dict) else {}
+    targets = list(groups.get("forms_from_project_funnel") or [])
+    target = None
+    for candidate in targets:
+        if not isinstance(candidate, dict):
+            continue
+        try:
+            if int(candidate.get("form_id") or 0) == int(FUNNEL_CARD_FORM_ID):
+                target = candidate
+                break
+        except (TypeError, ValueError):
+            continue
+    if target is None:
+        return {"status": "error", "error": "Revisor form target (form 254) not found"}
+
+    answer = json.dumps(
+        [{"id": user_id, "name": me.get("name") or ""}],
+        ensure_ascii=False,
+    )
+    try:
+        res = mcp_call(
+            mcp_token,
+            "set-form-answers-tool",
+            {
+                "target": target,
+                "form_answers": [{"id": int(REVISOR_FIELD_ID), "answer": answer}],
+            },
+        )
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "error": str(e)[:300], "user_id": user_id}
+
+    return {
+        "status": "set",
+        "user_id": user_id,
+        "name": me.get("name"),
+        "result_message": (res.get("message") if isinstance(res, dict) else str(res))[:300],
+    }

@@ -2,6 +2,12 @@
 
 Problema resolvido entra aqui.
 
+## Finalize colleague: setar Revisor antes do move
+
+- **problema:** no DOP-1143 o Finalize colleague Pass commitou/pushou, mas o move QA/CR→Validação falhou com `outgoing_restrictions`. O filtro **Atribuir o revisor** (8665) exige o campo **Revisor** (form 254 / edge 1463); o script não preenchia. O agente teve que setar à mão na Phase B.
+- **por que é um problema:** todo colleague Pass (e Fail→Corrigir / 8664) trava em `needs_work` mesmo com tip e gates ok; a mensagem genérica “Fill incoming forms” não aponta o Revisor.
+- **resolvido como:** `ensure_board_revisor` em `lib/pre_qa/mgmt.py` (me-tool + `set-form-answers-tool`); `move_card(..., ensure_revisor=True)` no handoff Olie para Validação/Corrigir; constantes em `olie_dev_funnel.py`; testes em `plan_test.py`; notas em `ARTIFACT.md`, `finalize.md`, `workflow-policy/board.md`.
+
 ## Finalize author + colleague: commit + Format + push
 
 - **problema:** no handoff pós-`colleague-review.md`, o manager **Finalize** em QA/CR só lia `review-outcome.json` e movia Pass→Validação / Fail→Corrigir. WIP do reviewer (testes/`simple_fix`) e o Pint ficavam staged no clone; o tip do PR não atualizava. Em `correction.md` o contrato Author (commit + Format separado) não estava explícito — parecia outro fluxo.

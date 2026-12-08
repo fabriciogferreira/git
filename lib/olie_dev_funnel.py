@@ -27,6 +27,10 @@ DOCS_FUNNEL_STEP_ID = STEPS["QA/CR"]
 DOCS_FIELD_RADIO = 4163  # Precisa atualizar a documentação do api-main no Postman?
 DOCS_FIELD_DETAIL = 4164  # Adicione informações sobre o que precisa ser atualizado
 
+# Form "[Olie] [Desenvolvimento] Card (funil)" — Revisor (QA/CR outgoing 8665 / Corrigir incoming 8664)
+FUNNEL_CARD_FORM_ID = 254
+REVISOR_FIELD_ID = 1463
+
 PRE_QA_DOCS_FILENAME = "pre-qa-docs.json"
 PROJECT_SLIM_FILENAME = "project.slim.json"
 
