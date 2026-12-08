@@ -38,7 +38,7 @@ Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`
 
 | Command | Do this |
 | --- | --- |
-| `i run` (user ran Tests) | Read `latest.json`. If green, tell them to run manager **Typecheck** and paste `~/git/olie/prompts/typecheck.md`. Do not write the docs file here. |
+| `i run` (user ran Tests) | Read `latest.json`. If green, tell them to run manager **Typecheck** then send `i run` again (that chains into `finalize.md` Phase A). Do not write the docs file here. |
 | (user pasted artifact) | Read `latest.json` and follow **What you do**. |
 | `to correct` | Fix failures from the latest red artifact; user re-runs Tests. |
 | `try again` | After they re-ran Tests: read the new artifact. |

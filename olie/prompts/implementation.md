@@ -51,7 +51,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Finalize docs answers (required, written on `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after the last green gate (manager **Tests** and **Typecheck** both `pass`/`empty` — see `tests-parallel.md` and `~/git/olie/prompts/typecheck.md`), write `olie/cards/dop-1306/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. Decide from the change set:
+**Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |
@@ -61,7 +61,7 @@ Checklist complete + report (files, tests, open issues).
 ```json
 {
   "version": 1,
-  "code": "dop-1306",
+  "code": "{{ code }}",
   "form_id": 762,
   "funnel_step": "QA/CR",
   "answers": [
@@ -71,6 +71,6 @@ Checklist complete + report (files, tests, open issues).
 }
 ```
 
-(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`.)
+(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`. Substitute `{{ code }}` with the real card code in the file on disk.)
 
-Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR — next is `implementation-validation.md` (`next prompt`). Evidence table is finalize’s job (`workflow-policy/evidence.md`).
+Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR at end of implementation — next is `implementation-validation.md` (`next prompt`). Evidence table is finalize’s job (`workflow-policy/evidence.md`).
