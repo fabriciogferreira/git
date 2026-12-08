@@ -57,7 +57,18 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
+# Igual ao Finalize: meta.api_worktree vazio em Locav/Televisão → clones live.
 api_worktree="$(python3 -c "import json; print(json.load(open('$meta')).get('api_worktree') or '')")"
+if [ -z "$api_worktree" ]; then
+    case "$project" in
+        olie)
+            api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
+            ;;
+        locav|televisao)
+            api_worktree="$(workvm_host_card_git_root)/$project"
+            ;;
+    esac
+fi
 repo="$("${CLI[@]}" repo --project "$project" --api-worktree "$api_worktree")"
 
 base_name="preview"
