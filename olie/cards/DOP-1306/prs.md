@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-08T17:03:40-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-08T18:44:10-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -19,7 +19,7 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-07T18:12:52Z · review `6227002196`
-- local: `resolvido`
+- local: `resolvido` — F1 UpdateStepAssistant merged destination 422; F2 MCP schema text; F3 DELETE 200 kept (epic); F4/F5 PR body+rebase at finalize
 
 Revisão do DOP-1306. Há um bloqueante; o resto segue o contrato REST do épico (rotas aninhadas, Resource, Service por ação, tools MCP sobre os mesmos Services, cross-frame correto).
 

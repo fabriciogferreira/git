@@ -1,6 +1,88 @@
 # Media — DOP-1306
 
-_filter=default · 29 items_
+_filter=default · 35 items_
+
+## 01a2579c-4485-7086-8e67-16290930be64
+
+- at: `2026-12-08T21:43:08.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25778-7dc3-70c9-9c05-8764c410f3cb
+
+- at: `2026-12-08T21:04:04.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1306: api-main handoff](https://github.com/olie-ai/api-main/pull/779) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a25778-7c7a-7226-9926-f4d4b35ec80c
+
+- at: `2026-12-08T21:04:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a25776-1fb1-70cf-bf85-95a488c447d1
+
+- at: `2026-12-08T21:01:28.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25776-1b73-7081-91dc-c3c9c5e750ab
+
+- at: `2026-12-08T21:01:27.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Adicione informações sobre o que precisa ser atualizado</b> alterada de <s>## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.</s> para <b>## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
+
+### Correção QA/CR
+
+`PATCH`/`edit` que deixar o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) responde **422**.</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2574a-ee26-72dd-a708-a3f06b6438b7
+
+- at: `2026-12-08T20:14:18.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: fba4a29e..18f42a0b (tip remoto; correção dirty local, sem commit)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | 30 passed / 30 (ProjectFunnelStepAssistantCrudTest + StepAssistantToolsTest) |
 
 ## 01a25741-2ecd-73c4-a55e-d24444526a94
 

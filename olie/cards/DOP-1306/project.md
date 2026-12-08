@@ -1,6 +1,6 @@
 # DOP-1306 — [Config IA] 1.13 Assistentes da etapa
 
-_Dumped at 2026-12-08T17:03:40-03:00_
+_Dumped at 2026-12-08T18:44:10-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -35,6 +35,10 @@ Documentar o CRUD aninhado:
 - Soft-delete / 402 / ownership do funil conforme a implementação
 
 As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
+
+### Correção QA/CR
+
+`PATCH`/`edit` que deixar o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) responde **422**.
 
 ## Parent
 
