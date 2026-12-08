@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Card Spec / correction: conflito de merge só no chat (TV-16)
+
+- **problema:** o Card Spec gravava reviews/threads em `prs.md`, mas **não** o `mergeable`/`mergeStateStatus` do GitHub. O plano de correção do TV-16 ignorou “arrumar conflito do front” do `media.md` e, sem comentários humanos, não teria visto o PR `#118` `CONFLICTING`.
+- **por que é um problema:** Finalize/QA com PR sujo vs base; finding operacional some se o chat não repetir; falso “pronto” com threads `resolvido`.
+- **resolvido como:** `lib/olie_card_dump.py` dumpa `mergeable` + `mergeStateStatus` e marca `**merge conflict: yes**` em `CONFLICTING`/`DIRTY`; `correction.md` + `card-context` (olie/locav/televisão) tratam isso (e chat de conflito) como finding obrigatório §0–§2; teste `lib/olie_card_dump_pr_merge_test.py`.
+
 ## E2E TV-16: seed reset não apagava support_chat (morphOne morto)
 
 - **problema:** com workers=1, `support-chat.01-tv-16` ainda falhava em `#support-chat-empty` — a UI mostrava thread OPEN com mensagens de runs anteriores. `seed-support-chat-reset.sh` usava `$clinic->supportChat()`; a relation compilava `where support_chats.id is null` (legado `support_chat_id`), então o purge no-op e `/mine` ainda achava o row por `supportable_*`.

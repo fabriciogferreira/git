@@ -8,7 +8,7 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `televisao/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`TV-16`, not `tv-16`); if only a lowercase sibling exists, resolve case-insensitive (prefer `project.md` / `README.md`) before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
-Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present. Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `televisao/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
+Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present. Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Also mandatory findings (in-scope):** any OPEN PR in `prs.md` with `mergeable: CONFLICTING` or `mergeStateStatus: DIRTY` (Card Spec dumps these via `gh` — do **not** wait for chat comments); media/chat asking to fix merge/rebase/conflito. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `televisao/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
 
 **Return from QA/CR:** if media includes **Testes esperados** and/or a Gap **Tests to add** list, treat that block as a **mandatory checklist** alongside product findings.
 
@@ -18,7 +18,7 @@ If still on 'Corrigir' / `changes-requested` → **stop**. Tell the user to run 
 
 ### 2. Merge conflicts only
 
-If the return is conflicts: fetch/ff `preview`, checkout the **existing** card branch, **start** rebase onto base, **do not** resolve markers — leave for the user and **stop**. When they resume: verify rebase finished; corrections/TDD locally; **`--force-with-lease` last** after verification.
+If `prs.md` shows **merge conflict: yes** / `CONFLICTING` / `DIRTY` on an OPEN card PR, or the return/media asks to fix conflicts: fetch/ff `preview`, checkout the **existing** card branch, **start** rebase onto base, **do not** resolve markers — leave for the user and **stop**. When they resume: verify rebase finished; corrections/TDD locally; **`--force-with-lease` last** after verification. Put this item first in the plan even when every review thread is `resolvido`.
 
 ### 3. Branches
 
@@ -26,7 +26,7 @@ Use the card/PR branch in every involved repo (incl. private e2e meta suites —
 
 ### 4. Plan (Plan mode)
 
-`SwitchMode` → **plan**. Document: PRs checked; each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log. Include every **Testes esperados** / Gap item from the QA/CR return.
+`SwitchMode` → **plan**. Document: PRs checked (`prs.md` reviews **and** `mergeable`/`mergeStateStatus`); each finding + root cause; files; expected behavior; tests; TDD steps; checklist; issues log. Include every **Testes esperados** / Gap item from the QA/CR return.
 
 **Scope triage** per item: in-scope / simple / out-of-scope. If **>3 new** findings not in the return → stop and ask before expanding.
 

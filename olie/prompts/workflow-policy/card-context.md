@@ -23,6 +23,8 @@ Write under `olie/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media pass (
 
 **Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
 
+**Merge conflicts:** Card Spec also dumps each PR’s GitHub `mergeable` / `mergeStateStatus` into `prs.md`. `CONFLICTING` or `DIRTY` → `**merge conflict: yes**` — mandatory correction finding even with zero review/chat comments (`correction.md` §0–§2).
+
 ## PR links on the card
 
 Manager **Finalize** writes URLs. Agent verifies artifact; do not re-drive form answers for the normal handoff.

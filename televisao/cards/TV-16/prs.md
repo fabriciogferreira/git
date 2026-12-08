@@ -5,6 +5,7 @@ _Dumped at 2026-12-08T19:43:38-03:00 · 2 PR(s) linkado(s) no card (mídia, Cade
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
+Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
@@ -77,6 +78,9 @@ _nenhum_
 - reviewDecision: `APPROVED`
 - branch: `feature/tv-16-clinic-support-chat`
 - url: https://github.com/TelevisaoHope/televisao-front/pull/118
+- mergeable: `CONFLICTING`
+- mergeStateStatus: `DIRTY`
+- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
 
 ### Reviews
 

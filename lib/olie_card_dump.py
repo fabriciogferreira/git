@@ -578,12 +578,42 @@ def github_resolved_thread_roots(owner: str, repo: str, number: int) -> set[int]
     return roots
 
 
+def pr_merge_status_lines(meta: dict[str, Any]) -> list[str]:
+    """GitHub mergeability for Card Spec — conflicts without relying on chat comments.
+
+    Problema: correction plans ignored CONFLICTING PRs when only media chat
+    mentioned 'arrumar conflito'; dump had no mergeable field.
+    """
+    mergeable = meta.get("mergeable")
+    merge_state = meta.get("mergeStateStatus")
+    mergeable_s = str(mergeable) if mergeable is not None else "UNKNOWN"
+    merge_state_s = str(merge_state) if merge_state is not None else "—"
+    lines = [
+        f"- mergeable: `{mergeable_s}`",
+        f"- mergeStateStatus: `{merge_state_s}`",
+    ]
+    if mergeable_s.upper() == "CONFLICTING" or merge_state_s.upper() == "DIRTY":
+        lines.append(
+            "- **merge conflict: yes** — OPEN PR cannot merge into base until "
+            "conflicts are resolved (mandatory correction finding; correction.md §2)."
+        )
+    return lines
+
+
 def pr_section_lines(owner: str, repo: str, number: int, pr_status: dict[str, Any]) -> list[str]:
     url = f"https://github.com/{owner}/{repo}/pull/{number}"
     lines = [f"## {owner}/{repo}#{number}", ""]
     try:
         meta = json.loads(
-            run_gh(["pr", "view", url, "--json", "number,title,state,reviewDecision,headRefName,url"])
+            run_gh(
+                [
+                    "pr",
+                    "view",
+                    url,
+                    "--json",
+                    "number,title,state,reviewDecision,headRefName,url,mergeable,mergeStateStatus",
+                ]
+            )
         )
         reviews = gh_api_rows(f"repos/{owner}/{repo}/pulls/{number}/reviews")
         comments = gh_api_rows(f"repos/{owner}/{repo}/pulls/{number}/comments")
@@ -600,6 +630,7 @@ def pr_section_lines(owner: str, repo: str, number: int, pr_status: dict[str, An
         f"- reviewDecision: `{meta.get('reviewDecision') or '—'}`",
         f"- branch: `{meta.get('headRefName')}`",
         f"- url: {meta.get('url') or url}",
+        *pr_merge_status_lines(meta),
         "",
         "### Reviews",
         "",
@@ -669,6 +700,8 @@ def write_prs(out: Path, card_texts: list[str], dumped_at: str) -> list[str]:
         "Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.",
         "O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.",
         "Thread já resolvida no GitHub entra como resolvido também.",
+        "Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); "
+        "`CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).",
         "",
         'Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.',
         "",
@@ -700,7 +733,8 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
         "- [media.md](./media.md) — timeline (`filter=default`)",
-        "- [prs.md](./prs.md) — PRs linkados: reviews, threads e comentários (via `gh`), com `- local:`",
+        "- [prs.md](./prs.md) — PRs linkados: reviews, threads, comentários e "
+        "`mergeable`/`mergeStateStatus` (via `gh`), com `- local:`",
         "- `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga",
         "- `pre-qa-docs.json` — written by **implementation** before manager Finalize "
         "(answers for form 762)",
