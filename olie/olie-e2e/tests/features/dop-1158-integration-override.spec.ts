@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
 import { resolvePageOrigin } from '../helpers/navigation'
 import {
     chooseMultipleActiveChannels,
@@ -24,11 +23,7 @@ import {
  * Runs on an isolated user + work frame per worker (parallel-safe; no shared `devframe` seed).
  */
 test.describe('DOP-1158 multiple active conversations — integration override', () => {
-    test.describe.configure({ timeout: 120_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
-    })
+    test.describe.configure({ timeout: 120_000, retries: 1 })
 
     test('hydrates and persists the tri-state, omitting the key when inheriting', async ({ page }) => {
         const integration = await createE2ECommunicationIntegration(page, {

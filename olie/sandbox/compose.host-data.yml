@@ -67,6 +67,17 @@ services:
       timeout: 3s
       retries: 20
 
+  # Isolated e2e (register → verify) precisa de SMTP + API HTTP. Sem isto o
+  # app aponta MAIL_HOST=mailhog inexistente e o e2e (host network) não acha
+  # olie-mailhog. Uma instância compartilhada no jarvis basta.
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: olie-hc-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks: [hc_olie_data]
+
 networks:
   hc_olie_data:
     name: hc-olie-data

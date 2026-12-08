@@ -70,14 +70,19 @@ async function dismissErrorModal(page: Page) {
  * `wait_seconds` (`FrameworkExceptionRenderer` sends both). Capped so a stuck limiter cannot hang
  * the suite forever.
  */
-async function throttleWaitSeconds(response: Response): Promise<number> {
+async function throttleWaitSeconds(response: Response, capSeconds = 3): Promise<number> {
+    // Host-card parallel suite: waiting full Retry-After (30–60s) made the wall
+    // worse than a fast fail. Cap low; RateLimiters are raised in ensure.
     const retryAfter = response.headers()['retry-after']
     const body = (await response.json().catch(() => null)) as {
         wait_seconds?: string | number
     } | null
 
-    const seconds = Number(retryAfter ?? body?.wait_seconds ?? 20)
-    return Number.isFinite(seconds) && seconds > 0 ? Math.min(60, seconds) : 20
+    const seconds = Number(retryAfter ?? body?.wait_seconds ?? capSeconds)
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+        return capSeconds
+    }
+    return Math.min(capSeconds, seconds)
 }
 
 function sleep(seconds: number) {
@@ -105,16 +110,34 @@ export async function loginWithCredentials(
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         await page.goto(authPath)
-        await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible()
+        await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible({
+            timeout: 20_000,
+        })
 
         // DOP-1226: e-mail first. Password (or the magic-link step) appears only after Continuar.
+        // `throttle:magic-link` also covers POST /login/identify — wait for it so a 429
+        // retries instead of burning 20s on a password field that never appears.
         await page.locator('[data-testid="login-email"]').fill(user)
 
         const passwordInput = page.locator('[data-testid="login-password"]')
         if (!(await passwordInput.isVisible())) {
+            const identifyWait = page.waitForResponse(
+                r => /\/login\/identify\b/.test(r.url()) && r.request().method() === 'POST',
+                { timeout: 30_000 }
+            )
             await page.locator('[data-testid="login-submit"]').click()
+            const identifyResponse = await identifyWait
+            if (identifyResponse.status() === 429) {
+                if (throttled >= 3) {
+                    throw new Error(`login/identify throttled (429) after ${throttled} waits`)
+                }
+                throttled++
+                await sleep(await throttleWaitSeconds(identifyResponse))
+                await dismissErrorModal(page)
+                continue
+            }
             const usePassword = page.locator('[data-testid="login-use-password"]')
-            await expect(passwordInput.or(usePassword)).toBeVisible({ timeout: 20_000 })
+            await expect(passwordInput.or(usePassword)).toBeVisible({ timeout: 15_000 })
             if (await usePassword.isVisible()) {
                 await usePassword.click()
             }
@@ -172,7 +195,19 @@ export async function loginWithInjectedToken(page: Page, baseURL?: string) {
         ''
     )
 
-    await page.addInitScript(
+    // storageState from auth.setup already restores localStorage — one goto is enough.
+    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' })
+    if (!/\/auth/.test(page.url())) {
+        const hasToken = await page.evaluate(() => Boolean(localStorage.getItem('token')))
+        if (hasToken) {
+            return
+        }
+    }
+
+    // Set token once — do NOT use addInitScript. Logout clears localStorage and
+    // reloads; an init script would re-inject the token and keep the session.
+    await page.goto(`${origin}/auth`, { waitUntil: 'domcontentloaded' })
+    await page.evaluate(
         ({ token, userId, frameType }) => {
             localStorage.setItem('token', token)
             localStorage.setItem('user_id', userId)

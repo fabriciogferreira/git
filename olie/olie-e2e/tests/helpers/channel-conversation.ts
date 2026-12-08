@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test'
 import { requireVisible } from './feature'
+import { ensureAppDocument } from './page-storage'
 
 /**
  * DOP-1158 — helpers for the channel UI (conversation with an external counterpart).
@@ -58,6 +59,7 @@ export async function createE2ECommunicationIntegration(
     page: Page,
     options: { name?: string; config?: Record<string, unknown> } = {}
 ): Promise<E2EIntegration> {
+    await ensureAppDocument(page)
     const name = options.name ?? `e2e-wa-${Date.now()}`
     const config = { graph_version: 'v21.0', ...(options.config ?? {}) }
     const apiUrl = `${apiBaseUrl()}/api/management/integrations`
@@ -118,6 +120,7 @@ export async function createE2ECommunicationIntegration(
 
 /** Best-effort cleanup; never fails a test over a leftover fixture. */
 export async function deleteE2ECommunicationIntegration(page: Page, integrationId: string) {
+    await ensureAppDocument(page).catch(() => undefined)
     const url = `${apiBaseUrl()}/api/management/integrations/${integrationId}`
 
     await page
@@ -147,6 +150,7 @@ export async function getE2EIntegration(
     page: Page,
     integrationId: string
 ): Promise<{ id: string; config: Record<string, unknown> } | null> {
+    await ensureAppDocument(page)
     const url = `${apiBaseUrl()}/api/management/integrations`
 
     return page.evaluate(
@@ -189,6 +193,7 @@ export type E2EChannel = {
  * counterpart a conversation belongs to (or whether it was closed) reads the rows.
  */
 export async function listProjectChannels(page: Page, projectId: string): Promise<E2EChannel[]> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/channels?project_id=${projectId}`
 
     return page.evaluate(
@@ -223,6 +228,7 @@ export async function openExternalConversationViaApi(
     page: Page,
     args: { projectId: string; integrationId: string; externalRef: string }
 ): Promise<number> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/channels/open`
 
     return page.evaluate(
@@ -264,6 +270,7 @@ export async function createChannelViaApi(
         isActive?: boolean
     }
 ): Promise<{ status: number; channel: E2EChannel | null }> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/channels`
 
     return page.evaluate(
@@ -303,6 +310,7 @@ export async function updateChannelViaApi(
     channelId: string,
     payload: { name?: string; is_active?: boolean; force_takeover?: boolean; close_reason?: string }
 ): Promise<{ status: number; channel: E2EChannel | null; body: unknown }> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/channels/${channelId}`
 
     return page.evaluate(

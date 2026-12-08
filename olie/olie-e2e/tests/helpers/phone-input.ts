@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test'
 import { requireVisible } from './feature'
 import { resolvePageOrigin } from './navigation'
+import { setResolvedTheme } from './theme'
 
 const CREATE_CONTACT = /Criar contato|Create contact|Novo contato|New contact/i
 const CONTACT_MODAL_TITLE = /Criar contato|Create contact/i
@@ -155,20 +156,9 @@ export async function setPhoneInputWidth(root: Locator, px: number | null) {
     }, px)
 }
 
-/** Toggle the app theme via the user menu (idempotent toward dark). */
+/** Force dark theme (idempotent). UI menu toggle races under load / closed dropdown. */
 export async function ensureDarkMode(page: Page) {
-    const alreadyDark = await page.locator('html.dark-mode').count()
-    if (alreadyDark > 0) {
-        return
-    }
-
-    const userMenu = page.getByRole('button', { name: /Test User|tester/i }).first()
-    await requireVisible(page, 'OS-557 user menu', userMenu, 15_000)
-    await userMenu.click()
-
-    const themeBtn = page.getByRole('button', { name: /Mudar tema|Change theme|Toggle theme/i })
-    await requireVisible(page, 'OS-557 theme toggle', themeBtn, 10_000)
-    await themeBtn.click()
+    await setResolvedTheme(page, 'dark')
     await expect(page.locator('html.dark-mode')).toHaveCount(1, { timeout: 10_000 })
 }
 

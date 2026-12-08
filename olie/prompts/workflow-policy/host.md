@@ -29,6 +29,10 @@ Olie host-card PHP service is compose **`app`** (`hc-olie-<code>-app-1`). Do **n
 
 **Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/olie/api-main`. DNS: `http://devframe.{slug}.olie.localhost` / `http://api.{slug}.olie.localhost`.
 
+**Proxy DNS (Caddy `workvm-host-card-proxy` on :80):** e2e and browser use `*.{slug}.olie.localhost`, not raw `:port_base`. If Playwright shows mass `ERR_CONNECTION_REFUSED` on those hosts while `curl :28500` (or the card `port_base`) works, the shared proxy is down or its host `Caddyfile` became a **directory** (Docker volume gotcha). Fix: `source ~/git/lib/host-card.sh; source ~/git/lib/host-card-proxy.sh; workvm_host_card_proxy_ensure` (or re-`ensure` the card). See `HISTORICO.md` (proxy Caddyfile).
+
+**e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS=16`; `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; pack curto com `E2E_SUITE=smoke`. RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main) e env 10000 no `compose.host-card-shared-data.yml`. Ensure também bumpa `frames.rate_limit_per_minute`. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
+
 **Destroy** only on `finish card` / production Pass→done after user confirms. Then also:
 `docker compose -f ~/git/olie/docker-compose.yml down`
 Do **not** destroy on QA/CR / Validação / Corrigir / end of implement paste. Do not tear down `hc-olie-data` while other cards need it.

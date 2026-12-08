@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
 import { resolvePageOrigin } from '../helpers/navigation'
 import { createE2EProject } from '../helpers/project'
 import { openProjectContentTab } from '../helpers/content-media'
@@ -42,11 +41,7 @@ import {
  * and the file is parallel-safe.
  */
 test.describe('DOP-1158 channels baseline', () => {
-    test.describe.configure({ timeout: 240_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
-    })
+    test.describe.configure({ timeout: 240_000, retries: 1 })
 
     test('opens an external conversation and lists it in the channel rail', async ({ page }) => {
         const integration = await createE2ECommunicationIntegration(page)

@@ -35,6 +35,15 @@ CACHE_ROOT = Path(os.environ.get("WORKVM_TESTS_CACHE", str(Path.home() / ".cache
 LINT_EXT = (".js", ".mjs", ".cjs", ".ts", ".mts", ".vue", ".tsx", ".jsx")
 E2E_PREFIX = "olie/olie-e2e/"
 
+# Smoke pack — opt-in via E2E_SUITE=smoke. Manager Tests default is full suite.
+E2E_SMOKE_SPECS = [
+    "tests/auth.smoke.spec.ts",
+    "tests/features/dop-1242-login-redirect.spec.ts",
+    "tests/content-widget.default-filter.spec.ts",
+    "tests/features/dop-1121-update-dynamic-form.spec.ts",
+    "tests/features/dop-1233-project-executions-filters.spec.ts",
+]
+
 # (repo, branch base do `base...HEAD`, runner). Olie: README/CLONE_REPOS em olie/project.conf.
 OLIE_REPOS: list[tuple[str, str, str]] = [
     ("api-main", "develop", "pest"),
@@ -337,6 +346,27 @@ def run_node(ctx: Ctx, kind: str, name: str, repo_dir: Path, paths: list[str], r
         res["status"] = "fail"
 
 
+def _e2e_workers_from_container(container: str) -> str | None:
+    """Read E2E_WORKERS from the running e2e container env (compose default)."""
+    try:
+        out = subprocess.run(
+            [
+                "docker",
+                "exec",
+                container,
+                "printenv",
+                "E2E_WORKERS",
+            ],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    val = (out.stdout or "").strip()
+    return val if val.isdigit() and int(val) > 0 else None
+
+
 def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any]) -> None:
     specs = sorted(p[len(E2E_PREFIX):] for p in paths if p.endswith((".spec.ts", ".spec.js")))
     if ctx.mode == "changed":
@@ -359,13 +389,40 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
         )
         return
 
-    argv = ["docker", "exec", "-w", "/app", container, "npx", "playwright", "test", "--project=chromium"]
+    # Pass --workers explicitly (compose sets E2E_WORKERS; CLI makes it visible
+    # in the log and wins over a stale playwright.config default).
+    workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
+    # chromium (+ setup dep) covers shared-seed storageState; chromium-auth is
+    # real/stub login specs without storageState.
+    argv = [
+        "docker",
+        "exec",
+        "-w",
+        "/app",
+        container,
+        "npx",
+        "playwright",
+        "test",
+        "--project=chromium",
+        "--project=chromium-auth",
+    ]
+    if workers:
+        argv += ["--workers", str(workers)]
+    suite = (os.environ.get("E2E_SUITE") or "full").strip().lower()
     if ctx.mode == "changed":
         argv += specs
         res["files"] = specs
+    elif suite == "smoke":
+        argv += E2E_SMOKE_SPECS
+        res["files"] = list(E2E_SMOKE_SPECS)
+        res["suite"] = "smoke"
+        log(f"[olie-e2e] suite=smoke ({len(E2E_SMOKE_SPECS)} files); omita E2E_SUITE ou use full para a suite inteira")
+    else:
+        res["suite"] = "full"
     log_path = ctx.run_dir / "olie-e2e.log"
     res["log"] = str(log_path)
     res["runner"] = "playwright"
+    res["workers"] = workers
     code = run_logged(argv, log_path)
     res["exit_code"] = code
     res["status"] = "pass" if code == 0 else "fail"

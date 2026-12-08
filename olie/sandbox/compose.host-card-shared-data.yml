@@ -38,6 +38,22 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: "null"
       REDIS_PREFIX: ${SB_REDIS_PREFIX}
+      # Suite e2e paralela no host: identify/login compartilham IP → 10/min e 8/min
+      # estouram (password step nunca aparece, ~20s/teste). Prod defaults intactos.
+      LOGIN_THROTTLE_PER_MINUTE: "10000"
+      MAGIC_LINK_THROTTLE_PER_MINUTE: "10000"
+      MAIL_MAILER: smtp
+      MAIL_HOST: olie-hc-mailhog
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: noreply@mail.olie.localhost
+      MAIL_PASSWORD: ""
+      MAIL_ENCRYPTION: "null"
+      # Sem Horizon no slim host-card: VerifyEmail (ShouldQueue/email) ficava
+      # preso em Redis e isolated e2e nunca via MailHog.
+      QUEUE_CONNECTION: sync
+      # Sem serviço reverb no slim — create frame (broadcast) → cURL host reverb.
+      BROADCAST_CONNECTION: log
+      BROADCAST_DRIVER: log
     # Sem depends_on nos data services (estão no stack hc-olie-data).
     depends_on: !override {}
 
@@ -45,6 +61,11 @@ services:
     networks:
       sb_net:
       hc_olie_data:
+    # php -S ia embora no slim; host-card precisa de FPM concorrente p/ e2e.
+    # w16 saturava 6 cpus (~600%); 8 cpus + APP_DEBUG=false + config/route cache
+    # (serversideup AUTORUN) = combo barato sem Octane.
+    mem_limit: !override 3g
+    cpus: !override "8.0"
     environment:
       DB_HOST: olie-hc-mysql
       DB_PORT: "3306"
@@ -60,6 +81,42 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: "null"
       REDIS_PREFIX: ${SB_REDIS_PREFIX}
+      APP_DEBUG: "false"
+      LOGIN_THROTTLE_PER_MINUTE: "10000"
+      MAGIC_LINK_THROTTLE_PER_MINUTE: "10000"
+      MAIL_MAILER: smtp
+      MAIL_HOST: olie-hc-mailhog
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: noreply@mail.olie.localhost
+      MAIL_PASSWORD: ""
+      MAIL_ENCRYPTION: "null"
+      QUEUE_CONNECTION: sync
+      BROADCAST_CONNECTION: log
+      BROADCAST_DRIVER: log
+      SSL_MODE: "off"
+      NGINX_HTTP_PORT: "8080"
+      # Ver compose.slim.yml — OPcache era o gargalo pós-php -S (recompile × N).
+      PHP_OPCACHE_ENABLE: "1"
+      PHP_OPCACHE_VALIDATE_TIMESTAMPS: "1"
+      PHP_OPCACHE_REVALIDATE_FREQ: "2"
+      PHP_OPCACHE_MEMORY_CONSUMPTION: "256"
+      PHP_FPM_PM_CONTROL: dynamic
+      # 8 e2e workers disparam dezenas de requests; 20 children + start baixo
+      # escalava tarde. Pool maior + spare alto reduz fila sob pico.
+      PHP_FPM_PM_MAX_CHILDREN: "32"
+      PHP_FPM_PM_START_SERVERS: "8"
+      PHP_FPM_PM_MIN_SPARE_SERVERS: "4"
+      PHP_FPM_PM_MAX_SPARE_SERVERS: "16"
+      # Imagem serversideup: entrypoint 50-laravel-automations (só com AUTORUN_ENABLED).
+      # Migração NÃO — DB do card já vem do ensure/Pest warm.
+      AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: "false"
+      AUTORUN_LARAVEL_STORAGE_LINK: "false"
+      AUTORUN_LARAVEL_OPTIMIZE: "true"
+      AUTORUN_LARAVEL_CONFIG_CACHE: "true"
+      AUTORUN_LARAVEL_ROUTE_CACHE: "true"
+      AUTORUN_LARAVEL_VIEW_CACHE: "true"
+      AUTORUN_LARAVEL_EVENT_CACHE: "true"
     depends_on: !override
       app:
         condition: service_started

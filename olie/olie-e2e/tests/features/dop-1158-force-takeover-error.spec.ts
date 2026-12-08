@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
 import { createE2EProject } from '../helpers/project'
 import { openProjectContentTab } from '../helpers/content-media'
 import {
@@ -15,11 +14,7 @@ import {
  * PUT fails, the user must see an error (not a silent unhandled rejection).
  */
 test.describe('DOP-1158 force_takeover retry error', () => {
-    test.describe.configure({ timeout: 300_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
-    })
+    test.describe.configure({ timeout: 300_000, retries: 1 })
 
     test('shows an error when the force_takeover retry fails after confirm', async ({ page }) => {
         const integration = await createE2ECommunicationIntegration(page)

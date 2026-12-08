@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test'
 import { requireVisible } from './feature'
 import { resolvePageOrigin } from './navigation'
+import { ensureAppDocument } from './page-storage'
 
 type FrameConfigurationsPayload = {
     configurations?: Record<string, unknown>
@@ -190,6 +191,7 @@ export async function setCompanyMultipleActiveChannelsViaApi(
     page: Page,
     value: boolean
 ): Promise<number> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/frame-configurations`
 
     return page.evaluate(

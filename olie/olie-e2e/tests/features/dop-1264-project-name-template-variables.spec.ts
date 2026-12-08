@@ -1,5 +1,4 @@
-import { test, expect, type Page, type Response } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { test, expect, type Page, type Response } from '../fixtures/isolated'
 import {
     createE2EFunnelWithStepFormFlags,
     createE2ETemplate,
@@ -31,9 +30,25 @@ function isProjectClone(response: Response) {
 }
 
 async function waitForKanbanReady(page: Page, stepName: string) {
-    await expect(page.getByText(stepName, { exact: false }).first()).toBeVisible({
-        timeout: 30_000,
-    })
+    const stepLabel = page.getByText(stepName, { exact: false }).first()
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const kanbanVision = page.locator('#vision_kanban_btn')
+        if (await kanbanVision.count()) {
+            const checked = await kanbanVision.isChecked().catch(() => false)
+            if (!checked) {
+                await page.locator('label[for="vision_kanban_btn"]').click().catch(() => undefined)
+            }
+        }
+        try {
+            await expect(stepLabel).toBeVisible({
+                timeout: attempt === 3 ? 30_000 : 12_000,
+            })
+            break
+        } catch (error) {
+            if (attempt === 3) throw error
+            await page.reload({ waitUntil: 'domcontentloaded' })
+        }
+    }
     await expect(page.getByRole('button', { name: OPTIONS_BTN }).first()).toBeVisible({
         timeout: 20_000,
     })
@@ -72,11 +87,8 @@ async function redispatchSameCloneProject(page: Page) {
 }
 
 test.describe('DOP-1264 template name variables survive modal re-init', () => {
+    // Isolated frame — shared seed often hits funnel max-limit (inactive funnel → empty kanban).
     test.describe.configure({ timeout: 180_000 })
-
-    test.beforeEach(async ({ page }) => {
-        await loginAsE2EUser(page)
-    })
 
     test('filled {{nome}} is kept after clone_project re-dispatch and saved on clone', async ({
         page,

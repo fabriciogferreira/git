@@ -1,6 +1,6 @@
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-07T11:09:30-03:00_
+_Dumped at 2026-12-08T09:01:15-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

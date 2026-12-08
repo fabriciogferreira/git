@@ -14,6 +14,79 @@ notas. Entradas novas **no topo** (depois deste cabeçalho).
 
 ---
 
+## 2026-12-07 — http combo barato (cpus 8 + debug off + optimize)
+
+- **mudança:** `compose.host-card-shared-data.yml` — `cpus: 8.0`, `APP_DEBUG=false`,
+  `AUTORUN_ENABLED=true` + migrate off → `php artisan optimize` no boot
+- **verify:** Debug OFF; Config/Routes/Events/Views CACHED; NanoCpus=8e9
+- **bench idle** `get-auth-user` ×48: avg **~0,30 s** / max **~0,52 s**
+  (próximo passo: re-medir sob e2e w12/w16)
+
+## 2026-12-07 — e2e full suite pós-OPcache (DOP-1139)
+
+- **gate:** manager **Tests** → Playwright full no `hc-olie-dop-1139-olie-e2e-1`
+- **resultado:** **219/219** em **~3 min 40 s** (`E2E_WORKERS=8`, http nginx+FPM+OPcache)
+- **antes (mesma sessão):** ~50/218 em ~5 min com timeout-fails; depois FPM sem
+  OPcache ainda ~1,3 s avg em burst de API; agora wall útil ≈ suite verde
+
+## 2026-12-07 — e2e http OPcache + FPM pool (DOP-1139)
+
+- **gate:** bench manual `get-auth-user` ×48 paralelo + smoke subset w8
+- **antes (OPcache off, max_children=20, http 4cpu/2g):** 48× auth-user
+  min **0,30 s** / avg **1,30 s** / max **2,31 s**
+- **depois (OPcache on + validate_timestamps, max_children=32 start=8,
+  http 6cpu/3g):** min **0,07 s** / avg **0,33 s** / max **0,60 s** (~**4×**)
+- **mudança (meta only):** `compose.slim.yml` + `compose.host-card-shared-data.yml`
+  `PHP_OPCACHE_ENABLE=1`; host-card pool/cpus/mem maiores
+
+## 2026-12-07 — e2e wall baseline + otimizações (DOP-1139)
+
+- **gate:** Playwright full suite no `hc-olie-dop-1139-olie-e2e-1` (corrida manual / mid-run)
+- **obs:** ~**50/218 em ~5 min** com muitos fails de **15–30 s** (`waitForResponse`, modal mask);
+  `E2E_AUTH_TOKEN` **set**; `E2E_WORKERS=8`; isolated specs falhando `EAI_AGAIN olie-mailhog`
+- **classificação (amostra mid-run):** timeout-fail >> UI wait > auth (token path) > isolated provision
+- **mudanças aplicadas (meta):** `E2E_WORKERS` default **6**; MailHog `olie-hc-mailhog` +
+  `E2E_MAIL_INTERNAL=http://127.0.0.1:8025`; `QUEUE_CONNECTION=sync` + `BROADCAST_CONNECTION=log`;
+  Caddy `*.{slug}.olie.localhost`; storageState (`test-results/.auth/user.json`); fixture
+  isolated worker-scoped; serial auth.smoke / dop-1145 / dop-1154-action / dop-1239;
+  `E2E_SUITE` default **full** no Tests (`smoke` sob demanda);
+  depois: `http` → **nginx+php-fpm** (meta); 6 browsers search ~10 s (antes ~25 s no `php -S`);
+  smoke w6 **~1.1 min** (dop-1233 open ok; fails residuais = date picker / logout)
+- **re-medida (pós-change, mesmo card):**
+  - smoke pack-ish (auth + dop-1242 + content-widget + company-settings): **~77 s**,
+    storageState `user.json` ok; fails residuais = UI/copy (não identify 429)
+  - `dop-1158-company-settings` só (isolated fixture): **~33 s**, `isolated-w*.json` gravados,
+    provision 1×/worker (2 pass / 1 fail de copy do card)
+
+## 2026-12-07 — e2e host-card parallelismo (DOP-1139)
+
+- **gate:** Playwright no `hc-olie-dop-1139-olie-e2e-1` (benchmark manual, não o manager)
+- **host:** jarvis 24 vCPU / 31 GiB (mut+cov do mesmo card ainda up)
+- **setup:** após matar Tests mid-run; compose e2e 6 vCPU / 6 GiB no bench
+
+Subset fixo (~28 testes: auth.smoke + dop-1242 + dop-1251 + dop-1233 + os-548):
+
+| Config | Wall | Nota |
+| --- | ---: | --- |
+| w4 + `trace=on` | ~**126 s** | baseline “dor” |
+| w8 + `on-first-retry` | ~**65 s** | ~2×; mais flake |
+| w12 + `on-first-retry` | ~**55 s** | retorno decrescente |
+| w8 + `trace=off` | ~**71 s** | ruído/flake |
+
+auth.smoke só management (5 testes):
+
+| Config | Wall |
+| --- | ---: |
+| w2 + `trace=on` | ~**32 s** |
+| w4 + `trace=on` | ~**13 s** |
+| w4 + `on-first-retry` | ~**11 s** |
+| w8 + `on-first-retry` | ~**24 s** (4 failed — login contend) |
+| w8 + `trace=off` | ~**11 s** |
+
+**Default escolhido:** `E2E_WORKERS=6`, 4 vCPU / 4 GiB, `trace: on-first-retry`, reporter `line`.
+
+---
+
 ## 2026-12-06 — Mutation DOP-1302 (Via hygiene ok; 1× FunnelController ainda ~3 min)
 
 - **gate:** manager Mutation (`workvm-host-card-mutation`, jobs=2, pool frio recreate)

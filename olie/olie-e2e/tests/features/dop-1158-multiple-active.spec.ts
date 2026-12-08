@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
+import type { Page } from '@playwright/test'
 import { createE2EProject } from '../helpers/project'
 import { openProjectContentTab } from '../helpers/content-media'
 import {
@@ -36,11 +36,7 @@ import { setCompanyMultipleActiveChannelsViaApi } from '../helpers/frame-setting
  * Runs on an isolated user + work frame per worker, so no fixture collides with another spec.
  */
 test.describe('DOP-1158 multiple active conversations — behaviour', () => {
-    test.describe.configure({ timeout: 300_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
-    })
+    test.describe.configure({ timeout: 300_000, retries: 1 })
 
     async function openExternalConversation(
         page: Page,

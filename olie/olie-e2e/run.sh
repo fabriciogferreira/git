@@ -12,7 +12,7 @@ if [[ -f .env ]]; then
 fi
 
 # Playwright image runs as pwuser (uid 1000). Bind-mounted report dirs must be writable.
-mkdir -p test-results playwright-report
+mkdir -p test-results/.auth playwright-report
 chmod -R a+rwX test-results playwright-report 2>/dev/null || true
 
 # Compose sits next to this suite (olie), not in the company clone.
@@ -27,7 +27,8 @@ if [[ -f "$WORKSPACE_COMPOSE" ]]; then
     else
         docker compose -f "$WORKSPACE_COMPOSE" up -d e2e --build
     fi
-    docker compose -f "$WORKSPACE_COMPOSE" exec -T -u pwuser e2e npx playwright test --project=chromium "$@"
+    docker compose -f "$WORKSPACE_COMPOSE" exec -T -u pwuser e2e npx playwright test \
+        --project=chromium --project=chromium-auth "$@"
     exit 0
 fi
 
@@ -40,4 +41,5 @@ if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
 fi
 
 docker compose up -d --build
-docker compose exec -T -u pwuser e2e npx playwright test --project=chromium "$@"
+docker compose exec -T -u pwuser e2e npx playwright test \
+    --project=chromium --project=chromium-auth "$@"

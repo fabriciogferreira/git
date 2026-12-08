@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { e2eSkipLanding } from '../helpers/api-env'
+import { e2eLandingURL, loginAsE2EUser } from '../helpers/auth'
 import { resolvePageOrigin } from '../helpers/navigation'
 import {
     phoneCountrySelect,
@@ -122,11 +123,14 @@ test.describe('DOP-1215 WhatsApp signup (management profile)', () => {
     })
 })
 
-test.describe('DOP-1215 WhatsApp on public register', () => {
+// Host-card compose has no landing Nuxt (E2E_SKIP_LANDING=1) — same gate as auth.smoke.
+const describeLanding = e2eSkipLanding() ? test.describe.skip : test.describe
+
+describeLanding('DOP-1215 WhatsApp on public register', () => {
     test.describe.configure({ timeout: 120_000 })
 
     test('register shows an optional phone field in both palettes', async ({ page }) => {
-        await page.goto('http://landing-page.olie.localhost/register')
+        await page.goto(`${e2eLandingURL()}/register`)
 
         await expect(page.getByRole('heading', { name: 'Criar cadastro' })).toBeVisible({
             timeout: 20_000,

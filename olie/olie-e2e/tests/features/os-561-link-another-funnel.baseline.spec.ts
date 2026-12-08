@@ -63,9 +63,25 @@ function isGetProjectFunnel(response: Response) {
 }
 
 async function waitForKanbanReady(page: Page, stepName: string) {
-    await expect(page.getByText(stepName, { exact: false }).first()).toBeVisible({
-        timeout: 30_000,
-    })
+    const stepLabel = page.getByText(stepName, { exact: false }).first()
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const kanbanVision = page.locator('#vision_kanban_btn')
+        if (await kanbanVision.count()) {
+            const checked = await kanbanVision.isChecked().catch(() => false)
+            if (!checked) {
+                await page.locator('label[for="vision_kanban_btn"]').click().catch(() => undefined)
+            }
+        }
+        try {
+            await expect(stepLabel).toBeVisible({
+                timeout: attempt === 3 ? 30_000 : 12_000,
+            })
+            break
+        } catch (error) {
+            if (attempt === 3) throw error
+            await page.reload({ waitUntil: 'domcontentloaded' })
+        }
+    }
     await requireFeature(page, {
         id: 'os-561-kanban-options',
         probe: async () => {
@@ -120,8 +136,9 @@ async function selectFunnelAndStep(
     const funnelSelect = modal.locator('select').nth(0)
     const stepSelect = modal.locator('select').nth(1)
 
+    // Seed frames often reuse funnel names ("Suporte Técnico") — select by id.
     await expect(
-        funnelSelect.locator('option', { hasText: target.funnelName })
+        funnelSelect.locator(`option[value="${target.funnelId}"]`)
     ).toBeAttached({ timeout: 15_000 })
 
     await page.waitForResponse(isGetProjectFunnel, { timeout: 15_000 }).catch(() => null)
@@ -134,7 +151,7 @@ async function selectFunnelAndStep(
         return Number(body?.project_funnel?.id) === target.funnelId
     }, { timeout: 20_000 })
 
-    await funnelSelect.selectOption({ label: target.funnelName })
+    await funnelSelect.selectOption(String(target.funnelId))
     const funnelResponse = await targetFunnelLoaded
     const funnelBody = (await funnelResponse.json()) as {
         project_funnel?: { steps?: Array<{ id?: number; name?: string }> }
@@ -145,9 +162,9 @@ async function selectFunnelAndStep(
     ).toBeTruthy()
 
     await expect(
-        stepSelect.locator('option', { hasText: target.stepName })
+        stepSelect.locator(`option[value="${target.stepId}"]`)
     ).toBeAttached({ timeout: 10_000 })
-    await stepSelect.selectOption({ label: target.stepName })
+    await stepSelect.selectOption(String(target.stepId))
 
     return { funnelSelect, stepSelect }
 }
@@ -188,12 +205,19 @@ async function confirmUnlinkSwal(page: Page) {
 }
 
 async function enableKanbanBulkEdit(page: Page) {
+    // Kanban overflow is BaseOverflowMenu (PrimeVue Menu) — not Bootstrap
+    // data-bs-toggle="dropdown". Prefer toolbar, then aria-label fallback.
     const menuBtn = page
-        .locator('button[data-bs-toggle="dropdown"]')
+        .locator('.kanban-toolbar-actions button')
         .filter({ has: page.locator('i.fa-ellipsis-h') })
+        .or(page.getByRole('button', { name: /mais ações|more actions/i }))
         .first()
+    await expect(menuBtn).toBeVisible({ timeout: 15_000 })
     await menuBtn.click()
-    const item = page.getByRole('button', { name: BULK_EDIT })
+    const item = page
+        .getByRole('menuitem', { name: BULK_EDIT })
+        .or(page.locator('.p-menu').getByText(BULK_EDIT))
+        .first()
     await expect(item).toBeVisible({ timeout: 10_000 })
     await item.click()
 }
@@ -243,7 +267,7 @@ async function openLinkAnotherFunnelFromDetails(page: Page, funnelId: number) {
 }
 
 test.describe('OS-561 link to another funnel / unlink current', () => {
-    test.describe.configure({ timeout: 180_000 })
+    test.describe.configure({ timeout: 180_000, mode: 'serial', retries: 1 })
 
     test.beforeEach(async ({ page }) => {
         await loginAsE2EUser(page)
@@ -349,14 +373,19 @@ test.describe('OS-561 link to another funnel / unlink current', () => {
             return Number(body?.project_funnel?.id) === source.funnelId
         }, { timeout: 20_000 })
 
-        await funnelSelect.selectOption({ label: source.funnelName })
+        await funnelSelect.selectOption(String(source.funnelId))
         await sourceLoaded
         await expect(funnelSelect).toHaveValue(String(source.funnelId))
-        await expect(modal.getByText(UNLINK_CURRENT_FUNNEL)).toHaveCount(0)
-        await expect(modal.locator('#unlink_current_funnel_checkbox')).toHaveCount(0)
+        // Front keeps the control mounted with Bootstrap `invisible` when
+        // target===source (not v-if) — assert visibility / disabled, not count.
+        const unlinkLabel = modal.getByText(UNLINK_CURRENT_FUNNEL)
+        const unlinkCheckbox = modal.locator('#unlink_current_funnel_checkbox')
+        await expect(unlinkLabel).toBeHidden({ timeout: 15_000 })
+        await expect(unlinkCheckbox).toBeDisabled()
 
         await selectFunnelAndStep(page, modal, target)
-        await expect(modal.getByText(UNLINK_CURRENT_FUNNEL)).toBeVisible({ timeout: 10_000 })
+        await expect(unlinkLabel).toBeVisible({ timeout: 10_000 })
+        await expect(unlinkCheckbox).toBeEnabled()
 
         const sourceReloaded = page.waitForResponse(async response => {
             if (!isGetProjectFunnel(response) || !response.ok()) return false
@@ -366,11 +395,11 @@ test.describe('OS-561 link to another funnel / unlink current', () => {
             return Number(body?.project_funnel?.id) === source.funnelId
         }, { timeout: 20_000 })
 
-        await funnelSelect.selectOption({ label: source.funnelName })
+        await funnelSelect.selectOption(String(source.funnelId))
         await sourceReloaded
 
-        await expect(modal.getByText(UNLINK_CURRENT_FUNNEL)).toHaveCount(0)
-        await expect(modal.locator('#unlink_current_funnel_checkbox')).toHaveCount(0)
+        await expect(unlinkLabel).toBeHidden({ timeout: 15_000 })
+        await expect(unlinkCheckbox).toBeDisabled()
     })
 
     test('bulk select: option on unlinks source funnel for every selected card', async ({ page }) => {
@@ -503,7 +532,9 @@ test.describe('OS-561 link to another funnel / unlink current', () => {
             .toEqual([target.funnelId])
         expect(await projectFunnelIds(page, otherId)).toEqual([source.funnelId])
 
-        await expect(page.getByText(target.funnelName, { exact: false }).first()).toBeVisible({
+        // Funnel names collide across seed funnels and live in hidden step menus —
+        // assert the details dropdown ids instead of getByText(funnelName).
+        await expect(page.locator(`#dropdown-${target.funnelId}`)).toBeVisible({
             timeout: 20_000,
         })
         await expect(

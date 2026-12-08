@@ -1562,7 +1562,10 @@ workvm_host_card_run_hook() {
     local id="$3"
     local dir="$4"
     local hook
-    hook="$(workvm_host_card_meta_repo)/${project}/sandbox/host-card-${phase}.sh"
+    # Prefer card meta clone so unpushed ensure/destroy fixes apply on reopen.
+    hook="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+        "git/${project}/sandbox/host-card-${phase}.sh" \
+        "$(workvm_host_card_meta_repo)/${project}/sandbox/host-card-${phase}.sh")"
     if [ -f "$hook" ]; then
         # shellcheck source=/dev/null
         source "$hook"

@@ -35,8 +35,9 @@ async function assertProjectShowsFunnel(page: Page, funnelName: string) {
 }
 
 async function assertProjectShowsStep(page: Page, stepName: string) {
+    // Prefer the visible funnel chevron — a hidden <option> can match first.
     await expect(
-        page.getByText(stepName, { exact: false }).first(),
+        page.getByText(stepName, { exact: false }).filter({ visible: true }).first(),
         'DOP-1145: funnel step from clone must show on project details'
     ).toBeVisible({ timeout: 20_000 })
 }
@@ -59,7 +60,8 @@ async function delayProjectFind(page: Page, projectId: string, delayMs: number) 
 
 test.describe('DOP-1145 project details funnels after SPA navigation', () => {
     // Independent tests: a setup flake must not skip the rest of the suite.
-    test.describe.configure({ timeout: 180_000 })
+    // Shared seed + SPA find timeouts inflate wall when parallelized.
+    test.describe.configure({ timeout: 180_000, mode: 'serial' })
 
     test.beforeEach(async ({ page }) => {
         await loginAsE2EUser(page)

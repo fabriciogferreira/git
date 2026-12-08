@@ -16,7 +16,9 @@ import {
  * On feature/DOP-1121-*, the action is selectable and location / fields UI works.
  */
 test.describe('DOP-1121 update dynamic form action', () => {
-    test.describe.configure({ timeout: 90_000 })
+    // One retry: under high worker count the Automations editor occasionally
+    // boots without the fields MultiSelect after a form pick (load flake).
+    test.describe.configure({ timeout: 90_000, retries: 1 })
 
     test.beforeEach(async ({ page }) => {
         await loginAsE2EUser(page)
@@ -114,7 +116,7 @@ test.describe('DOP-1121 update dynamic form action', () => {
         // Prefer project form fields; fall back to loose form if the frame has no project model form.
         let fields = fieldsMultiSelect(page)
         const projectHasFields = await fields
-            .waitFor({ state: 'visible', timeout: 5_000 })
+            .waitFor({ state: 'visible', timeout: 10_000 })
             .then(() => true)
             .catch(() => false)
 
@@ -128,6 +130,10 @@ test.describe('DOP-1121 update dynamic form action', () => {
                 test.skip(true, 'DOP-1121: no forms in frame to pick fields — skipped')
             }
 
+            // Wait for the fields block — form pick can lag under parallel load.
+            await expect(
+                page.getByText(/Campos a atualizar|Fields to update/i).first()
+            ).toBeVisible({ timeout: 20_000 })
             fields = fieldsMultiSelect(page)
             await expect(fields).toBeVisible({ timeout: 15_000 })
         }

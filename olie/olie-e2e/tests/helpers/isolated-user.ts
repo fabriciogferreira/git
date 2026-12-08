@@ -1,10 +1,15 @@
 import { type APIRequestContext, type Browser, type Page, type WorkerInfo, expect } from '@playwright/test'
+import { e2eApiHost, e2eApiInternal, e2eAppHost, e2eMailInternal } from './api-env'
 import { stubRecaptchaForPage, loginWithCredentials } from './auth'
 
 const E2E_RECAPTCHA_TOKEN = 'e2e-playwright-token-xxxxxxxxxxxx'
-const API_INTERNAL = process.env.E2E_API_INTERNAL || 'http://olie-api-main:8080'
-const MAIL_INTERNAL = process.env.E2E_MAIL_INTERNAL || 'http://olie-mailhog:8025'
-const APP_HOST = process.env.E2E_APP_HOST || 'olie.localhost'
+const API_INTERNAL = e2eApiInternal()
+const MAIL_INTERNAL = e2eMailInternal()
+const APP_HOST = e2eAppHost()
+const API_HOST = e2eApiHost()
+
+/** Reuse register/MailHog/frame across tests on the same worker (unless fresh: true). */
+const provisionByWorker = new Map<number, Promise<IsolatedE2EUser>>()
 
 export type IsolatedE2EUser = {
     email: string
@@ -19,7 +24,7 @@ export type IsolatedE2EUser = {
 
 function apiHeaders(extra: Record<string, string> = {}) {
     return {
-        Host: 'api.olie.localhost',
+        Host: API_HOST,
         Accept: 'application/json',
         'Content-Type': 'application/json',
         Origin: `http://landing-page.${APP_HOST}`,
@@ -117,7 +122,15 @@ async function waitForVerificationLink(
 
     while (Date.now() < deadline) {
         const res = await request.get(`${MAIL_INTERNAL}/api/v2/messages`)
-        const data = (await res.json()) as { items?: MailHogMessage[] }
+        if (!res.ok()) {
+            await new Promise(r => setTimeout(r, 500))
+            continue
+        }
+        const data = (await res.json().catch(() => null)) as { items?: MailHogMessage[] } | null
+        if (!data) {
+            await new Promise(r => setTimeout(r, 500))
+            continue
+        }
 
         for (const item of data.items ?? []) {
             const haystack = JSON.stringify(item).toLowerCase()
@@ -161,8 +174,9 @@ async function landingLoginWithRetry(
         }
 
         if (login.status === 429 && attempt < maxAttempts) {
-            const wait = Number(login.json?.wait_seconds ?? 20)
-            const seconds = Number.isFinite(wait) && wait > 0 ? Math.min(60, wait) : 20
+            // Cap like management auth — full wait_seconds (30–60s) inflates parallel wall.
+            const wait = Number(login.json?.wait_seconds ?? 3)
+            const seconds = Number.isFinite(wait) && wait > 0 ? Math.min(3, wait) : 3
             await new Promise(r => setTimeout(r, seconds * 1000))
             continue
         }
@@ -178,81 +192,101 @@ async function landingLoginWithRetry(
 /**
  * Register a fresh user, verify email via MailHog, create a work frame, and
  * return credentials + subdomain. Isolated per worker — safe for parallel E2E.
+ * Cached per workerIndex unless `{ fresh: true }`.
  */
 export async function provisionIsolatedE2EUser(
     request: APIRequestContext,
-    workerInfo?: Pick<WorkerInfo, 'workerIndex'>
+    workerInfo?: Pick<WorkerInfo, 'workerIndex'>,
+    options?: { fresh?: boolean }
 ): Promise<IsolatedE2EUser> {
     const workerIndex = workerInfo?.workerIndex ?? 0
-    const slug = uniqueSlug(workerIndex)
-    const email = `e2e-${slug}@olie.test`
-    const password = 'E2e-pass1!'
-    const name = `E2E Worker ${workerIndex}`
-    const frameName = `E2E Co ${slug}`
-    const subdomain = slug
+    if (!options?.fresh) {
+        const cached = provisionByWorker.get(workerIndex)
+        if (cached) {
+            return cached
+        }
+    }
 
-    const register = await landingApi(request, '/api/landing-page/register', {
-        method: 'POST',
-        body: {
-            name,
+    const pending = (async (): Promise<IsolatedE2EUser> => {
+        const slug = uniqueSlug(workerIndex)
+        const email = `e2e-${slug}@olie.test`
+        const password = 'E2e-pass1!'
+        const name = `E2E Worker ${workerIndex}`
+        const frameName = `E2E Co ${slug}`
+        const subdomain = slug
+
+        const register = await landingApi(request, '/api/landing-page/register', {
+            method: 'POST',
+            body: {
+                name,
+                email,
+                password,
+                password_confirmation: password,
+                recaptchaToken: E2E_RECAPTCHA_TOKEN,
+            },
+        })
+        if (register.status !== 200 || !register.json?.response) {
+            throw new Error(
+                `register failed (status=${register.status}): ${register.text.slice(0, 300)}`
+            )
+        }
+
+        const verifyLink = await waitForVerificationLink(request, email)
+        // Signed links may point at APP_URL (api.olie.localhost) or the container host.
+        const verifyUrl = verifyLink
+            .replace(/^https?:\/\/api\.olie\.localhost(?::\d+)?/i, API_INTERNAL)
+            .replace(/^https?:\/\/api\.[a-z0-9-]+\.olie\.localhost(?::\d+)?/i, API_INTERNAL)
+            .replace(/^https?:\/\/olie-api-main(?::\d+)?/i, API_INTERNAL)
+        const verifyRes = await request.fetch(verifyUrl, {
+            method: 'GET',
+            headers: { Host: API_HOST },
+            maxRedirects: 0,
+            failOnStatusCode: false,
+        })
+        if (verifyRes.status() !== 302 && verifyRes.status() !== 200) {
+            throw new Error(
+                `email verify failed (status=${verifyRes.status()}) link=${verifyLink.slice(0, 120)}`
+            )
+        }
+
+        const landingToken = await landingLoginWithRetry(request, email, password)
+        if (!landingToken) {
+            throw new Error('landing login failed: exhausted retries')
+        }
+
+        const frame = await landingApi(request, '/api/landing-page/frames', {
+            method: 'POST',
+            token: landingToken,
+            body: {
+                type: 'work',
+                name: frameName,
+                subdomain,
+            },
+        })
+        const framePayload = frame.json?.frame as { id?: string; subdomain?: string } | undefined
+        if (frame.status !== 200 || !framePayload?.id) {
+            throw new Error(
+                `create frame failed (status=${frame.status}): ${frame.text.slice(0, 300)}`
+            )
+        }
+
+        return {
             email,
             password,
-            password_confirmation: password,
-            recaptchaToken: E2E_RECAPTCHA_TOKEN,
-        },
-    })
-    if (register.status !== 200 || !register.json?.response) {
-        throw new Error(
-            `register failed (status=${register.status}): ${register.text.slice(0, 300)}`
-        )
-    }
+            name,
+            subdomain: framePayload.subdomain ?? subdomain,
+            frameId: framePayload.id,
+            frameName,
+            baseURL: `http://${framePayload.subdomain ?? subdomain}.${APP_HOST}`,
+        }
+    })()
 
-    const verifyLink = await waitForVerificationLink(request, email)
-    // Signed links may point at APP_URL (api.olie.localhost) or the container host.
-    const verifyUrl = verifyLink
-        .replace(/^https?:\/\/api\.olie\.localhost(?::\d+)?/i, API_INTERNAL)
-        .replace(/^https?:\/\/olie-api-main(?::\d+)?/i, API_INTERNAL)
-    const verifyRes = await request.fetch(verifyUrl, {
-        method: 'GET',
-        headers: { Host: 'api.olie.localhost' },
-        maxRedirects: 0,
-        failOnStatusCode: false,
-    })
-    if (verifyRes.status() !== 302 && verifyRes.status() !== 200) {
-        throw new Error(
-            `email verify failed (status=${verifyRes.status()}) link=${verifyLink.slice(0, 120)}`
-        )
-    }
-
-    const landingToken = await landingLoginWithRetry(request, email, password)
-    if (!landingToken) {
-        throw new Error('landing login failed: exhausted retries')
-    }
-
-    const frame = await landingApi(request, '/api/landing-page/frames', {
-        method: 'POST',
-        token: landingToken,
-        body: {
-            type: 'work',
-            name: frameName,
-            subdomain,
-        },
-    })
-    const framePayload = frame.json?.frame as { id?: string; subdomain?: string } | undefined
-    if (frame.status !== 200 || !framePayload?.id) {
-        throw new Error(
-            `create frame failed (status=${frame.status}): ${frame.text.slice(0, 300)}`
-        )
-    }
-
-    return {
-        email,
-        password,
-        name,
-        subdomain: framePayload.subdomain ?? subdomain,
-        frameId: framePayload.id,
-        frameName,
-        baseURL: `http://${framePayload.subdomain ?? subdomain}.${APP_HOST}`,
+    provisionByWorker.set(workerIndex, pending)
+    try {
+        return await pending
+    } catch (err) {
+        provisionByWorker.delete(workerIndex)
+        throw err
     }
 }
 

@@ -1,8 +1,8 @@
 # Gap seed — DOP-1139
 
 - status: `ready`
-- measured_at: 2026-12-03T09:52:25
-- tip: `02ec5f8269cb1a08e68212fffbff2b47fc9349ff`
+- measured_at: 2026-12-07T11:13:49
+- tip: `70bae3feceb7c2c47b4edafcff5546986f8ebce1`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/git/olie/cards/DOP-1139`
 
@@ -11,16 +11,19 @@
 ## App files (change-set)
 
 - `app/Http/Controllers/FunnelsControllers/FunnelStepRestrictionController.php`
+- `app/Http/Requests/ProjectFunnel/ChecksStepRestrictionRoute.php`
 - `app/Http/Requests/ProjectFunnel/StoreStepRestrictionRequest.php`
 - `app/Http/Requests/ProjectFunnel/UpdateStepRestrictionRequest.php`
 - `app/Http/Resources/ProjectFunnel/StepRestrictionResource.php`
 - `app/Mcp/Servers/ManagementServer.php`
+- `app/Mcp/Tools/Concerns/DescribesQueryingFilters.php`
 - `app/Mcp/Tools/Concerns/HasStepRestrictionWriteSchema.php`
 - `app/Mcp/Tools/CreateStepRestrictionTool.php`
 - `app/Mcp/Tools/DeleteStepRestrictionTool.php`
 - `app/Mcp/Tools/EditStepRestrictionTool.php`
 - `app/Mcp/Tools/GetStepRestrictionTool.php`
 - `app/Mcp/Tools/IndexStepRestrictionsTool.php`
+- `app/Rules/ScalarFilterValue.php`
 - `app/Services/AI/Providers/ToolProvider.php`
 - `app/Services/ProjectFunnel/StepRestriction/DeleteStepRestriction.php`
 - `app/Services/ProjectFunnel/StepRestriction/GetStepRestriction.php`
@@ -29,6 +32,12 @@
 - `app/Services/ProjectFunnel/StepRestriction/UpdateStepRestriction.php`
 
 ## Tests (change-set)
+
+### `tests/Feature/Mcp/Tools/HasStepRestrictionWriteSchemaTest.php`
+- **it:** exposes every writable step restriction field on create and edit
+- **it:** marks direction and restriction_type as required only on create
+- **it:** keeps the target and filter fields optional on create and edit
+- **it:** promises to clear name and hierarchy_depth only on edit
 
 ### `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php`
 - **it:** registers the step restriction tools on the management server
@@ -45,6 +54,19 @@
 - **it:** rejects an invalid filter field through MCP with validation_errors
 - **it:** hard-deletes the owned saved filter when MCP edit leaves the filter type
 - **it:** blocks a project move after creating an incoming filter restriction through MCP
+- **it:** clears hierarchy_depth and name through MCP edit when they are sent as null
+- **it:** treats a blank name on MCP edit as not informed
+- **it:** publishes null only for the edit arguments the service can clear
+- **it:** describes the filter item format on the create and edit tools
+- **it:** rejects an invalid filter item on create and edit and leaves the stored data untouched
+- **it:** rejects a symbol operator and an unknown logical operator through the saved filter service
+- **it:** stores a filter item with a real argument on create and edit
+- **it:** treats null and blank optional arguments on create as not informed
+- **it:** publishes every relational operator and the argument shape in the filter item schema
+
+### `tests/Feature/Rules/ScalarFilterValueTest.php`
+- **it:** accepts a single scalar as a filter value
+- **it:** rejects a list or an object as a filter value
 
 ### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
@@ -55,11 +77,19 @@
 - **it:** hard-deletes the owned saved filter when the restriction type leaves filter
 - **it:** rejects targets from another funnel and invalid filter payloads
 - **it:** rejects wrong types on store and update without mutating the row
-- **it:** ignores null on non-nullable patch fields and leaves the stored values
+- **it:** ignores null on non-clearable patch fields and leaves the stored values
+- **it:** clears hierarchy_depth back to all levels when patched with null
+- **it:** clears the name when patched with null and keeps it when the key is absent
+- **it:** keeps a non-filter restriction untouched when hierarchy_depth is patched with null
 - **it:** returns 404 when the step or restriction belongs to another funnel
 - **it:** returns 404 for a funnel of another frame
 - **it:** denies write without project_funnels.edit and read without view while neighbor permissions stay granted
 - **it:** blocks a project move when the created incoming restriction is not satisfied
+- **it:** rejects a non scalar filter item value on store and update without mutating the row
+- **it:** answers 404 before validating the body when the route points to another frame or funnel
+- **it:** refuses a patch whose target or filter does not belong to the resulting type
+- **it:** accepts a type switch that sends null for the targets of the other types
+- **it:** clears the name when patched with an empty string and clears name and depth together
 
 ## Notebook titles
 
@@ -75,7 +105,7 @@
 ```markdown
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-03T09:37:15-03:00_
+_Dumped at 2026-12-07T11:09:30-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -94,7 +124,7 @@ Permite configurar as regras de entrada e saída de cada etapa, uma de cada vez.
 
 - `1452` QA/CR (catalog: **QA/CR**)
 
-## Docs form (Pre-QA)
+## Docs form (Finalize)
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 

@@ -239,14 +239,38 @@ PY
     chmod -R a+rwX "$e2e_dir/test-results" "$e2e_dir/playwright-report" 2>/dev/null || true
 
     mkdir -p "$compose_dir/artifacts"
-    cp -f "${meta_repo}/olie/sandbox/compose.slim.yml" "$compose_dir/compose.yaml"
-    cp -f "${meta_repo}/olie/sandbox/compose.gui.yml" "$compose_dir/compose.gui.yml"
-    cp -f "${meta_repo}/olie/sandbox/compose.front.yml" "$compose_dir/compose.front.yml"
+    # Prefer card meta clone (worktree/git) over bare ~/git — otherwise a dirty
+    # compose fix in the card is wiped on the next ensure before meta push.
+    local compose_slim compose_gui compose_front compose_shared compose_e2e
+    compose_slim="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/compose.slim.yml "${meta_repo}/olie/sandbox/compose.slim.yml")"
+    compose_gui="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/compose.gui.yml "${meta_repo}/olie/sandbox/compose.gui.yml")"
+    compose_front="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/compose.front.yml "${meta_repo}/olie/sandbox/compose.front.yml")"
+    compose_shared="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/compose.host-card-shared-data.yml \
+        "${meta_repo}/olie/sandbox/compose.host-card-shared-data.yml")"
+    compose_e2e="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/compose.e2e-host.yml "${meta_repo}/olie/sandbox/compose.e2e-host.yml")"
+    cp -f "$compose_slim" "$compose_dir/compose.yaml"
+    cp -f "$compose_gui" "$compose_dir/compose.gui.yml"
+    cp -f "$compose_front" "$compose_dir/compose.front.yml"
     # Shared MySQL/Redis/Mongo (compose.host-data) — sem mysql por card.
-    cp -f "${meta_repo}/olie/sandbox/compose.host-card-shared-data.yml" \
-        "$compose_dir/compose.host-card-shared-data.yml"
+    cp -f "$compose_shared" "$compose_dir/compose.host-card-shared-data.yml"
     # Playwright MCP + suite — mesmo image olie/e2e da WorkVM
-    cp -f "${meta_repo}/olie/sandbox/compose.e2e-host.yml" "$compose_dir/compose.e2e-host.yml"
+    cp -f "$compose_e2e" "$compose_dir/compose.e2e-host.yml"
+
+    # RateLimiter login/magic-link no worktree (skip-worktree) — meta only, não PR.
+    local patch_rl
+    patch_rl="$(workvm_host_card_prefer_meta_file olie "$id" \
+        git/olie/sandbox/host-card-patch-api-rate-limiters.py \
+        "${meta_repo}/olie/sandbox/host-card-patch-api-rate-limiters.py")"
+    if [ -f "$patch_rl" ]; then
+        workvm_host_card_log "patch api-main RateLimiters (host-card e2e)"
+        python3 "$patch_rl" "${card_wt}/api-main" \
+            || workvm_host_card_log "rate-limiter patch falhou (seguindo)"
+    fi
 
     local pname="hc-${id}"
     local db_suffix api_db testing_db redis_prefix
@@ -276,6 +300,9 @@ PY
         printf 'SB_PORT_FRONT=%s\n' "$((port_base + 1))"
         printf 'HOST_UID=%s\n' "$(id -u)"
         printf 'HOST_GID=%s\n' "$(id -g)"
+        # GID do grupo dono de /var/run/docker.sock — olie-e2e group_add para
+        # runApiTinker (fixtures DOP-1218/1179) sem EACCES no sock.
+        printf 'DOCKER_GID=%s\n' "$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 966)"
         printf 'APP_KEY=%s\n' "$app_key"
         printf 'COMPOSE_FILE=compose.yaml:compose.gui.yml:compose.front.yml:compose.host-card-shared-data.yml:compose.e2e-host.yml\n'
     } >"$compose_dir/.env"
@@ -424,7 +451,29 @@ PY
     # (mesma ideia do post-clone.sh da WorkVM).
     workvm_host_card_olie_migrate_seed "$compose_dir" "$pname" "$dir" || return 1
 
-    workvm_host_card_proxy_ensure || workvm_host_card_log "proxy DNS falhou — use portas diretas"
+    # Token / RateLimiter patch mudam env do e2e e PHP do http — recreate front.
+    if [ "$want_front" = 1 ]; then
+        (
+            cd "$compose_dir"
+            set -a
+            # shellcheck disable=SC1091
+            source .env
+            set +a
+            export COMPOSE_PROJECT_NAME="$pname"
+            docker compose --profile slim up -d --force-recreate --no-deps http olie-e2e
+        ) || workvm_host_card_log "recreate http/e2e após token falhou (seguindo)"
+    fi
+
+    # Proxy DNS é obrigatório para e2e (E2E_* → *.{slug}.olie.localhost → :80).
+    # Falha silenciosa → mass ERR_CONNECTION_REFUSED no Playwright (HISTORICO proxy).
+    if ! workvm_host_card_proxy_ensure; then
+        workvm_host_card_log "proxy DNS falhou no 1º ensure — retry após fix Caddyfile"
+        workvm_host_card_proxy_fix_caddyfile_path 2>/dev/null || true
+        workvm_host_card_proxy_ensure \
+            || workvm_host_card_log "ERROR proxy DNS down — e2e em *.olie.localhost vai recusar conexão; portas :${port_base}/:$((port_base + 1)) ainda OK"
+    elif ! workvm_host_card_proxy_probe "$dns_slug"; then
+        workvm_host_card_log "WARNING proxy Up mas probe falhou em devframe.${dns_slug}.olie.localhost — confira Caddyfile / portas"
+    fi
 
     workvm_host_card_log "API  http://api.${dns_slug}.olie.localhost  (→ :${port_base})"
     if [ "$want_front" = 1 ]; then
@@ -531,6 +580,47 @@ if ($empty && $dev && $empty->id !== $dev->id) {
     echo "ok subdomain=" . ($dev?->subdomain ?? "none") . "\n";
 }
 ' || true
+        # Suite e2e completa no host compartilha IP → throttle:api (default 160/min)
+        # estoura mid-run (429 too_many_requests). Teto alto só neste seed local.
+        workvm_host_card_log "frames.rate_limit_per_minute=10000 (e2e host-card)"
+        docker compose --profile slim exec -T app php -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use App\Models\Frame;
+$n = Frame::query()->update(["rate_limit_per_minute" => 10000]);
+echo "updated {$n}\n";
+' || workvm_host_card_log "rate_limit bump falhou (seguindo)"
         docker compose --profile slim exec -T app php artisan config:clear || true
+
+        # Framed Sanctum token → E2E_AUTH_TOKEN (loginAsE2EUser pula /auth+identify).
+        workvm_host_card_log "mint E2E_AUTH_TOKEN (tester@olie.ai / devframe)"
+        local mint_out token_line uid_line
+        mint_out="$(docker compose --profile slim exec -T -e DEVELOPMENT_FRAME=devframe app php -r "$(cat <<'PHPEOF'
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use App\Models\User;
+use App\Models\Frame;
+$email = getenv("E2E_USER") ?: "tester@olie.ai";
+$user = User::where("email", $email)->first();
+$frame = Frame::where("subdomain", "devframe")->first();
+if (! $user || ! $frame) { fwrite(STDERR, "missing user/frame\n"); exit(1); }
+$plain = $user->createToken("e2e-host-card", ["management:access"], null, $frame->id)->plainTextToken;
+echo "E2E_AUTH_TOKEN=" . $plain . "\n";
+echo "E2E_USER_ID=" . $user->id . "\n";
+PHPEOF
+)" 2>/dev/null)" || mint_out=""
+        token_line="$(printf '%s\n' "$mint_out" | grep '^E2E_AUTH_TOKEN=' | tail -1 || true)"
+        uid_line="$(printf '%s\n' "$mint_out" | grep '^E2E_USER_ID=' | tail -1 || true)"
+        if [ -n "$token_line" ] && [ -n "$uid_line" ]; then
+            # Upsert into compose .env (olie-e2e interpolates ${E2E_AUTH_TOKEN}).
+            grep -v '^E2E_AUTH_TOKEN=' .env | grep -v '^E2E_USER_ID=' >.env.hostcard.tmp || true
+            mv .env.hostcard.tmp .env
+            printf '%s\n%s\n' "$token_line" "$uid_line" >>.env
+            workvm_host_card_log "E2E_AUTH_TOKEN gravado no compose .env"
+        else
+            workvm_host_card_log "mint E2E_AUTH_TOKEN falhou (seguindo sem token)"
+        fi
     ) || return 1
 }

@@ -15,7 +15,8 @@ import {
  * Skips via requireVisible when the component is absent (e.g. develop without the branch).
  */
 test.describe('DOP-1154 channel manage action', () => {
-    test.describe.configure({ timeout: 90_000 })
+    // Modal/picker is fragile under parallel shared-seed clicks (mask intercept).
+    test.describe.configure({ timeout: 90_000, mode: 'serial' })
 
     test.beforeEach(async ({ page }) => {
         await loginAsE2EUser(page)

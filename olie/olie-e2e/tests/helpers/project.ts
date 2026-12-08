@@ -1,4 +1,6 @@
 import { type Page, expect } from '@playwright/test'
+import { resolvePageOrigin } from './navigation'
+import { ensureAppDocument } from './page-storage'
 
 function apiBaseUrl() {
     return process.env.E2E_API_URL || 'http://api.olie.localhost'
@@ -21,6 +23,7 @@ function isProjectLimitExceeded(status: number, error: string | null | undefined
  * Local frames fill up quickly after stress suites.
  */
 export async function purgeE2EProjects(page: Page, nameContains = 'e2e-'): Promise<number> {
+    await ensureAppDocument(page)
     const apiUrl = apiBaseUrl()
 
     return page.evaluate(
@@ -94,6 +97,7 @@ export async function createE2EProject(
     page: Page,
     options: QuickStoreOptions = {}
 ): Promise<string> {
+    await ensureAppDocument(page)
     const name = options.name ?? `e2e-${Date.now()}`
     const prefix = options.prefix ?? 'E2E'
     const apiUrl = `${apiBaseUrl()}/api/management/projects/quick-store`
@@ -143,7 +147,33 @@ export async function createE2EProject(
         )
 
         if (result.ok && result.projectId) {
-            return result.projectId
+            // Quick-store can acknowledge before GET /projects/{id} is readable
+            // under parallel suite pressure — poll briefly so callers don't 404.
+            const projectId = result.projectId
+            for (let ready = 1; ready <= 6; ready++) {
+                const found = await page.evaluate(
+                    async ({ apiUrl, projectId }) => {
+                        const token = localStorage.getItem('token')
+                        if (!token) return false
+                        const res = await fetch(
+                            `${apiUrl.replace(/\/projects\/quick-store$/, '')}/projects/${projectId}`,
+                            {
+                                headers: {
+                                    Authorization: `Bearer ${token}`,
+                                    Accept: 'application/json',
+                                },
+                            }
+                        )
+                        return res.ok
+                    },
+                    { apiUrl, projectId }
+                )
+                if (found) {
+                    return projectId
+                }
+                await sleep(Math.min(5_000, 400 * 2 ** (ready - 1)))
+            }
+            return projectId
         }
 
         const rateLimited =
@@ -187,6 +217,7 @@ export async function createE2ETemplate(
     page: Page,
     options: CreateTemplateOptions = {}
 ): Promise<string> {
+    await ensureAppDocument(page)
     const name = options.name ?? `e2e-tpl-${Date.now()}`
     const description = options.description ?? 'e2e template'
     const prefix = options.prefix ?? 'TPL'
@@ -281,6 +312,7 @@ export async function cloneE2EProjectFromTemplate(
     templateId: string,
     options: CloneFromTemplateOptions
 ): Promise<string> {
+    await ensureAppDocument(page)
     const description = options.description ?? 'e2e cloned from template'
     const apiUrl = `${apiBaseUrl()}/api/management/projects/${templateId}/clone`
     const maxAttempts = 8
@@ -385,6 +417,7 @@ type AvailableFunnelStep = {
 }
 
 async function listAvailableFunnelSteps(page: Page): Promise<AvailableFunnelStep[]> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/get-available-steps`
     const maxAttempts = 8
 
@@ -507,6 +540,7 @@ export async function createE2EFunnelWithStepFormFlags(
     stepId: number
     stepName: string
 }> {
+    await ensureAppDocument(page)
     const funnelName = options.name ?? `e2e-forms-${Date.now()}`
     const stepName = options.stepName ?? `e2e-step-${Date.now()}`
     const apiUrl = `${apiBaseUrl()}/api/management/project-funnel`
@@ -655,6 +689,7 @@ export async function enableE2EStepFormFlags(
     stepId: number
     stepName: string
 }> {
+    await ensureAppDocument(page)
     const show_customer_form = options.show_customer_form ?? true
     const show_contact_form = options.show_contact_form ?? false
     const hide_customer_form_when_linked =
@@ -796,6 +831,7 @@ export async function getE2EProjectFunnels(
     page: Page,
     projectId: string
 ): Promise<Array<{ id: number; name: string }>> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/projects/${projectId}`
     const maxAttempts = 8
 
@@ -871,39 +907,79 @@ export async function openProjectFunnelKanban(
         )
     }
 
-    await page.goto(`${origin}/projects/funnels?project_funnel=${funnelId}`)
-    await expect(page).toHaveURL(/\/projects\/funnels/)
-
-    // Wait until kanban columns or empty tip resolve after funnel list load.
-    const emptyTip = page.getByText(
-        /Após selecionar o kanban|After selecting the kanban/i
-    )
     const optionsBtn = page.getByRole('button', { name: /^(Opções|Options)$/i })
-
-    try {
-        await optionsBtn.first().waitFor({ state: 'visible', timeout: 20_000 })
-        return
-    } catch {
-        // Fall through — select funnel from combobox.
-    }
-
-    if ((await emptyTip.count()) === 0) return
-
-    const funnelCombo = page.getByRole('combobox', {
-        name: /Selecione um funil|Select a funnel|Sem área|funil/i,
-    }).first()
-    await expect(funnelCombo).toBeVisible({ timeout: 20_000 })
-    await funnelCombo.click()
-
+    const kanbanVision = page.locator('#vision_kanban_btn')
     const optionName = funnelName
         ? new RegExp(funnelName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
         : new RegExp(String(funnelId))
 
-    const option = page.getByRole('option', { name: optionName }).first()
-    await expect(option).toBeVisible({ timeout: 15_000 })
-    await option.click()
+    const ensureKanbanVision = async () => {
+        if (!(await kanbanVision.count())) {
+            return
+        }
+        const checked = await kanbanVision.isChecked().catch(() => false)
+        if (!checked) {
+            await page.locator('label[for="vision_kanban_btn"]').click().catch(() => undefined)
+            await expect(kanbanVision).toBeChecked({ timeout: 10_000 }).catch(() => undefined)
+        }
+    }
 
-    await expect(optionsBtn.first()).toBeVisible({ timeout: 30_000 })
+    /** Only `.kanban-funnel-select` — never the business-area "Sem área" Select. */
+    const selectFunnelFromCombobox = async () => {
+        const funnelCombo = page.locator('.kanban-funnel-select').getByRole('combobox').first()
+        await expect(funnelCombo).toBeVisible({ timeout: 20_000 })
+
+        // Wait until the list is populated (fresh create can race the first paint).
+        await expect
+            .poll(
+                async () => {
+                    await funnelCombo.click()
+                    const filterInput = page
+                        .locator(
+                            '.p-select-overlay input, .p-select-list-container input, [role="listbox"] input'
+                        )
+                        .first()
+                    if (funnelName && (await filterInput.isVisible().catch(() => false))) {
+                        await filterInput.fill(funnelName)
+                    }
+                    const option = page.getByRole('option', { name: optionName }).first()
+                    if (await option.isVisible().catch(() => false)) {
+                        await option.click()
+                        return true
+                    }
+                    await page.keyboard.press('Escape').catch(() => undefined)
+                    return false
+                },
+                { timeout: 45_000, intervals: [500, 1_000, 2_000] }
+            )
+            .toBe(true)
+    }
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        await page.goto(`${origin}/projects/funnels?project_funnel=${funnelId}`, {
+            waitUntil: 'domcontentloaded',
+        })
+        await expect(page).toHaveURL(/\/projects\/funnels/)
+        await ensureKanbanVision()
+
+        // Query-param selection often lands Opções without a manual pick.
+        try {
+            await optionsBtn.first().waitFor({ state: 'visible', timeout: attempt === 3 ? 25_000 : 12_000 })
+            return
+        } catch {
+            /* select manually */
+        }
+
+        try {
+            await selectFunnelFromCombobox()
+            await expect(optionsBtn.first()).toBeVisible({ timeout: 30_000 })
+            return
+        } catch (error) {
+            if (attempt === 3) {
+                throw error
+            }
+        }
+    }
 }
 
 /**
@@ -916,7 +992,8 @@ export async function openProjectDetailsTab(
     projectId: string,
     tab: string = 'overview'
 ) {
-    const maxAttempts = 5
+    const maxAttempts = 6
+    const origin = resolvePageOrigin(page)
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const findResponse = page.waitForResponse(
@@ -933,10 +1010,11 @@ export async function openProjectDetailsTab(
                     !pathname.includes('/hierarchy')
                 )
             },
-            { timeout: 30_000 }
+            // Fail faster on missing find — 30s × retries dominated red suite wall.
+            { timeout: 15_000 }
         )
 
-        await page.goto(`/projects/${projectId}/details/${tab}`)
+        await page.goto(`${origin}/projects/${projectId}/details/${tab}`)
         const response = await findResponse
 
         if (response.ok()) {
@@ -944,8 +1022,13 @@ export async function openProjectDetailsTab(
             return
         }
 
-        if (response.status() === 429 && attempt < maxAttempts) {
-            await sleep(Math.min(15_000, 3_000 * 2 ** (attempt - 1)))
+        if (
+            (response.status() === 429 || response.status() === 404) &&
+            attempt < maxAttempts
+        ) {
+            // 404 under parallel load is often eventual consistency / soft race,
+            // not a permanent miss — brief backoff then retry the find.
+            await sleep(Math.min(20_000, 2_000 * 2 ** (attempt - 1)))
             continue
         }
 

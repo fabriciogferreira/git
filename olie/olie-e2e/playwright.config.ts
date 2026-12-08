@@ -28,6 +28,28 @@ function traefikHostResolverArg(): string | undefined {
 }
 
 const traefikResolver = traefikHostResolverArg()
+// Under test-results (bind-mounted, writable by pwuser). /app/playwright is root-owned in the image.
+const AUTH_FILE = path.join(__dirname, 'test-results/.auth/user.json')
+
+const chromiumUse = {
+    ...devices['Desktop Chrome'],
+    ...(traefikResolver ? { launchOptions: { args: [traefikResolver] } } : {}),
+}
+
+/**
+ * Specs that must drive /auth themselves (real login, stubs, or logout).
+ * Kept out of the shared storageState project.
+ */
+const AUTH_DRIVEN_SPECS = [
+    '**/auth.smoke.spec.ts',
+    '**/dop-1242-login-redirect.spec.ts',
+    '**/os-551-favorite-funnels.spec.ts',
+    '**/os-556-sidebar-frame-name-scroll.spec.ts',
+    '**/os-570-funnel-list-improvements.spec.ts',
+    '**/dop-1251-mobile-controls.spec.ts',
+    // Stubs its own login + get-auth-user; shared storageState skips /auth.
+    '**/dop-1279-studio-ai-credits-billing.spec.ts',
+]
 
 /**
  * Local E2E against management (Traefik).
@@ -39,20 +61,27 @@ const traefikResolver = traefikHostResolverArg()
 export default defineConfig({
     testDir: './tests',
     /**
-     * Specs that call `loginAsIsolatedE2EUser` get a fresh user + work frame per
-     * worker and are safe to run in parallel. Shared-seed specs (`loginAsE2EUser`
-     * on devframe) should run with E2E_WORKERS=1 to avoid auth/data races.
+     * Specs that call `loginAsIsolatedE2EUser` / isolated fixtures get a fresh
+     * user + work frame per worker and are safe to run in parallel. Shared-seed
+     * specs on `devframe` use storageState from the setup project.
      *
      *   # isolated / parallel-friendly file
      *   docker compose exec e2e npx playwright test --workers=3 tests/features/step-forms-before-create.spec.ts
      *
-     *   # full suite on shared seed
-     *   E2E_WORKERS=1 docker compose exec e2e npx playwright test --project=chromium
+     *   # full suite (host-card default E2E_WORKERS=20)
+     *   docker compose exec e2e npx playwright test --project=chromium --project=chromium-auth
      */
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
-    retries: process.env.CI ? 2 : 0,
-    workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 3,
+    // Host-card parallel suite still flakes under load; one local retry absorbs
+    // SecurityError/404 races without the CI-level double retry wall cost.
+    retries: process.env.CI
+        ? 2
+        : process.env.E2E_RETRIES
+          ? Number(process.env.E2E_RETRIES)
+          : 1,
+    // Prefer E2E_WORKERS; CLI --workers from the Tests runner overrides this.
+    workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : undefined,
     timeout: 90_000,
     /**
      * test-results e playwright-report são bind mounts no container (run.sh).
@@ -61,23 +90,49 @@ export default defineConfig({
      * são apagáveis pelo pwuser.
      */
     outputDir: 'test-results/artifacts',
-    reporter: [['html', { outputFolder: 'playwright-report/html', open: 'never' }]],
+    // line is cheap; full HTML report is opt-in (E2E_HTML=1) — HTML+trace-on
+    // dominated host-card wall time (~30m suite writing zip per test).
+    reporter: process.env.E2E_HTML === '1'
+        ? [
+              ['html', { outputFolder: 'playwright-report/html', open: 'never' }],
+              ['line'],
+          ]
+        : [['line']],
     use: {
         baseURL: process.env.E2E_BASE_URL ?? 'http://devframe.olie.localhost',
-        trace: 'on',
+        // Default on-first-retry: trace:'on' for every test was the main disk/CPU
+        // cost on jarvis. Force full traces with E2E_TRACE=on.
+        trace:
+            process.env.E2E_TRACE === 'on'
+                ? 'on'
+                : process.env.E2E_TRACE === 'off'
+                  ? 'off'
+                  : 'on-first-retry',
         screenshot: 'only-on-failure',
         actionTimeout: 15_000,
         navigationTimeout: 45_000,
     },
     projects: [
         {
+            name: 'setup',
+            testMatch: /auth\.setup\.ts/,
+            use: chromiumUse,
+        },
+        {
             name: 'chromium',
+            fullyParallel: true,
+            dependencies: ['setup'],
+            testIgnore: [...AUTH_DRIVEN_SPECS, '**/auth.setup.ts'],
             use: {
-                ...devices['Desktop Chrome'],
-                ...(traefikResolver
-                    ? { launchOptions: { args: [traefikResolver] } }
-                    : {}),
+                ...chromiumUse,
+                storageState: AUTH_FILE,
             },
+        },
+        {
+            name: 'chromium-auth',
+            fullyParallel: true,
+            testMatch: AUTH_DRIVEN_SPECS,
+            use: chromiumUse,
         },
     ],
 })

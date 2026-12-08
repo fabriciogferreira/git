@@ -1,6 +1,8 @@
 import { type Page } from '@playwright/test'
+import { e2eApiHost, e2eApiInternal } from './api-env'
 
-const API_INTERNAL = process.env.E2E_API_INTERNAL || 'http://olie-api-main:8080'
+const API_INTERNAL = e2eApiInternal()
+const API_HOST = e2eApiHost()
 
 export type E2EConnectionState = 'unknown' | 'connecting' | 'connected' | 'disconnected'
 
@@ -8,9 +10,9 @@ export type E2EConnectionState = 'unknown' | 'connecting' | 'connected' | 'disco
  * Rewrite `connection_state` / `connection_state_changed_at` on integration CRUD JSON.
  *
  * The field is not writable from the management API (backend `RecordIntegrationConnectionState`
- * only), so feature specs that need connected/disconnected use this stub. `route.fetch` goes to
- * `olie-api-main` on the compose network — Node inside the e2e container cannot resolve
- * `api.olie.localhost` (see activity-history helper notes).
+ * only), so feature specs that need connected/disconnected use this stub. `route.fetch` uses
+ * `E2E_API_INTERNAL` (docker-workspace: olie-api-main; host-card: api.{slug}.olie.localhost via
+ * Caddy — see `api-env.ts`).
  */
 export async function mockIntegrationConnectionState(
     page: Page,
@@ -48,7 +50,7 @@ export async function mockIntegrationConnectionState(
             return
         }
 
-        const headers = { ...request.headers(), host: 'api.olie.localhost' }
+        const headers = { ...request.headers(), host: API_HOST }
         const response = await route.fetch({
             url: `${API_INTERNAL}${pathname}${search}`,
             method,

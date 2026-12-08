@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { loginAsE2EUser } from '../helpers/auth'
-import { createE2EProject, openProjectDetailsTab } from '../helpers/project'
 import { requireVisible } from '../helpers/feature'
+import { ensureAppDocument } from '../helpers/page-storage'
+import { createE2EProject, openProjectDetailsTab } from '../helpers/project'
 
 /**
  * DOP-1262 — Caderno pages stored as DB revisions with conflict handling.
@@ -20,20 +21,36 @@ const HISTORY_BTN = /Histórico|History/i
 const RESTORE_BTN = /Restaurar esta versão|Restore this version/i
 const SAVE_BTN = /Salvar|Save/i
 
-function apiHostFromPage(page: Page) {
-    return page.evaluate(() => {
-        const hostParts = window.location.hostname.split('.')
-        return `api.${hostParts.slice(-2).join('.')}`
-    })
+/**
+ * Browser-side fetch host. Prefer E2E_API_URL (host-card: api.{slug}.olie.localhost).
+ * slice(-2) wrongly yields api.olie.localhost on {tenant}.{slug}.olie.localhost.
+ */
+function apiHostFromPage(_page: Page): string {
+    const fromEnv = process.env.E2E_API_URL || process.env.E2E_API_INTERNAL
+    if (fromEnv) {
+        try {
+            return new URL(fromEnv).host
+        } catch {
+            /* fall through */
+        }
+    }
+    return 'api.olie.localhost'
 }
 
 async function openOrCreateNotebook(page: Page, projectId: string) {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        await openProjectDetailsTab(page, projectId, 'forum')
+    for (let attempt = 1; attempt <= 5; attempt++) {
+        try {
+            await openProjectDetailsTab(page, projectId, 'forum')
+        } catch (error) {
+            // Shared-seed create → find can 404 under parallel suite pressure.
+            if (attempt === 5) throw error
+            await page.waitForTimeout(Math.min(12_000, 2_000 * 2 ** (attempt - 1)))
+            continue
+        }
 
         const loadError = page.getByText(/error_loading_forum|Erro ao carregar o caderno/i)
         if (await loadError.isVisible({ timeout: 1_500 }).catch(() => false)) {
-            if (attempt === 3) break
+            if (attempt === 5) break
             await page.waitForTimeout(2_000 * attempt)
             continue
         }
@@ -47,7 +64,7 @@ async function openOrCreateNotebook(page: Page, projectId: string) {
             await expect(page.locator('.ProseMirror').last()).toBeVisible({ timeout: 30_000 })
             return
         } catch (error) {
-            if (attempt === 3) throw error
+            if (attempt === 5) throw error
             await page.waitForTimeout(2_000 * attempt)
         }
     }
@@ -79,43 +96,89 @@ async function waitUntilSaved(page: Page) {
     await expect(page.getByText(/Salvo|Saved/i).first()).toBeVisible({ timeout: 15_000 })
 }
 
-async function notebookIds(page: Page) {
-    const apiHost = await apiHostFromPage(page)
-    return page.evaluate(async apiHost => {
-        const token = localStorage.getItem('token')
-        const projectId = window.location.pathname.match(/\/projects\/([^/]+)/)?.[1]
-        const qs = new URLSearchParams({
-            model_class: 'App\\Models\\Project',
-            model_id: String(projectId),
-        })
-        const forumRes = await fetch(
-            `${window.location.protocol}//${apiHost}/api/management/forums?${qs}`,
-            {
-                headers: {
+async function notebookIds(page: Page, projectId: string) {
+    await ensureAppDocument(page)
+    const apiHost = apiHostFromPage(page)
+
+    // Content can lag a tick after "Salvo" under load — poll until revision exists.
+    for (let attempt = 1; attempt <= 8; attempt++) {
+        const result = await page.evaluate(
+            async ({ apiHost, projectId }) => {
+                const token = localStorage.getItem('token')
+                if (!token) {
+                    return { ok: false as const, error: 'missing token' }
+                }
+                const qs = new URLSearchParams({
+                    model_class: 'App\\Models\\Project',
+                    model_id: String(projectId),
+                })
+                const headers = {
                     Authorization: `Bearer ${token}`,
                     Accept: 'application/json',
-                },
-            }
+                    Origin: window.location.origin,
+                }
+                const forumRes = await fetch(
+                    `${window.location.protocol}//${apiHost}/api/management/forums?${qs}`,
+                    { headers }
+                )
+                const forumData = (await forumRes.json().catch(() => null)) as {
+                    forum?: {
+                        id?: string
+                        default_thread_id?: string
+                        threads?: Array<{ id?: string }>
+                    }
+                    message?: string
+                } | null
+                const forum = forumData?.forum
+                const threadId = forum?.default_thread_id ?? forum?.threads?.[0]?.id
+                if (!forumRes.ok || !forum?.id || !threadId) {
+                    return {
+                        ok: false as const,
+                        error: `forum status=${forumRes.status} message=${forumData?.message ?? 'n/a'} forum=${forum?.id ?? 'n/a'} thread=${threadId ?? 'n/a'}`,
+                    }
+                }
+
+                const contentRes = await fetch(
+                    `${window.location.protocol}//${apiHost}/api/management/forums/${forum.id}/threads/${threadId}/content`,
+                    { headers }
+                )
+                const contentData = (await contentRes.json().catch(() => null)) as {
+                    content?: { revision?: number }
+                    message?: string
+                } | null
+                const revision = contentData?.content?.revision
+                if (!contentRes.ok || revision == null || Number.isNaN(Number(revision))) {
+                    return {
+                        ok: false as const,
+                        error: `content status=${contentRes.status} message=${contentData?.message ?? 'n/a'} revision=${String(revision)}`,
+                    }
+                }
+
+                return {
+                    ok: true as const,
+                    forumId: forum.id as string,
+                    threadId: String(threadId),
+                    revision: Number(revision),
+                }
+            },
+            { apiHost, projectId }
         )
-        const forumData = await forumRes.json()
-        const forum = forumData.forum
-        const threadId = forum?.default_thread_id ?? forum?.threads?.[0]?.id
-        const contentRes = await fetch(
-            `${window.location.protocol}//${apiHost}/api/management/forums/${forum.id}/threads/${threadId}/content`,
-            {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    Accept: 'application/json',
-                },
+
+        if (result.ok) {
+            return {
+                forumId: result.forumId,
+                threadId: result.threadId,
+                revision: result.revision,
             }
-        )
-        const contentData = await contentRes.json()
-        return {
-            forumId: forum.id as string,
-            threadId: String(threadId),
-            revision: Number(contentData.content.revision),
         }
-    }, apiHost)
+
+        if (attempt === 8) {
+            throw new Error(`notebookIds failed: ${result.error}`)
+        }
+        await page.waitForTimeout(Math.min(8_000, 750 * 2 ** (attempt - 1)))
+    }
+
+    throw new Error('notebookIds failed: exhausted retries')
 }
 
 /** PUT full doc (management save always uses source=ui). */
@@ -123,7 +186,7 @@ async function putNotebookDoc(
     page: Page,
     args: { forumId: string; threadId: string; baseRevision: number; text: string }
 ) {
-    const apiHost = await apiHostFromPage(page)
+    const apiHost = apiHostFromPage(page)
     return page.evaluate(
         async ({ apiHost, forumId, threadId, baseRevision, text }) => {
             const token = localStorage.getItem('token')
@@ -164,7 +227,7 @@ async function patchInsertEnd(
     page: Page,
     args: { forumId: string; threadId: string; baseRevision: number; markdown: string }
 ) {
-    const apiHost = await apiHostFromPage(page)
+    const apiHost = apiHostFromPage(page)
     return page.evaluate(
         async ({ apiHost, forumId, threadId, baseRevision, markdown }) => {
             const token = localStorage.getItem('token')
@@ -242,7 +305,7 @@ test.describe('DOP-1262 notebook revisions', () => {
         await clickNotebookSave(page)
         await waitUntilSaved(page)
 
-        const ids = await notebookIds(page)
+        const ids = await notebookIds(page, projectId)
         const foreign = `dop1262-foreign-${Date.now()}`
         const putForeign = await putNotebookDoc(page, {
             forumId: ids.forumId,
@@ -280,7 +343,7 @@ test.describe('DOP-1262 notebook revisions', () => {
         await clickNotebookSave(page)
         await waitUntilSaved(page)
 
-        const ids = await notebookIds(page)
+        const ids = await notebookIds(page, projectId)
         const v2 = `dop1262-v2-${Date.now()}`
         const patched = await patchInsertEnd(page, {
             forumId: ids.forumId,
@@ -323,8 +386,21 @@ test.describe('DOP-1262 notebook revisions', () => {
             page.getByText(/versão anterior|older version|somente leitura|read-only/i)
         ).toBeVisible({ timeout: 15_000 })
 
-        await page.getByRole('button', { name: RESTORE_BTN }).click()
+        // History dropstart stays open and covers the restore control.
+        await page.keyboard.press('Escape')
+        await expect(historyMenu(page).locator('.dropdown-menu.show')).toHaveCount(0, {
+            timeout: 5_000,
+        }).catch(() => undefined)
+
+        const restoreBtn = page
+            .locator('.alert')
+            .filter({ hasText: /versão anterior|older version|somente leitura|read-only/i })
+            .getByRole('button', { name: RESTORE_BTN })
+        await expect(restoreBtn).toBeVisible({ timeout: 10_000 })
+        await restoreBtn.scrollIntoViewIfNeeded()
+        await restoreBtn.click()
         const confirm = page.locator('.swal2-popup')
+        await expect(confirm).toBeVisible({ timeout: 10_000 })
         await expect(confirm.getByRole('button', { name: RESTORE_BTN })).toBeVisible()
         await confirm.getByRole('button', { name: RESTORE_BTN }).click()
 

@@ -8,8 +8,8 @@ Playwright E2E against management. Lives in this meta-repo, not in the company r
 cd .. && docker compose up -d
 # olie-e2e stays up with the rest of the stack
 
-# run tests:
-docker compose exec e2e npx playwright test --project=chromium
+# run tests (both projects: shared-seed storageState + auth-driven):
+docker compose exec e2e npx playwright test --project=chromium --project=chromium-auth
 # or from this repo:
 ./run.sh
 ./run.sh tests/auth.smoke.spec.ts
@@ -36,21 +36,26 @@ docker compose up -d
 
 Defaults: `tester@olie.ai` / `password` (api-main seed). Specs create their own project via `quick-store`.
 
-## Parallel / isolated users
+## Parallel / auth reuse
 
-Default config uses **3 workers**. Specs that call `loginAsIsolatedE2EUser`
-(register → MailHog verify → work frame → management login) are safe in parallel:
+Host-card default is **`E2E_WORKERS=16`** (API via nginx+php-fpm+OPcache). Shared-seed specs use a **setup** project that
+writes `test-results/.auth/user.json` (storageState); most tests then skip re-login.
+Isolated-company specs use `tests/fixtures/isolated.ts` (one provision + login per worker).
 
 ```bash
 docker compose exec e2e npx playwright test --project=chromium --workers=3 \
   tests/features/step-forms-before-create.spec.ts
 ```
 
-Full suite still sharing `tester@olie.ai` / `devframe`:
+Auth-driven / stub-login specs run under `--project=chromium-auth` (no storageState).
+
+Full shared-seed suite when unstable:
 
 ```bash
-E2E_WORKERS=1 docker compose exec e2e npx playwright test --project=chromium
+E2E_WORKERS=1 docker compose exec e2e npx playwright test --project=chromium --project=chromium-auth
 ```
+
+Manager Tests gate: default is the **full** suite. Short pack: `E2E_SUITE=smoke`.
 
 ## reCAPTCHA (local)
 

@@ -1,6 +1,14 @@
 import { expect, type Page, test } from '@playwright/test'
 import { stubRecaptchaForPage } from '../helpers/auth'
 
+function e2eManagementHost(): string {
+    try {
+        return new URL(process.env.E2E_BASE_URL || 'http://devframe.olie.localhost').host
+    } catch {
+        return 'devframe.olie.localhost'
+    }
+}
+
 /**
  * DOP-1242 — after login, an internal `redirect` query must open that path.
  * External, protocol-relative, public, and unknown paths fall back to the dashboard
@@ -40,7 +48,8 @@ async function stubLoginSession(
     )
     const features = authUser.features ?? {}
 
-    await page.route(/api\.olie\.localhost/, async route => {
+    // Host-card uses api.{slug}.olie.localhost; docker-workspace uses api.olie.localhost.
+    await page.route(/api(?:\.[a-z0-9-]+)?\.olie\.localhost/, async route => {
         const request = route.request()
         const kind = authPayload(request.url(), request.method())
 
@@ -120,7 +129,7 @@ test.describe('DOP-1242 login redirect', () => {
         await signIn(page)
 
         await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
-        expect(new URL(page.url()).host).toBe('devframe.olie.localhost')
+        expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
     test('discards a protocol-relative redirect', async ({ page }) => {
@@ -129,7 +138,7 @@ test.describe('DOP-1242 login redirect', () => {
         await signIn(page)
 
         await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
-        expect(new URL(page.url()).host).toBe('devframe.olie.localhost')
+        expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
     test('discards an unknown path instead of looping back to login', async ({ page }) => {
@@ -165,7 +174,7 @@ test.describe('DOP-1242 login redirect', () => {
         await signIn(page)
 
         await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
-        expect(new URL(page.url()).host).toBe('devframe.olie.localhost')
+        expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
     test('discards a route the user cannot open and does not stay on login', async ({ page }) => {

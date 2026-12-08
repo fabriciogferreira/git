@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
+import type { Page } from '@playwright/test'
 import { resolvePageOrigin } from '../helpers/navigation'
+import { ensureAppDocument } from '../helpers/page-storage'
 import { createE2EProject } from '../helpers/project'
 import { requireFeature } from '../helpers/feature'
 import {
@@ -21,6 +22,7 @@ function apiBaseUrl() {
 }
 
 async function currentUser(page: Page): Promise<{ id: string; name: string }> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/get-auth-user`
 
     const result = await page.evaluate(async ({ apiUrl }) => {
@@ -62,6 +64,7 @@ async function saveMentionMedia(
     page: Page,
     args: { projectId: string; userId: string; userName: string; textMarker: string }
 ): Promise<string> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/save-media`
     const text = `<u@${args.userId}:${args.userName}> ${args.textMarker}`
 
@@ -109,6 +112,7 @@ async function saveMentionMedia(
 }
 
 async function findMentionIdForMedia(page: Page, mediaId: string): Promise<number> {
+    await ensureAppDocument(page)
     const apiUrl = `${apiBaseUrl()}/api/management/mentions?perPage=30`
 
     const result = await page.evaluate(
@@ -156,10 +160,6 @@ function channelTab(page: Page, name: RegExp) {
 
 test.describe('OS-566 mention details channel switch', () => {
     test.describe.configure({ timeout: 240_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
-    })
 
     test('keeps WhatsApp selectable on mention details and loads without around_id', async ({
         page,

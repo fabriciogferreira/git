@@ -7,22 +7,31 @@ export async function openNewAutomationModal(page: Page) {
 
     const picker = page.locator('.new-component-selector')
     const opened = await picker
-        .waitFor({ state: 'visible', timeout: 15_000 })
+        .waitFor({ state: 'visible', timeout: 10_000 })
         .then(() => true)
         .catch(() => false)
 
     // `?create=true` is occasionally ignored while the list is still booting — fall back to CTA.
     if (!opened) {
+        // A leftover PrimeVue mask intercepts the CTA and burns the full actionTimeout.
+        const mask = page.locator('.p-dialog-mask, .p-overlay-mask')
+        if (await mask.first().isVisible().catch(() => false)) {
+            await page.keyboard.press('Escape')
+            await mask.first().waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+        }
         await expect(
             page.getByRole('button', { name: /Nova automação|New automation/i }).first()
-        ).toBeVisible({ timeout: 45_000 })
-        await page
-            .getByRole('button', { name: /Nova automação|New automation/i })
-            .first()
-            .click()
+        ).toBeVisible({ timeout: 30_000 })
+        const cta = page.getByRole('button', { name: /Nova automação|New automation/i }).first()
+        try {
+            await cta.click({ timeout: 5_000 })
+        } catch {
+            // Mask still intercepting after Escape — force the CTA so we fail on picker, not 15s click.
+            await cta.click({ force: true })
+        }
     }
 
-    await expect(picker).toBeVisible({ timeout: 30_000 })
+    await expect(picker).toBeVisible({ timeout: 20_000 })
 }
 
 /** Pick a flow component card by its visible label (trigger/action/condition). */

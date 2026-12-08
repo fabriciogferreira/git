@@ -18,18 +18,44 @@ services:
     network_mode: host
     ipc: host
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    # docker.sock is root:docker (host GID). Without this, runApiTinker gets EACCES.
+    group_add:
+      - "${DOCKER_GID:-966}"
     restart: "no"
     working_dir: /app
     environment:
+      # DNS via Caddy :80 (network_mode: host). Nunca olie-api-main aqui —
+      # esse hostname só existe no docker-workspace; no jarvis → EAI_AGAIN.
       E2E_BASE_URL: http://devframe.${SB_DNS_SLUG}.olie.localhost
       E2E_API_URL: http://api.${SB_DNS_SLUG}.olie.localhost
+      E2E_API_INTERNAL: http://api.${SB_DNS_SLUG}.olie.localhost
+      E2E_API_HOST: api.${SB_DNS_SLUG}.olie.localhost
+      E2E_APP_HOST: ${SB_DNS_SLUG}.olie.localhost
+      E2E_LANDING_URL: http://landing-page.${SB_DNS_SLUG}.olie.localhost
+      # Landing Nuxt não sobe no host-card; auth.smoke "landing auth" faz skip.
+      E2E_SKIP_LANDING: "1"
+      # Sem mem_limit/cpus. Com http em nginx+php-fpm (não php -S).
+      # Override: E2E_WORKERS=N. Default 14 (nginx+php-fpm+OPcache; bench 12–24).
+      E2E_WORKERS: "${E2E_WORKERS:-14}"
       E2E_USER: ${E2E_USER:-tester@olie.ai}
       E2E_PASSWORD: ${E2E_PASSWORD:-password}
+      # Host-published MailHog (olie-hc-mailhog :8025). Caddy mail.* devolve 200 vazio;
+      # olie-mailhog não resolve em network_mode: host.
+      E2E_MAIL_INTERNAL: http://127.0.0.1:8025
+      # Minted by host-card-ensure (framed Sanctum). loginAsE2EUser injeta e
+      # pula /auth+identify — evita tempestade no throttle:magic-link.
+      E2E_AUTH_TOKEN: ${E2E_AUTH_TOKEN:-}
+      E2E_USER_ID: ${E2E_USER_ID:-}
+      # Fixture helpers (DOP-1218/1179) docker-exec into the card CLI app.
+      E2E_API_CONTAINER: ${COMPOSE_PROJECT_NAME}-app-1
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
     volumes:
       - ${SB_E2E}/tests:/app/tests
       - ${SB_E2E}/playwright.config.ts:/app/playwright.config.ts
       - ${SB_E2E}/test-results:/app/test-results
       - ${SB_E2E}/playwright-report:/app/playwright-report
-    mem_limit: ${SB_E2E_MEM:-1536m}
-    cpus: ${SB_E2E_CPUS:-1.0}
+      # Specs seed DB fixtures via `docker exec` (runApiTinker). Sock only —
+      # host docker binary needs newer glibc than the jammy e2e image. The
+      # static client lives at /usr/local/bin/docker (Dockerfile / ensure).
+      - /var/run/docker.sock:/var/run/docker.sock
     command: ["sleep", "infinity"]

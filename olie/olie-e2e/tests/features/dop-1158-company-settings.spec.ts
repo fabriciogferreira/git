@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import { test, expect } from '../fixtures/isolated'
 import {
     companyAllowsMultipleActiveChannels,
     multipleActiveChannelsCard,
@@ -20,19 +19,19 @@ import {
  * the file is parallel-safe (`testInfo.parallelIndex` gives each worker its own account).
  */
 test.describe('DOP-1158 multiple active conversations — company card', () => {
-    test.describe.configure({ timeout: 120_000 })
+    test.describe.configure({ timeout: 120_000, retries: 1 })
 
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, { workerIndex: testInfo.parallelIndex })
+    test.beforeEach(async ({ page }) => {
         await openFrameSettings(page)
         await requireMultipleActiveChannelsSettings(page)
     })
 
     test('shows the switch, the routing rule and what turning it off does', async ({ page }) => {
         const card = multipleActiveChannelsCard(page)
+        const toggle = multipleActiveChannelsSwitch(page)
 
         await expect(card).toBeVisible()
-        await expect(multipleActiveChannelsSwitch(page)).toBeVisible()
+        await expect(toggle).toBeVisible()
 
         await expect(
             card.getByText(/Para qual conversa a mensagem vai\?|Which conversation receives the message\?/i)
@@ -44,6 +43,18 @@ test.describe('DOP-1158 multiple active conversations — company card', () => {
         await expect(
             card.getByText(/Cada integração pode ter sua própria regra|Each integration can have its own rule/i)
         ).toBeVisible()
+
+        // turning_off_* only renders when draft is OFF while the saved model is ON
+        // (isDirty && !draft). Flipping OFF→ON→OFF without saving leaves isDirty false.
+        if (!(await toggle.isChecked())) {
+            const saveOn = await saveCompanyMultipleActiveChannels(page, true)
+            expect(saveOn.status()).toBe(200)
+            await openFrameSettings(page)
+            await requireMultipleActiveChannelsSettings(page)
+        }
+        await expect(toggle).toBeChecked()
+        await toggle.click({ force: true })
+        await expect(toggle).not.toBeChecked()
         await expect(
             card.getByText(/O que acontece ao desligar|What turning this off does/i)
         ).toBeVisible()

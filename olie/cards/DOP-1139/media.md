@@ -1,6 +1,38 @@
 # Media — DOP-1139
 
-_filter=default · 33 items_
+_filter=default · 37 items_
+
+## 01a2522d-c738-7227-999f-43fdfa7bd364
+
+- at: `2026-12-07T20:24:21.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a251c9-4f9c-72a9-b312-0af7cbfcfdcb
+
+- at: `2026-12-07T18:34:37.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a251b6-7e63-705c-a4b4-3b9db19d1043
+
+- at: `2026-12-07T18:14:04.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a251b6-7d0e-71b5-874b-1adbb198bd84
+
+- at: `2026-12-07T18:14:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
 
 ## 01a2505b-da4d-720c-8132-d91041f4a52d
 

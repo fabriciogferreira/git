@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { stubRecaptchaForPage } from '../helpers/auth'
+import { routeOlieApi } from '../helpers/api-route'
 import { requireFeature, requireVisible } from '../helpers/feature'
 
 /**
@@ -26,7 +27,7 @@ function authPayload(url: string, method: string): 'identify' | 'login' | 'user'
 async function stubSession(page: Page) {
     await stubRecaptchaForPage(page)
 
-    await page.route(/api\.olie\.localhost/, async route => {
+    await routeOlieApi(page, async route => {
         const request = route.request()
         const kind = authPayload(request.url(), request.method())
 
@@ -105,9 +106,14 @@ async function stubSession(page: Page) {
 }
 
 async function signIn(page: Page) {
-    await page.goto('/auth/login')
-    await page.locator('[data-testid="login-email"]').fill('tester@olie.ai')
+    await page.goto('/auth')
+    const email = page.locator('[data-testid="login-email"]')
+    await expect(email).toBeVisible({ timeout: 20_000 })
+    await email.fill('tester@olie.ai')
     await page.locator('[data-testid="login-submit"]').click()
+    await expect(page.locator('[data-testid="login-password"]')).toBeVisible({
+        timeout: 15_000,
+    })
     await page.locator('[data-testid="login-password"]').fill('password')
     await page.locator('[data-testid="login-submit"]').click()
     await expect(page).not.toHaveURL(/\/auth/, { timeout: 20_000 })
@@ -144,6 +150,7 @@ test.describe('OS-556 sidebar frame name scroll', () => {
 
     test('long frame name wraps with text-break without overflowing the badge', async ({ page }) => {
         await page.goto('/overview')
+        await expect(page).not.toHaveURL(/\/auth/, { timeout: 20_000 })
         await forceLongFrameName(page)
 
         const aside = page.locator('.aside-menu')
@@ -153,10 +160,13 @@ test.describe('OS-556 sidebar frame name scroll', () => {
         const nameWrap = badge.locator('.text-break')
         await requireFeature(page, {
             id: 'OS-556',
-            probe: async () => (await nameWrap.count()) > 0,
+            probe: async () => {
+                await forceLongFrameName(page)
+                return (await nameWrap.count()) > 0
+            },
         })
 
-        await expect(badge.getByText(LONG_FRAME_NAME)).toBeVisible()
+        await expect(badge.getByText(LONG_FRAME_NAME)).toBeVisible({ timeout: 15_000 })
 
         const wrap = await nameWrap.evaluate(el => {
             const style = getComputedStyle(el)

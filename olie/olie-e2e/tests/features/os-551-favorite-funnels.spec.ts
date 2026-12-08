@@ -101,7 +101,8 @@ function apiBody(url: string, method: string, postData: string | null): Record<s
 async function stubSession(page: Page) {
     await stubRecaptchaForPage(page)
 
-    await page.route(/api\.olie\.localhost/, async route => {
+    // Host-card uses api.{slug}.olie.localhost — match any api.*.olie.localhost host.
+    await page.route(/api\.(?:[a-z0-9-]+\.)?olie\.localhost/, async route => {
         const request = route.request()
         const kind = authPayload(request.url(), request.method())
 
@@ -271,12 +272,20 @@ test.describe('OS-551 favorite funnels', () => {
             .getByRole('button', { name: 'Marcar funil como favorito' })
             .click()
         await page.keyboard.press('Escape')
+        // Closed overlays can linger in the DOM; wait so `.last()` is not a stale panel.
+        await expect(page.locator('.p-select-overlay:visible')).toHaveCount(0)
 
         // BA select is the toolbar Select that is not the funnel picker.
         const baSelect = page.locator('#kanban-filters .p-select:not(.kanban-funnel-select)').first()
         await expect(baSelect).toBeVisible()
         await baSelect.click()
-        await page.locator('.p-select-overlay').last().getByRole('option', { name: 'Área Dev' }).click()
+        // Only the BA panel lists Área Comercial as an option (funnel panel uses it as a group label).
+        const baOverlay = page
+            .locator('.p-select-overlay:visible')
+            .filter({ has: page.getByRole('option', { name: 'Área Comercial', exact: true }) })
+        await baOverlay.getByRole('option', { name: 'Área Dev', exact: true }).click()
+        await expect(baSelect).toContainText('Área Dev')
+        await expect(page.locator('.p-select-overlay:visible')).toHaveCount(0)
 
         const { overlay: filteredOverlay } = await openFunnelSelect(page)
         await expect(filteredOverlay.getByRole('option').filter({ hasText: 'Funil Alpha' })).toBeVisible()

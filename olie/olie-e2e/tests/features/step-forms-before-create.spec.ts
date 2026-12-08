@@ -1,6 +1,6 @@
-import { test, expect, type Page, type Response } from '@playwright/test'
+import { test, expect } from '../fixtures/isolated'
 import { requireFeature } from '../helpers/feature'
-import { loginAsIsolatedE2EUser } from '../helpers/isolated-user'
+import type { Page, Response } from '@playwright/test'
 import {
     createE2EFunnelWithStepFormFlags,
     createE2ETemplate,
@@ -20,7 +20,9 @@ import {
 const CUSTOMER_MODAL_TITLE = /Vincular cliente|Link customer/i
 const CONTACT_MODAL_TITLE = /Vincular contato|Link contact/i
 const SKIP_BTN = /^(Pular|Skip)$/i
-const CREATE_BTN = /Criar novo|Create new|^Criar$|^Create$/i
+// Prefer the kanban popover action — `^Criar$` also matches the global header
+// create button and trips Playwright strict mode once the popover opens.
+const CREATE_BTN = /Criar novo|Create new/i
 const OPTIONS_BTN = /^(Opções|Options)$/i
 const PROJECT_SEARCH_PLACEHOLDER = /Pesquisar projetos|Search projects/i
 
@@ -43,9 +45,30 @@ function isProjectStepSort(response: Response) {
 }
 
 async function waitForKanbanReady(page: Page, stepName: string) {
-    await expect(page.getByText(stepName, { exact: false }).first()).toBeVisible({
-        timeout: 30_000,
-    })
+    const stepLabel = page.getByText(stepName, { exact: false }).first()
+
+    // Serial runs on one isolated frame accumulate funnels; a slow steps
+    // paint (or a stuck list/calendar vision) needs a reload before failing.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const kanbanVision = page.locator('#vision_kanban_btn')
+        if (await kanbanVision.count()) {
+            const checked = await kanbanVision.isChecked().catch(() => false)
+            if (!checked) {
+                await page.locator('label[for="vision_kanban_btn"]').click().catch(() => undefined)
+            }
+        }
+
+        try {
+            await expect(stepLabel).toBeVisible({
+                timeout: attempt === 3 ? 30_000 : 12_000,
+            })
+            break
+        } catch (error) {
+            if (attempt === 3) throw error
+            await page.reload({ waitUntil: 'domcontentloaded' })
+        }
+    }
+
     await requireFeature(page, {
         id: 'step-link-forms-before-create',
         probe: async () => {
@@ -85,13 +108,10 @@ const TEMPLATE_SEARCH_PLACEHOLDER = /Pesquisar templates|Search templates/i
 const CLONE_MODAL_CREATE_BTN = /^(Criar|Create)$/i
 
 test.describe('Step customer/contact forms before project create', () => {
-    test.describe.configure({ mode: 'parallel', timeout: 180_000 })
-
-    test.beforeEach(async ({ page, request }, testInfo) => {
-        await loginAsIsolatedE2EUser(page, request, {
-            workerIndex: testInfo.parallelIndex,
-        })
-    })
+    // Serial within the file: each test creates funnels/templates; under high
+    // worker counts parallel mode contended the FPM + Vite enough to leave the
+    // page opaque (SecurityError) or time out waits.
+    test.describe.configure({ mode: 'serial', timeout: 180_000, retries: 1 })
 
     test('Opções → Criar: customer modal before quick-store; no sort error', async ({
         page,
@@ -220,11 +240,15 @@ test.describe('Step customer/contact forms before project create', () => {
         await openProjectFunnelKanban(page, funnelId, funnelName)
         await waitForKanbanReady(page, stepName)
 
-        const plusBtn = page
+        // Footer next to Opções (not the global header +).
+        const stepFooter = page
+            .locator('div.d-flex.flex-wrap.gap-2.mt-2')
+            .filter({ has: page.getByRole('button', { name: OPTIONS_BTN }) })
+            .first()
+        await stepFooter
             .locator('button.btn-icon')
             .filter({ has: page.locator('.fa-plus') })
-            .first()
-        await plusBtn.click()
+            .click()
 
         const quickInput = page.locator('input[id^="quickProjectInput_"]').first()
         await expect(quickInput).toBeVisible({ timeout: 10_000 })

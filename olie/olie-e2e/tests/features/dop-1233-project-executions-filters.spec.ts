@@ -120,12 +120,24 @@ test.describe('DOP-1233 company project executions', () => {
         }).first()
         await expect(day).toBeVisible({ timeout: 10_000 })
 
-        const searchPromise = page.waitForResponse(
-            r =>
-                r.request().method() === 'POST' &&
-                /\/project-executions\/search\b/.test(r.url()),
-            { timeout: 30_000 }
-        )
+        // Debounced search may fire once with only is_running before started_at
+        // lands — wait for the request that actually carries the date filter.
+        const searchPromise = page.waitForResponse(r => {
+            if (r.request().method() !== 'POST') {
+                return false
+            }
+            if (!/\/project-executions\/search\b/.test(r.url())) {
+                return false
+            }
+            try {
+                const body = r.request().postDataJSON() as {
+                    filters?: Array<{ field?: string; value?: unknown }>
+                }
+                return Boolean(body.filters?.some(f => f.field === 'started_at'))
+            } catch {
+                return false
+            }
+        }, { timeout: 30_000 })
         await day.click()
 
         const response = await searchPromise

@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
 import { type Page, expect } from '@playwright/test'
+import { runApiTinker } from './api-docker'
 import { requireVisible } from './feature'
 import { resolvePageOrigin } from './navigation'
 
@@ -26,6 +26,11 @@ use App\\Models\\Billing\\Subscription;
 use App\\Models\\Frame;
 
 $frame = Frame::where('subdomain', '${subdomain}')->firstOrFail();
+
+// Host-card scratch DBs can miss RoleTypeSeeder — seat step needs at least one.
+if (\\App\\Models\\RoleType::query()->count() === 0) {
+    (new \\Database\\Seeders\\RoleTypeSeeder)->run();
+}
 
 $coupon = Coupon::query()->firstOrCreate(
     ['code' => '${DOP1179_COUPON_CODE}'],
@@ -83,6 +88,16 @@ $sub->forceFill([
     'canceled_at' => null,
 ])->save();
 
+// Seat step preview requires a non-empty seats payload — ensure at least one item.
+if (! $sub->subscription_items()->exists()) {
+    $role = \\App\\Models\\RoleType::query()->firstOrFail();
+    \\App\\Models\\Billing\\SubscriptionItem::factory()->create([
+        'subscription_id' => $sub->id,
+        'role_type_id' => $role->id,
+        'quantity' => max(1, (int) $role->count ?? 1),
+    ]);
+}
+
 // A pending invoice makes the wizard jump straight to payment and skip the
 // seat/coupon step — cancel leftovers so DOP-1179 can apply the coupon there.
 Invoice::query()
@@ -99,17 +114,9 @@ Invoice::query()
     ]);
 
 echo 'ok';
-`.replace(/\n/g, ' ')
+`
 
-    try {
-        execFileSync(
-            'docker',
-            ['exec', 'olie-api-main', 'php', 'artisan', 'tinker', '--execute', php],
-            { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }
-        )
-    } catch {
-        // e2e container has no docker CLI — fixture must already be on the API DB.
-    }
+    runApiTinker(php)
 }
 
 export function subscriptionWizardRoot(page: Page) {
@@ -141,6 +148,11 @@ export async function openHireSubscriptionWizard(page: Page) {
 
 export async function applyCouponInSeatStep(page: Page, code: string) {
     const wizard = subscriptionWizardRoot(page)
+
+    // Preview requires a non-empty seats array — wait for role rows before apply
+    // so we do not race SeatSelectionStep.fetchRoleTypes (validation: seats required).
+    await expect(wizard.locator('.seat-row').first()).toBeVisible({ timeout: 25_000 })
+
     const couponLabel = wizard.getByText(/Cupom de desconto|Discount coupon/i).first()
     await expect(couponLabel).toBeVisible({ timeout: 15_000 })
     await couponLabel.scrollIntoViewIfNeeded()

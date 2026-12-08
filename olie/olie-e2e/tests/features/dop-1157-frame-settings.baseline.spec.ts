@@ -22,10 +22,10 @@ test.describe('DOP-1157 frame settings baseline', () => {
     })
 
     test('shows company overview on settings page', async ({ page }) => {
-        // modules.frame.overview.data_titles — "Dados" / "Data"
+        // SettingsSection title — modules.frame.overview.data_titles
         await expect(
-            page.locator('#settings_overview .card-title h3').first()
-        ).toHaveText(/Dados|Data/i)
+            page.getByRole('heading', { name: /Dados da empresa|Company data/i }).first()
+        ).toBeVisible()
     })
 
     test('shows user notifications card with assignment and removal toggles', async ({
@@ -59,7 +59,8 @@ test.describe('DOP-1157 frame settings baseline', () => {
                 .first()
         ).toBeVisible()
 
-        await expect(card.locator('input[type="checkbox"]')).toHaveCount(1)
+        // Two switches: inactive-users + audio transcription (DOP audio settings).
+        await expect(card.locator('input[type="checkbox"]')).toHaveCount(2)
         await expect(
             card.getByRole('button', { name: /Salvar|Save/i })
         ).toBeVisible()

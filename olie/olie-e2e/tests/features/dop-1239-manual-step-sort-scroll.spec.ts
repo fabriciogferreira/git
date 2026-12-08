@@ -14,10 +14,13 @@ import {
  * so the API ignored the order the user had just chosen.
  *
  * Real login against api-main. The local RECAPTCHA_SECRET must be Google's
- * test secret (see ~/git/olie/prompts/workflow-policy.md). Shared seed:
+ * test secret (see ~/git/olie/prompts/workflow-policy.md). Shared seed —
+ * run this file serial (or `--workers=1`) to avoid kanban race on devframe:
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
  *     tests/features/dop-1239-manual-step-sort-scroll.spec.ts
  */
+
+test.describe.configure({ mode: 'serial' })
 
 const API = process.env.E2E_API_URL || 'http://api.olie.localhost'
 const PROJECT_PREFIX = 'e2e-dop-1239-'

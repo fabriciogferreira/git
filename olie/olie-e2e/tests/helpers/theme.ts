@@ -1,4 +1,5 @@
 import { type Locator, type Page, expect } from '@playwright/test'
+import { ensureAppDocument } from './page-storage'
 
 function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
     const channel = (c: number) => {
@@ -84,6 +85,7 @@ export async function expectReadableContrast(
  * Mirrors `setSystemTheme` from `@olie/ui` + the Vuex theme mutation.
  */
 export async function setResolvedTheme(page: Page, theme: 'light' | 'dark') {
+    await ensureAppDocument(page)
     await page.evaluate(desired => {
         localStorage.setItem('theme', desired)
         document.documentElement.setAttribute('data-theme', desired)

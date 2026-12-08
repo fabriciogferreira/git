@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { loginAsE2EUser, stubRecaptchaForPage } from '../helpers/auth'
+import { routeOlieApi } from '../helpers/api-route'
 import { requireFeature } from '../helpers/feature'
 import { resolvePageOrigin } from '../helpers/navigation'
 import { measureContrastRatio, setResolvedTheme } from '../helpers/theme'
@@ -37,7 +38,7 @@ async function stubLoginSession(
     )
     const features = authUser.features ?? {}
 
-    await page.route(/api\.olie\.localhost/, async route => {
+    await routeOlieApi(page, async route => {
         const request = route.request()
         const kind = authPayload(request.url(), request.method())
 
@@ -89,8 +90,13 @@ async function stubLoginSession(
 }
 
 async function signIn(page: Page) {
-    await page.locator('[data-testid="login-email"]').fill('tester@olie.ai')
+    const email = page.locator('[data-testid="login-email"]')
+    await expect(email).toBeVisible({ timeout: 20_000 })
+    await email.fill('tester@olie.ai')
     await page.locator('[data-testid="login-submit"]').click()
+    await expect(page.locator('[data-testid="login-password"]')).toBeVisible({
+        timeout: 15_000,
+    })
     await page.locator('[data-testid="login-password"]').fill('password')
     await page.locator('[data-testid="login-submit"]').click()
 }
@@ -201,7 +207,7 @@ test.describe('DOP-1279 studio flag visibility', () => {
             permissions: ['studio.access'],
             features: {},
         })
-        await page.goto('/auth/login?redirect=/studio')
+        await page.goto('/auth?redirect=/studio')
         await signIn(page)
 
         await expect(page).toHaveURL(/\/studio\/?/, { timeout: 20_000 })
@@ -213,7 +219,7 @@ test.describe('DOP-1279 studio flag visibility', () => {
             permissions: ['studio.access'],
             features: { studio: false },
         })
-        await page.goto('/auth/login?redirect=/studio')
+        await page.goto('/auth?redirect=/studio')
         await signIn(page)
 
         await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })

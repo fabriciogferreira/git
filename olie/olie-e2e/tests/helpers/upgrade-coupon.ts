@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
 import { type Page, expect } from '@playwright/test'
+import { runApiTinker } from './api-docker'
 import { requireVisible } from './feature'
 import { resolvePageOrigin } from './navigation'
 
@@ -10,9 +10,8 @@ export const DOP1218_COUPON_CODE = 'DOP1218E2E'
  * Idempotent DB fixture for the shared `devframe` seed: active subscription with
  * a permanent percentage coupon that applies to seat upgrades.
  *
- * Runs `docker exec olie-api-main …` when Docker is available (host/`./run.sh`).
- * Inside the e2e container that call is skipped — seed once from the host before
- * the suite if the modal assertions would otherwise skip.
+ * Uses `runApiTinker` (host-card app / olie-api-main). Inside the e2e container
+ * this only works when docker.sock + docker binary are mounted.
  */
 export function ensureDevframeUpgradeCouponFixture() {
     const php = `
@@ -75,17 +74,9 @@ if (! $sub->subscription_items()->exists()) {
 }
 
 echo 'ok';
-`.replace(/\n/g, ' ')
+`
 
-    try {
-        execFileSync(
-            'docker',
-            ['exec', 'olie-api-main', 'php', 'artisan', 'tinker', '--execute', php],
-            { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }
-        )
-    } catch {
-        // e2e container has no docker CLI — fixture must already be on the API DB.
-    }
+    runApiTinker(php)
 }
 
 export function upgradeModalRoot(page: Page) {

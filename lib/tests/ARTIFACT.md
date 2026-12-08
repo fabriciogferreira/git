@@ -27,7 +27,7 @@ Só repos que o card **alterou** (commits vs base + staged + unstaged + untracke
 | `backoffice` | `pnpm typecheck` + `pnpm lint` | typecheck + eslint nos arquivos alterados |
 | `landing` | `pnpm typecheck` + `lint` + `test:unit` (vitest unit+nuxt) | typecheck + eslint + `vitest related` |
 | `websocket` | `npm run lint` | eslint nos arquivos alterados |
-| `olie-e2e` | Playwright completo no container do card | só os specs alterados |
+| `olie-e2e` | Playwright suite completa (default; `E2E_SUITE=smoke` = pack curto) | só os specs alterados |
 
 - Lint e typecheck contam como teste nos repos sem suíte.
 - `landing` `test:e2e` fica de fora (precisa do site no ar).

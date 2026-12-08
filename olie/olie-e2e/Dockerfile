@@ -4,6 +4,14 @@ FROM mcr.microsoft.com/playwright:v1.63.0-jammy
 
 WORKDIR /app
 
+# Static docker CLI for host-card fixtures (runApiTinker → docker exec app).
+# Host /usr/bin/docker needs newer glibc than jammy; sock is mounted separately.
+RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.3.1.tgz \
+    | tar -xz -C /tmp \
+    && mv /tmp/docker/docker /usr/local/bin/docker \
+    && rm -rf /tmp/docker \
+    && chmod 755 /usr/local/bin/docker
+
 COPY package.json package-lock.json ./
 RUN npm ci
 

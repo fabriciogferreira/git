@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { e2eSkipLanding } from './helpers/api-env'
 import {
     AUTH_TOAST,
     e2eCredentials,
@@ -9,8 +10,28 @@ import {
     stubRecaptchaForPage,
 } from './helpers/auth'
 
+/** DOP-1226 email-first: Continuar → password (or magic-link → Usar senha). */
+async function reachPasswordStep(page: import('@playwright/test').Page, email: string) {
+    await page.locator('[data-testid="login-email"]').fill(email)
+    const identifyWait = page.waitForResponse(
+        r => /\/login\/identify\b/.test(r.url()) && r.request().method() === 'POST',
+        { timeout: 30_000 }
+    )
+    await page.locator('[data-testid="login-submit"]').click()
+    const identify = await identifyWait
+    expect(identify.ok(), `login/identify ${identify.status()}`).toBeTruthy()
+    const password = page.locator('[data-testid="login-password"]')
+    const usePassword = page.locator('[data-testid="login-use-password"]')
+    await expect(password.or(usePassword)).toBeVisible({ timeout: 15_000 })
+    if (await usePassword.isVisible()) {
+        await usePassword.click()
+    }
+    await expect(password).toBeVisible()
+}
+
 test.describe('management auth', () => {
-    test.describe.configure({ timeout: 90_000 })
+    // Shared /auth + identify on one IP — parallel workers contend and inflate wall.
+    test.describe.configure({ timeout: 90_000, mode: 'serial' })
 
     test('logs into management and shows success toast', async ({ page }) => {
         const { user, password } = e2eCredentials()
@@ -19,8 +40,8 @@ test.describe('management auth', () => {
         await page.goto('/auth')
         await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible()
 
-        await page.locator('input[name="email"]').fill(user)
-        await page.locator('input[name="password"]').fill(password)
+        await reachPasswordStep(page, user)
+        await page.locator('[data-testid="login-password"]').fill(password)
 
         await Promise.all([
             page.waitForResponse(
@@ -30,7 +51,7 @@ test.describe('management auth', () => {
                     r.status() === 200,
                 { timeout: 30_000 }
             ),
-            page.getByRole('button', { name: /Entrar|Log in|Login/i }).click(),
+            page.locator('[data-testid="login-submit"]').click(),
         ])
 
         await expectSwalToast(page, AUTH_TOAST.loggedIn)
@@ -42,7 +63,7 @@ test.describe('management auth', () => {
         await page.goto('/auth')
         await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible()
 
-        await page.getByRole('button', { name: /Entrar|Log in|Login/i }).click()
+        await page.locator('[data-testid="login-submit"]').click()
 
         await expect(page.locator('.invalid-feedback').first()).toBeVisible()
         await expect(page).toHaveURL(/\/auth/)
@@ -56,8 +77,8 @@ test.describe('management auth', () => {
         await page.goto('/auth')
         await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible()
 
-        await page.locator('input[name="email"]').fill(user)
-        await page.locator('input[name="password"]').fill('wrong-password-e2e')
+        await reachPasswordStep(page, user)
+        await page.locator('[data-testid="login-password"]').fill('wrong-password-e2e')
 
         await Promise.all([
             page.waitForResponse(
@@ -67,7 +88,7 @@ test.describe('management auth', () => {
                     r.status() === 422,
                 { timeout: 30_000 }
             ),
-            page.getByRole('button', { name: /Entrar|Log in|Login/i }).click(),
+            page.locator('[data-testid="login-submit"]').click(),
         ])
 
         await expectSwalToast(page, AUTH_TOAST.invalidCredentials)
@@ -75,17 +96,20 @@ test.describe('management auth', () => {
     })
 
     test('exposes create-account and forgot-password links to landing', async ({ page }) => {
+        const { user } = e2eCredentials()
         await stubRecaptchaForPage(page)
         await page.goto('/auth')
         await expect(page.getByRole('heading', { name: /Logar no gerencial|Log in/i })).toBeVisible()
 
         const landing = e2eLandingURL()
         const createAccount = page.getByRole('link', { name: /Criar uma conta|Create an account/i })
-        const forgotPassword = page.getByRole('link', { name: /Esqueceu.*senha|Forgot.*password/i })
-
         await expect(createAccount).toBeVisible()
-        await expect(forgotPassword).toBeVisible()
         await expect(createAccount).toHaveAttribute('href', `${landing}/register`)
+
+        // Forgot-password only appears on the password step (DOP-1226).
+        await reachPasswordStep(page, user)
+        const forgotPassword = page.getByRole('link', { name: /Esqueceu.*senha|Forgot.*password/i })
+        await expect(forgotPassword).toBeVisible()
         await expect(forgotPassword).toHaveAttribute('href', `${landing}/forgot-password`)
     })
 
@@ -99,7 +123,11 @@ test.describe('management auth', () => {
     })
 })
 
-test.describe('landing auth', () => {
+// PW 1.63: test.skip(bool) no describe NÃO pula o grupo (ainda roda e espera
+// timeout na landing). describe.skip / describe dinâmico sim.
+const describeLanding = e2eSkipLanding() ? test.describe.skip : test.describe
+
+describeLanding('landing auth', () => {
     test.describe.configure({ timeout: 90_000 })
 
     test('get-started login shows invalid-credentials toast', async ({ page }) => {
