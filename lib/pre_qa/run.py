@@ -1485,6 +1485,28 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     repos = detect_repos(args.api_worktree, branch, args.project)
+    # Author (implementation + correction): push tip after commit/Format so open
+    # PRs update before create/edit — same mechanical step as colleague Pass.
+    made_commits = any(item.get("status") in ("committed", "would_commit") for item in commits)
+    format_ok = (artifact["format"] or {}).get("status") == "ok"
+    if repos and (made_commits or format_ok):
+        pushes = push_repos(repos, dry_run=args.dry_run)
+        artifact["pushes"] = pushes
+        if any(item.get("status") == "needs_work" for item in pushes):
+            artifact["status"] = "needs_work"
+            failed = [
+                f"{item.get('repo')}: {item.get('error') or 'push failed'}"
+                for item in pushes
+                if item.get("status") == "needs_work"
+            ]
+            agent_actions.append(
+                "Push failed after author commit/Format "
+                f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
+            )
+            artifact["agent_actions"] = agent_actions
+            write_artifact(args.out_dir, artifact)
+            return 1
+
     if repos:
         tests = artifact["gates"].get("tests") or {}
         if tests.get("status") in ("needs_work", "fail", "error"):

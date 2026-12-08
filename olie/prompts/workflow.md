@@ -66,7 +66,7 @@ After implementation (or correction) on the card:
 4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Tests parallel / finalize while the artifact is `needs_work`.
 5. **Tests** (any repo the card changed: `api-main` Pest, fronts/backoffice/landing/websocket lint+typecheck+tests, e2e) — user runs **Tests** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/tests-parallel.md` on `latest.json` only if red or on `i run`.
 6. **Typecheck** — user runs **Typecheck** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/typecheck.md` and fixes only the findings in the artifact. The agent does not run PHPStan, `vue-tsc`, or `tsc`.
-7. **Finalize** — after manager **Typecheck**, your `i run` makes the agent write `pre-qa-docs.json` and **run `finalize.md` Phase A automatically** (no second paste). The agent then says **`Pode rodar o script Finalize`** (or lists blockers). You run manager **Finalize** once (behavior commit + style commit + PRs + checklist + move to 'QA/CR'); agent does Phase B on the artifact. When backend changed: Gap → Coverage → Mutation → Tests → Typecheck (manager green) before that `i run`.
+7. **Finalize** — after manager **Typecheck**, your `i run` makes the agent write `pre-qa-docs.json` + `finalize-commits.json` and **run `finalize.md` Phase A automatically** (no second paste). Same Author exit for **implementation and correction**. The agent then says **`Pode rodar o script Finalize`** (or lists blockers). You run manager **Finalize** once (behavior commit + Format commit + push tip + PRs + checklist + move to 'QA/CR'); agent does Phase B on the artifact. When backend changed: Gap → Coverage → Mutation → Tests → Typecheck (manager green) before that `i run`.
 
 Colleague 'QA/CR' uses `~/git/olie/prompts/colleague-review.md`.
 
@@ -79,7 +79,7 @@ Board **'validação'** (tech lead, after colleague QA/CR) uses `~/git/olie/prom
 
 When your card is in `changes-requested`, run manager **Prepare** (moves to `in-progress`) then follow `~/git/olie/prompts/correction.md`. That prompt does not move the card.
 
-Then hand it off with `finalize` to 'QA/CR' again. Repeat until the card leaves 'corrigir' ou melhorar toward 'validação', and the tech lead sends it to 'Revisão de Produção'.
+Then hand it off with `finalize` to 'QA/CR' again (same Author script as implementation: commit + Format + push + PR). Repeat until the card leaves 'corrigir' ou melhorar toward 'validação', and the tech lead sends it to 'Revisão de Produção'.
 
 ## 6. Production
 

@@ -10,7 +10,7 @@ Read the current step from the Card Spec dump (`olie/cards/{{ code }}/project.md
 
 | Leaving | Ready when | Next |
 | --- | --- | --- |
-| Implementation or correction (`in-progress`) | `implementation-validation.md` Ready; backend gates pass/empty/skipped when `api-main` changed; Tests pass/empty | 'QA/CR' |
+| Implementation or correction ('Em progresso' / 'Corrigir') | `implementation-validation.md` Ready; backend gates pass/empty/skipped when `api-main` changed; Tests pass/empty | 'QA/CR' |
 | Colleague review ('QA/CR'), core Pass | gates pass/empty/skipped (or user skipped) | 'Validação' |
 | Colleague review, core Fail | findings already on the card | 'Corrigir' |
 | Production review Pass | gui1 verdict is Pass | 'Concluído' |
@@ -20,7 +20,9 @@ Reviewer-fix (core Pass, a test gate still open), Blocked, or any other stage �
 
 ## Author → 'QA/CR'
 
-You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). Manager **Finalize** owns `gh pr`, checklist, docs form, and the move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`. The menu label is **Finalize**; the artifact directory is still `pre-qa/`.
+**Same exit for `implementation.md` and `correction.md`.** Card on 'Em progresso' or 'Corrigir' → `handoff=author`. Shared mechanical contract with colleague Pass: dirty clones need `finalize-commits.json`, product commit, then Format as its own commit, then push tip — destination here is 'QA/CR' (and PR create/edit), not 'Validação'.
+
+You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). Manager **Finalize** owns commit, Format, push, `gh pr`, checklist, docs form, and the move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`. The menu label is **Finalize**; the artifact directory is still `pre-qa/`.
 
 **Auto-entry:** after Typecheck `i run` with Tests + Typecheck green, `typecheck.md` already continues here into Phase A — do not ask for another paste.
 
@@ -28,7 +30,7 @@ You judge Phase A (UX/code/docs) and Phase B (artifact + Decisões/Evidência). 
 2. **Close Phase A with an explicit line** (pt-BR or EN, but unmistakable):
    - Ready → **`Pode rodar o script Finalize`** (manager **Finalize**). Do not wait for them to ask “quando posso rodar”.
    - Not ready → **`Ainda não rode o Finalize`** + the blockers (missing docs JSON, Tests/Typecheck not green, dirty unrelated work, etc.).
-3. User runs manager **Finalize**. The script reads that file, commits, runs Format as its own commit, creates a pull request only when none is open (otherwise edits the open one), fills GitHub **assignees** (fallback `@me`) and **reviewers** (`WORKVM_PR_REVIEWERS` or `~/.config/workvm/pr-defaults.json`), toggles **Pull Request criado** only when it created one, ensures a board **assignee** when missing (Em progresso filter 8663), and moves to 'QA/CR'. Docs answers are `olie/cards/{{ code }}/pre-qa-docs.json`.
+3. User runs manager **Finalize**. The script reads that file, commits, runs Format as its own commit, pushes the tip, creates a pull request only when none is open (otherwise edits the open one), fills GitHub **assignees** (fallback `@me`) and **reviewers** (`WORKVM_PR_REVIEWERS` or `~/.config/workvm/pr-defaults.json`), toggles **Pull Request criado** only when it created one, ensures a board **assignee** when missing (Em progresso filter 8663), and moves to 'QA/CR'. Docs answers are `olie/cards/{{ code }}/pre-qa-docs.json`.
 4. Phase B — read `~/.local/share/project-card-manager/pre-qa/olie/<code-lower>/latest.json`. `blocked` / `needs_work` / `error` → fix `agent_actions`; user re-runs **Finalize**. Apply `pass`: confirm move/checklist/PRs; on return from Corrigir → Resolve + audit (`card-context.md`); for each thread Resolved and each review covered by the audit, set `- local: resolvido` in `prs.md` and the same id in `prs-status.json` if correction left it `aberto`; Decisões then Evidência (`evidence.md`). Report repos, lint, PR URLs, docs, stage.
 
 | Chat | Do |

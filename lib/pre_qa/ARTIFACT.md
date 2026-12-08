@@ -32,7 +32,7 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso ou Corrigir | Typecheck `pass`/`empty`/`skipped`; commit; Format; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso); move para QA/CR |
+| Em progresso ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty; Format (commit próprio); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso); move para QA/CR |
 | QA/CR | `pass` → commit dirty + Format (commit próprio) + push tip → Validação; `fail` → só move para Corrigir (sem commit) |
 | Revisão produção | `pass` → Concluído; `fail` → Corrigir (move-only; sem commit/Format) |
 
@@ -44,7 +44,7 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 | `stage` / `handoff` | etapa lida e o tipo de saída (`author`, `colleague`, `production`) |
 | `commits` | `clean`, `committed`, `would_commit` ou `needs_work` por repo (autor e colleague Pass) |
 | `format` | saída do Format (autor e colleague Pass) |
-| `pushes` | colleague Pass: push tip após commit/Format (`ok`, `would_push`, `needs_work`) |
+| `pushes` | author e colleague Pass: push tip após commit/Format (`ok`, `would_push`, `needs_work`) |
 | `repos[]` | commitlint e PR (`created`, `exists`, `skipped`, `needs_work`) — saída do autor |
 | `checklist` | toggle, ou `skipped` quando não criou PR |
 | `forms` | docs (Olie) e URLs de PR |

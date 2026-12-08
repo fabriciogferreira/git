@@ -2,11 +2,11 @@
 
 Problema resolvido entra aqui.
 
-## Finalize colleague Pass: commit + Format + push
+## Finalize author + colleague: commit + Format + push
 
-- **problema:** no handoff pós-`colleague-review.md`, o manager **Finalize** em QA/CR só lia `review-outcome.json` e movia Pass→Validação / Fail→Corrigir. WIP do reviewer (testes/`simple_fix`) e o Pint ficavam staged no clone; o tip do PR não atualizava.
-- **por que é um problema:** Validação/aprovação olhava um PR sem o trabalho da review; o autor/reviewer tinha que commitar/formatar/push na mão depois do move.
-- **resolvido como:** em `lib/pre_qa/run.py`, colleague **Pass** agora: `finalize-commits.json` → commit dirty → Format (commit próprio) → push tip → move Validação. Fail e production continuam move-only. Docs: `ARTIFACT.md`, `finalize.md`, `colleague-review.md`.
+- **problema:** no handoff pós-`colleague-review.md`, o manager **Finalize** em QA/CR só lia `review-outcome.json` e movia Pass→Validação / Fail→Corrigir. WIP do reviewer (testes/`simple_fix`) e o Pint ficavam staged no clone; o tip do PR não atualizava. Em `correction.md` o contrato Author (commit + Format separado) não estava explícito — parecia outro fluxo.
+- **por que é um problema:** Validação/aprovação olhava um PR sem o trabalho da review; correção/implementação deixavam o agente inseguro se o Finalize commitaria; tip do PR atrasava.
+- **resolvido como:** `lib/pre_qa/run.py` — colleague **Pass** e author (**Em progresso** / **Corrigir** = `implementation` + `correction`): `finalize-commits.json` → commit dirty → Format (commit próprio) → `push_repos` → (author: PR create/edit + move QA/CR; colleague Pass: move Validação). Fail colleague/production continuam move-only. Docs: `ARTIFACT.md`, `finalize.md`, `colleague-review.md`, `correction.md`.
 
 ## Manager Tests: Cursor fecha todas as janelas (cgroup + RAM)
 

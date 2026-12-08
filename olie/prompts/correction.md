@@ -52,4 +52,4 @@ For each finding from `prs.md` closed this pass (fixed, non-issue, or out-of-sco
 
 Refresh `olie/cards/{{ code }}/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
 
-**Do not** commit/push/PR hint — next is `implementation-validation.md`. Post `### Evidência — {N}º Correção` now (`workflow-policy/evidence.md`); finalize refreshes the same heading later.
+**Do not** commit/push/PR/Format here — next is `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'** (same exit as `implementation.md`). Manager **Finalize** owns: `finalize-commits.json` → product commit → Format as its own commit → push tip / edit-or-create PR → move to 'QA/CR'. Leave dirty product trees for that script; write commit messages only in Phase A of `finalize.md`. Post `### Evidência — {N}º Correção` now (`workflow-policy/evidence.md`); finalize refreshes the same heading later.
