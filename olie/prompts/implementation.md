@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `dop-1306`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
+Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -19,7 +19,7 @@ Full table: `workflow-policy/gates.md`.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/dop-1306/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/<CODE>/` (**UPPERCASE** `DOP-1180`) (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 

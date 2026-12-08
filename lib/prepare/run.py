@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Prepare: deixa o card pronto para o prompt.
+"""Prepare: deixa o card pronto para o prompt (Olie / Locav / Televisão).
 
-Não iniciado ou Corrigir → Em progresso + inicia a execução.
-Em progresso ou QA/CR → inicia a execução.
+Não iniciado ou Corrigir → em progresso/andamento + inicia a execução.
+Em progresso/andamento ou QA/CR → inicia a execução.
 Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 Outra etapa: não move e não executa.
 """
@@ -17,6 +17,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 
+import dev_funnel  # noqa: E402
 from pre_qa.mgmt import (  # noqa: E402
     ensure_board_assignee,
     get_project_details,
@@ -25,6 +26,8 @@ from pre_qa.mgmt import (  # noqa: E402
     move_project_mcp,
 )
 from prepare.plan import dop_steps, plan  # noqa: E402
+
+_PROJECTS = frozenset({"olie", "locav", "televisao"})
 
 
 def _execution_summary(result: Any) -> str:
@@ -67,17 +70,21 @@ def _start_execution(token: str, code: str, step_name: str, step_id: int) -> int
     return 0
 
 
-def prepare(code: str) -> int:
+def prepare(project_key: str, code: str) -> int:
+    catalog = dev_funnel.load(project_key)
     token = load_mcp_token()
     project = get_project_details(token, code)
-    steps = dop_steps(project)
+    steps = dop_steps(project, catalog)
     if len(steps) != 1:
         shown = ", ".join(f"{name} ({sid})" for name, sid in steps) or "nenhuma"
-        print(f"Prepare precisa de uma etapa DOP; achei: {shown}", file=sys.stderr)
+        print(
+            f"Prepare precisa de uma etapa Dev ({catalog.FUNNEL_NAME}); achei: {shown}",
+            file=sys.stderr,
+        )
         return 1
 
     name, step_id = steps[0]
-    decision = plan(name)
+    decision = plan(name, catalog)
     action = decision["action"]
     if action == "none":
         print(f"Prepare não age em '{decision['step']}'.")
@@ -95,7 +102,7 @@ def prepare(code: str) -> int:
     if action == "move_and_execute":
         move_project_mcp(token, code, int(decision["funnel_step_id"]))
         again = get_project_details(token, code)
-        now = dop_steps(again)
+        now = dop_steps(again, catalog)
         if not any(step_name == decision["to"] for step_name, _sid in now):
             print(
                 f"Move para {decision['to']} não confirmou. Etapas agora: {now}",
@@ -103,7 +110,6 @@ def prepare(code: str) -> int:
             )
             return 1
         print(f"Movido de {name} para {decision['to']}.")
-        # Timer na etapa Em progresso neste mesmo Prepare.
         return _start_execution(
             token, code, str(decision["to"]), int(decision["funnel_step_id"])
         )
@@ -112,15 +118,22 @@ def prepare(code: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Prepare a DOP card for the prompt")
+    parser = argparse.ArgumentParser(
+        description="Prepare an Olie/Locav/Televisão card for the prompt"
+    )
     parser.add_argument("--project", required=True)
     parser.add_argument("--code", required=True)
     args = parser.parse_args(argv)
-    if args.project != "olie":
-        print("Prepare só cobre o funil DOP (project olie).", file=sys.stderr)
+    project = (args.project or "").strip().lower()
+    if project not in _PROJECTS:
+        print(
+            "Prepare cobre olie|locav|televisao "
+            f"(recebi {args.project!r}).",
+            file=sys.stderr,
+        )
         return 2
     try:
-        return prepare(args.code.strip())
+        return prepare(project, args.code.strip())
     except Exception as exc:  # noqa: BLE001 — surface MCP/HTTP without a traceback dump
         print(f"Prepare falhou: {exc}", file=sys.stderr)
         return 1

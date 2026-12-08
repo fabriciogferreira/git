@@ -6,9 +6,9 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `locav/cards/{{ code }}/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `locav/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`LCV-17`, not lowercase); resolve case-insensitive before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
-Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present (reviews/threads already in dump — do not refetch GitHub mid-paste). Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `locav/cards/{CODE}/`; never post to card content; no commit in this pass.
+Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present (reviews/threads already in dump — do not refetch GitHub mid-paste). Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `locav/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
 
 **Return from QA/CR:** if media includes **Testes esperados** and/or a Gap **Tests to add** list, treat that block as a **mandatory checklist** alongside product findings — implement the fix **and** the tests that prove each scenario before handoff.
 

@@ -31,7 +31,7 @@ Example: `~/git/televisao/cards/{CARD_CODE}/{MEDIA_ID}.md`.
 
 | Rule | Detail |
 | --- | --- |
-| `{CARD_CODE}` | Project code from the card |
+| `{CARD_CODE}` | Board code **UPPERCASE** (e.g. `TV-16` / `DOP-1180`, never lowercase). Same dir as Card Spec; never mkdir a lowercase sibling |
 | `{MEDIA_ID}` | Media `id` from OlieFlowAi (UUID or whatever the API returns) |
 | If the file **exists** and is non-empty | **Do not** re-analyze. `Read` it and use that Markdown |
 | If the file is **missing** | Analyze, then **write** the full Markdown to that path (`mkdir -p` the card dir) |
@@ -103,7 +103,7 @@ Shape, with the signature omitted:
 ```
 Image analysis progress:
 - [ ] Fetch / refresh project media
-- [ ] Resolve CARD_CODE + MEDIA_ID
+- [ ] Resolve CARD_CODE (**UPPER**) + MEDIA_ID
 - [ ] If ~/git/televisao/cards/CARD_CODE/MEDIA_ID.md exists → Read and skip analyze
 - [ ] Else: Download/Read image → analysis-prompt.md (pt-BR)
 - [ ] Write ~/git/televisao/cards/CARD_CODE/MEDIA_ID.md
@@ -113,7 +113,7 @@ Image analysis progress:
 
 ### 1. Reuse or analyze
 
-1. `CARD_CODE` = card code; `MEDIA_ID` = media `id`.
+1. `CARD_CODE` = card code **uppercased**; `MEDIA_ID` = media `id`. Never create `cards/<lowercase>/`.
 2. If `~/git/televisao/cards/{CARD_CODE}/{MEDIA_ID}.md` exists → Read it; stop for this image.
 3. Otherwise obtain the image (`file_url` / local copy), **Read** with vision, follow **[analysis-prompt.md](analysis-prompt.md)**, produce full Markdown in **pt-BR**.
 

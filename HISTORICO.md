@@ -1,6 +1,18 @@
 # Histórico
 
 
+## Prepare/Gap: menu e bin só olie quebravam contexto Locav/Televisão
+
+- **problema:** com host-card Televisão aberto, Prepare ainda mostrava “Select project” (só `olie` no menu). `menu_auto_answer` exige o projeto do contexto na lista. O bin `workvm-host-card-prepare` e o runner rejeitavam `--project` ≠ olie; Gap tinha o mesmo menu/bin olie-only. Catálogo Prepare hardcodava Em progresso (Olie), não Em andamento (L/T).
+- **por que é um problema:** atrito em todo card L/T: contexto no título do manager mas a ação pedia escolha; Prepare não rodava no TV-16.
+- **resolvido como:** `actions/prepare.sh` + `gap.sh` listam `olie|locav|televisao`; bins e `lib/prepare/run.py` aceitam os três; `lib/prepare/plan.py` usa `dev_funnel.load` (Em progresso vs Em andamento); Gap resolve `api-main`/`LocavApi`/`televisao-api` + cards por projeto; testes em `plan_test.py`.
+
+## Card Spec: dump UPPER vs sibling minúsculo (tv-16 / TV-16)
+
+- **problema:** Card Spec gravava `televisao/cards/TV-16/` (project.md, media.md, notebook/, prs.md), mas skills de mídia e prompts substituídos apontavam `cards/tv-16/` só com `*.md` de análise. O correction parava em “Spec incompleto” mesmo com dump OK. Templates `correction.md` / `implementation.md` Olie+TV chegaram a commit com `tv-16` / `dop-1306` no lugar de `{{ code }}`.
+- **por que é um problema:** atrito em todo card cujo código mistura case (Open/tsv minúsculo, dump UPPER); agente pede Card Spec de novo; mídia e dump ficam em pastas gêmeas.
+- **resolvido como:** `workvm_host_card_coalesce_card_spec_case` após dump (refresh/open + menu Card Spec) move o sibling minúsculo para UPPER; rule `host-card-card-spec-case.mdc`; `card-context` Olie/L/T + correction/implementation exigem UPPER + resolve case-insensitive; skills image/video UPPERCASE `CARD_CODE`; templates restaurados a `{{ code }}`; teste `lib/host_card_spec_case_test.sh`.
+
 ## Card Spec: catálogo de funil por projeto (Locav/Televisão)
 
 - **problema:** `olie_card_dump.py` validava `funnel_steps` só contra `olie_dev_funnel` (Dev - Olie Principal, ids 1448–1455). Card Spec / open dump de Televisão (ex. TV-16 em QA/CR `4151`) ou Locav falhava com `is not in Dev - Olie Principal catalog`. O menu passava `--project` só no path; o bash não encaminhava `--project` ao Python.

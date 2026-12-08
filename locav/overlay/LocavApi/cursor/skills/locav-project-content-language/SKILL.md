@@ -28,7 +28,7 @@ Per tech-lead policy, **do not** post via MCP:
 - Video conversion / transcription (`locav-project-video-conversion`)
 - Audio analysis or transcription derived from card media
 
-Persist as `~/git/locav/cards/{CARD_CODE}/{MEDIA_ID}.md` on disk (reuse on correction; never `save-media-tool`). Commit/push only in `finalize.md` §4.3 or the closing meta step of colleague-review / production-review.
+Use **UPPERCASE** `{CARD_CODE}` (same dir as Card Spec; never lowercase sibling). Persist as `~/git/locav/cards/{CARD_CODE}/{MEDIA_ID}.md` on disk (reuse on correction; never `save-media-tool`). Commit/push only in `finalize.md` §4.3 or the closing meta step of colleague-review / production-review.
 
 ## Does not apply to
 

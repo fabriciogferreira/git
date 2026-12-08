@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Prepare: Não iniciado/Corrigir → Em progresso + execução;
-# Em progresso e QA/CR iniciam a execução. Assignee vazio → usuário autenticado.
+# Prepare: Não iniciado/Corrigir → em progresso/andamento + execução;
+# Em progresso/andamento e QA/CR iniciam a execução. Assignee vazio → autenticado.
 # Em seguida roda Card Spec (mesmo dump do open) no worktree do card.
 # Problema: o prompt movia a etapa e o chat disparava o timer no meio do paste;
 # depois do Prepare ainda faltava um Card Spec manual para o agente ler o dump.
+# Menu/bin ficaram só olie → contexto televisao/locav pedia Select project.
 # Não age em outra etapa. Não preenche form de incoming_restrictions.
 set -euo pipefail
 
@@ -15,14 +16,14 @@ RUN_PY="$ROOT/lib/prepare/run.py"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-prepare — deixa o card DOP pronto para o prompt
+workvm-host-card-prepare — deixa o card Dev pronto para o prompt
 
-  workvm-host-card-prepare --project olie --code <CODE>
+  workvm-host-card-prepare --project olie|locav|televisao --code <CODE>
 
-  Não iniciado    → assignee se vazio + move Em progresso + inicia execução
-  Corrigir        → assignee se vazio + move Em progresso + inicia execução
-  Em progresso    → preenche assignee se vazio + inicia a execução
-  QA/CR           → preenche assignee se vazio + inicia a execução
+  Não iniciado    → assignee se vazio + move em progresso/andamento + execução
+  Corrigir        → assignee se vazio + move em progresso/andamento + execução
+  Em progresso / Em andamento → assignee se vazio + inicia a execução
+  QA/CR           → assignee se vazio + inicia a execução
   outra etapa     → não faz nada (exit 2)
 
   Depois do Prepare (qualquer exit do runner), atualiza o Card Spec no card.
@@ -44,8 +45,16 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        exit 1
+        ;;
+esac
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
     exit 1
 fi
 

@@ -4,7 +4,7 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 ## Caderno / media (Card Spec)
 
-Default: `televisao/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
+Default: `televisao/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`TV-16`, never `tv-16`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
 ## Prompt templates
 
@@ -12,7 +12,7 @@ Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` /
 
 ## Card media analyses
 
-Write under `televisao/cards/{CODE}/` during media pass. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
+Write under `televisao/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media pass (same dir as Card Spec). Never create a lowercase sibling. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
 
 ## Closing PR review feedback
 

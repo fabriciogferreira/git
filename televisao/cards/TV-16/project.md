@@ -1,6 +1,6 @@
 # TV-16 — Chat de suporte - Clínica x Super
 
-_Dumped at 2026-12-08T19:28:24-03:00_
+_Dumped at 2026-12-08T19:43:38-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -17,7 +17,7 @@ Criação rápida
 
 ## Current funnel step
 
-- `4151` QA/CR (catalog: **QA/CR**)
+- `4150` Em andamento (catalog: **Em andamento**)
 
 ## Docs form (Finalize)
 

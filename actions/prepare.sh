@@ -36,7 +36,8 @@ if [ ! -f "$HOST_CARD_PREPARE_CMD" ] && [ ! -x "$HOST_CARD_PREPARE_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+# Mesmo escopo do bin / Card Spec: contexto host-card auto-responde se estiver na lista.
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Prepare - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0

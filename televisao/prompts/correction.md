@@ -6,9 +6,9 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `televisao/cards/tv-16/` required. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `televisao/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`TV-16`, not `tv-16`); if only a lowercase sibling exists, resolve case-insensitive (prefer `project.md` / `README.md`) before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
-Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present. Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `televisao/cards/{CODE}/`; never post to card content; no commit in this pass.
+Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present. Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `televisao/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
 
 **Return from QA/CR:** if media includes **Testes esperados** and/or a Gap **Tests to add** list, treat that block as a **mandatory checklist** alongside product findings.
 

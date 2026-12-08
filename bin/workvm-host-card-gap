@@ -10,18 +10,17 @@ source "$ROOT/lib/host-card.sh"
 
 SEED_PY="$ROOT/lib/gap/seed.py"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
-CARDS_ROOT_DEFAULT="$ROOT/olie/cards"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-gap — seed de gap analysis (Olie host-card)
+workvm-host-card-gap — seed de gap analysis (host-card Olie/Locav/Televisão)
 
-  workvm-host-card-gap --project olie --code <CODE>
+  workvm-host-card-gap --project olie|locav|televisao --code <CODE>
 
 Saída:
-  ~/.local/share/project-card-manager/gap/olie/<CODE>/latest.json
-  ~/.local/share/project-card-manager/gap/olie/<CODE>/latest.md
-  olie/cards/<CODE>/gap-seed.md  (quando Card Spec existe)
+  ~/.local/share/project-card-manager/gap/<project>/<CODE>/latest.json
+  ~/.local/share/project-card-manager/gap/<project>/<CODE>/latest.md
+  <project>/cards/<CODE>/gap-seed.md  (quando Card Spec existe)
 
 Requer: Open + Card Spec. Agente lê o artefato (test-gap-analysis.md).
 EOF
@@ -42,8 +41,16 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE>"
+project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
+case "$project" in
+    olie|locav|televisao) ;;
+    *)
+        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        exit 1
+        ;;
+esac
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
     exit 1
 fi
 
@@ -53,28 +60,37 @@ if [ ! -f "$SEED_PY" ]; then
 fi
 
 id="$(workvm_host_card_id "$project" "$code")"
+dir="$(workvm_host_card_dir "$project" "$id")"
 meta="$(workvm_host_card_meta_path "$project" "$id")"
 if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
     exit 1
 fi
 
+case "$project" in
+    olie) api_repo=api-main ;;
+    locav) api_repo=LocavApi ;;
+    televisao) api_repo=televisao-api ;;
+esac
+
 api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
-if [ -z "$api_worktree" ]; then
-    api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
-fi
-if [ -d "${api_worktree}/api-main" ]; then
-    api_main="${api_worktree}/api-main"
-else
+if [ -d "${dir}/worktree/${api_repo}" ]; then
+    api_main="${dir}/worktree/${api_repo}"
+elif [ -n "$api_worktree" ] && [ -d "${api_worktree}/${api_repo}" ]; then
+    api_main="${api_worktree}/${api_repo}"
+elif [ -n "$api_worktree" ] && [ -d "$api_worktree" ]; then
     api_main="$api_worktree"
+else
+    api_main="${dir}/worktree/${api_repo}"
 fi
 
 # Card Spec dirs are UPPERCASE; cards.tsv / --code may be mixed case.
-card_git="$(workvm_host_card_dir "$project" "$id")/worktree/git"
+card_git="${dir}/worktree/git"
+cards_default="$ROOT/${project}/cards"
 spec_dir="$(workvm_host_card_resolve_spec_dir "$code" \
-    "$card_git/olie/cards" \
-    "$HOME/git/olie/cards" \
-    "$CARDS_ROOT_DEFAULT")"
+    "$card_git/${project}/cards" \
+    "$HOME/git/${project}/cards" \
+    "$cards_default")"
 
 safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
 out_dir="$DATA_DIR/gap/$project/$safe_code"

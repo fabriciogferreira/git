@@ -1,47 +1,60 @@
-# Decide o que o Prepare faz a partir da etapa DOP atual.
-# Problema: o prompt movia Corrigir/Não iniciado e o chat não sabia quando iniciar o timer.
+# Decide o que o Prepare faz a partir da etapa Dev atual.
+# Problema: o prompt movia Corrigir/Não iniciado e o chat não sabia quando iniciar
+# o timer. Catálogo por projeto (Olie Em progresso vs Locav/TV Em andamento).
 
 from __future__ import annotations
 
+from types import ModuleType
 from typing import Any
 
-from olie_dev_funnel import FUNNEL_ID, STEP_IDS, STEPS, normalize_step_name
-
-EXECUTE_STEPS = frozenset({"Em progresso", "QA/CR"})
-# Não iniciado e Corrigir: atribui + move + inicia execução num único Prepare.
 MOVE_AND_EXECUTE_FROM = frozenset({"Não iniciado", "Corrigir"})
-MOVE_TO = "Em progresso"
 
 
-def dop_steps(project: dict[str, Any]) -> list[tuple[str, int]]:
+def in_progress_name(catalog: ModuleType) -> str:
+    for name in ("Em progresso", "Em andamento"):
+        if name in catalog.STEPS:
+            return name
+    raise KeyError(f"funil sem etapa em progresso: {getattr(catalog, 'FUNNEL_NAME', catalog)}")
+
+
+def execute_steps(catalog: ModuleType) -> frozenset[str]:
+    return frozenset({in_progress_name(catalog), "QA/CR"})
+
+
+def dop_steps(project: dict[str, Any], catalog: ModuleType) -> list[tuple[str, int]]:
     found: list[tuple[str, int]] = []
+    funnel_id = int(catalog.FUNNEL_ID)
+    step_ids = catalog.STEP_IDS
     for step in project.get("funnel_steps") or []:
         if not isinstance(step, dict):
             continue
-        funnel_id = int(step.get("project_funnel_id") or 0)
+        fid = int(step.get("project_funnel_id") or 0)
         step_id = int(step.get("id") or 0)
-        if funnel_id != FUNNEL_ID and step_id not in STEP_IDS:
+        if fid != funnel_id and step_id not in step_ids:
             continue
-        canon = normalize_step_name(str(step.get("catalog_name") or step.get("name") or ""))
-        if canon is None or step_id not in STEP_IDS:
+        canon = catalog.normalize_step_name(
+            str(step.get("catalog_name") or step.get("name") or "")
+        )
+        if canon is None or step_id not in step_ids:
             continue
         found.append((canon, step_id))
     return found
 
 
-def plan(step_name: str) -> dict[str, Any]:
-    canon = normalize_step_name(step_name)
+def plan(step_name: str, catalog: ModuleType) -> dict[str, Any]:
+    canon = catalog.normalize_step_name(step_name)
+    move_to = in_progress_name(catalog)
     if canon in MOVE_AND_EXECUTE_FROM:
         return {
             "action": "move_and_execute",
             "from": canon,
-            "to": MOVE_TO,
-            "funnel_step_id": STEPS[MOVE_TO],
+            "to": move_to,
+            "funnel_step_id": catalog.STEPS[move_to],
         }
-    if canon in EXECUTE_STEPS:
+    if canon in execute_steps(catalog):
         return {
             "action": "execute",
             "step": canon,
-            "funnel_step_id": STEPS[canon],
+            "funnel_step_id": catalog.STEPS[canon],
         }
     return {"action": "none", "step": canon or (step_name or "").strip()}

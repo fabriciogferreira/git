@@ -1,6 +1,6 @@
 # Card dump — TV-16
 
-_Generated 2026-12-08T19:28:24-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-08T19:43:38-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 

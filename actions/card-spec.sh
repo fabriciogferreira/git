@@ -99,6 +99,8 @@ printf 'Baixando slim project + Caderno + media (+ parent se houver)...\n\n'
 
 bash "$DUMP_CMD" --code "$CODE" --project "$PROJECT" --cards-root "$CARDS_ROOT"
 STATUS=$?
+# Skills may have left cards/<code> lowercase; fold into UPPER dump dir.
+workvm_host_card_coalesce_card_spec_case "$CARDS_ROOT" "$CODE"
 
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then

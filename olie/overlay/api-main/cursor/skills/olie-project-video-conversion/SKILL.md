@@ -125,7 +125,7 @@ Collect: `id`, `name`, `technical_name`, `extension`, `file_url`, `created_at`, 
 ```
 Video conversion progress:
 - [ ] Fetch / refresh project media
-- [ ] Resolve CARD_CODE + MEDIA_ID
+- [ ] Resolve CARD_CODE (**UPPER**) + MEDIA_ID
 - [ ] If ~/git/olie/cards/CARD_CODE/MEDIA_ID.md exists → Read and skip convert
 - [ ] Else: download → POST API
         └─ API unreachable → agent-local analysis → write file (same path)

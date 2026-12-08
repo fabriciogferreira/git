@@ -1,6 +1,56 @@
 # Media — TV-16
 
-_filter=default · 55 items_
+_filter=default · 61 items_
+
+## 01a257d3-a78a-7198-899d-677e283806d5
+
+- at: `2026-12-08T22:43:38.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em desenvolvimento</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3706 - [TV] PLAY IN
+
+## 01a257d3-a4ed-7146-9473-59256893cd9a
+
+- at: `2026-12-08T22:43:37.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Tele.Visão</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a257d3-13bd-7133-9d41-c205599fc7b5
+
+- at: `2026-12-08T22:43:00.000000Z`
+- by: —
+- type: `1`
+
+Card movido para correção. Resolver:
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a257d3-10e7-7140-9cba-b76776c56f71
+
+- at: `2026-12-08T22:42:59.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3709 - [TV] PLAY OUT - REVISÃO
+
+## 01a257d3-1042-7083-aa75-5faebd516f88
+
+- at: `2026-12-08T22:42:59.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Tele.Visão</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a257d1-9dbb-7150-b0cf-68308f280b5f
+
+- at: `2026-12-08T22:41:24.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em revisão</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3708 - [TV] PLAY IN - REVISÃO
 
 ## 01a24205-4246-739d-aac1-46698d26cd4f
 

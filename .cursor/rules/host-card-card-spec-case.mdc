@@ -1,0 +1,18 @@
+---
+description: Evita “Card Spec incompleto” quando o dump está em UPPER (TV-16) e skills/prompts olham o sibling minúsculo (tv-16).
+---
+
+# Card Spec dir case
+
+Manager **Card Spec** / `workvm-olie-card-dump` grava em `*/cards/<CODE>/` **UPPERCASE** (`TV-16`, `DOP-1180`, `LCV-17`).
+
+## Always
+
+- Antes de parar em Spec missing: resolva case-insensitive (prefira o dir com `project.md` / `README.md`). No host: `workvm_host_card_resolve_spec_dir`.
+- Media skills: `CARD_CODE` sempre UPPER; nunca criar sibling minúsculo.
+- Prompt templates: manter `{{ code }}` no disco; na execução mental, tratar o path como UPPER.
+
+## Never
+
+- Declarar Spec ausente só porque `cards/tv-16/` tem só análises e `cards/TV-16/` tem o dump.
+- Commitar template com código real no lugar de `{{ code }}` (`prompt-templates-hands-off`).

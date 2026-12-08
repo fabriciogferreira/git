@@ -485,6 +485,8 @@ workvm_host_card_refresh_card_spec() {
         workvm_host_card_log "aviso: dump ausente: $dump — card spec não atualizada"
     fi
 
+    workvm_host_card_coalesce_card_spec_case "$cards_root" "$code_u"
+
     return 0
 }
 
@@ -659,6 +661,55 @@ workvm_host_card_normalize_code() {
 # lowercase in cards.tsv — canonicalize so Gap/Pre-QA find the dump.
 workvm_host_card_board_code() {
     printf '%s' "$1" | tr '[:lower:]' '[:upper:]'
+}
+
+# Skills/media sometimes mkdir cards/<code> lowercase while Card Spec dumps
+# UPPERCASE (TV-16 vs tv-16). After dump, fold the lowercase sibling into UPPER
+# so a prompt that opens the wrong case does not stop on "Spec incompleto".
+# Usage: workvm_host_card_coalesce_card_spec_case <cards_root> <code>
+workvm_host_card_coalesce_card_spec_case() {
+    local cards_root="$1"
+    local code="$2"
+    local upper lower dest src path base dest_path child cbase
+    [ -n "$cards_root" ] && [ -n "$code" ] || return 0
+    upper="$(workvm_host_card_board_code "$code")"
+    lower="$(printf '%s' "$upper" | tr '[:upper:]' '[:lower:]')"
+    [ "$upper" != "$lower" ] || return 0
+    src="${cards_root}/${lower}"
+    dest="${cards_root}/${upper}"
+    [ -d "$src" ] || return 0
+    mkdir -p "$dest" || return 1
+
+    for path in "$src"/*; do
+        [ -e "$path" ] || continue
+        base="$(basename "$path")"
+        dest_path="${dest}/${base}"
+        if [ -e "$dest_path" ]; then
+            if [ -f "$path" ] && [ -f "$dest_path" ]; then
+                rm -f -- "$path"
+            elif [ -d "$path" ] && [ -d "$dest_path" ]; then
+                for child in "$path"/*; do
+                    [ -e "$child" ] || continue
+                    cbase="$(basename "$child")"
+                    if [ ! -e "${dest_path}/${cbase}" ]; then
+                        mv -- "$child" "${dest_path}/${cbase}"
+                    else
+                        rm -f -- "$child" 2>/dev/null || true
+                    fi
+                done
+                rmdir "$path" 2>/dev/null || true
+            fi
+        else
+            mv -- "$path" "$dest_path"
+        fi
+    done
+
+    if rmdir "$src" 2>/dev/null; then
+        workvm_host_card_log "card spec coalesce: ${lower} → ${upper}"
+    else
+        workvm_host_card_log "aviso: sobrou ${src} após coalesce (conflito de nomes)"
+    fi
+    return 0
 }
 
 # Resolve olie|locav|televisao/cards/<CODE> case-insensitively across parents.

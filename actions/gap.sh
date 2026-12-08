@@ -34,7 +34,8 @@ if [ ! -f "$HOST_CARD_GAP_CMD" ] && [ ! -x "$HOST_CARD_GAP_CMD" ]; then
     exit 1
 fi
 
-printf 'olie\nBack\n' > "$PROJECT_MENU"
+# Mesmo escopo do bin / Prepare: contexto host-card auto-responde se estiver na lista.
+printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Gap - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0

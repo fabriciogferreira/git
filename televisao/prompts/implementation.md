@@ -19,7 +19,7 @@ Full table: `workflow-policy/gates.md`.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `~/git/televisao/cards/{{ code }}/` (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `~/git/televisao/cards/<CODE>/` (**UPPERCASE** `TV-16`) (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `televisao/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
