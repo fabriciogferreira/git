@@ -1,6 +1,57 @@
 # Media — DOP-1306
 
-_filter=default · 35 items_
+_filter=default · 40 items_
+
+## 01a25bab-0edf-7097-a725-ae696b26ade4
+
+- at: `2026-12-09T16:37:46.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25af0-8e05-7190-b3d9-8bb45c58e2be
+
+- at: `2026-12-09T13:14:04.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1306: api-main handoff](https://github.com/olie-ai/api-main/pull/779) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a25af0-8d13-736f-9136-cb6e655edd7d
+
+- at: `2026-12-09T13:14:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a25aec-cbcc-707b-84f3-d6d31200ba1e
+
+- at: `2026-12-09T13:09:57.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: fba4a29e..f58fc42c (sem Pint)
+
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | ok |
+| mutation | 100% no diff; meta 1 pp: sim |
+| coverage | 100% no diff; meta 1 pp: sim |
+| all test | 13738 passed / 13746 total (8 skipped) |
+
+## 01a25ae9-0e1a-73eb-8267-ff0fa7f4eb61
+
+- at: `2026-12-09T13:05:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a2579c-4485-7086-8e67-16290930be64
 

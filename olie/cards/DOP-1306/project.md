@@ -1,6 +1,6 @@
 # DOP-1306 — [Config IA] 1.13 Assistentes da etapa
 
-_Dumped at 2026-12-09T10:05:01-03:00_
+_Dumped at 2026-12-09T13:37:48-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
