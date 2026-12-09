@@ -1,10 +1,16 @@
 # Histórico
 
+## Colleague Fail: gate sweep antes do Corrigir (pacote completo)
+
+- **problema:** no Core Fail a review ia direto a Corrigir só com achados de produto; Gap/Coverage/Mutation/Tests/Typecheck ficavam para a próxima volta → ciclo “acho um erro → Corrigir → acho o próximo”.
+- **por que é um problema:** o autor corrige às cegas de gate debt; cada QA/CR queima uma ida a Corrigir por camada (produto, depois coverage, depois mutation…).
+- **resolvido como:** `colleague-review.md` §3a + `gates.md` (olie/locav/televisão) — no Corrigir branch, **antes** de `fail`/Finalize, orquestrar Gap→Coverage→Mutation→Tests→Typecheck (front-only: Tests→Typecheck); **coletar** `needs_work`/Tests to add no pacote **Testes esperados** (revisor não implementa nesse branch); skip de gate permitido; saída continua **`Pode rodar o script Finalize`** (script posta Evidência/move).
+
 ## Colleague Fail: não pedir “rode Finalize” / MCP de Evidência
 
 - **problema:** no Fail da colleague review (TV-289) o agente pedia “rode manager Finalize” e/ou reaprovação de `save-media` para findings/Evidência, em vez de só gravar `review-outcome.json` + `finalize-evidence.md` e encerrar.
 - **por que é um problema:** quem posta Evidência e move para Corrigir é o **script** Finalize; pedir menu/MCP no chat vira atrito (Auto-review Ask) e contradiz o contrato author/colleague já no `ARTIFACT.md`.
-- **resolvido como:** `colleague-review.md` + `finalize.md` + `gates.md` em **olie / locav / televisão** — saída Pass/Fail = arquivos + scoreboard + frase **`Pode rodar o script Finalize`** (igual Phase A); proíbe “rode o menu”; findings MCP best-effort (skip não bloqueia); template Televisão volta a `{{ code }}`.
+- **resolvido como:** `colleague-review.md` + `finalize.md` + `gates.md` em **olie / locav / televisão** — saída Pass/Fail = arquivos + scoreboard + frase **`Pode rodar o script Finalize`** (igual Phase A); proíbe “rode Finalize”; findings MCP best-effort (skip não bloqueia); template Televisão volta a `{{ code }}`. (Gate menus no Fail = entrada seguinte deste histórico, não “pedir Finalize”.)
 
 ## Finalize colleague: Evidência via `finalize-evidence.md` (não MCP na review)
 

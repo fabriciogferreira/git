@@ -35,11 +35,11 @@ Coordinator order (`colleague-review.md`):
 2. **Gap** (backend, obrigatório) — manager seed; **Tests to add** / none  
 3. **Classify** — each finding: `tests_only` | `simple_fix` | `product_change` (doubt → `product_change`; Core Fail ⇒ at least one `product_change`)  
 4. **Branch** — Corrigir (author) **or** Reviewer (`tests_only` / `simple_fix` only)  
-5. **Coverage / Mutation / Tests / Typecheck** — manager measure only; revisor **asks** and closes gaps on the Reviewer branch via existing prompts — never measures inside the review paste  
+5. **Coverage / Mutation / Tests / Typecheck** — manager measure only (agent never measures). **Both** branches orchestrate the sweep: Corrigir **collects** gate debt into the handoff packet (no product/`tests_only` edits); Reviewer **closes** gaps via `next coverage` / …  
 
 `finalize` applies the outcome (author → 'QA/CR', colleague Pass → 'Validação', production Pass → 'Concluído'). The review paste does not move.
 
-**Corrigir** (`result: fail`) when Core Fail **or** any `product_change`. Revisor does **not** ship product fixes. Handoff **must** include the **test packet**: card block **Testes esperados** (scenarios) + chat/scoreboard Gap titles and Coverage/Mutation expectations after the fix (`colleague-review.md` §3a). Exit = files + scoreboard + **`Pode rodar o script Finalize`** — script posts Evidência / moves; agent does **not** ask to run Finalize or gate menus on this path.  
+**Corrigir** (`result: fail`) when Core Fail **or** any `product_change`. Revisor does **not** ship product fixes and does **not** implement `tests_only` here. **Before** `fail` / Finalize: orchestrate Gap (if needed) → Coverage → Mutation → Tests → Typecheck (front-only: Tests → Typecheck); fold artifact `needs_work` / Gap into **Testes esperados** + scoreboard — one Corrigir round with product **and** gate debt (`colleague-review.md` §3a). User may skip a gate (`skipped (user)`). Exit = files + scoreboard + **`Pode rodar o script Finalize`** — script posts Evidência / moves; do **not** say “rode Finalize”.  
 
 **Reviewer-fix** (`result: reviewer-fix`): Core Pass, only `tests_only` / `simple_fix` (or none), and gap/coverage/mutation/tests still open after the reviewer stops — stay QA/CR; no bounce for gate-only debt. Revisor may commit tests/simple fixes on that branch (`colleague-review.md` §3b).  
 

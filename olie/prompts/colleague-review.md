@@ -1,6 +1,6 @@
 # Colleague Card Review — coordinator
 
-Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix`.
+Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
 
 Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
@@ -12,7 +12,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Card Spec | `olie/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
-Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass is eligible for Finalize → 'Validação' only when `pass`/`empty`/`skipped` (or user skips). Do not move here.
+Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 ## 1. Bootstrap
 
@@ -27,22 +27,27 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
 1. **Core** — run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
-2. **Gap** — when backend: read manager seed; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
+2. **Gap** — when backend: if manager seed missing, ask the user to run manager **Gap**, then read it; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
 3. **Classify** — merge core findings + Gap into one list. Rubric (`colleague-review-core.md` §6 / `gates.md`): doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
 **Refuse Pass** triad still applies (`gates.md`); missing triad → treat as Core Fail / Corrigir branch.
 
 ## 3a. Corrigir branch (author) — `product_change` or Core Fail
 
-Revisor **does not** fix product code, even if the patch looks small.
+**Goal:** one Corrigir handoff with **product + gate** debt — avoid “one error → Corrigir → next error → Corrigir”. Revisor **does not** fix product code and **does not** implement `tests_only` / `simple_fix` here (author owns the round).
 
-1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon). Best-effort MCP only — if Auto-review blocks or the user skips, **do not** re-ask approval; keep findings + **Testes esperados** in the scoreboard/chat. Handoff is still complete when the files below exist.
-2. **Mandatory test packet** (same media or follow-up / chat if MCP skipped):
-   - Card block **Testes esperados**: each item = scenario + expected pass/fail (e.g. “criar funil com etapa inválida não incrementa a cota”; “`answer_pool` com `arguments: []` → 422 na escrita”).
-   - Scoreboard/chat (more technical OK): Gap titles/descriptions; Coverage — files/scenarios to remeasure after the fix (or “remeasure tip after patch on X”); Mutation — which behaviors/asserts the new tests must kill (high level). Do **not** invent coverage/mutation % without a fresh artifact. If current `latest.json` is already `needs_work`, cite those gaps; else say “após o fix, re-rodar Coverage/Mutation no tip novo”.
-3. Evidence — write `olie/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
-4. Write `olie/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
-5. Scoreboard (§5). End with **`Pode rodar o script Finalize`** and **stop**. The script posts Evidência and moves to 'Corrigir'. Do **not** ask the user to run Finalize, Coverage, Mutation, Tests, or Typecheck on this Fail path. No reviewer coverage/mutation loops.
+1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon). Best-effort MCP only — if Auto-review blocks or the user skips, **do not** re-ask approval; keep findings in the scoreboard/chat.
+2. **Gate sweep (manager measure; you orchestrate)** — same menus as the develop handoff, **before** writing `fail` / Finalize:
+   - Backend (or Gap already required): ask **Gap** (if seed still missing) → **Coverage** → **Mutation** → **Tests** → **Typecheck**.
+   - Front-only: **Tests** → **Typecheck** (skip Gap/Coverage/Mutation when no backend).
+   - Read each `latest.json` / seed when the user says `i run` (or equivalent). Do **not** measure yourself. Do **not** close gaps by editing product/tests on this branch — fold every `needs_work` / **Tests to add** / failed check into the packet below.
+   - User may **skip** a gate: record `skipped (user)` on the scoreboard and continue; still ship Corrigir with what you have.
+3. **Mandatory test packet** (card media and/or chat if MCP skipped) — merge product scenarios **and** gate debt:
+   - Card block **Testes esperados**: each item = scenario + expected pass/fail (product + Gap titles turned into scenarios).
+   - Scoreboard/chat: Gap list; Coverage / Mutation / Tests / Typecheck status + concrete gaps from artifacts (cite `needs_work` items; **do not** invent %). After the author’s fix they re-measure on the new tip.
+4. Evidence — write `olie/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
+5. Write `olie/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
+6. Scoreboard (§5). End with **`Pode rodar o script Finalize`** and **stop**. The script posts Evidência and moves to 'Corrigir'. Do **not** say “rode Finalize” / “rode o menu”.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
 
@@ -67,4 +72,4 @@ Do **not** approve PRs and do **not** move the card. Write `olie/cards/{{ code }
 
 ## 5. Scoreboard
 
-Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · author reproduce-handoff yes/no (quote) · findings by class · Gap/Coverage/Mutation/Tests status · test packet summary (Corrigir) or reviewer commits (Reviewer branch) · UX/E2E/CAPTCHA · PRs · funnel · incidents.
+Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · author reproduce-handoff yes/no (quote) · findings by class · Gap/Coverage/Mutation/Tests/Typecheck status · test packet summary (Corrigir) or reviewer commits (Reviewer branch) · UX/E2E/CAPTCHA · PRs · funnel · incidents.
