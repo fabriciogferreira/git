@@ -46,9 +46,9 @@ The review prompt writes under `olie/cards/{{ code }}/`:
 - `finalize-evidence.md` (obrigatório em Pass/Fail — `evidence.md`; agent **does not** `save-media`)
 - `finalize-commits.json` when Pass leaves dirty product clones (same shape as author — one conventional message per dirty directory; **api-main** scope = one `[a-z]+` word)
 
-After the files exist, the review paste ends with **`Pode rodar o script Finalize`** (do not say “rode o menu”). The **script** on `pass`: commit dirty clones, Format as its own commit, push tip, post Evidência, set **Revisor** when empty (filter 8665), → 'Validação'. On `fail`: post Evidência + set Revisor if needed + move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** re-drive `save-media`.
+After the files exist, the review paste ends with **`Pode rodar o script Finalize`** (do not say “rode o menu”). The **script** on `pass`: commit dirty clones, Format as its own commit, push tip, `gh pr review --approve` on each open card-branch PR, post Evidência, set **Revisor** when empty (filter 8665), → 'Validação'. On `fail`: post Evidência + set Revisor if needed + move-only to 'Corrigir' (no approve). `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** `gh pr review` and **do not** re-drive `save-media`.
 
-After the artifact: on Pass, approve the card PRs. Do not move again.
+After the artifact: confirm `approvals` in `latest.json`. Do not approve PRs yourself. Do not move again.
 
 ## Production → 'Concluído' or 'Corrigir'
 

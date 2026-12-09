@@ -8,6 +8,9 @@ O agente grava textos no Card Spec. O script só lê e aplica:
 - finalize-evidence.md — Evidência (author + colleague pass/fail; script posta via save-media)
 - finalize-decisions.md — Decisões opcional (script posta via save-media)
 - finalize-audit.json — comentário de auditoria por repo (script `gh pr comment`)
+
+Approve de PR no colleague Pass é I/O do script (`gh pr review --approve`),
+não texto do agente. `pr_approve_outcome` só classifica o stderr do gh.
 """
 
 from __future__ import annotations
@@ -103,6 +106,24 @@ def handoff_kind(stage: str | None) -> str:
     if stage in _PRODUCTION_STAGES:
         return "production"
     return "stop"
+
+
+def pr_approve_outcome(exit_code: int, output: str) -> str:
+    """Map `gh pr review --approve` to approved / skipped / needs_work.
+
+    Problema: o agente chamava `gh pr review` na Phase B e o Auto-review
+    bloqueava. O script aprova; já aprovado ou PR próprio não derruba o move.
+    """
+    if exit_code == 0:
+        return "approved"
+    text = (output or "").lower()
+    if (
+        "your own pull request" in text
+        or "already approved" in text
+        or "already reviewed" in text
+    ):
+        return "skipped"
+    return "needs_work"
 
 
 def review_destination(stage: str | None, result: str | None) -> str | None:

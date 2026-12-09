@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Pre-QA mecânico: commitlint, gh PR, checklist, forms, move → artefato.
-# Problema: pre-qa.md misturava UX/evidência com I/O de board/PRs.
-# Manager roda isto; o agente só julga o resto (lib/pre_qa/ARTIFACT.md).
+# Pre-QA mecânico: commitlint, gh PR, approve no colleague Pass, checklist, forms, move → artefato.
+# Problema: pre-qa.md misturava UX/evidência com I/O de board/PRs. O approve
+# ficava no agente (Phase B) e o Auto-review bloqueava `gh pr review`.
+# Manager roda isto; o agente só grava textos (lib/pre_qa/ARTIFACT.md).
 #
 # Problema (TV-16): o menu Finalize lista olie/locav/televisao, mas este bin
 # rejeitava tudo que não fosse olie → zero artefato em pre-qa/televisao/.

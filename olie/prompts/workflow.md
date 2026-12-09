@@ -38,7 +38,7 @@ For each colleague card in 'QA/CR': run manager **Prepare** (starts the executio
 2. Runs `colleague-review-core.md` (product review + e2e + finding classes), then Gap seed, then classifies.
 3. **Corrigir branch** (Core Fail / `product_change`): findings + mandatory **Testes esperados** (Gap/Coverage/Mutation expectations); no product fix by reviewer. **Reviewer branch** (`tests_only` / `simple_fix`): plan → commit tests/simple fixes → ask you for Coverage → Mutation → Tests → Typecheck (agent does not measure).
 4. Prints one scoreboard and applies **Colleague review outcome** in `workflow-policy/gates.md`. Do not approve PRs and do not move. The user sends `finalize` (`~/git/olie/prompts/finalize.md`):
-   - Pass → approve PRs and move to 'Validação'.
+   - Pass → the Finalize script approves the open PRs and moves to 'Validação'. Phase B only confirms `approvals`. Do not `gh pr review`.
    - Fail (product) → move to 'Corrigir' (author uses the test packet).
    - Reviewer-fix: core Pass but gates still open → stay 'QA/CR'.
 

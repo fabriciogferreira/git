@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize colleague Pass não aprovava os PRs
+
+- **problema:** no colleague Pass o script Finalize commitava, formatava, fazia push, postava Evidência e movia para Validação, mas não rodava `gh pr review --approve`. O prompt `finalize.md` pedia o approve na Phase B, então o agente chamava `gh` e o Auto-review bloqueava (DOP-1139, api-main#762 e olie-fronts#836).
+- **por que é um problema:** o fechamento mistura julgamento com I/O de GitHub; o agente não deve escrever no GitHub, e o PR fica sem approve depois do card já estar em Validação.
+- **resolvido como:** `lib/pre_qa/run.py` — colleague Pass chama `approve_open_prs` depois do push e antes da Evidência/move (`approved` / `skipped` se já aprovado ou PR próprio / `needs_work` aborta sem mover). Card já em Validação com `review-outcome` pass: re-run só aprova, não move de novo. `pr_approve_outcome` em `plan.py`. Prompts Olie/Locav/Televisão: agente só confirma `approvals`.
+
 ## Mutation: `job run sem id` com meta ready + subnet esgotado (warm pools Up)
 
 - **problema:** Mutation DOP-1137 saiu `needs_work` com 7 baselines `job run sem id` / “no Pest summary”. Meta dos slots `mut-dop-1137-0/1` ficava `ready` com app parado; `ensure_running` falhava em `fully subnetted` porque dezenas de `mut-*`/`cov-*` Up de outros cards (KEEP_POOL) prendiam `*_sb_net`. Prune de Exited não liberava. `job run` saía sem job id; o score tratava como baseline sem Pest; arquivos sem `--class` ainda podiam `pass` 100% com baseline infra.

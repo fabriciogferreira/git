@@ -49,6 +49,7 @@ from pre_qa.plan import (  # noqa: E402
     pick_stage,
     porcelain_secrets,
     pr_body,
+    pr_approve_outcome,
     pr_decision,
     pr_field_updates,
     previous_author_evidence_gap,
@@ -347,6 +348,70 @@ def list_prs(slug: str, branch: str) -> list[dict[str, Any]]:
         return []
     items.sort(key=lambda it: int(it.get("number") or 0), reverse=True)
     return [it for it in items if isinstance(it, dict)]
+
+
+def approve_open_prs(repos: list[dict[str, Any]], *, dry_run: bool) -> list[dict[str, Any]]:
+    """Approve each open card-branch PR. Colleague Pass only — agent does not call gh."""
+    out: list[dict[str, Any]] = []
+    for repo in repos:
+        slug = repo_slug(repo.get("remote") or "")
+        item: dict[str, Any] = {
+            "repo": repo.get("name"),
+            "slug": slug,
+            "branch": repo.get("branch"),
+        }
+        if not slug:
+            item["status"] = "skipped"
+            item["reason"] = "no github slug"
+            out.append(item)
+            continue
+        prs = list_prs(slug, str(repo.get("branch") or ""))
+        open_pr = next(
+            (it for it in prs if str(it.get("state") or "").upper() == "OPEN"),
+            None,
+        )
+        if not open_pr:
+            item["status"] = "skipped"
+            item["reason"] = "no open pull request"
+            out.append(item)
+            continue
+        item["number"] = open_pr.get("number")
+        item["url"] = open_pr.get("url")
+        if dry_run:
+            item["status"] = "would_approve"
+            out.append(item)
+            continue
+        cp = run(
+            [
+                "gh",
+                "pr",
+                "review",
+                str(open_pr.get("number")),
+                "--repo",
+                slug,
+                "--approve",
+                "--body",
+                "Colleague review Pass.",
+            ]
+        )
+        blob = (cp.stderr or "") + (cp.stdout or "")
+        item["review_exit"] = cp.returncode
+        item["status"] = pr_approve_outcome(cp.returncode, blob)
+        if item["status"] == "needs_work":
+            item["error"] = blob[:400]
+        elif item["status"] == "skipped":
+            item["reason"] = blob[:200]
+        out.append(item)
+    return out
+
+
+def approvals_blocker(items: list[dict[str, Any]]) -> str | None:
+    bad = [it for it in items if it.get("status") == "needs_work"]
+    if not bad:
+        return None
+    return "; ".join(
+        f"{it.get('repo')}: {it.get('error') or 'approve failed'}" for it in bad
+    )
 
 
 def existing_pr(slug: str, branch: str) -> dict[str, Any] | None:
@@ -1536,6 +1601,7 @@ def write_artifact(out_dir: Path, data: dict[str, Any]) -> None:
     lines.append(f"- forms.prs: `{json.dumps(data.get('forms', {}).get('prs'), ensure_ascii=False)[:200]}`")
     lines.append(f"- media: `{json.dumps(data.get('media'), ensure_ascii=False)[:200]}`")
     lines.append(f"- audit: `{json.dumps(data.get('audit'), ensure_ascii=False)[:200]}`")
+    lines.append(f"- approvals: `{json.dumps(data.get('approvals'), ensure_ascii=False)[:300]}`")
     lines.append(f"- resolve: `{json.dumps(data.get('resolve'), ensure_ascii=False)[:200]}`")
     lines.append(f"- move: `{json.dumps(data.get('move'), ensure_ascii=False)[:300]}`")
     lines.extend(["", "## Agent actions", ""])
@@ -1575,7 +1641,7 @@ def main(argv: list[str] | None = None) -> int:
     measured_at = datetime.now().isoformat(timespec="seconds")
     agent_actions: list[str] = [
         "Phase A: agent writes texts only (finalize-commits / pr-bodies / evidence / audit).",
-        "Phase B: confirm artifact (repos/PRs/move/media) — do not re-drive Resolve, forms, or save-media.",
+        "Phase B: confirm artifact (approvals/repos/move/media) — do not gh pr review, Resolve, forms, or save-media.",
     ]
 
     artifact: dict[str, Any] = {
@@ -1617,6 +1683,48 @@ def main(argv: list[str] | None = None) -> int:
     artifact["stage"] = stage
     kind = handoff_kind(stage)
     artifact["handoff"] = kind
+    if kind == "stop" and (stage or "") == "Validação":
+        # Card already left QA/CR (older Finalize moved without approving).
+        # Re-run only approves open PRs; it does not move again.
+        outcome = load_card_json(args.project, code, REVIEW_OUTCOME_FILENAME, args.cards_root)
+        result = outcome.get("result") if isinstance(outcome, dict) else None
+        passed = isinstance(result, str) and result.strip().lower() == "pass"
+        if passed:
+            branch = resolve_handoff_branch(
+                project,
+                project_http,
+                worktree=args.api_worktree,
+                project_name=args.project,
+            )
+            artifact["branch"] = branch
+            artifact["review"] = {"result": "pass", "repair": "approve"}
+            if not branch:
+                artifact["status"] = "needs_work"
+                artifact["error"] = "Branch field missing; cannot approve pull requests"
+                agent_actions.append("Fill Branch on the repository form, then re-run Finalize.")
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
+            repos = detect_repos(args.api_worktree, branch, args.project)
+            approvals = approve_open_prs(repos, dry_run=args.dry_run)
+            artifact["approvals"] = approvals
+            approve_problem = approvals_blocker(approvals)
+            if approve_problem:
+                artifact["status"] = "needs_work"
+                artifact["error"] = approve_problem
+                agent_actions.append(
+                    "gh pr review --approve failed "
+                    f"({approve_problem}). Re-run Finalize. Do not approve from the agent."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
+            artifact["status"] = "pass"
+            artifact["agent_actions"] = agent_actions
+            write_artifact(args.out_dir, artifact)
+            print(json.dumps({"status": artifact["status"], "out": str(args.out_dir / "latest.json")}))
+            return 0
+
     if kind == "stop":
         artifact["status"] = "blocked"
         artifact["error"] = f"Finalize does not move from stage {stage or 'unknown'}"
@@ -1796,6 +1904,20 @@ def main(argv: list[str] | None = None) -> int:
                     artifact["agent_actions"] = agent_actions
                     write_artifact(args.out_dir, artifact)
                     return 1
+
+            approvals = approve_open_prs(repos, dry_run=args.dry_run)
+            artifact["approvals"] = approvals
+            approve_problem = approvals_blocker(approvals)
+            if approve_problem:
+                artifact["status"] = "needs_work"
+                artifact["error"] = approve_problem
+                agent_actions.append(
+                    "gh pr review --approve failed "
+                    f"({approve_problem}). Re-run Finalize. Do not approve from the agent."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
 
         # Post Evidência before move so a missing/failed post does not leave
         # the card already on Validação/Corrigir without media.

@@ -14,6 +14,7 @@ from pre_qa.plan import (
     handoff_kind,
     pick_stage,
     porcelain_secrets,
+    pr_approve_outcome,
     pr_body,
     pr_decision,
     pr_field_updates,
@@ -31,6 +32,18 @@ from pre_qa.plan import (
 
 
 class PlanTest(unittest.TestCase):
+    def test_pr_approve_outcome(self) -> None:
+        self.assertEqual(pr_approve_outcome(0, ""), "approved")
+        self.assertEqual(
+            pr_approve_outcome(1, "Can not approve your own pull request"),
+            "skipped",
+        )
+        self.assertEqual(
+            pr_approve_outcome(1, "Pull request already approved by reviewer"),
+            "skipped",
+        )
+        self.assertEqual(pr_approve_outcome(1, "HTTP 401"), "needs_work")
+
     def test_stage_prefers_the_active_handoff(self) -> None:
         self.assertEqual(pick_stage(["Backlog", "QA/CR"]), "QA/CR")
         self.assertEqual(pick_stage(["em progresso"]), "Em progresso")

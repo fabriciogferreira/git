@@ -59,7 +59,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 3. **Generate, do not format or typecheck.** No Pint/Prettier/`eslint --fix`; no PHPStan/`vue-tsc`/`tsc`. Style = manager **Format** (Finalize runs it on Pass). Ask before formatting.
 4. You may run **only** the new/changed test to validate the commit. Do **not** measure Coverage/Mutation/full Tests.
 5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable). Close gaps via `next coverage` / `correct coverages` / `next mutation` / `correct mutations` / `to correct` / `typecheck.md` — same prompts as author handoff; entry is this reviewer branch.
-6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + write `finalize-evidence.md` (still **no** `save-media` for Evidência). End with **`Pode rodar o script Finalize`** and stop — script commits/Format/push + posts Evidência + moves to 'Validação'. If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt; do **not** say Finalize is ready.
+6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + write `finalize-evidence.md` (still **no** `save-media` for Evidência). End with **`Pode rodar o script Finalize`** and stop — script commits/Format/push + approves open PRs + posts Evidência + moves to 'Validação'. If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt; do **not** say Finalize is ready.
 
 ## 4. Outcome file
 
@@ -69,7 +69,7 @@ Do **not** approve PRs and do **not** move the card. Write `olie/cards/dop-1299/
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
 
 ## 5. Scoreboard
 
