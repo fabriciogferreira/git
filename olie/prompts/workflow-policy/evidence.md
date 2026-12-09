@@ -67,10 +67,11 @@ Post after the gui1 pass (or on Fail/Blocked when useful). One row per planned c
 ### Evidência — {N}º Revisão produção
 
 **Deploy:** confirmado em gui1 — sim / não (como: …)
+**Setup criado:** … (funil/etapas/automação/card que o revisor montou; não “já existia”)
 
 | critério | URL/área | ação | esperado | observado | resultado |
 | --- | --- | --- | --- | --- | --- |
 | … | … | … | … | … | ok / falhou / bloqueado |
 ```
 
-Omit rows not attempted. `resultado: bloqueado` when access/data/deploy/surface blocked that criterion.
+Omit rows not attempted. `resultado: bloqueado` when access/deploy/product cannot create the surface — **not** when a pre-baked scenario was missing.

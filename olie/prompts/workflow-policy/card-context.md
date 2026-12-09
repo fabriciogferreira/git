@@ -8,7 +8,7 @@ Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. 
 
 ### Como validar em produção
 
-Author (`implementation.md` / `correction.md` when acceptance changes) writes a Caderno page titled exactly **`Como validar em produção`**: 3–7 gui1 steps, expected results, no secrets/local URLs. Production review prefers that page when building the plan (`production-review.md`).
+Author (`implementation.md` / `correction.md` when acceptance changes) writes a Caderno page titled exactly **`Como validar em produção`**: 3–7 gui1 steps, expected results, no secrets/local URLs. Prefer what to **prove** and any setup hints (funnel shape, automation triggers); the production reviewer **builds** that scenario on gui1 if it is not already there (`production-review.md` **Setup**).
 
 ## Prompt templates
 

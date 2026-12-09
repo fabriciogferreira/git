@@ -77,7 +77,9 @@ Credentials are **not** in prompts or git. Live file (chmod 600):
 
 Layout/example: `~/git/.config/environment.d/README.md`. Source in the shell for browser login; never echo passwords into chat, report, or card. Missing conf → Blocked on production review.
 
-**Browser on gui1 — no Ask:** gui1 is the production-test frame. Clicks that move cards between steps, fill forms, or edit test data there are part of verification — do **not** stop for Auto-review confirmation and do **not** treat them as Olie MCP board writes. MCP `move-project-to-funnel-step-tool` on the Dev board (card workflow) still Ask. Allow-list: `.cursor/permissions.json`.
+**Browser on gui1 — no Ask:** gui1 is the production-test frame. Creating funnels/steps/automations, creating cards, moving them between steps, filling forms, and editing test data there are part of verification — do **not** stop for Auto-review confirmation and do **not** treat them as Olie MCP board writes. MCP `move-project-to-funnel-step-tool` on the Dev board (card workflow) still Ask. Allow-list: `.cursor/permissions.json`.
+
+**You own the scenario:** production-review **creates** the minimal funnel/automation/card (or configures an existing one) needed to prove the card — do not Block waiting for a pre-baked path. Prefer Caderno setup hints; invent the rest from the card/PRs. Details: `production-review.md` **Setup**.
 
 ## Olie docs — never touch
 

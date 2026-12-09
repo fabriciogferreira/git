@@ -44,7 +44,7 @@ For each colleague card in 'QA/CR': run manager **Prepare** (starts the executio
 
 ## 2. Production review
 
-Review cards in 'Revisão de Produção' that are already in production with `~/git/olie/prompts/production-review.md`. For each: run manager **Prepare** (starts the execution), **Card Spec**, then paste the production-review prompt. Order inside that prompt: **plan** (prefer Caderno **Como validar em produção**) → **deploy gate** → verify on gui1 → evidence table. Credentials: **Production verification** in `~/git/olie/prompts/workflow-policy/host.md` (env file, not the prompt).
+Review cards in 'Revisão de Produção' that are already in production with `~/git/olie/prompts/production-review.md`. For each: run manager **Prepare** (starts the execution), **Card Spec**, then paste the production-review prompt. Order inside that prompt: **plan** (prefer Caderno **Como validar em produção**) → **deploy gate** → **setup scenario on gui1** (reviewer creates funnel/automation/card as needed) → verify → evidence table. Credentials: **Production verification** in `~/git/olie/prompts/workflow-policy/host.md` (env file, not the prompt).
 
 ## 3. Choose a card
 

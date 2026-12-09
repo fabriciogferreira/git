@@ -6,6 +6,12 @@
 - **por que é um problema:** contrato “agente só texto; Finalize posta” (já do author) quebrava em QA/CR; atrito de permissão; Corrigir sem tabela de evidência.
 - **resolvido como:** `lib/pre_qa/run.py` — colleague exige `finalize-evidence.md`, posta **antes** do move; `evidence_handoff_blocker` em `plan.py`; prompts **olie / locav / televisão** (`colleague-review` no mesmo nível, `evidence`, `finalize`, `card-context`) + `ARTIFACT.md` — escrever arquivo, nunca `save-media` para Evidência na paste. Template volta a `{{ code }}`.
 
+## Production-review: agente monta o cenário no gui1 (não espera pronto)
+
+- **problema:** a revisão Blocked quando não achava funil/card/automação já prontos no gui1 (ex.: cascata de 2 hops + assign), em vez de criar o mínimo para provar o card.
+- **por que é um problema:** gui1 é tenant de teste; esperar cenário pré-pronto vira Blocked falso e atrasa o Pass/Fail real do comportamento.
+- **resolvido como:** `production-review.md` ganha **Setup (you own the scenario)** + plano de setup no Plan; Blocked só para login/deploy/impossibilidade de criar superfície. Notas em `host.md`, `card-context.md` (Caderno = o que provar + hints), `implementation.md`, `workflow.md`. Allow do browser em `.cursor/permissions.json` cobre criar/configurar funil/etapa/automação (não só mover card). Template volta a `{{ code }}`.
+
 ## Production-review: Auto-review pedia OK a cada clique de move no gui1
 
 - **problema:** na revisão em `gui1.olie.ai` o Auto-review bloqueava browser click/CDP que movia card de etapa (ou preenchia formulário) e exigia `requestSmartModeApproval` a cada ação — o `permissions.json` pedia Ask em “qualquer management write”, e o classificador tratava a UI do gui1 como o mesmo risco do MCP `move-project-to-funnel-step`.

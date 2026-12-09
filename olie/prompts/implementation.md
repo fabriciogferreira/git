@@ -51,7 +51,7 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 
 Checklist complete + report (files, tests, open issues).
 
-**Caderno — Como validar em produção (required):** via MCP `get-notebook-tool` + `create-notebook-page-tool` / `edit-notebook-page-tool`, ensure a page titled exactly `Como validar em produção` with **3–7** steps a production reviewer can run on **gui1** (where to click, what to observe, expected result). Prefer this page over chat-only steps. No passwords, no `*.olie.localhost`, no private e2e/host jargon (`workflow-policy/card-context.md`).
+**Caderno — Como validar em produção (required):** via MCP `get-notebook-tool` + `create-notebook-page-tool` / `edit-notebook-page-tool`, ensure a page titled exactly `Como validar em produção` with **3–7** steps a production reviewer can run on **gui1** (what to prove, expected result; optional setup hints — funnel/automation shape). The reviewer creates the scenario on gui1; do not assume a ready-made path exists. No passwords, no `*.olie.localhost`, no private e2e/host jargon (`workflow-policy/card-context.md`).
 
 **Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
 
