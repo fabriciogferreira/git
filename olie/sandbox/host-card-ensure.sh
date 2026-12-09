@@ -408,16 +408,10 @@ PY
     else
         workvm_host_card_log "compose up ($pname profile=slim groups=$stack_groups → app; para front)"
     fi
-    (
-        cd "$compose_dir"
-        set -a
-        # shellcheck disable=SC1091
-        source .env
-        set +a
-        export COMPOSE_PROJECT_NAME="$pname"
-        # Sem --build: Compose V2 constrói olie/e2e só se a image não existir
-        docker compose --profile slim up -d --remove-orphans "${up_services[@]}"
-    ) || return 1
+    # Sem --build: Compose V2 constrói olie/e2e só se a image não existir.
+    # prune + retry: close antigo / mut-cov deixavam address pools esgotados.
+    workvm_host_card_compose_up "$compose_dir" "$pname" \
+        --profile slim up -d --remove-orphans "${up_services[@]}" || return 1
 
     # Só back: não deixar front/e2e de um ensure antigo comendo RAM.
     if [ "$want_front" != 1 ]; then

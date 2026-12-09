@@ -1,6 +1,7 @@
 #!/bin/sh
-# Menu Close: para containers do card, fecha Cursor; se último meta do projeto,
-# para também o hc-*-data compartilhado. Não apaga worktree (≠ Destroy).
+# Menu Close: down do card (libera rede), destroy mut/cov do código, fecha
+# Cursor; se último meta do projeto, para também o hc-*-data. Não apaga
+# worktree (≠ Destroy).
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
@@ -79,7 +80,7 @@ menu "$CONFIRM_MENU" "Close card $PROJECT / $CODE?"
 terminal_normal
 manager_banner "$PROJECT" "$CODE"
 printf 'Fechando card %s / %s...\n' "$PROJECT" "$CODE"
-printf '(containers stop + Cursor; shared data só se for o último card)\n\n'
+printf '(compose down + mut/cov destroy + Cursor; shared data só se for o último card)\n\n'
 
 if bash "$HOST_CARD_CMD" close --project "$PROJECT" --code "$CODE"; then
     STATUS=0

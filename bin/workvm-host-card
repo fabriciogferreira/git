@@ -31,8 +31,9 @@ Olie stack_groups: back=app; front=http+front-management+olie-e2e (front→back)
 Primeira abertura infere (branch no olie-fronts → front; senão back) e grava
 meta.json; reopen reusa. Override: --groups ou WORKVM_HOST_CARD_GROUPS.
 add une um grupo ao meta e re-ensure (ex.: add front depois de back-only).
-close: compose stop do card + fecha janela Cursor; se for o único meta do
-projeto, também `docker compose stop` do hc-*-data (shared). ≠ destroy.
+close: compose down do card (sem -v) + destroy mut/cov do código + fecha
+Cursor; se for o único meta do projeto, também stop do hc-*-data (shared).
+Libera *_sb_net/*_hc_net. Meta/worktree ficam (Open retoma). ≠ destroy.
 destroy limpa estado, workspace gerado e containers com label compose do card.
 agent-ensure escreve .workvm-agent-ensure-request.json no meta worktree do card
 para o serviço workvm-host-card-agent-bridge (fora do sandbox do Cursor).

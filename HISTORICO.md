@@ -6,6 +6,12 @@
 - **por que é um problema:** gate Tests vermelho em qualquer card cujo tip muda nomes de rota enquanto o cache do boot do `http` permanece; parece falha do card.
 - **resolvido como:** `bin/workvm-host-card-pest` e `agent-bridge` fazem `route:clear` junto com `config:clear` antes do Pest; o pest re-aplica `route:cache` no `http` depois (e2e). Comentário em `compose.host-card-shared-data.yml`. Sessão DOP-1306: `route:clear` no card antes de re-rodar Tests.
 
+## Close: mut/cov + Exited prendiam subnet; open falhava `fully subnetted`
+
+- **problema:** `workvm-host-card close` só fazia `compose stop` e não destruía o warm pool mut/cov do código. Containers Exited do card e `sb-mut/cov-*` Up continuavam prendendo `*_sb_net`/`*_hc_net`. Open do próximo card (ex. DOP-1139) falhava: `all predefined address pools have been fully subnetted`. O prune de redes ociosas existia só no caminho do sandbox, não no ensure do host-card.
+- **por que é um problema:** fechar um card (menu Close) não liberava o pool de bridges do Docker; N cards + pools Mutation/Coverage esgotavam o default address pool e bloqueavam open/ensure.
+- **resolvido como:** `close` passa a `compose down --remove-orphans` (sem `-v`), chama `workvm_host_card_sandbox_prewarm_cancel` (destroy mut/cov do código) e prune agressivo. Prune compartilhado em `lib/docker-stale-network.sh` (Exited de `hc-*`/`sb-mut|cov-*` + redes `*_sb_net`/`*_hc_net`). Ensure Olie/Televisão usa `workvm_host_card_compose_up` (prune + retry se subnetted). Sessão: destroy dos sandboxes TV-289 + rm de redes órfãs.
+
 ## Mutation: baseline 0-byte por pool de subnet Docker esgotado
 
 - **problema:** Mutation DOP-1306 saiu `needs_work` com 3 baselines vazias (`StepAssistant*` / `ToolAnnotations`). `job run` no `mut-dop-1306-0` falhava: `all predefined address pools have been fully subnetted`. Apps `sb-*-app` **Exited** ainda prendiam `*_sb_net`; o prune só removia rede com `len Containers=0`, então o ensure_running não liberava espaço. Log 0-byte: `copy_sb_job_log` truncava o dest sem job id.
@@ -1955,7 +1961,7 @@ resolvido como: o que foi feito e por que dessa forma
 
 - **problema:** Stop só dava `compose stop` e deixava a janela Cursor e o `hc-*-data` ligados; Destroy apagava meta/worktree demais para “só fechar o dia”.
 - **por que é um problema:** RAM do shared data e janelas órfãs com 0 cards em uso.
-- **resolvido como:** `workvm-host-card close` + menu **Close**: `compose stop` do card, `workvm_close_cursor_workspace`, e se `count(meta.json)==1` no projeto → `docker compose stop` do `hc-*-data`. Meta/worktree ficam (Open retoma).
+- **resolvido como:** `workvm-host-card close` + menu **Close**: derruba o stack do card, `workvm_close_cursor_workspace`, e se `count(meta.json)==1` no projeto → stop do `hc-*-data`. Meta/worktree ficam (Open retoma). **Evolução:** close agora usa `compose down` (sem `-v`) + destroy mut/cov do código para liberar subnets — ver entrada “Close: mut/cov + Exited prendiam subnet”.
 
 ## Mutation/Coverage manager: Locav + Televisão (warm pool)
 

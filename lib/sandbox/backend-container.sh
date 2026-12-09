@@ -37,59 +37,18 @@ workvm_sandbox_container_heal_networks() {
     esac
 }
 
-# Docker's default address pools run out ("all predefined address pools have been fully
-# subnetted") when every idle sandbox keeps its own <project>_sb_net. Exited sb-*-app
-# containers still pin the network (len Containers > 0), so pruning "empty" nets alone
-# never frees enough space — Mutation/Coverage then write 0-byte baselines.
-# Remove aged exited sandbox apps, then unused *_sb_net. Networks younger than
-# WORKVM_SANDBOX_NET_MIN_AGE_S (default 600) are kept so a parallel create is safe.
+# Prune vive em lib/docker-stale-network.sh (host-card open + sandbox).
+# Wrappers mantêm o nome antigo usado por create/ensure_running.
 workvm_sandbox_container_prune_exited_sandbox_apps() {
-    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
-    local cid name status finished finished_epoch
-    while IFS= read -r cid; do
-        [ -n "$cid" ] || continue
-        name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')" || continue
-        case "$name" in
-            sb-mut-*|sb-cov-*) ;;
-            *) continue ;;
-        esac
-        status="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || true)"
-        [ "$status" = "exited" ] || [ "$status" = "dead" ] || continue
-        finished="$(docker inspect -f '{{.State.FinishedAt}}' "$cid" 2>/dev/null || true)"
-        # "2026-12-09T12:00:00.123456789Z" → epoch
-        finished_epoch="$(date -d "${finished%%.*}" +%s 2>/dev/null || true)"
-        if [ -z "$finished_epoch" ] || [ "$finished_epoch" -lt 1 ]; then
-            finished_epoch=0
-        fi
-        if [ "$finished_epoch" -gt 0 ] && [ $(( $(date +%s) - finished_epoch )) -lt "$min_age" ]; then
-            continue
-        fi
-        if docker rm -f "$cid" >/dev/null 2>&1; then
-            workvm_sandbox_log "sandbox app exited removido: $name"
-        fi
-    done < <(docker ps -aq --filter status=exited --filter status=dead 2>/dev/null || true)
-    return 0
+    # shellcheck source=../docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
+    workvm_docker_prune_exited_project_containers
 }
 
 workvm_sandbox_container_prune_unused_networks() {
-    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
-    local name in_use created created_epoch
-    workvm_sandbox_container_prune_exited_sandbox_apps
-    while IFS= read -r name; do
-        [ -n "$name" ] || continue
-        in_use="$(docker network inspect "$name" -f '{{len .Containers}}' 2>/dev/null)" || continue
-        [ "$in_use" = "0" ] || continue
-        created="$(docker network inspect "$name" -f '{{.Created}}' 2>/dev/null)" || continue
-        # Docker prints "2026-12-04 10:37:32.962363709 -0300 -03"; GNU date rejects the
-        # fraction plus the trailing zone name, so keep "YYYY-MM-DD HH:MM:SS" (host zone).
-        created_epoch="$(date -d "${created%%.*}" +%s 2>/dev/null)" || continue
-        [ -n "$created_epoch" ] || continue
-        [ $(( $(date +%s) - created_epoch )) -ge "$min_age" ] || continue
-        if docker network rm "$name" >/dev/null 2>&1; then
-            workvm_sandbox_log "rede de sandbox sem uso removida: $name"
-        fi
-    done < <(docker network ls --format '{{.Name}}' 2>/dev/null | grep -E '_sb_net$' || true)
-    return 0
+    # shellcheck source=../docker-stale-network.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker-stale-network.sh"
+    workvm_docker_prune_unused_project_networks
 }
 
 workvm_sandbox_container_create() {

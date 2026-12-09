@@ -110,3 +110,73 @@ workvm_host_card_heal_stale_network_endpoints() {
 workvm_host_card_heal_card_stack_networks() {
     workvm_docker_heal_compose_stack_networks "$@"
 }
+
+# Address-pool prune (host-card open + sandbox create). Docker's default pools
+# run out ("fully subnetted") when every idle card/sandbox keeps *_sb_net /
+# *_hc_net. Exited containers still pin the network (len Containers > 0), so
+# pruning "empty" nets alone never frees enough space.
+workvm_docker_prune_log() {
+    if declare -F workvm_host_card_log >/dev/null 2>&1; then
+        workvm_host_card_log "$@"
+    elif declare -F workvm_sandbox_log >/dev/null 2>&1; then
+        workvm_sandbox_log "$@"
+    else
+        workvm_docker_heal_log "$@"
+    fi
+}
+
+# Remove aged exited mut/cov apps and closed host-card stack containers so their
+# bridges can be deleted. Skips shared-data projects (hc-*-data).
+# WORKVM_SANDBOX_NET_MIN_AGE_S (default 600) — 0 = prune now (subnet retry).
+workvm_docker_prune_exited_project_containers() {
+    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
+    local cid name status finished finished_epoch project
+    while IFS= read -r cid; do
+        [ -n "$cid" ] || continue
+        name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')" || continue
+        project="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$cid" 2>/dev/null || true)"
+        case "$project" in
+            hc-*-data) continue ;;
+        esac
+        case "$name" in
+            sb-mut-*|sb-cov-*|hc-*-*-*) ;;
+            *) continue ;;
+        esac
+        # Shared data containers are named olie-hc-mysql / televisao-hc-pgsql, not hc-*-*.
+        status="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || true)"
+        [ "$status" = "exited" ] || [ "$status" = "dead" ] || continue
+        finished="$(docker inspect -f '{{.State.FinishedAt}}' "$cid" 2>/dev/null || true)"
+        finished_epoch="$(date -d "${finished%%.*}" +%s 2>/dev/null || true)"
+        if [ -z "$finished_epoch" ] || [ "$finished_epoch" -lt 1 ]; then
+            finished_epoch=0
+        fi
+        if [ "$finished_epoch" -gt 0 ] && [ $(( $(date +%s) - finished_epoch )) -lt "$min_age" ]; then
+            continue
+        fi
+        if docker rm -f "$cid" >/dev/null 2>&1; then
+            workvm_docker_prune_log "container exited removido (subnet): $name"
+        fi
+    done < <(docker ps -aq --filter status=exited --filter status=dead 2>/dev/null || true)
+    return 0
+}
+
+# Unused card/sandbox bridges younger than MIN_AGE are kept (parallel create).
+workvm_docker_prune_unused_project_networks() {
+    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
+    local name in_use created created_epoch
+    workvm_docker_prune_exited_project_containers
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        in_use="$(docker network inspect "$name" -f '{{len .Containers}}' 2>/dev/null)" || continue
+        [ "$in_use" = "0" ] || continue
+        created="$(docker network inspect "$name" -f '{{.Created}}' 2>/dev/null)" || continue
+        # Docker: "2026-12-04 10:37:32.962… -0300 -03" → keep YYYY-MM-DD HH:MM:SS.
+        created_epoch="$(date -d "${created%%.*}" +%s 2>/dev/null)" || continue
+        [ -n "$created_epoch" ] || continue
+        [ $(( $(date +%s) - created_epoch )) -ge "$min_age" ] || continue
+        if docker network rm "$name" >/dev/null 2>&1; then
+            workvm_docker_prune_log "rede de projeto sem uso removida: $name"
+        fi
+    done < <(docker network ls --format '{{.Name}}' 2>/dev/null | grep -E '_sb_net$|_hc_net$' || true)
+    return 0
+}

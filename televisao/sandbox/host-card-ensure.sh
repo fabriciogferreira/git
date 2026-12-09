@@ -174,15 +174,9 @@ PY
     workvm_host_card_heal_card_stack_networks "$pname" hc-televisao-data || true
 
     workvm_host_card_log "compose up ($pname) — build backend se preciso"
-    (
-        cd "$compose_dir"
-        set -a
-        # shellcheck disable=SC1091
-        source .env
-        set +a
-        export COMPOSE_PROJECT_NAME="$pname"
-        docker compose up -d --build --remove-orphans
-    ) || return 1
+    # prune + retry se address pools esgotados (mut/cov / close só-stop).
+    workvm_host_card_compose_up "$compose_dir" "$pname" \
+        up -d --build --remove-orphans || return 1
 
     workvm_host_card_televisao_wait_api "$compose_dir" "$pname" || return 1
     # setup.sh only db:seeds when storage/app/.docker_initialized is missing —

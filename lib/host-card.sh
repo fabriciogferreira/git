@@ -2570,9 +2570,59 @@ workvm_host_card_stop_shared_data() {
     ) || true
 }
 
-# Para containers do card, fecha Cursor; se for o único meta do projeto, para shared data.
-# Não apaga worktree/meta (≠ destroy). Problema: Stop só dava compose stop e deixava
-# janela + hc-*-data vivos com 0 cards.
+# Libera subnets Docker antes do compose up do card (mesmo prune do sandbox).
+workvm_host_card_prune_docker_networks() {
+    workvm_docker_prune_unused_project_networks || true
+}
+
+# compose up com prune + um retry se o pool de address pools estiver esgotado.
+# Uso: workvm_host_card_compose_up <compose_dir> <pname> <docker compose args…>
+# Ex.: workvm_host_card_compose_up "$dir" "$pname" --profile slim up -d --remove-orphans app
+workvm_host_card_compose_up() {
+    local compose_dir="$1"
+    local pname="$2"
+    shift 2
+    local up_out up_rc
+    [ -n "$compose_dir" ] && [ -n "$pname" ] && [ $# -gt 0 ] || return 2
+    workvm_host_card_prune_docker_networks
+    set +e
+    up_out="$(
+        cd "$compose_dir" || exit 1
+        set -a
+        # shellcheck disable=SC1091
+        [ -f .env ] && source .env
+        set +a
+        export COMPOSE_PROJECT_NAME="$pname"
+        docker compose "$@" 2>&1
+    )"
+    up_rc=$?
+    set -e
+    if [ "$up_rc" -eq 0 ]; then
+        printf '%s\n' "$up_out"
+        return 0
+    fi
+    if printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+        workvm_host_card_log "subnet pool esgotado — prune exited + retry up ($pname)"
+        WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks
+        (
+            cd "$compose_dir"
+            set -a
+            # shellcheck disable=SC1091
+            [ -f .env ] && source .env
+            set +a
+            export COMPOSE_PROJECT_NAME="$pname"
+            docker compose "$@"
+        )
+        return $?
+    fi
+    printf '%s\n' "$up_out" >&2
+    return "$up_rc"
+}
+
+# Para stack do card (down sem -v), destrói mut/cov do código, fecha Cursor;
+# se for o único meta do projeto, para shared data. Não apaga worktree/meta
+# (≠ destroy). Problema: close só dava compose stop → Exited + mut/cov Up
+# prendiam *_sb_net/*_hc_net e o próximo open falhava com fully subnetted.
 workvm_host_card_close() {
     local project="" code=""
     while [ $# -gt 0 ]; do
@@ -2609,11 +2659,12 @@ workvm_host_card_close() {
     [ -n "$compose_dir" ] || compose_dir="${dir}/compose"
     [ -n "$pname" ] || pname="hc-${id}"
 
+    # down (sem -v): remove containers + bridge; volumes nomeados ficam p/ reopen.
     if [ -d "$compose_dir" ] && {
         [ -f "$compose_dir/compose.yaml" ] || [ -f "$compose_dir/compose.yml" ] \
             || [ -f "$compose_dir/docker-compose.yml" ] || [ -f "$compose_dir/compose.slim.yml" ]
     }; then
-        workvm_host_card_log "compose stop ($pname)"
+        workvm_host_card_log "compose down ($pname) — libera rede; volumes preservados"
         (
             cd "$compose_dir"
             set -a
@@ -2621,16 +2672,21 @@ workvm_host_card_close() {
             [ -f .env ] && source .env
             set +a
             export COMPOSE_PROJECT_NAME="$pname"
-            docker compose --profile "*" stop 2>/dev/null \
-                || docker compose stop 2>/dev/null \
+            docker compose --profile "*" down --remove-orphans 2>/dev/null \
+                || docker compose down --remove-orphans 2>/dev/null \
                 || true
         ) || true
     elif [ -n "$pname" ] && command -v docker >/dev/null 2>&1; then
-        workvm_host_card_log "compose stop via project name ($pname)"
-        docker compose -p "$pname" stop 2>/dev/null || true
+        workvm_host_card_log "compose down via project name ($pname)"
+        docker compose -p "$pname" down --remove-orphans 2>/dev/null || true
     else
-        workvm_host_card_log "sem compose do card — só Cursor / shared"
+        workvm_host_card_log "sem compose do card — só Cursor / shared / sandbox"
     fi
+
+    # Warm pool mut/cov do código: senão sb-*-*_sb_net fica Up após o close.
+    workvm_host_card_log "sandbox mut/cov do card → destroy ($code)"
+    workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
+    WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
 
     n="$(workvm_host_card_count_project_metas "$project")"
     if [ "${n:-0}" -le 1 ]; then
