@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Gap/Coverage: falso `skip_no_backend` com tip da feature já mergeada
+
+- **problema:** no DOP-1318 (e qualquer card cuja PR já entrou em `develop`/`preview` enquanto o checkout do card ainda está na tip da feature), o Gap saía `skip_no_backend` com `app_files[]`/`tests[]` vazios. O fallback “merged tip” fazia `git log --merges --grep=CODE` só a partir de `HEAD`; o merge vive no branch de integração como **filho** do tip, então não aparecia.
+- **por que é um problema:** colleague review / Coverage / Mutation tratavam o card como “sem backend” e podiam ir a Validação sem medir o diff real (mesmo padrão de atrito do falso skip do DOP-1139, outra causa).
+- **resolvido como:** `lib/coverage/score.py` — `_merges_for_code` procura merges com CODE em `HEAD` **e** no tip de integração (`develop`/`preview`/… via `git_merge_base_ref`). Mutation reusa o mesmo `change_set_paths`. Regressão: `lib/coverage/score_test.py`.
+
 ## Finalize Televisão: Format e Scribe em commits separados
 
 - **problema:** o Format já tinha commit próprio, mas o Scribe (`scribe:generate` + `.scribe` / `resources/views/scribe`) ia no commit de comportamento — ou no Format, porque `index.blade.php` é `.php`.

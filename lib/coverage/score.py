@@ -260,6 +260,35 @@ def _skip_merge_subject(subject: str) -> bool:
     )
 
 
+def _merges_for_code(api_main: Path, code: str, base: str | None) -> list[str]:
+    """Merge commits that mention CODE, for merged-tip change-set fallback.
+
+    Problema: após o PR mergear em develop/preview, o checkout do card ainda fica
+    na tip da feature (ancestral do merge). `git log --merges --grep=CODE` a
+    partir de HEAD não vê o merge (ele é filho no branch de integração). Sem
+    olhar também o tip de integração, Gap/Coverage/Mutation saem
+    `skip_no_backend` com backend real no card.
+    """
+    tips: list[str] = ["HEAD"]
+    if base:
+        tips.append(base)
+    seen: list[str] = []
+    for tip in tips:
+        for merge in git_lines(
+            api_main, "log", tip, "--merges", "--grep", code, "--format=%H"
+        ):
+            if merge in seen:
+                continue
+            subject = run(
+                ["git", "-C", str(api_main), "log", "-1", "--format=%s", merge],
+                check=False,
+            ).stdout.strip()
+            if _skip_merge_subject(subject):
+                continue
+            seen.append(merge)
+    return seen
+
+
 def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, set[int]]]:
     """Return sorted production+test paths and in-scope added lines per app file."""
     base = git_merge_base_ref(api_main)
@@ -284,21 +313,7 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
     # Merged tip fallback when three-dot is empty but card still has backend.
     three = git_lines(api_main, *["diff", "--name-only", "--diff-filter=ACMR", three_dot]) if three_dot else []
     if not three:
-        merges = git_lines(
-            api_main,
-            "log",
-            "--merges",
-            "--grep",
-            code,
-            "--format=%H",
-        )
-        for merge in merges:
-            subject = run(
-                ["git", "-C", str(api_main), "log", "-1", "--format=%s", merge],
-                check=False,
-            ).stdout.strip()
-            if _skip_merge_subject(subject):
-                continue
+        for merge in _merges_for_code(api_main, code, base):
             candidates.update(
                 git_lines(api_main, "diff", "--name-only", f"{merge}^1...{merge}^2")
             )
@@ -337,13 +352,7 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
         # Merged tip: union merge-parent hunks for this path
         if not diff.strip():
             lines: set[int] = set()
-            for merge in git_lines(api_main, "log", "--merges", "--grep", code, "--format=%H"):
-                subject = run(
-                    ["git", "-C", str(api_main), "log", "-1", "--format=%s", merge],
-                    check=False,
-                ).stdout.strip()
-                if _skip_merge_subject(subject):
-                    continue
+            for merge in _merges_for_code(api_main, code, base):
                 piece = run(
                     [
                         "git",
