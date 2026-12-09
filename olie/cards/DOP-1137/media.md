@@ -1,6 +1,223 @@
 # Media — DOP-1137
 
-_filter=default · 57 items_
+_filter=default · 67 items_
+
+## 01a25afc-393d-71b0-bce3-518bbd283b31
+
+- at: `2026-12-09T13:26:48.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a25afb-a67d-7338-a30d-cd67c4ec803a
+
+- at: `2026-12-09T13:26:11.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a25adc-6a72-72b7-8a28-7267cd9e37a3
+
+- at: `2026-12-09T12:52:04.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+Os dois bloqueantes da review de 04/12 já estavam corrigidos, provavelmente a revisão deve ter olhado para um commit antigo
+
+## 01a2572b-2507-7245-a33d-1cb72142b313
+
+- at: `2026-12-08T19:39:35.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2572a-2266-73a8-9376-cb7a78b719ba
+
+- at: `2026-12-08T19:38:28.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º QA/CR pelo Fabrício
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: c51c264d..bbf99afa (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | n/a |
+| mutation | artefato desatualizado (tip 94df3daa); remedir após o fix |
+| coverage | artefato desatualizado (tip 94df3daa); remedir após o fix |
+| all test | artefato desatualizado (tip 94df3daa); remedir após o fix |
+
+## 01a2572a-0f1b-7267-8d40-2131518b6b6e
+
+- at: `2026-12-08T19:38:23.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, a entrega voltou para correção. Os pontos anteriores de metas, última etapa e `sort_config` sem a chave `arguments` continuam ok; o que ainda falta são os dois ajustes da revisão de 04/12.
+
+## Bloqueantes
+
+### 1. Criar funil com etapa inválida consome a cota do plano
+O `StoreProjectFunnel` ainda salva o funil e só depois cria as etapas. O `save()` dispara o incremento de uso no observer; esse contador fica em cache, então o rollback do banco não devolve a cota.
+
+**Cenário:** o plano permite 5 funis e o cliente tem 4. Ele cria um funil cuja segunda etapa falha validação (ex.: `step_forward_id` inválido) e recebe 422. O funil some do banco, mas a cota sobe. Na próxima tentativa válida ele recebe 402 de limite, ainda com 4 funis reais.
+
+**Esperado:** falha na criação das etapas não pode deixar a cota consumida. Validar as etapas antes do `save()` do funil, ou devolver a cota quando a transação falhar.
+
+### 2. `sort_config` aceita `arguments: []` em campos que exigem argumento
+`FunnelStepSortConfigRules` ainda só exige que `arguments` seja array. Campos como `project_funnel_assignments_answer_pool` precisam dos ids (funil + pergunta). Com `arguments: []` a etapa é gravada; ao mover um card para ela a ordenação falha depois, com o card já movido.
+
+**Cenário:** POST/PATCH de etapa com `{"field": "project_funnel_assignments_answer_pool", "direction": "asc", "arguments": []}` é aceito.
+
+**Esperado:** na escrita da etapa, exigir os argumentos dos campos que dependem deles (422 na criação/edição), não só na ordenação depois.
+
+## Testes esperados
+
+- Criar funil ativo com etapa inválida (falha depois do `save` do funil) → 422, funil e etapas não persistem, e a cota de `project_funnel` **não** sobe.
+- No limite (ex.: 4/5), depois dessa falha, um create válido ainda deve caber (não 402).
+- POST/PATCH de etapa com `sort_config.field = project_funnel_assignments_answer_pool` e `arguments: []` → 422 na escrita; etapa não é gravada/alterada.
+- POST/PATCH do mesmo campo com os arguments corretos → 200 e `sort_config` persistido.
+- Campo sem argumento obrigatório (ex.: `name` + `arguments: []`) continua válido.
+
+Detalhes no review: https://github.com/olie-ai/api-main/pull/751
+
+## 01a256ed-5a35-7373-bf74-9d75d8e09818
+
+- at: `2026-12-08T18:32:05.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: d1536afa..bbf99afa (sem Pint; medições manager no tip 94df3daa)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | ok (CI) |
+| mutation | 100% no tip medido; tip atual avançou só em testes |
+| coverage | 100% no tip medido; tip atual avançou só em testes |
+| all test | CI shards verdes no PR; suite local manager pass no tip 94df3daa |
+
+## 01a256ed-55f2-713d-ad4e-859d185a88c3
+
+- at: `2026-12-08T18:32:04.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+@Vinicius Cruz, a entrega continua boa no escopo principal (CRUD de etapas, MCP, impedimentos, última etapa e arguments obrigatório como chave), mas voltou para correção por dois bloqueantes que ainda estão abertos na revisão do Guilherme (PR #751).
+
+## Bloqueantes
+
+### 1. Criar funil com etapa inválida consome a cota do plano
+O `StoreProjectFunnel` ainda salva o funil e só depois valida cada etapa no `StoreFunnelStep`. O `save()` dispara o `ProjectFunnelUsageObserver::creating`, que incrementa o uso no cache; o rollback do banco não desfaz esse contador.
+
+**Cenário:** plano com limite 5 e 4 funis em uso. Envia etapa inválida (ex.: `step_forward_id` inexistente) → 422. Corrige e tenta de novo → 402 de limite, mesmo com 4 funis reais.
+
+**Sugestão:** validar todas as etapas antes do `save()` do funil, ou devolver a cota quando a transação falhar. O teste de rollback precisa conferir também o contador de uso.
+
+### 2. `sort_config` aceita `arguments: []` em campos que exigem argumento
+`FunnelStepSortConfigRules` exige só que `arguments` seja um array. Campos como `answer_pool` precisam do id da pergunta e falham depois, ao mover card para a etapa.
+
+**Cenário:** POST/PATCH com `{"field": "answer_pool", "direction": "asc", "arguments": []}` grava a etapa. Depois, mover um card para ela responde 422, mas o card já foi movido.
+
+**Sugestão:** exigir os argumentos dos campos que dependem deles já na escrita da etapa. Adicionar teste.
+
+## Observação
+O #747 (DOP-1136) já entrou em `develop`. Vale atualizar a branch deste PR em cima do `develop` atual antes de reenviar.
+
+Não bloqueante (mantido do review anterior): dois DELETE simultâneos pelo MCP ainda podem deixar o funil sem etapas por corrida no lock.
+
+## 01a256e6-144a-7146-974d-d76cf099b8e5
+
+- at: `2026-12-08T18:24:08.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: c51c264d..bbf99afa (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | n/a |
+| mutation | pass no artefato (tip 94df3daa; HEAD bbf99afa — só testes depois) |
+| coverage | pass no artefato (tip 94df3daa) |
+| all test | pass no artefato (tip 94df3daa) |
+
+## 01a256e6-0fc0-722e-ac92-39675ed68c63
+
+- at: `2026-12-08T18:24:07.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+Revisão em QA/CR — voltou para correção. Os pontos da review de 04/12 ainda estão abertos; não há commit de produto depois dessa review.
+
+## Bloqueantes
+
+### 1. Criar funil com etapa inválida ainda consome a cota do plano
+`StoreProjectFunnel` continua salvando o funil e só depois cria as etapas. O `ProjectFunnelUsageObserver::creating` incrementa o uso no cache; o rollback do banco não desfaz esse contador.
+
+**Cenário:** plano com limite 5 e 4 funis ativos. Enviar criação com etapa inválida que passa do FormRequest e só falha no `StoreFunnelStep` (ex.: `step_forward_id` inexistente) → 422 e funil some do banco, mas a cota fica +1. Nova tentativa válida → 402.
+
+**Sugestão:** validar/criar etapas de forma que a cota só seja consumida com sucesso final, ou devolver a cota no rollback. O teste de rollback precisa afirmar também o contador de uso.
+
+### 2. `sort_config` ainda aceita `arguments: []` em campos que exigem argumento
+`FunnelStepSortConfigRules` só exige que `arguments` seja array. Campos como `project_funnel_assignments_answer_pool` precisam de funil + edge; com `[]` a etapa grava e a falha aparece só ao ordenar/mover card.
+
+**Cenário:** POST/PATCH de etapa com `{"field": "project_funnel_assignments_answer_pool", "direction": "asc", "arguments": []}` → 200. Depois, mover card para a etapa quebra na ordenação.
+
+**Sugestão:** na escrita da etapa, exigir os argumentos dos campos que dependem deles (reusar a declaração do `ProjectQuerying`). Adicionar teste.
+
+## Testes a adicionar (Gap)
+
+1. **Cota após falha na criação com steps** — criar funil ativo com step que falha depois do `save()` do funil; esperar 422, nenhum funil no banco e contador de `project_funnel` igual ao baseline.
+2. **`sort_config` com arguments vazios em campo que exige args** — create/update (HTTP e MCP) com `project_funnel_assignments_answer_pool` + `arguments: []`; esperar 422 e etapa inalterada.
+
+## Observações
+
+- Metas como impedimento, bloqueio da última etapa e `sort_config` sem chave `arguments` estão ok.
+- Front (`olie-fronts`): só chaves de locale; sem achado de produto.
+- Review do api-main#751 segue com CHANGES_REQUESTED nos dois bloqueantes acima. Atenção à ordem de merge com o DOP-1136 (#747), se ainda não estiver resolvida.
 
 ## 01a2528f-65b1-722d-9188-681d3c25e82c
 

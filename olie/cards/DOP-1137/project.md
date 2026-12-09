@@ -1,6 +1,6 @@
 # DOP-1137 — [Config IA] 1.3 Etapas: criar, editar, reordenar e excluir com segurança
 
-_Dumped at 2026-12-08T15:22:24-03:00_
+_Dumped at 2026-12-09T16:18:23-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

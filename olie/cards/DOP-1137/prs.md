@@ -1,10 +1,11 @@
 # PRs do card
 
-_Dumped at 2026-12-08T15:22:24-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-09T16:18:23-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
+Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
@@ -15,6 +16,8 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 - reviewDecision: `CHANGES_REQUESTED`
 - branch: `feature/DOP-1137-manage-steps`
 - url: https://github.com/olie-ai/api-main/pull/751
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `BLOCKED`
 
 ### Reviews
 
@@ -91,6 +94,8 @@ _nenhum_
 - reviewDecision: `—`
 - branch: `feature/DOP-1137-manage-steps`
 - url: https://github.com/olie-ai/olie-fronts/pull/826
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `CLEAN`
 
 ### Reviews
 
