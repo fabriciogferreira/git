@@ -1,5 +1,11 @@
 # Histórico
 
+## Colleague Fail: não pedir “rode Finalize” / MCP de Evidência
+
+- **problema:** no Fail da colleague review (TV-289) o agente pedia “rode manager Finalize” e/ou reaprovação de `save-media` para findings/Evidência, em vez de só gravar `review-outcome.json` + `finalize-evidence.md` e encerrar.
+- **por que é um problema:** quem posta Evidência e move para Corrigir é o **script** Finalize; pedir menu/MCP no chat vira atrito (Auto-review Ask) e contradiz o contrato author/colleague já no `ARTIFACT.md`.
+- **resolvido como:** `colleague-review.md` + `finalize.md` + `gates.md` em **olie / locav / televisão** — saída Pass/Fail = arquivos + scoreboard + frase **`Pode rodar o script Finalize`** (igual Phase A); proíbe “rode o menu”; findings MCP best-effort (skip não bloqueia); template Televisão volta a `{{ code }}`.
+
 ## Finalize colleague: Evidência via `finalize-evidence.md` (não MCP na review)
 
 - **problema:** no colleague Pass/Fail o script Finalize só movia o card e **não** lia/`save-media` de `finalize-evidence.md`. Prompts (TV/Olie) diziam “Evidence (`evidence.md`)” e `finalize.md` ainda pedia “post evidence” depois do artefato — o agente chamava `save-media` na review (Auto-review Ask) ou a Evidência sumia no Fail→Corrigir (TV-289).

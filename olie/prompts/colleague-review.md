@@ -12,7 +12,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Card Spec | `olie/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
-Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass is eligible for `finalize` → 'Validação' only when `pass`/`empty`/`skipped` (or user skips). Do not move here.
+Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass is eligible for Finalize → 'Validação' only when `pass`/`empty`/`skipped` (or user skips). Do not move here.
 
 ## 1. Bootstrap
 
@@ -36,13 +36,13 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 
 Revisor **does not** fix product code, even if the patch looks small.
 
-1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon).
-2. **Mandatory test packet** (same media or follow-up):
+1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon). Best-effort MCP only — if Auto-review blocks or the user skips, **do not** re-ask approval; keep findings + **Testes esperados** in the scoreboard/chat. Handoff is still complete when the files below exist.
+2. **Mandatory test packet** (same media or follow-up / chat if MCP skipped):
    - Card block **Testes esperados**: each item = scenario + expected pass/fail (e.g. “criar funil com etapa inválida não incrementa a cota”; “`answer_pool` com `arguments: []` → 422 na escrita”).
    - Scoreboard/chat (more technical OK): Gap titles/descriptions; Coverage — files/scenarios to remeasure after the fix (or “remeasure tip after patch on X”); Mutation — which behaviors/asserts the new tests must kill (high level). Do **not** invent coverage/mutation % without a fresh artifact. If current `latest.json` is already `needs_work`, cite those gaps; else say “após o fix, re-rodar Coverage/Mutation no tip novo”.
-3. Evidence — write `olie/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`). **Do not** `save-media` for Evidência; manager **Finalize** posts it.
+3. Evidence — write `olie/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
 4. Write `olie/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
-5. Scoreboard (§5). Stop — user runs **Finalize** → 'Corrigir'. No reviewer coverage/mutation loops.
+5. Scoreboard (§5). End with **`Pode rodar o script Finalize`** and **stop**. The script posts Evidência and moves to 'Corrigir'. Do **not** ask the user to run Finalize, Coverage, Mutation, Tests, or Typecheck on this Fail path. No reviewer coverage/mutation loops.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
 
@@ -53,7 +53,7 @@ Revisor **does not** fix product code, even if the patch looks small.
 3. **Generate, do not format or typecheck.** No Pint/Prettier/`eslint --fix`; no PHPStan/`vue-tsc`/`tsc`. Style = manager **Format** (Finalize runs it on Pass). Ask before formatting.
 4. You may run **only** the new/changed test to validate the commit. Do **not** measure Coverage/Mutation/full Tests.
 5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable). Close gaps via `next coverage` / `correct coverages` / `next mutation` / `correct mutations` / `to correct` / `typecheck.md` — same prompts as author handoff; entry is this reviewer branch.
-6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + write `finalize-evidence.md` (still **no** `save-media` for Evidência). If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt.
+6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + write `finalize-evidence.md` (still **no** `save-media` for Evidência). End with **`Pode rodar o script Finalize`** and stop — script commits/Format/push + posts Evidência + moves to 'Validação'. If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt; do **not** say Finalize is ready.
 
 ## 4. Outcome file
 
@@ -63,7 +63,7 @@ Do **not** approve PRs and do **not** move the card. Write `olie/cards/{{ code }
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). On Pass or Fail, `finalize-evidence.md` is required for Finalize. User runs manager **Finalize** (`finalize.md`): Pass → commit + Format commit + push → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays.
 
 ## 5. Scoreboard
 

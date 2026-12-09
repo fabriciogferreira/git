@@ -51,7 +51,7 @@ The review prompt writes under `televisao/cards/{{ code }}/`:
 - `finalize-evidence.md` (obrigatório em Pass/Fail — `evidence.md`; agent **does not** `save-media`)
 - `finalize-commits.json` when Pass leaves dirty product clones (same shape as author handoff)
 
-The user runs manager **Finalize**. On `pass`: commit + Format + Scribe + push, post Evidência, → 'Validação'. On `fail`: post Evidência + move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** re-drive `save-media`.
+After the files exist, the review paste ends with **`Pode rodar o script Finalize`** (do not say “rode o menu”). The **script** on `pass`: commit + Format + Scribe + push, post Evidência, → 'Validação'. On `fail`: post Evidência + move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** re-drive `save-media`.
 
 After the artifact: on Pass, approve the card PRs. Do not move again.
 

@@ -39,7 +39,7 @@ Coordinator order (`colleague-review.md`):
 
 `finalize` applies the outcome (author → 'QA/CR', colleague Pass → 'Validação', production Pass → 'Concluído'). The review paste does not move.
 
-**Corrigir** (`result: fail`) when Core Fail **or** any `product_change`. Revisor does **not** ship product fixes. Handoff **must** include the **test packet**: card block **Testes esperados** (scenarios) + chat/scoreboard Gap titles and Coverage/Mutation expectations after the fix (`colleague-review.md` §3a).  
+**Corrigir** (`result: fail`) when Core Fail **or** any `product_change`. Revisor does **not** ship product fixes. Handoff **must** include the **test packet**: card block **Testes esperados** (scenarios) + chat/scoreboard Gap titles and Coverage/Mutation expectations after the fix (`colleague-review.md` §3a). Exit = files + scoreboard + **`Pode rodar o script Finalize`** — script posts Evidência / moves; agent does **not** ask to run Finalize or gate menus on this path.  
 
 **Reviewer-fix** (`result: reviewer-fix`): Core Pass, only `tests_only` / `simple_fix` (or none), and gap/coverage/mutation/tests still open after the reviewer stops — stay QA/CR; no bounce for gate-only debt. Revisor may commit tests/simple fixes on that branch (`colleague-review.md` §3b).  
 
