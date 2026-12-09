@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation: `job run sem id` com meta ready + subnet esgotado (warm pools Up)
+
+- **problema:** Mutation DOP-1137 saiu `needs_work` com 7 baselines `job run sem id` / “no Pest summary”. Meta dos slots `mut-dop-1137-0/1` ficava `ready` com app parado; `ensure_running` falhava em `fully subnetted` porque dezenas de `mut-*`/`cov-*` Up de outros cards (KEEP_POOL) prendiam `*_sb_net`. Prune de Exited não liberava. `job run` saía sem job id; o score tratava como baseline sem Pest; arquivos sem `--class` ainda podiam `pass` 100% com baseline infra.
+- **por que é um problema:** gate Mutation falso em qualquer card com N warm pools vivos; o agente tende a “corrigir testes” e o mid-run recreate nunca rodava (state continuava ready).
+- **resolvido como:** `lib/sandbox/backend-container.sh` — após prune exited, `workvm_sandbox_reclaim_foreign_warm_pools` destrói mut/cov estrangeiros (não `running_job`; prefere slots com container Up) e retenta o `up` (create + ensure; até 4 rounds). Destroy no reclaim: `for` + `id=${line##*|}` + `</dev/null` (while-read no stdin era drenado pelo docker/mysql; `${line#*|}` com chave `live|ts|id` destruía id inválido). `lib/host-card.sh` — mesmo reclaim no `compose_up` do card. `lib/sandbox/job.sh` — ensure fail grava job diagnóstico + `state=failed` (imprime job id). `workvm-host-card-mutation` — recreate+retry em baseline infra; stderr do job não vai para `/dev/null`. `lib/mutation/score.py` — `notes=baseline infra` + agent_action pedindo remesure (não edit de teste). Prompt `mutation-testing.md`. Sessão DOP-1137: reclaim 12 foreign → `mut-dop-1137-0` ready + `job run` ok.
+
 ## Host-card: `route:cache` do http envenena Pest (`RouteNotFoundException` em massa)
 
 - **problema:** AUTORUN do `http` faz `route:cache` → `bootstrap/cache/routes-v7.php` no bind mount do worktree. Depois de rebase/rename (ex. `project-funnels.legacy.index` no DOP-1306), o arquivo fica stale. O menu Tests só limpava `config:clear` → ~900 fails com a mesma `Route [… ] not defined` sem regressão de produto.

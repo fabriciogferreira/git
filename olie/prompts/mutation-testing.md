@@ -22,11 +22,14 @@ Default artifact:
 
 After the user says they ran Mutation (`i run` / pasted path): **confirm a new run** before remediating — `measured_at` / a newer `YYYYMMDD-HHMMSS/` under that folder must be fresher than the previous artifact. Same `measured_at` + no new dir = measure did not start (manager aborted or was not started); do not treat docker `unhealthy` on mut `app` (`sleep infinity`) as the blocker — that was image HEALTHCHECK noise (fixed in `olie/sandbox/compose.slim.yml`).
 
+Infra baselines (`notes` / `agent_action` with **job run / ensure_running / subnet pool**, or baseline text `job run sem id` / `fully subnetted`): **do not edit tests**. Ask the user to re-run **Mutation** — create/ensure reclaim foreign `mut-*`/`cov-*` warm pools when the Docker address pool is exhausted. Same for “no Pest summary” when the log is only infra.
+
 ## What you do
 
 1. Open `latest.json` (only after confirming it is the new measure).
 2. If `status` is `pass` or `empty` → report clean; next handoff is manager **Tests**, then **Typecheck**, then `finalize.md`, when that owns the chain. Stop.
 3. If `needs_work` / `error`:
+   - If every blocked file is infra (subnet / ensure / job run sem id / no Pest summary with only infra log): stop and ask remesure Mutation — no test changes.
    - For each `files[]` with `agent_action`: implement the **smallest** assertion change in that `*Test.php` to kill listed in-scope mutants, **or** if a mutant is truly behavior-preserving: write markdown rows (`| \`tests/…\` | \`equivalent\` | … ids + sha:… |`) and upsert via the host bridge (silent sandbox cannot write XDG):
 
 ```bash

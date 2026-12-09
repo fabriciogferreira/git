@@ -84,11 +84,8 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
-    workvm_sandbox_container_prune_unused_networks
-    workvm_sandbox_container_heal_networks "$project" "$project_name"
-
     workvm_sandbox_log "compose up ($project_name profile=$profile)"
-    workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans || return 1
+    workvm_sandbox_container_compose_up_with_subnet_retry "$id" "$project" "$project_name" "$profile" || return 1
 
     workvm_sandbox_meta_set "$id" compose_project "$project_name"
     workvm_sandbox_meta_set "$id" port_base "$port_base"
@@ -125,12 +122,146 @@ workvm_sandbox_container_compose() {
     )
 }
 
+# Código do warm pool a partir do id (mut-dop-1137-0 → dop-1137; cov-tv-41-1 → tv-41).
+workvm_sandbox_warm_pool_code() {
+    printf '%s' "$1" | sed -E 's/^(mut|cov)-//; s/-[0-9]+$//'
+}
+
+# KEEP_POOL deixa mut-/cov-* Up de outros cards prendendo *_sb_net. Prune de
+# Exited não basta. Destroy dos pools estrangeiros (não running_job), mais
+# antigos primeiro — o gate do card atual recria o próprio pool.
+# Uso: workvm_sandbox_reclaim_foreign_warm_pools <keep_sandbox_id>
+workvm_sandbox_reclaim_foreign_warm_pools() {
+    local keep_id="$1"
+    local keep_code max destroyed=0 root id state updated line
+    local -a candidates=()
+    keep_code="$(workvm_sandbox_warm_pool_code "$keep_id")"
+    max="${WORKVM_SANDBOX_RECLAIM_MAX:-8}"
+    case "$max" in
+        ''|*[!0-9]*) max=8 ;;
+    esac
+    [ "$max" -ge 1 ] || return 0
+    root="$(workvm_sandbox_root)"
+    [ -d "$root" ] || return 0
+
+    while IFS= read -r id; do
+        [ -n "$id" ] || continue
+        case "$id" in
+            mut-*|cov-*) ;;
+            *) continue ;;
+        esac
+        case "$id" in
+            "mut-${keep_code}-"*|"cov-${keep_code}-"*) continue ;;
+        esac
+        state="$(workvm_sandbox_meta_get "$id" state 2>/dev/null || true)"
+        case "$state" in
+            running_job|creating|destroying) continue ;;
+        esac
+        updated="$(workvm_sandbox_meta_get "$id" updated_at 2>/dev/null || true)"
+        [ -n "$updated" ] || updated="1970-01-01T00:00:00Z"
+        # 0 = tem container Up (libera *_sb_net de verdade); 1 = só meta.
+        local live=1
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qE "^sb-${id}-"; then
+            live=0
+        fi
+        candidates+=("${live}|${updated}|${id}")
+    done < <(find "$root" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+
+    [ "${#candidates[@]}" -gt 0 ] || return 0
+    # Ordena sem pipe→while: destroy/docker leem stdin e esvaziavam o feed
+    # (só 1 pool destruído → subnet ainda esgotado).
+    mapfile -t candidates < <(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort)
+    for line in "${candidates[@]}"; do
+        [ -n "$line" ] || continue
+        # live|updated_at|id — pegar só o id (último campo).
+        id="${line##*|}"
+        [ -n "$id" ] || continue
+        workvm_sandbox_log "subnet reclaim: destroy foreign warm pool $id (keep=${keep_code})"
+        if declare -F workvm_sandbox_destroy >/dev/null 2>&1; then
+            workvm_sandbox_destroy "$id" </dev/null || true
+        else
+            workvm_sandbox_container_destroy "$id" </dev/null || true
+            if workvm_assert_safe_destructive_path "$(workvm_sandbox_dir "$id")"; then
+                rm -rf "$(workvm_sandbox_dir "$id")"
+            fi
+        fi
+        destroyed=$((destroyed + 1))
+        [ "$destroyed" -ge "$max" ] && break
+    done
+
+    workvm_sandbox_log "subnet reclaim: destroyed $destroyed foreign mut/cov (max=$max keep=${keep_code})"
+    WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_sandbox_container_prune_unused_networks
+    return 0
+}
+
+# compose up com prune; se subnetted → prune exited → reclaim foreign warm pools → retry.
+# Uso: workvm_sandbox_container_compose_up_with_subnet_retry <id> <project> <project_name> <profile>
+workvm_sandbox_container_compose_up_with_subnet_retry() {
+    local id="$1" project="$2" project_name="$3" profile="$4"
+    local up_out up_rc
+
+    workvm_sandbox_container_prune_unused_networks
+    workvm_sandbox_container_heal_networks "$project" "$project_name"
+    set +e
+    up_out="$(workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans 2>&1)"
+    up_rc=$?
+    set -e
+    if [ "$up_rc" -eq 0 ]; then
+        return 0
+    fi
+    if ! printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+        printf '%s\n' "$up_out" >&2
+        return "$up_rc"
+    fi
+
+    workvm_sandbox_log "sandbox $id: subnet pool esgotado — prune exited + retry up"
+    WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_sandbox_container_prune_unused_networks
+    workvm_sandbox_container_heal_networks "$project" "$project_name"
+    set +e
+    up_out="$(workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans 2>&1)"
+    up_rc=$?
+    set -e
+    if [ "$up_rc" -eq 0 ]; then
+        return 0
+    fi
+    if ! printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+        printf '%s\n' "$up_out" >&2
+        return "$up_rc"
+    fi
+
+    # Vários rounds: reclaim (até RECLAIM_MAX por round) até o up passar ou
+    # não destruir mais nada (N cards KEEP_POOL podem precisar >1 onda).
+    local round=0 max_rounds="${WORKVM_SANDBOX_RECLAIM_ROUNDS:-4}"
+    case "$max_rounds" in
+        ''|*[!0-9]*) max_rounds=4 ;;
+    esac
+    while [ "$round" -lt "$max_rounds" ]; do
+        round=$((round + 1))
+        workvm_sandbox_log "sandbox $id: subnet ainda esgotado — reclaim foreign mut/cov (round $round/$max_rounds)"
+        workvm_sandbox_reclaim_foreign_warm_pools "$id"
+        workvm_sandbox_container_heal_networks "$project" "$project_name"
+        set +e
+        up_out="$(workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans 2>&1)"
+        up_rc=$?
+        set -e
+        if [ "$up_rc" -eq 0 ]; then
+            return 0
+        fi
+        if ! printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+            printf '%s\n' "$up_out" >&2
+            return "$up_rc"
+        fi
+    done
+    printf '%s\n' "$up_out" >&2
+    return "$up_rc"
+}
+
 # Docker reiniciado (restart=no) deixa o sandbox "idle" no meta com o app parado.
 # Religa antes do job; se o pool de subnets do Docker estiver esgotado, libera
-# redes de apps exited e tenta o `up` de novo uma vez.
+# redes de apps exited, depois warm pools estrangeiros, e tenta o `up` de novo.
 workvm_sandbox_container_ensure_running() {
     local id="$1"
-    local service running project project_name profile up_out up_rc
+    local service running project project_name profile
     service="$(workvm_sandbox_container_default_service "$id")"
     running="$(workvm_sandbox_container_compose "$id" ps -q --status running "$service" 2>/dev/null || true)"
     if [ -n "$running" ]; then
@@ -144,24 +275,7 @@ workvm_sandbox_container_ensure_running() {
     [ -n "$profile" ] || profile="tests"
 
     workvm_sandbox_log "sandbox $id: service $service parado → compose up ($project_name profile=$profile)"
-    workvm_sandbox_container_prune_unused_networks
-    workvm_sandbox_container_heal_networks "$project" "$project_name"
-    set +e
-    up_out="$(workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans 2>&1)"
-    up_rc=$?
-    set -e
-    if [ "$up_rc" -eq 0 ]; then
-        return 0
-    fi
-    if printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
-        workvm_sandbox_log "sandbox $id: subnet pool esgotado — prune exited + retry up"
-        WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_sandbox_container_prune_unused_networks
-        workvm_sandbox_container_heal_networks "$project" "$project_name"
-        workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
-        return $?
-    fi
-    printf '%s\n' "$up_out" >&2
-    return "$up_rc"
+    workvm_sandbox_container_compose_up_with_subnet_retry "$id" "$project" "$project_name" "$profile"
 }
 
 workvm_sandbox_container_destroy() {

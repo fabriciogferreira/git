@@ -2604,19 +2604,102 @@ workvm_host_card_compose_up() {
     if printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
         workvm_host_card_log "subnet pool esgotado — prune exited + retry up ($pname)"
         WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks
-        (
-            cd "$compose_dir"
+        set +e
+        up_out="$(
+            cd "$compose_dir" || exit 1
             set -a
             # shellcheck disable=SC1091
             [ -f .env ] && source .env
             set +a
             export COMPOSE_PROJECT_NAME="$pname"
-            docker compose "$@"
-        )
-        return $?
+            docker compose "$@" 2>&1
+        )"
+        up_rc=$?
+        set -e
+        if [ "$up_rc" -eq 0 ]; then
+            printf '%s\n' "$up_out"
+            return 0
+        fi
+        if printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+            # hc-olie-dop-1137 → dop-1137. Warm pools de outros cards prendem *_sb_net.
+            local keep_code
+            keep_code="$(printf '%s' "$pname" | sed -E 's/^hc-[a-z0-9]+-//')"
+            workvm_host_card_reclaim_foreign_warm_pools "$keep_code" || true
+            (
+                cd "$compose_dir"
+                set -a
+                # shellcheck disable=SC1091
+                [ -f .env ] && source .env
+                set +a
+                export COMPOSE_PROJECT_NAME="$pname"
+                docker compose "$@"
+            )
+            return $?
+        fi
+        printf '%s\n' "$up_out" >&2
+        return "$up_rc"
     fi
     printf '%s\n' "$up_out" >&2
     return "$up_rc"
+}
+
+# Destroy mut-/cov-* de outros códigos quando o address pool do Docker esgota.
+# Uso: workvm_host_card_reclaim_foreign_warm_pools <keep_code>  # ex. dop-1137
+workvm_host_card_reclaim_foreign_warm_pools() {
+    local keep_code="$1"
+    local max="${WORKVM_SANDBOX_RECLAIM_MAX:-8}"
+    local sb_bin root id state updated destroyed=0 line
+    local -a candidates=()
+    case "$max" in
+        ''|*[!0-9]*) max=8 ;;
+    esac
+    [ -n "$keep_code" ] || return 0
+    sb_bin="$(workvm_host_card_meta_repo)/bin/workvm-sandbox"
+    [ -x "$sb_bin" ] || sb_bin="${HOME}/git/bin/workvm-sandbox"
+    [ -x "$sb_bin" ] || return 0
+    root="${WORKVM_SANDBOX_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes}"
+    [ -d "$root" ] || return 0
+
+    while IFS= read -r id; do
+        [ -n "$id" ] || continue
+        case "$id" in
+            mut-*|cov-*) ;;
+            *) continue ;;
+        esac
+        case "$id" in
+            "mut-${keep_code}-"*|"cov-${keep_code}-"*) continue ;;
+        esac
+        state="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('state',''))" \
+            "$root/$id/meta.json" 2>/dev/null || true)"
+        case "$state" in
+            running_job|creating|destroying) continue ;;
+        esac
+        updated="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('updated_at',''))" \
+            "$root/$id/meta.json" 2>/dev/null || true)"
+        [ -n "$updated" ] || updated="1970-01-01T00:00:00Z"
+        local live=1
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qE "^sb-${id}-"; then
+            live=0
+        fi
+        candidates+=("${live}|${updated}|${id}")
+    done < <(find "$root" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+
+    [ "${#candidates[@]}" -gt 0 ] || return 0
+    # for + mapfile: destroy/docker consomem stdin se while read no feed.
+    mapfile -t candidates < <(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort)
+    for line in "${candidates[@]}"; do
+        [ -n "$line" ] || continue
+        id="${line##*|}"
+        [ -n "$id" ] || continue
+        workvm_host_card_log "subnet reclaim: destroy foreign warm pool $id (keep=$keep_code)"
+        "$sb_bin" destroy "$id" </dev/null >/dev/null 2>&1 || true
+        destroyed=$((destroyed + 1))
+        [ "$destroyed" -ge "$max" ] && break
+    done
+
+    workvm_host_card_log "subnet reclaim: destroyed $destroyed foreign mut/cov (max=$max keep=$keep_code)"
+    WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
+    return 0
 }
 
 # Para stack do card (down sem -v), destrói mut/cov do código, fecha Cursor;

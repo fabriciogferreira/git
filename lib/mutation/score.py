@@ -302,6 +302,33 @@ def score_test_file(
             notes="baseline empty",
             baseline_ok=False,
         )
+    # job run sem id / subnetted / ensure_running — não é falha de assert.
+    # Inclui arquivos sem --class (antes caíam em pass 100% com baseline infra).
+    infra_job = bool(
+        re.search(
+            r"job run sem id|ensure_running failed|fully subnetted|"
+            r"address pools have been fully subnetted",
+            baseline_clean,
+            re.I,
+        )
+    )
+    if infra_job:
+        return FileResult(
+            file=test,
+            status="blocked",
+            result="—",
+            classes=classes,
+            in_scope_untested=[],
+            pest_raw_score=None,
+            sha=sha,
+            agent_action=(
+                f"Baseline infra for {test} (job run / ensure_running / Docker "
+                "subnet pool). Do not edit tests — re-run Mutation in the manager "
+                "(create/ensure reclaim foreign mut/cov warm pools)."
+            ),
+            notes="baseline infra (job/ensure/subnet)",
+            baseline_ok=False,
+        )
     pest_passed = bool(
         re.search(r"Tests:\s+\d+\s+passed", baseline_clean, re.I)
         or re.search(r"\bPASS\b", baseline_clean)
@@ -336,7 +363,8 @@ def score_test_file(
             sha=sha,
             agent_action=(
                 f"Baseline for {test} has no Pest summary (infra/log copy). "
-                "Re-run Mutation after mut pool / testing-db-cache is healthy."
+                "Re-run Mutation after mut pool / testing-db-cache is healthy "
+                "(do not edit tests for this)."
             ),
             notes="baseline missing pest summary",
             baseline_ok=False,

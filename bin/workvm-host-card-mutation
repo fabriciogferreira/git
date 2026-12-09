@@ -204,7 +204,26 @@ workvm_mutation_copy_sb_job_log() {
     [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
     [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
 }
+
+# Meta ready + app parado / subnetted → ensure falha. Destroy+create do slot
+# (reclaim foreign roda no create/ensure) e sync dirty do card.
+workvm_mutation_recreate_slot() {
+    local sid="$1"
+    local tip
+    workvm_host_card_log "pool slot $sid — recreate (ensure/job infra)"
+    "$SB_BIN" destroy "$sid" 2>/dev/null || true
+    tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$tip" ]; then
+        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
+            || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || return 1
+    else
+        "$SB_BIN" create --name "$sid" --project "$project" --profile mutation || return 1
+    fi
+    "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+    return 0
+}
 export -f workvm_mutation_copy_sb_job_log
+export -f workvm_mutation_recreate_slot
 export -f workvm_host_card_log
 
 # Processos do `pest --mutate --parallel` no slot: floor(cpus)-1, teto
@@ -261,27 +280,40 @@ workvm_mutation_run_file_on_sandbox() {
     workvm_host_card_log "baseline [$sid] $test_path (mutate processes=$procs)"
     workvm_host_card_heartbeat_start "baseline [$sid] $test_path"
     set +e
+    # stderr do job run vai para o blog via copy; não engolir no /dev/null —
+    # ensure_running / subnet reclaim logam a causa real.
     out="$("$SB_BIN" job run "$sid" -- \
         env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
-        php artisan test --compact "$test_path" 2>/dev/null)"
+        php artisan test --compact "$test_path" 2>"$blog.stderr")"
     brc=$?
     set -e
     workvm_host_card_heartbeat_stop
     job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
     workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+    [ -s "$blog.stderr" ] && { printf '\n# job_run_stderr\n'; cat "$blog.stderr"; } >>"$blog"
+    rm -f "$blog.stderr"
     printf '\n# exit=%s job=%s sandbox=%s\n' "$brc" "$job_id" "$sid" >>"$blog"
-    if [ "$brc" -ne 0 ]; then
-        workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+    # Infra (sem Pest): recreate slot + 1 retry. Flake de teste: retry no mesmo slot.
+    if [ "$brc" -ne 0 ] || [ -z "$job_id" ] \
+        || grep -qiE 'job run sem id|ensure_running failed|fully subnetted' "$blog" 2>/dev/null; then
+        if [ -z "$job_id" ] || grep -qiE 'job run sem id|ensure_running failed|fully subnetted' "$blog" 2>/dev/null; then
+            workvm_host_card_log "baseline infra ($test_path) — recreate $sid + retry"
+            workvm_mutation_recreate_slot "$sid" || true
+        else
+            workvm_host_card_log "baseline vermelha ($test_path) — retry 1× (flake)"
+        fi
         workvm_host_card_heartbeat_start "baseline retry [$sid] $test_path"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
             env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
-            php artisan test --compact "$test_path" 2>/dev/null)"
+            php artisan test --compact "$test_path" 2>"$blog.stderr")"
         brc=$?
         set -e
         workvm_host_card_heartbeat_stop
         job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
         workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$blog"
+        [ -s "$blog.stderr" ] && { printf '\n# job_run_stderr\n'; cat "$blog.stderr"; } >>"$blog"
+        rm -f "$blog.stderr"
         printf '\n# retry_exit=%s job=%s\n' "$brc" "$job_id" >>"$blog"
     fi
     if [ "$brc" -ne 0 ]; then
@@ -327,7 +359,7 @@ workvm_mutation_run_file_on_sandbox() {
     done
 }
 export -f workvm_mutation_run_file_on_sandbox
-export SB_BIN run_dir
+export SB_BIN run_dir project api_main api_repo
 
 if [ "$jobs_n" -gt 1 ]; then
     # --- warm pool: um *Test.php por sandbox, reusa slots entre ondas ---

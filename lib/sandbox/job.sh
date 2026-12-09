@@ -62,7 +62,54 @@ workvm_sandbox_job_run() {
     local backend
     backend="$(workvm_sandbox_meta_get "$sandbox_id" backend 2>/dev/null || true)"
     if [ "${backend:-container}" = "container" ]; then
-        workvm_sandbox_container_ensure_running "$sandbox_id" || return 1
+        local ensure_out ensure_rc=0
+        set +e
+        ensure_out="$(workvm_sandbox_container_ensure_running "$sandbox_id" 2>&1)"
+        ensure_rc=$?
+        set -e
+        if [ "$ensure_rc" -ne 0 ]; then
+            # Sem job_id o mutation copia "job run sem id" genérico e o slot
+            # fica ready (sem mid-run recreate). Grava job diagnóstico + failed.
+            local job_id job_dir finished
+            job_id="$(workvm_sandbox_job_new_id)"
+            job_dir="$(workvm_sandbox_job_dir "$sandbox_id" "$job_id")"
+            mkdir -p "$job_dir/artifacts"
+            printf '%s\n' "${cmd[@]}" >"$job_dir/command.txt"
+            : >"$job_dir/stdout.log"
+            {
+                printf 'ensure_running failed (compose/up/subnet/before_job)\n'
+                printf '%s\n' "$ensure_out"
+            } >"$job_dir/stderr.log"
+            finished="$(workvm_sandbox_now_iso)"
+            WORKVM_SB_JOB_DIR="$job_dir" WORKVM_SB_SANDBOX="$sandbox_id" \
+                WORKVM_SB_JOB="$job_id" WORKVM_SB_SERVICE="$service" \
+                WORKVM_SB_STARTED="$finished" WORKVM_SB_FINISHED="$finished" \
+                WORKVM_SB_RC="$ensure_rc" python3 - <<'PY'
+import json, os
+cmd = open(os.path.join(os.environ["WORKVM_SB_JOB_DIR"], "command.txt")).read().splitlines()
+meta = {
+    "job_id": os.environ["WORKVM_SB_JOB"],
+    "sandbox_id": os.environ["WORKVM_SB_SANDBOX"],
+    "service": os.environ["WORKVM_SB_SERVICE"],
+    "command": cmd,
+    "started_at": os.environ["WORKVM_SB_STARTED"],
+    "finished_at": os.environ["WORKVM_SB_FINISHED"],
+    "duration_seconds": 0,
+    "exit_code": int(os.environ["WORKVM_SB_RC"]),
+    "state": "finished",
+    "error": "ensure_running_failed",
+}
+open(os.path.join(os.environ["WORKVM_SB_JOB_DIR"], "meta.json"), "w").write(
+    json.dumps(meta, indent=2) + "\n"
+)
+PY
+            workvm_sandbox_meta_set "$sandbox_id" state "failed"
+            workvm_sandbox_meta_set "$sandbox_id" updated_at "$finished"
+            workvm_sandbox_log "job $job_id ensure_running failed → state=failed"
+            [ -n "$ensure_out" ] && printf '%s\n' "$ensure_out" >&2
+            printf '%s\n' "$job_id"
+            return 1
+        fi
     fi
 
     local job_id job_dir
