@@ -9,7 +9,7 @@
 | lint | n/a |
 | contraste | n/a |
 | feedback | n/a |
-| comportamento | falhou — meet ainda renderiza só `<img>` (sem ramo VIDEO / Media); front principal ok no exame de vista |
+| comportamento | falhou — meet ainda renderiza só `<img>` (sem `<Media />` / ramo VIDEO); upload do exame no meet só aceita imagem; front principal ok no ramo VIDEO do exame |
 
 **Back**
 diff: `73dacd0..5225680` (vs `preview`, sem Pint isolado)
@@ -21,4 +21,4 @@ diff: `73dacd0..5225680` (vs `preview`, sem Pint isolado)
 | coverage | pending (user) — artefato manager ausente |
 | all test | n/a (não medido nesta review) |
 
-**PRs:** api#121 · front#146 · meet-front#45 (OPEN; meet `UNSTABLE`)
+**PRs:** api#121 · front#146 · meet-front#45 (OPEN; meet/api `UNSTABLE`)
