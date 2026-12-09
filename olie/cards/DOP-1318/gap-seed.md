@@ -1,7 +1,7 @@
 # Gap seed — DOP-1318
 
 - status: `ready`
-- measured_at: 2026-12-09T09:38:10
+- measured_at: 2026-12-09T09:39:14
 - tip: `57f094b0ea605e8c7a757ac81e06d62505fab6f8`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1318/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1318/worktree/git/olie/cards/DOP-1318`
