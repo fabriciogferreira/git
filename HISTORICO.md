@@ -8,9 +8,9 @@
 
 ## Coverage/Mutation/Gap: `develop` local atrasado inflava o change-set
 
-- **problema:** depois do rebase em `origin/develop`, Coverage (e Mutation/Gap que reusam `change_set_paths`) listava ~170 `app/**` de outros PRs; o card DOP-1306 só mudava ~18. O `develop` local do worktree ficava dezenas de commits atrás do remoto.
+- **problema:** depois do rebase em `origin/develop`, Coverage (e Mutation/Gap que reusam `change_set_paths`) listava ~170 `app/**` de outros PRs; o card DOP-1306 só mudava ~18. O `develop` local do worktree ficava dezenas de commits atrás do remoto. Recidiva no DOP-1298 (Gap/Coverage ~197 `app/` vs ~74 em `origin/develop...HEAD`) após `merge develop into` no tip da feature.
 - **por que é um problema:** `git_merge_base_ref` preferia o branch local `develop` a `origin/develop`. `develop...HEAD` virava “tudo que entrou no remoto desde o tip velho” + o card → `needs_work` falso em billing/studio/etc.
-- **resolvido como:** `lib/coverage/score.py` — preferir `origin/<name>` antes do local; regressão em `score_test.py`. Mutation/Gap já importam essa função. Na sessão: `git branch -f develop origin/develop` no api-main do card e re-rodar Coverage.
+- **resolvido como:** `lib/coverage/score.py` — preferir `origin/<name>` antes do local; regressão em `score_test.py`. Mutation/Gap já importam essa função. Na sessão: `git branch -f develop origin/develop` no api-main do card e re-rodar Gap → Coverage.
 
 ## Colleague review lia tip local velho após rebase do autor
 
