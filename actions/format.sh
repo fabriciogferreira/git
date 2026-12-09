@@ -27,13 +27,6 @@ if [ ! -f "$CARDS_FILE" ]; then
     exit 0
 fi
 
-if [ ! -f "$HOST_CARD_FORMAT_CMD" ] && [ ! -x "$HOST_CARD_FORMAT_CMD" ]; then
-    terminal_normal
-    printf "Wrapper Format não encontrado: %s\n" "$HOST_CARD_FORMAT_CMD"
-    read -r _
-    exit 1
-fi
-
 printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Format - Select project"
 PROJECT="$MENU_RESULT"
@@ -57,6 +50,29 @@ CODE="$MENU_RESULT"
 [ "$CODE" = "Back" ] && exit 0
 
 CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+
+# Prefer bin do meta do card (TV backend vs Olie app).
+HOST_CARD_FORMAT_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-format" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_FORMAT_CMD"
+) || HOST_CARD_FORMAT_CMD="${HOST_CARD_FORMAT_CMD:-$SCRIPT_DIR/bin/workvm-host-card-format}"
+
+if [ ! -f "$HOST_CARD_FORMAT_CMD" ] && [ ! -x "$HOST_CARD_FORMAT_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Format não encontrado: %s\n" "$HOST_CARD_FORMAT_CMD"
+    read -r _
+    exit 1
+fi
 
 terminal_normal
 manager_banner "$PROJECT" "$CODE"

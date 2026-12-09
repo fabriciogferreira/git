@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Finalize/Format Televisão: `hc-…-app-1` parado (serviço é `backend`)
+
+- **problema:** Finalize do TV-41 comitou API/front mas parou no Format com `container parado: hc-televisao-tv-41-app-1` → sem push/PR tip. O bin `workvm-host-card-format` hardcodava `app-1`; compose Televisão só sobe `backend`.
+- **por que é um problema:** handoff Author→QA/CR incompleto em todo card TV; commits ficam `ahead` locais; atrito repetido (mesmo padrão Coverage/Pest).
+- **resolvido como:** Format usa `workvm_host_card_php_compose_service` (`backend` TV, `app` demais); `actions/format.sh` faz `prefer_meta` do bin (como pre-qa/Tests).
+
 ## Tests Televisão: Pest paralelo 429 em rotas públicas (`throttle:6,1`)
 
 - **problema:** gate Tests no TV-41 (e qualquer card TV) falhava ~17× com HTTP 429 em Lead/Complaint/DoctorSignUp. Rotas `public/*` usam `throttle:6,1`; o compose host-card injeta `CACHE_STORE=redis` no `backend`, e o `CACHE_STORE=array` do `phpunit.xml` **não** vence env já setado (sem `force="true"`). Pest `--parallel` (12 processos) compartilha o mesmo bucket Redis por IP → estoura o limite.

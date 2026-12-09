@@ -2,6 +2,8 @@
 # Format: Pint ou PHP CS Fixer no PHP do card, commit só de estilo.
 # Problema: o prompt formatava, misturava o diff no commit de comportamento e gastava token.
 # Arquivo que já estava sujo é formatado no working tree e não entra nesse commit.
+# Problema (TV): container hardcodado hc-<id>-app-1 — Televisão sobe backend;
+# Finalize/Format parava com "container parado" e não fazia push.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -99,7 +101,8 @@ if [ ! -s "$tmp/targets.txt" ]; then
     exit 0
 fi
 
-container="hc-${id}-app-1"
+php_svc="$(workvm_host_card_php_compose_service "$project")"
+container="hc-${id}-${php_svc}-1"
 running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
 if [ "$running" != "true" ]; then
     workvm_host_card_log "container parado: $container (abra o card antes do Format)"
