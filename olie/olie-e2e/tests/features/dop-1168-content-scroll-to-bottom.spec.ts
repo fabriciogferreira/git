@@ -72,14 +72,23 @@ async function seedTallImageMessages(page: Page, projectId: string, count: numbe
                     form.append('text', `e2e-dop-1168-img-${i}`)
                     form.append('file[0]', blob, `dop-1168-tall-${i}.png`)
 
-                    const res = await fetch(`${apiUrl}/api/management/save-media`, {
-                        method: 'POST',
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                            Accept: 'application/json',
-                        },
-                        body: form,
-                    })
+                    let res: Response
+                    try {
+                        res = await fetch(`${apiUrl}/api/management/save-media`, {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                                Accept: 'application/json',
+                            },
+                            body: form,
+                        })
+                    } catch (err) {
+                        // Transient DNS/proxy blips under parallel workers ("Failed to fetch").
+                        lastError = err instanceof Error ? err.message : String(err)
+                        await sleep(Math.min(30, 1 + attempt * 2) * 1000)
+                        continue
+                    }
+
                     const body = (await res.json().catch(() => null)) as {
                         response?: boolean
                         message?: string
