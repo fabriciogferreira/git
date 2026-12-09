@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation: baseline 0-byte por pool de subnet Docker esgotado
+
+- **problema:** Mutation DOP-1306 saiu `needs_work` com 3 baselines vazias (`StepAssistant*` / `ToolAnnotations`). `job run` no `mut-dop-1306-0` falhava: `all predefined address pools have been fully subnetted`. Apps `sb-*-app` **Exited** ainda prendiam `*_sb_net`; o prune só removia rede com `len Containers=0`, então o ensure_running não liberava espaço. Log 0-byte: `copy_sb_job_log` truncava o dest sem job id.
+- **por que é um problema:** gate Mutation falso em qualquer card com muitos pools KEEP_POOL + containers exited; parece falha de teste/infra genérica.
+- **resolvido como:** `lib/sandbox/backend-container.sh` — `prune_exited_sandbox_apps` + prune de redes; `ensure_running` chama prune, e em subnetted faz prune com `MIN_AGE=0` + retry; remove `ensure_running` duplicado. `workvm-host-card-mutation` grava diagnóstico se job id vazio. Sessão: destroy/recreate pool `mut-dop-1306-*` após prune.
+
 ## Coverage/Mutation/Gap: `develop` local atrasado inflava o change-set
 
 - **problema:** depois do rebase em `origin/develop`, Coverage (e Mutation/Gap que reusam `change_set_paths`) listava ~170 `app/**` de outros PRs; o card DOP-1306 só mudava ~18. O `develop` local do worktree ficava dezenas de commits atrás do remoto.

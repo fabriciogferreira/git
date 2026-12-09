@@ -38,13 +38,43 @@ workvm_sandbox_container_heal_networks() {
 }
 
 # Docker's default address pools run out ("all predefined address pools have been fully
-# subnetted") when every idle sandbox keeps its own <project>_sb_net. Remove sandbox
-# networks no container uses; compose recreates them on the next `up`. Networks younger
-# than WORKVM_SANDBOX_NET_MIN_AGE_S (default 600) are kept, so a create running in
-# parallel is not pulled out from under its own `compose up`.
+# subnetted") when every idle sandbox keeps its own <project>_sb_net. Exited sb-*-app
+# containers still pin the network (len Containers > 0), so pruning "empty" nets alone
+# never frees enough space — Mutation/Coverage then write 0-byte baselines.
+# Remove aged exited sandbox apps, then unused *_sb_net. Networks younger than
+# WORKVM_SANDBOX_NET_MIN_AGE_S (default 600) are kept so a parallel create is safe.
+workvm_sandbox_container_prune_exited_sandbox_apps() {
+    local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
+    local cid name status finished finished_epoch
+    while IFS= read -r cid; do
+        [ -n "$cid" ] || continue
+        name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')" || continue
+        case "$name" in
+            sb-mut-*|sb-cov-*) ;;
+            *) continue ;;
+        esac
+        status="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || true)"
+        [ "$status" = "exited" ] || [ "$status" = "dead" ] || continue
+        finished="$(docker inspect -f '{{.State.FinishedAt}}' "$cid" 2>/dev/null || true)"
+        # "2026-12-09T12:00:00.123456789Z" → epoch
+        finished_epoch="$(date -d "${finished%%.*}" +%s 2>/dev/null || true)"
+        if [ -z "$finished_epoch" ] || [ "$finished_epoch" -lt 1 ]; then
+            finished_epoch=0
+        fi
+        if [ "$finished_epoch" -gt 0 ] && [ $(( $(date +%s) - finished_epoch )) -lt "$min_age" ]; then
+            continue
+        fi
+        if docker rm -f "$cid" >/dev/null 2>&1; then
+            workvm_sandbox_log "sandbox app exited removido: $name"
+        fi
+    done < <(docker ps -aq --filter status=exited --filter status=dead 2>/dev/null || true)
+    return 0
+}
+
 workvm_sandbox_container_prune_unused_networks() {
     local min_age="${WORKVM_SANDBOX_NET_MIN_AGE_S:-600}"
     local name in_use created created_epoch
+    workvm_sandbox_container_prune_exited_sandbox_apps
     while IFS= read -r name; do
         [ -n "$name" ] || continue
         in_use="$(docker network inspect "$name" -f '{{len .Containers}}' 2>/dev/null)" || continue
@@ -136,12 +166,12 @@ workvm_sandbox_container_compose() {
     )
 }
 
-# Docker reiniciado para o container (restart=no) deixa o sandbox "idle" no meta, mas
-# o app parado: o job cai no before_job (testing-db-cache) ou no exec. Religa antes de
-# qualquer job; compose up é idempotente quando o stack já está de pé.
+# Docker reiniciado (restart=no) deixa o sandbox "idle" no meta com o app parado.
+# Religa antes do job; se o pool de subnets do Docker estiver esgotado, libera
+# redes de apps exited e tenta o `up` de novo uma vez.
 workvm_sandbox_container_ensure_running() {
     local id="$1"
-    local service running project project_name profile
+    local service running project project_name profile up_out up_rc
     service="$(workvm_sandbox_container_default_service "$id")"
     running="$(workvm_sandbox_container_compose "$id" ps -q --status running "$service" 2>/dev/null || true)"
     if [ -n "$running" ]; then
@@ -155,31 +185,24 @@ workvm_sandbox_container_ensure_running() {
     [ -n "$profile" ] || profile="tests"
 
     workvm_sandbox_log "sandbox $id: service $service parado → compose up ($project_name profile=$profile)"
+    workvm_sandbox_container_prune_unused_networks
     workvm_sandbox_container_heal_networks "$project" "$project_name"
-    workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
-}
-
-# Docker reiniciado para o container (restart=no) deixa o sandbox "idle" no meta, mas
-# o app parado: o job cai no before_job (testing-db-cache) ou no exec. Religa antes de
-# qualquer job; compose up é idempotente quando o stack já está de pé.
-workvm_sandbox_container_ensure_running() {
-    local id="$1"
-    local service running project project_name profile
-    service="$(workvm_sandbox_container_default_service "$id")"
-    running="$(workvm_sandbox_container_compose "$id" ps -q --status running "$service" 2>/dev/null || true)"
-    if [ -n "$running" ]; then
+    set +e
+    up_out="$(workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans 2>&1)"
+    up_rc=$?
+    set -e
+    if [ "$up_rc" -eq 0 ]; then
         return 0
     fi
-
-    project="$(workvm_sandbox_meta_get "$id" project 2>/dev/null || true)"
-    project_name="$(workvm_sandbox_meta_get "$id" compose_project 2>/dev/null || true)"
-    profile="$(workvm_sandbox_meta_get "$id" profile 2>/dev/null || true)"
-    [ -n "$project_name" ] || project_name="$(workvm_sandbox_container_project_name "$id")"
-    [ -n "$profile" ] || profile="tests"
-
-    workvm_sandbox_log "sandbox $id: service $service parado → compose up ($project_name profile=$profile)"
-    workvm_sandbox_container_heal_networks "$project" "$project_name"
-    workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
+    if printf '%s\n' "$up_out" | grep -qi 'address pools have been fully subnetted'; then
+        workvm_sandbox_log "sandbox $id: subnet pool esgotado — prune exited + retry up"
+        WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_sandbox_container_prune_unused_networks
+        workvm_sandbox_container_heal_networks "$project" "$project_name"
+        workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
+        return $?
+    fi
+    printf '%s\n' "$up_out" >&2
+    return "$up_rc"
 }
 
 workvm_sandbox_container_destroy() {

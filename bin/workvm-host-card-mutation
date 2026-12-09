@@ -189,10 +189,18 @@ if [ "$jobs_n" = "auto" ]; then
 fi
 
 # Copia stdout/stderr de um job sandbox → log do run_dir.
+# job_id vazio (compose up falhou / subnetted) não pode deixar dest 0-byte:
+# o score trata baseline vazia como blocked genérico e esconde a causa.
 workvm_mutation_copy_sb_job_log() {
     local sid="$1" job_id="$2" dest="$3"
-    local jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
+    local jdir
     : >"$dest"
+    if [ -z "$job_id" ]; then
+        printf 'sandbox %s: job run sem id (compose/up/before_job falhou; ver subnet pool / testing-db-cache)\n' \
+            "$sid" >>"$dest"
+        return 0
+    fi
+    jdir="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/jobs/${job_id}"
     [ -f "$jdir/stdout.log" ] && cat "$jdir/stdout.log" >>"$dest"
     [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
 }
