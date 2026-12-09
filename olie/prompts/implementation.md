@@ -25,7 +25,7 @@ Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisio
 
 ### 1. Stage
 
-MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. Do not start a project execution — manager **Prepare** does that when the card is already 'Em progresso' or 'QA/CR'.
+MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Already there → continue. Other stage → report and wait. Do not start a project execution — manager **Prepare** does that when the card is already 'Em progresso', 'QA/CR', or 'Revisão produção'.
 
 ### 2. Git
 
@@ -50,6 +50,8 @@ reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (
 ### 5. Done
 
 Checklist complete + report (files, tests, open issues).
+
+**Caderno — Como validar em produção (required):** via MCP `get-notebook-tool` + `create-notebook-page-tool` / `edit-notebook-page-tool`, ensure a page titled exactly `Como validar em produção` with **3–7** steps a production reviewer can run on **gui1** (where to click, what to observe, expected result). Prefer this page over chat-only steps. No passwords, no `*.olie.localhost`, no private e2e/host jargon (`workflow-policy/card-context.md`).
 
 **Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
 

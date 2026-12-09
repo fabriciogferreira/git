@@ -1,6 +1,131 @@
 # Media — DOP-1183
 
-_filter=default · 89 items_
+_filter=default · 103 items_
+
+## 01a25af5-ed1d-7229-bf65-ee560c306e72
+
+- at: `2026-12-09T13:19:56.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>Vinicius Cruz</s> para <b>Vinicius Cruz, Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
+
+## 01a25ae3-f8bd-7138-872d-1b0506e5cad9
+
+- at: `2026-12-09T13:00:19.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz> obg por lembrar, rodei aqui e essa aí foi a saída
+
+## 01a25ae3-c7d4-732a-8d1f-2c4b7d9f2818
+
+- at: `2026-12-09T13:00:06.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/oGYdaHZOQsMry0pKkmc2weTIB6jzENFSRuLh-captura-de-tela-2026-12-09-as-100001-at-2x.png`
+
+## 01a25acd-db29-7149-b941-b69b061abf15
+
+- at: `2026-12-09T12:36:10.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+<u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva> pelo que eu testei está tudo ok, só falta rodar o comando `automations:repair-interrupted-state` de novo
+
+## 01a251b5-7e67-702a-bf58-65c85340ca15
+
+- at: `2026-12-07T18:12:58.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Revisão produção</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a251b3-f686-73bf-a58b-2df2139f5e65
+
+- at: `2026-12-07T18:11:18.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [[ec2786d](https://github.com/olie-ai/api-main/commit/ec2786d724b55186966ea3ca83a4fce898e7b13a)] (develop ⬅ bugfix/DOP-1183-interrupted-automation-state) Merge pull request #765 from olie-ai/bugfix/DOP-1183-interrupted-automation-state
+
+DOP-1183: api-main handoff
+
+## 01a251b3-c933-7165-b211-c48286c23dba
+
+- at: `2026-12-07T18:11:06.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] O PR [DOP-1183: api-main handoff](https://github.com/olie-ai/api-main/pull/765) foi aprovado por [GuiHSilva](https://github.com/GuiHSilva): Aprovado. A cascata de 2 saltos agora atribui quem moveu o card: o listener deixou de parar na conta de sistema do worker. O teste com usuário real cobre o caso.
+
+## 01a250d7-433c-73f3-96ff-94b3ae0b4fc3
+
+- at: `2026-12-07T14:10:14.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2505b-d72d-723a-8107-c47486ee7f6f
+
+- at: `2026-12-07T11:55:25.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 78</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a24212-2c0c-709c-b84b-3dc0d6504b5a
+
+- at: `2026-12-04T17:20:16.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24212-2af2-700a-ab38-93280653404d
+
+- at: `2026-12-04T17:20:16.000000Z`
+- by: —
+- type: `1`
+
+Desmarcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24212-27f5-72e9-97d9-8f3d4f5ebbc3
+
+- at: `2026-12-04T17:20:15.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Adicione informações sobre o que precisa ser atualizado</b> alterada de <s>vazio</s> para <b>Endpoint `GET api/management/automations/{automation}/logs`: o campo `status` dos logs pode agora ser `running` (execução em andamento, gravada logo no início) ou `interrupted` (execução que parou no meio e foi marcada na recuperação), além de `completed` e `failed`. O formato da resposta não muda, não há campos novos nem removidos, e o limite de 20 logs continua. Atualizar a documentação e os exemplos de status do log de automação no Postman.</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24212-27d8-7256-bc56-121b8cb49496
+
+- at: `2026-12-04T17:20:15.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Precisa atualizar a documentação do api-main no Postman?</b> alterada de <s>Não</s> para <b>Sim</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a24135-3fc6-736f-9a50-1c8d00cbdc92
+
+- at: `2026-12-04T13:18:58.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º Correção
+
+**Back**
+diff: e4ffbaff..(árvore de trabalho, sem commit nesta passagem)
+| check | resultado |
+| --- | --- |
+| pint | n/a (correção não formata) |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | 258 passed / 258 total (cascata: 4 suites; reparo: 2 suites) |
+
+Triagem: 1 ponto aberto do PR #765 (quem moveu o card some na cascata) corrigido: a cascata agora usa o causer da automação pai quando a conta de sistema está ativa. Pontos do PR #726 já estavam cobertos por testes e foram fechados. Sem commit/push.
 
 ## 01a24128-cf1f-7148-9573-807f0b274e09
 

@@ -44,7 +44,7 @@ For each colleague card in 'QA/CR': run manager **Prepare** (starts the executio
 
 ## 2. Production review
 
-Review cards in 'Revisão de Produção' that are already in production with `~/git/olie/prompts/production-review.md`. Production checks use the gui1 frame at https://gui1.olie.ai (see **Production verification URL** in `~/git/olie/prompts/workflow-policy/host.md`).
+Review cards in 'Revisão de Produção' that are already in production with `~/git/olie/prompts/production-review.md`. For each: run manager **Prepare** (starts the execution), **Card Spec**, then paste the production-review prompt. Order inside that prompt: **plan** (prefer Caderno **Como validar em produção**) → **deploy gate** → verify on gui1 → evidence table. Credentials: **Production verification** in `~/git/olie/prompts/workflow-policy/host.md` (env file, not the prompt).
 
 ## 3. Choose a card
 
@@ -83,7 +83,7 @@ Then hand it off with `finalize` to 'QA/CR' again (same Author script as impleme
 
 ## 6. Production
 
-When the card reaches 'Revisão de Produção' and the change is in production, review it as in step 2. That prompt records Pass, Fail, or Blocked. `finalize` moves a Pass to 'concluído' or a Fail to 'corrigir'.
+When the card reaches 'Revisão de Produção' and the change is in production, review it as in step 2 (plan → deploy → evidence). That prompt records Pass, Fail, or Blocked. `finalize` moves a Pass to 'concluído' or a Fail to 'corrigir'.
 
 ## Several cards at once
 

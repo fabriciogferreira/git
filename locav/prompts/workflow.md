@@ -44,7 +44,7 @@ Combined outcome (see **Colleague review outcome** in `workflow-policy/gates.md`
 
 ## 2. Production review
 
-Review cards in 'Revisão em Produção' that are already in production with `~/git/locav/prompts/production-review.md`.
+Review cards in 'Revisão em Produção' that are already in production with `~/git/locav/prompts/production-review.md`. For each: run manager **Prepare** (starts the execution), **Card Spec**, then paste the production-review prompt. Order: **plan** (prefer Caderno **Como validar em produção**) → **deploy gate** → verify → evidence.
 
 ## 3. Choose a card
 

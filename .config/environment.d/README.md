@@ -39,7 +39,25 @@ O `project-setup` / `project-start` clona os `CLONE_REPOS` via `gh repo clone` (
 
 Não coloque PAT do GitHub no `environment.d` só para o agente: o pre-QA usa `gh pr create` / `gh pr edit` com a sessão do `gh`. Se ainda existir `GITHUB_PERSONAL_ACCESS_TOKEN` no `olie.conf` de tentativas antigas com MCP, pode remover.
 
-Depois feche o Cursor por completo e reabra (login gráfico) se mudou tokens Olie.
+### Contas gui1 (revisão de produção)
+
+Senhas **não** ficam em `olie/prompts/production-review.md`. Só no live:
+
+```bash
+cat > ~/.config/environment.d/olie-gui1.conf <<'EOF'
+# Production review (gui1) — never commit; never paste into prompts/chat
+OLIE_GUI1_URL=https://gui1.olie.ai/auth/login
+OLIE_GUI1_USER=email_primario@olie.ai
+OLIE_GUI1_PASSWORD=senha_primaria
+OLIE_GUI1_USER_ALT=email_secundario@exemplo.com
+OLIE_GUI1_PASSWORD_ALT=senha_secundaria
+EOF
+chmod 600 ~/.config/environment.d/olie-gui1.conf
+```
+
+O agente faz `source` (ou lê o conf) no shell e digita no browser — sem ecoar senha no chat/relatório/card. Ver **Production verification** em `olie/prompts/workflow-policy/host.md`.
+
+Depois feche o Cursor por completo e reabra (login gráfico) se mudou tokens Olie ou o conf gui1.
 
 `*.conf` com secrets ficam só no live (`~/.config`); não copiar para o git.
 

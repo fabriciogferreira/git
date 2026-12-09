@@ -61,9 +61,21 @@ Backup prior secrets under `~/.config/workvm/`; `config:clear` / restart managem
 | `4000000000000036` | Processing → success |
 | `4000000000000044` | Processing → failure |
 
-## Production verification URL
+## Production verification (gui1)
 
-**gui1** only: `https://gui1.olie.ai/auth/login` (accounts in `production-review.md`). Not `*.olie.localhost` / esolie.
+**gui1** only — not `*.olie.localhost` / esolie. Default login URL: `https://gui1.olie.ai/auth/login`.
+
+Credentials are **not** in prompts or git. Live file (chmod 600):
+
+`~/.config/environment.d/olie-gui1.conf`
+
+| Var | Role |
+| --- | --- |
+| `OLIE_GUI1_URL` | Login URL (default above if unset) |
+| `OLIE_GUI1_USER` / `OLIE_GUI1_PASSWORD` | Primary account |
+| `OLIE_GUI1_USER_ALT` / `OLIE_GUI1_PASSWORD_ALT` | Second session when needed |
+
+Layout/example: `~/git/.config/environment.d/README.md`. Source in the shell for browser login; never echo passwords into chat, report, or card. Missing conf → Blocked on production review.
 
 ## Olie docs — never touch
 

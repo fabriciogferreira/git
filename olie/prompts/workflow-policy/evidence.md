@@ -32,7 +32,7 @@ When front JS/Vue touched, after Front table add non-empty tables only:
 
 Omit empty tables. Converted / new TS / Composition need no success table on the card.
 
-### Template
+### Template — Implementation / Correção / QA/CR
 
 ```markdown
 ### Evidência — Implementation
@@ -58,3 +58,19 @@ diff: abc1234..def5678 (sem Pint)
 | coverage | X% no diff; meta 1 pp: sim/não/n/a |
 | all test | N passed / M total |
 ```
+
+### Template — Production review
+
+Post after the gui1 pass (or on Fail/Blocked when useful). One row per planned criterion from `production-review.md`. Redact passwords/tokens/PII. Do not use local/host-card URLs as production proof.
+
+```markdown
+### Evidência — {N}º Revisão produção
+
+**Deploy:** confirmado em gui1 — sim / não (como: …)
+
+| critério | URL/área | ação | esperado | observado | resultado |
+| --- | --- | --- | --- | --- | --- |
+| … | … | … | … | … | ok / falhou / bloqueado |
+```
+
+Omit rows not attempted. `resultado: bloqueado` when access/data/deploy/surface blocked that criterion.

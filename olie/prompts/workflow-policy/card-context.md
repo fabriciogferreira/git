@@ -6,6 +6,10 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`DOP-1180`, never `dop-1180`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
+### Como validar em produção
+
+Author (`implementation.md` / `correction.md` when acceptance changes) writes a Caderno page titled exactly **`Como validar em produção`**: 3–7 gui1 steps, expected results, no secrets/local URLs. Production review prefers that page when building the plan (`production-review.md`).
+
 ## Prompt templates
 
 Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` / `workvm-paste-prompt`). Never commit a substituted template — `git checkout -- path` if dirty. Rule: `prompt-templates-hands-off`.

@@ -2,7 +2,7 @@
 """Prepare: deixa o card pronto para o prompt (Olie / Locav / Televisão).
 
 Não iniciado ou Corrigir → em progresso/andamento + inicia a execução.
-Em progresso/andamento ou QA/CR → inicia a execução.
+Em progresso/andamento, QA/CR ou Revisão de produção → inicia a execução.
 Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
 Outra etapa: não move e não executa.
 """

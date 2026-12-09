@@ -7,7 +7,7 @@ import unittest
 import locav_dev_funnel as locav
 import olie_dev_funnel as olie
 import televisao_dev_funnel as televisao
-from prepare.plan import dop_steps, in_progress_name, plan
+from prepare.plan import dop_steps, in_progress_name, plan, production_review_name
 
 
 class PlanTest(unittest.TestCase):
@@ -27,6 +27,15 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(progress["funnel_step_id"], 1450)
         self.assertEqual(qa["action"], "execute")
         self.assertEqual(qa["funnel_step_id"], 1452)
+
+    def test_revisao_producao_executes(self) -> None:
+        self.assertEqual(production_review_name(olie), "Revisão produção")
+        decision = plan("Revisão produção", olie)
+        self.assertEqual(decision["action"], "execute")
+        self.assertEqual(decision["funnel_step_id"], 1454)
+        self.assertEqual(plan("revisão de produção", olie)["action"], "execute")
+        self.assertEqual(plan("Revisão de produção", televisao)["action"], "execute")
+        self.assertEqual(plan("Revisão em Produção", locav)["action"], "execute")
 
     def test_nao_iniciado_moves_and_executes(self) -> None:
         decision = plan("Não iniciado", olie)

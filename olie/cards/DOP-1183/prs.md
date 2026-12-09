@@ -1,25 +1,28 @@
 # PRs do card
 
-_Dumped at 2026-12-04T10:07:29-03:00 · 3 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-09T10:19:56-03:00 · 3 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
+Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
 ## olie-ai/api-main#765
 
 - title: DOP-1183: api-main handoff
-- state: `OPEN`
-- reviewDecision: `CHANGES_REQUESTED`
+- state: `MERGED`
+- reviewDecision: `—`
 - branch: `bugfix/DOP-1183-interrupted-automation-state`
 - url: https://github.com/olie-ai/api-main/pull/765
+- mergeable: `UNKNOWN`
+- mergeStateStatus: `UNKNOWN`
 
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-04T11:42:19Z · review `6188310834`
-- local: `resolvido`
+- local: `resolvido` — Causer da cascata: StepMovedListener ignora Auth de conta de sistema (sem id) e cai no causer da automação pai. Testes de regressão em FireProjectStepMovedAutomationTest (causer sob conta de sistema, sem automação, cascata real de 2 saltos).
 
 Peço correção de **um único ponto**. O resto da revisão não bloqueia e não volta numa nova rodada.
 
@@ -31,6 +34,11 @@ Peço correção de **um único ponto**. O resto da revisão não bloqueia e nã
 - O teste "propagates the parent automation causer when Auth is not a User" usa `actAsApplication()`. Esse cenário não acontece no worker.
 
 **Sugestão:** ler `getCurrent()` antes do `Auth`, ou ignorar o `Auth` quando ele for a conta de sistema ou não tiver id. Para testar, rode uma cascata real de 2 saltos com o job ativo (conta de sistema ligada) e confira que a 2ª automação atribui quem moveu.
+
+- **GuiHSilva** · `APPROVED` · 2026-12-07T18:11:02Z · review `6226974429`
+- local: `aberto`
+
+Aprovado. A cascata de 2 saltos agora atribui quem moveu o card: o listener deixou de parar na conta de sistema do worker. O teste com usuário real cobre o caso.
 
 ### Threads inline
 
@@ -47,11 +55,13 @@ _nenhum_
 - reviewDecision: `—`
 - branch: `bugfix/DOP-1183-interrupted-automation-state`
 - url: https://github.com/olie-ai/api-main/pull/726
+- mergeable: `UNKNOWN`
+- mergeStateStatus: `UNKNOWN`
 
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-11-19T13:33:36Z · review `5975979983`
-- local: `resolvido`
+- local: `resolvido` — Bloqueantes 1-3 corrigidos em fd13eb59/a16072dd (cache por evento, cycle guard entre jobs, sem reexecução de ações). Não bloqueantes: dry-run padrão, --frame, supervisor-bulk resolvidos; o resto fora de escopo, proposto como card.
 
 Validação do DOP-1183: voltando para correção. A atomicidade do move, o log RUNNING/INTERRUPTED, o lease nas schedules e o comando de reparo estão bons. A cascata enfileirada tem três problemas que impedem o merge.
 
@@ -85,7 +95,7 @@ O `repairMissedCascades` tem o mesmo efeito: reexecuta a etapa inteira, com `pre
 Testes que faltam: dois moves seguidos para a mesma etapa, a cadeia A→B→A entre jobs, e um retry após execução parcial que não duplique a ação já feita.
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-11-24T18:56:57Z · review `6045438040`
-- local: `resolvido`
+- local: `resolvido` — Bloqueantes 1-3 cobertos por testes (6+ irmãs, FAILED sem retry, missed-cascades pula COMPLETED). Não bloqueantes: causer da cascata corrigido nesta rodada; o resto fora de escopo, proposto como card.
 
 Dois bloqueantes da rodada de 19/11 foram corrigidos: o cache agora é por evento e o bloqueio de ciclo passa de um job para o outro. Mas a correção trouxe problemas novos.
 
@@ -110,7 +120,7 @@ Dois bloqueantes da rodada de 19/11 foram corrigidos: o cache agora é por event
 - O comando de reparo não está agendado.
 
 - **GuiHSilva** · `APPROVED` · 2026-11-26T16:13:55Z · review `6077358476`
-- local: `resolvido`
+- local: `resolvido` — Ressalva de profundidade: StepMovedListener propaga count() e os testes de 5 saltos (passa) e 6 (falha) existem em FireProjectStepMovedAutomationTest.
 
 Aprovado. N1, N2 e B3 foram corrigidos e têm testes.
 
@@ -127,7 +137,7 @@ _nenhuma_
 
 **fabriciogferreira** · 2026-11-20T12:58:00Z · comment `7040124058`
 
-- local: `resolvido`
+- local: `resolvido` — Auditoria de 19/11 conferida no código: itens 1-3 cobertos por testes (A→B→A, cache por evento, retry idempotente). Itens fora de escopo listados como candidatos a card.
 
 ## Auditoria — review de @GuiHSilva (2026-11-19)
 
@@ -166,6 +176,8 @@ Sem threads inline abertas neste review (só body). Não houve dismiss da review
 - reviewDecision: `—`
 - branch: `develop`
 - url: https://github.com/olie-ai/api-main/pull/758
+- mergeable: `UNKNOWN`
+- mergeStateStatus: `UNKNOWN`
 
 ### Reviews
 

@@ -1,6 +1,40 @@
 # Histórico
 
 
+## Production review: plano de critérios + deploy + evidência
+
+- **problema:** `production-review.md` pedia “primary + edges” sem checklist; a evidência de produção não tinha template; Pass podia sair de happy-path local/gui1 sem provar o critério do card nem que o deploy estava no ar.
+- **por que é um problema:** revisão de produção virava “abriu e parece ok”; cards API/estado (ex. logs `interrupted`) passavam sem superfície observável; Fail/Blocked misturavam lag de deploy com bug de produto.
+- **resolvido como:** prompts Olie/Locav/Televisão exigem plano 3–7 critérios no chat antes do browser, gate de deploy (merged≠live → Blocked), regra de superfície UI vs API/state, e template de evidência por critério em `workflow-policy/evidence.md`. `{{ code }}` permanece no template (não gravar CODE no arquivo).
+
+## Production review: Caderno + workflow + credenciais fora do prompt
+
+- **problema:** o plano 3–7 era inventado pelo revisor; o `workflow.md` não apontava a ordem; senhas do gui1 viviam em `production-review.md` (paste/histórico).
+- **por que é um problema:** critérios divergiam do que o autor entregou; índice do dia omitia o contrato novo; senha vazava em diff/chat.
+- **resolvido como:** `implementation.md` / `correction.md` gravam Caderno **Como validar em produção**; `workflow.md` cita plan → deploy → evidence; contas em `~/.config/environment.d/olie-gui1.conf` (`OLIE_GUI1_*`), documentado no README do `environment.d` e em `host.md` — prompt só referencia o conf.
+
+## Production review: melhorias adiadas (não implementar sem dor)
+
+Após plano + deploy gate + evidência + Caderno + credenciais em env (2026-12-09). **Não** entram no prompt agora. Reavaliar só se a dor voltar; ordem se doer: sessão → API smoke → bounce.
+
+**Só se doer de novo**
+
+| Ponto | O que é | Quando considerar |
+| --- | --- | --- |
+| Sessão gui1 estável | storageState / login renovado por humano para pular reCAPTCHA em toda revisão | Login/captcha come mais tempo que o plano em várias revisões seguidas |
+| Bounce no production-review | Trazer a triade de bounce pós-produção (hoje no colleague) para a revisão em gui1 | 2ª revisão de produção “passa no feliz” ignorando mídia do retorno de Corrigir |
+| Smoke de API sem UI | Chamada autenticada só-leitura na API de produção quando não há tela | Vários cards API-only ficam Blocked sem superfície observável no gui1 |
+
+**Não fazer agora** (overkill; aumentam ferramenta/processo sem fechar o buraco já resolvido)
+
+| Ponto | O que é | Por que adiar |
+| --- | --- | --- |
+| Playwright em gui1 | Suite automatizada contra `gui1.olie.ai` | Dados reais, captcha, flakiness; e2e privado já cobre local |
+| Staging espelho | Ambiente quase-produção só para validar antes do gui1 | Custo de infra + drift; funil já tem Validação + colleague + gui1 |
+| axe | Gate automatizado de acessibilidade no browser | UX rows manuais bastam; a11y não é critério pedido na revisão de produção |
+| Segundo frame de teste | Outro tenant além do gui1 para o agente “quebrar” | Dobra contas/URL; evidência canônica continua gui1 |
+| Template de evidência maior | Mais seções (screenshots obrigatórios, browsers, UX completa) | Infla paste; plano 3–7 + tabela por critério já fecham o veredito |
+
 ## Finalize: abortar cedo se faltar Evidência (não commit/push/move)
 
 - **problema:** no DOP-1306 o Finalize author saía `needs_work` por falta de `finalize-evidence.md`, mas já tinha commitado, pushado, editado o PR, preenchido forms e movido o card para QA/CR.
@@ -272,6 +306,12 @@ Problema resolvido entra aqui.
 - **problema:** no stop de tooling o agente editava bare `~/git` (HISTORICO/rules/prompts/bin) sem esperar o comando; `host-card-meta-repo-path.mdc` estava sem frontmatter `alwaysApply`, então a rule de path não entrava no chat do card.
 - **por que é um problema:** atrito e permissão “fora do workspace” em todo card; solução durável ia para o checkout live em vez do clone `git/` do card.
 - **resolvido como:** frontmatter `alwaysApply: true` restaurado em `host-card-meta-repo-path.mdc`; `stop-on-broken-tooling.mdc` exige diagnóstico só no chat até o comando, define write targets (`resolva` = zero meta; `documente` / `resolva permanentemente` = meta do workspace/`git/`, nunca bare `~/git`); `workflow-policy/tools.md` + `gates.md` (Olie/Locav/Televisão) alinhados.
+
+## Prepare: Revisão de produção também inicia a execução
+
+- **problema:** Prepare em Revisão de produção (Olie/Locav/Televisão) saía com `none` — não iniciava o timer.
+- **por que é um problema:** o fluxo natural (Prepare → production-review) ficava sem execução, igual o buraco que QA/CR já tinha resolvido.
+- **resolvido como:** `execute_steps` inclui a etapa canônica por funil (`Revisão produção` / `Revisão de produção` / `Revisão em Produção`); board.md, layout e testes alinhados. Corrigir no board.md deixa de pedir segundo Prepare (já era `move_and_execute`).
 
 ## Prepare: Corrigir também inicia a execução
 

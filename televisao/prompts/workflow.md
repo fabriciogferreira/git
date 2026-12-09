@@ -47,7 +47,7 @@ Do not paste gap or mutation separately after the dispatcher unless a gate was b
 
 ## 2. Production review
 
-Review cards in 'Revisão de produção' that are already in production with `~/git/televisao/prompts/production-review.md`.
+Review cards in 'Revisão de produção' that are already in production with `~/git/televisao/prompts/production-review.md`. For each: run manager **Prepare** (starts the execution), **Card Spec**, then paste the production-review prompt. Order: **plan** (prefer Caderno **Como validar em produção**) → **deploy gate** → verify → evidence.
 
 ## 3. Choose a card
 

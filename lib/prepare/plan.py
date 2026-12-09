@@ -17,8 +17,20 @@ def in_progress_name(catalog: ModuleType) -> str:
     raise KeyError(f"funil sem etapa em progresso: {getattr(catalog, 'FUNNEL_NAME', catalog)}")
 
 
+def production_review_name(catalog: ModuleType) -> str | None:
+    # Olie / Locav / Televisão usam rótulos diferentes para a mesma etapa lógica.
+    for name in ("Revisão produção", "Revisão de produção", "Revisão em Produção"):
+        if name in catalog.STEPS:
+            return name
+    return None
+
+
 def execute_steps(catalog: ModuleType) -> frozenset[str]:
-    return frozenset({in_progress_name(catalog), "QA/CR"})
+    steps = {in_progress_name(catalog), "QA/CR"}
+    prod = production_review_name(catalog)
+    if prod is not None:
+        steps.add(prod)
+    return frozenset(steps)
 
 
 def dop_steps(project: dict[str, Any], catalog: ModuleType) -> list[tuple[str, int]]:
