@@ -1,6 +1,75 @@
 # Media — DOP-1139
 
-_filter=default · 37 items_
+_filter=default · 43 items_
+
+## 01a25b12-cc48-71df-89d7-73934a7a19fa
+
+- at: `2026-12-09T13:51:28.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a25afd-3244-7112-88cd-5c4225e0a685
+
+- at: `2026-12-09T13:27:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2570c-3829-7377-a83f-4549a4dbec68
+
+- at: `2026-12-08T19:05:48.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **Validação** e voltou para **Corrigir** automaticamente, porque a action [Tests](https://github.com/olie-ai/api-main/actions/runs/48136530645) **falhou** no PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) do **api-main**. Corrija e devolva o card para QA/CR.
+
+## 01a2570c-3765-738c-b95c-9dd0602b8771
+
+- at: `2026-12-08T19:05:48.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a256fd-44aa-70e8-9a42-8a311ffa5d74
+
+- at: `2026-12-08T18:49:28.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a256da-ec4d-7199-9927-6f2f19ec7b00
+
+- at: `2026-12-08T18:11:57.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | verificado localmente (ok) |
+| tsc | n/a |
+| lint | ok |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: d00a4447..70bae3fe (sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | ok |
+| mutation | pass no tip (ledger skip_sha); meta 1 pp: n/a |
+| coverage | pass no tip (ledger skip_sha); meta 1 pp: n/a |
+| all test | pass (api-main + fronts) |
 
 ## 01a2522d-c738-7227-999f-43fdfa7bd364
 

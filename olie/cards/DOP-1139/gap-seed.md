@@ -1,8 +1,8 @@
 # Gap seed — DOP-1139
 
 - status: `ready`
-- measured_at: 2026-12-08T15:12:15
-- tip: `70bae3feceb7c2c47b4edafcff5546986f8ebce1`
+- measured_at: 2026-12-09T16:13:53
+- tip: `95b67d5f89192281c1b538be36b9b1e32895d5f8`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/git/olie/cards/DOP-1139`
 
@@ -73,6 +73,23 @@
 - **it:** excludes inactive restrictions from the active scope and stamps activity with the frame id
 - **it:** runs index and get step-restriction tools as an agent through ToolProvider
 
+### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
+- **describe:** project funnel resources
+- **it:** serializes a funnel tag with its step blockings
+- **it:** serializes a funnel status with its step blockings
+- **it:** serializes a step blocking
+- **it:** serializes a funnel attachment with its uploader when loaded
+- **it:** serializes a funnel view config from its DTO
+- **it:** serializes a step assistant
+- **it:** serializes a step checklist
+- **it:** serializes a step attachment with its uploader when loaded
+- **it:** serializes a step restriction
+- **it:** serializes a template project without leaking the model
+- **it:** serializes a funnel access entry from the precomputed flags
+- **it:** serializes the funnel with its loaded graph and counters
+- **it:** serializes a funnel step with its loaded relations
+- **it:** serializes a form and counts its answers only when provided
+
 ### `tests/Feature/Rules/ScalarFilterValueTest.php`
 - **it:** accepts a single scalar as a filter value
 - **it:** rejects a list or an object as a filter value
@@ -125,7 +142,7 @@
 ```markdown
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-08T15:08:39-03:00_
+_Dumped at 2026-12-09T16:13:31-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

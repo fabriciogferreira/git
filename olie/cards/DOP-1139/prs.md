@@ -1,10 +1,11 @@
 # PRs do card
 
-_Dumped at 2026-12-08T15:08:39-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-09T16:13:31-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
+Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
@@ -15,11 +16,13 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 - reviewDecision: `CHANGES_REQUESTED`
 - branch: `feature/DOP-1139-step-restrictions`
 - url: https://github.com/olie-ai/api-main/pull/762
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `BLOCKED`
 
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-04T11:49:25Z · review `6188398969`
-- local: `resolvido`
+- local: `resolvido` — hierarchy_depth null + MCP filter schema no tip; colleague Pass → Validação
 
 A entrega está boa. O CRUD segue o mapa REST do épico, o escopo por frame está correto e o CI está verde. Faltam dois ajustes.
 
@@ -59,6 +62,8 @@ _nenhum_
 - reviewDecision: `—`
 - branch: `feature/DOP-1139-step-restrictions`
 - url: https://github.com/olie-ai/olie-fronts/pull/836
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `CLEAN`
 
 ### Reviews
 
