@@ -128,6 +128,28 @@ def typecheck_blocks(status: str | None) -> str | None:
     return f"Typecheck gate is {status}; fix findings and re-run Typecheck"
 
 
+def author_handoff_blocker(*, evidence: str | None) -> str | None:
+    """Why author Finalize must abort before commit/push/move; None = proceed.
+
+    Problema: sem finalize-evidence.md o script ainda commitava, pushava e
+    movia para QA/CR, deixando needs_work só no fim (DOP-1306).
+    """
+    if not (evidence or "").strip():
+        return f"missing {EVIDENCE_FILENAME} (agent writes text; script posts)"
+    return None
+
+
+def previous_author_evidence_gap(prev: dict | None) -> bool:
+    """Last Finalize did author I/O but stopped because evidence was missing."""
+    if not isinstance(prev, dict):
+        return False
+    if prev.get("status") != "needs_work" or prev.get("handoff") != "author":
+        return False
+    media = prev.get("media") if isinstance(prev.get("media"), dict) else {}
+    evidence = media.get("evidence") if isinstance(media, dict) else {}
+    return isinstance(evidence, dict) and evidence.get("status") == "needs_work"
+
+
 def pr_decision(stage: str | None, prs: list[dict]) -> str:
     """create, reuse (PR aberto) ou skip.
 

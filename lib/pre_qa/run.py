@@ -40,6 +40,7 @@ from pre_qa.plan import (  # noqa: E402
     REVIEW_OUTCOME_FILENAME,
     assignee_github_hints,
     audit_bodies_for,
+    author_handoff_blocker,
     base_branch,
     commit_message_for,
     commit_message_problem,
@@ -50,6 +51,7 @@ from pre_qa.plan import (  # noqa: E402
     pr_body,
     pr_decision,
     pr_field_updates,
+    previous_author_evidence_gap,
     repos_for,
     restriction_needs_assignee,
     restriction_needs_revisor,
@@ -1636,6 +1638,45 @@ def main(argv: list[str] | None = None) -> int:
             "path": (outcome or {}).get("_path") if isinstance(outcome, dict) else None,
         }
         if not dest_name:
+            # Author Finalize already moved / pushed but stopped on missing evidence —
+            # allow a media-only repair without inventing a colleague review-outcome.
+            prev_path = args.out_dir / "latest.json"
+            prev: dict[str, Any] | None = None
+            if prev_path.is_file():
+                try:
+                    loaded = json.loads(prev_path.read_text(encoding="utf-8"))
+                    prev = loaded if isinstance(loaded, dict) else None
+                except (OSError, json.JSONDecodeError):
+                    prev = None
+            if previous_author_evidence_gap(prev):
+                artifact["media"] = post_finalize_card_texts(
+                    mcp_token,
+                    args.project,
+                    code,
+                    cards_root=args.cards_root,
+                    dry_run=args.dry_run,
+                    require_evidence=True,
+                )
+                evidence_status = (artifact["media"].get("evidence") or {}).get("status")
+                if evidence_status == "needs_work":
+                    artifact["status"] = "needs_work"
+                    agent_actions.append(
+                        f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
+                    )
+                else:
+                    artifact["status"] = "pass"
+                    artifact["move"] = {
+                        "status": "skipped",
+                        "reason": "already on QA/CR; repaired author evidence only",
+                    }
+                    agent_actions[:] = [
+                        "Phase B: confirm media/evidence in latest.json (card already on QA/CR).",
+                    ]
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                print(json.dumps({"status": artifact["status"], "out": str(args.out_dir / "latest.json")}))
+                return 0 if artifact["status"] == "pass" else 1
+
             artifact["status"] = "blocked"
             artifact["error"] = "review-outcome.json must say pass or fail; reviewer-fix and blocked stay"
             agent_actions.append(
@@ -1800,6 +1841,23 @@ def main(argv: list[str] | None = None) -> int:
             )
             write_artifact(args.out_dir, artifact)
             return 1
+
+    evidence_probe = read_card_text_file(args.project, code, EVIDENCE_FILENAME, args.cards_root)
+    evidence_blocker = author_handoff_blocker(evidence=evidence_probe)
+    if evidence_blocker:
+        artifact["status"] = "needs_work"
+        artifact["error"] = evidence_blocker
+        artifact["media"] = {
+            "decisions": {"status": "skipped", "reason": f"no {DECISIONS_FILENAME}"},
+            "evidence": {"status": "needs_work", "error": evidence_blocker},
+        }
+        agent_actions.append(
+            f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
+        )
+        artifact["agent_actions"] = agent_actions
+        write_artifact(args.out_dir, artifact)
+        print(json.dumps({"status": artifact["status"], "out": str(args.out_dir / "latest.json")}))
+        return 1
 
     commits = commit_dirty_repos(
         project=args.project,
@@ -1998,7 +2056,8 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         require_evidence=True,
     )
-    if (artifact["media"].get("evidence") or {}).get("status") == "needs_work":
+    media_bad = (artifact["media"].get("evidence") or {}).get("status") == "needs_work"
+    if media_bad:
         agent_actions.append(
             f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
         )
@@ -2021,11 +2080,20 @@ def main(argv: list[str] | None = None) -> int:
     if artifact["resolve"].get("status") == "needs_work":
         agent_actions.append("Resolve review threads failed (gh graphql). Re-run Finalize or resolve manually.")
 
+    resolve_bad = (artifact.get("resolve") or {}).get("status") == "needs_work"
+    audit_bad = (artifact.get("audit") or {}).get("status") == "needs_work"
+    block_move = media_bad or resolve_bad or audit_bad
+
     created_new = any(
         (row.get("pr") or {}).get("status") in ("created", "would_create") for row in artifact["repos"]
     )
     ch = find_checklist(qa_step)
-    if args.skip_checklist or not should_toggle_checklist(args.project, created_new):
+    if block_move:
+        artifact["checklist"] = {
+            "status": "skipped",
+            "reason": "blocked until evidence/resolve/audit are ok",
+        }
+    elif args.skip_checklist or not should_toggle_checklist(args.project, created_new):
         artifact["checklist"] = {
             "status": "skipped",
             "reason": "checklist runs only when Olie creates a new pull request",
@@ -2050,19 +2118,25 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             artifact["checklist"] = {"status": "error", "error": str(e)[:400]}
 
-    artifact["move"] = move_card(
-        mcp_token=mcp_token,
-        mgmt_token=mgmt_token,
-        project_id=project_id,
-        code=code,
-        step=qa_step,
-        expect_name="QA/CR",
-        dry_run=args.dry_run,
-        skip=args.skip_move,
-        project=project,
-        ensure_assignee=True,
-        host_project=args.project,
-    )
+    if block_move:
+        artifact["move"] = {
+            "status": "skipped",
+            "reason": "blocked until evidence/resolve/audit are ok",
+        }
+    else:
+        artifact["move"] = move_card(
+            mcp_token=mcp_token,
+            mgmt_token=mgmt_token,
+            project_id=project_id,
+            code=code,
+            step=qa_step,
+            expect_name="QA/CR",
+            dry_run=args.dry_run,
+            skip=args.skip_move,
+            project=project,
+            ensure_assignee=True,
+            host_project=args.project,
+        )
     if artifact["move"].get("status") == "error":
         agent_actions.append(
             "Move failed. Check docs form (incoming), board assignee (Em progresso outgoing 8663), then re-run Finalize."

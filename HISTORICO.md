@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Finalize: abortar cedo se faltar Evidência (não commit/push/move)
+
+- **problema:** no DOP-1306 o Finalize author saía `needs_work` por falta de `finalize-evidence.md`, mas já tinha commitado, pushado, editado o PR, preenchido forms e movido o card para QA/CR.
+- **por que é um problema:** card em QA/CR incompleto; re-run caía no handoff colleague sem `review-outcome` e não postava a Evidência; Phase B via artefato mentiroso (quase tudo feito com status vermelho).
+- **resolvido como:** `author_handoff_blocker` / preflight no author path **antes** de commit; não move/checklist se media/resolve/audit falhar depois; repair em QA/CR só quando o `latest.json` anterior era author `needs_work` por evidence. Testes em `plan_test.py`.
+
 ## Gap/Coverage: falso `skip_no_backend` com tip da feature já mergeada
 
 - **problema:** no DOP-1318 (e qualquer card cuja PR já entrou em `develop`/`preview` enquanto o checkout do card ainda está na tip da feature), o Gap saía `skip_no_backend` com `app_files[]`/`tests[]` vazios. O fallback “merged tip” fazia `git log --merges --grep=CODE` só a partir de `HEAD`; o merge vive no branch de integração como **filho** do tip, então não aparecia.

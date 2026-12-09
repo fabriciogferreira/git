@@ -29,8 +29,11 @@ No Card Spec (`<project>/cards/<CODE>/`):
 
 A chave de `repos` é o diretório do clone. Sem mensagem convencional num
 clone sujo, o Finalize para antes do commit. Sem corpo em Locav/Televisão,
-não cria o PR. Sem `finalize-evidence.md` na saída do autor → `needs_work`.
-`reviewer-fix` e `blocked` não movem.
+não cria o PR. Sem `finalize-evidence.md` na saída do autor → **abort antes**
+de commit/Format/push/PR/forms/move (`needs_work`); não move o card. Se um
+run antigo já moveu e só faltava a Evidência, o re-run em QA/CR posta só a
+mídia (repair) quando o `latest.json` anterior era esse gap. `reviewer-fix`
+e `blocked` não movem.
 
 O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
 `save-media` no handoff — só grava esses arquivos. Phase B = confirmar o artefato.

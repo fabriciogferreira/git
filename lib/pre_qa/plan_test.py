@@ -2,8 +2,10 @@ import os
 import unittest
 
 from pre_qa.plan import (
+    EVIDENCE_FILENAME,
     assignee_github_hints,
     audit_bodies_for,
+    author_handoff_blocker,
     base_branch,
     commit_message_for,
     commit_message_problem,
@@ -14,6 +16,7 @@ from pre_qa.plan import (
     pr_body,
     pr_decision,
     pr_field_updates,
+    previous_author_evidence_gap,
     project_has_assignee,
     project_has_revisor,
     repos_for,
@@ -53,6 +56,22 @@ class PlanTest(unittest.TestCase):
         self.assertIsNone(typecheck_blocks("empty"))
         self.assertIn("missing", typecheck_blocks("missing") or "")
         self.assertIn("needs_work", typecheck_blocks("needs_work") or "")
+
+    def test_author_handoff_blocks_without_evidence(self) -> None:
+        self.assertIn(EVIDENCE_FILENAME, author_handoff_blocker(evidence=None) or "")
+        self.assertIn(EVIDENCE_FILENAME, author_handoff_blocker(evidence="  ") or "")
+        self.assertIsNone(author_handoff_blocker(evidence="### Evidência — 1º Correção\n"))
+        self.assertFalse(previous_author_evidence_gap(None))
+        self.assertFalse(previous_author_evidence_gap({"status": "pass", "handoff": "author"}))
+        self.assertTrue(
+            previous_author_evidence_gap(
+                {
+                    "status": "needs_work",
+                    "handoff": "author",
+                    "media": {"evidence": {"status": "needs_work"}},
+                }
+            )
+        )
 
     def test_pr_decision_reuses_open_and_creates_after_merge(self) -> None:
         open_pr = [{"state": "OPEN", "number": 2}, {"state": "MERGED", "number": 1}]
