@@ -233,9 +233,15 @@ def executable_php_lines(api_main: Path, rel_path: str, candidates: set[int]) ->
 
 
 def git_merge_base_ref(api_main: Path) -> str | None:
-    """First existing integration branch (Olie=develop; Locav/TV=preview)."""
+    """First existing integration branch (Olie=develop; Locav/TV=preview).
+
+    Prefer ``origin/<name>`` over the local branch. A stale local ``develop``
+    (behind after fetch/rebase onto ``origin/develop``) made
+    ``develop...HEAD`` include every file that landed on remote develop since
+    the old tip — Coverage/Mutation/Gap then scored unrelated PRs as this card.
+    """
     for name in ("develop", "preview", "main", "master"):
-        for ref in (name, f"origin/{name}"):
+        for ref in (f"origin/{name}", name):
             cp = run(
                 ["git", "-C", str(api_main), "rev-parse", "--verify", "--quiet", ref],
                 check=False,

@@ -37,6 +37,55 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+class MergeBaseRefTest(unittest.TestCase):
+    def test_prefers_origin_develop_over_stale_local(self) -> None:
+        """Local develop behind origin/develop must not win the base ref."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init", "-b", "develop")
+            _git(repo, "config", "user.email", "test@example.com")
+            _git(repo, "config", "user.name", "Test")
+
+            _write(repo / "README", "base\n")
+            _git(repo, "add", "README")
+            _git(repo, "commit", "-m", "chore: base")
+            stale = _git(repo, "rev-parse", "HEAD")
+
+            _git(repo, "checkout", "-b", "feature/DOP-1306-test")
+            _write(repo / "app" / "A.php", "<?php\n")
+            _git(repo, "add", "app")
+            _git(repo, "commit", "-m", "feat: card")
+
+            # origin/develop = stale tip + an unrelated file (local develop stays stale).
+            _git(repo, "checkout", stale)
+            _git(repo, "checkout", "-B", "remote-develop")
+            _write(repo / "app" / "Other.php", "<?php\n// other PR\n")
+            _git(repo, "add", "app/Other.php")
+            _git(repo, "commit", "-m", "feat: other on develop")
+            remote_tip = _git(repo, "rev-parse", "HEAD")
+
+            _git(repo, "update-ref", "refs/remotes/origin/develop", remote_tip)
+            _git(repo, "update-ref", "refs/heads/develop", stale)
+            _git(repo, "checkout", "feature/DOP-1306-test")
+
+            self.assertEqual(score.git_merge_base_ref(repo), "origin/develop")
+
+            # Stale local develop...HEAD would include Other.php; origin must not.
+            paths_stale, _ = score.change_set_paths(repo, "DOP-1306")
+            # Still on unrebased feature: only A.php vs origin/develop merge-base (stale).
+            self.assertIn("app/A.php", paths_stale)
+
+            _git(repo, "rebase", "origin/develop")
+            paths, _ = score.change_set_paths(repo, "DOP-1306")
+            self.assertIn("app/A.php", paths)
+            self.assertNotIn("app/Other.php", paths)
+
+            # Contrast: forcing local develop as base would inflate the set.
+            _git(repo, "update-ref", "refs/remotes/origin/develop", stale)
+            inflated, _ = score.change_set_paths(repo, "DOP-1306")
+            self.assertIn("app/Other.php", inflated)
+
+
 class MergedTipChangeSetTest(unittest.TestCase):
     def test_feature_tip_after_merge_still_sees_backend(self) -> None:
         """PR merged on develop; card checkout stays on feature tip (ancestor)."""
