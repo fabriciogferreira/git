@@ -1,0 +1,977 @@
+# Gap seed — DOP-1298
+
+- status: `ready`
+- measured_at: 2026-12-09T15:55:20
+- tip: `c720f4fd71389a47bd3d8be49c041bdea7ea8171`
+- api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1298/worktree/api-main`
+- spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1298/worktree/git/olie/cards/DOP-1298`
+
+**agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[]. Report exactly one exit: **No tests to add** or **Tests to add** (title + description each). Do not MCP-rebuild the card. Do not implement unless user sends `add`.
+
+## App files (change-set)
+
+- `app/Exceptions/Services/ProjectFunnel/FunnelSteps/DeleteFunnelStepException.php`
+- `app/Http/Controllers/FunnelController.php`
+- `app/Http/Controllers/ProjectFunnelStepChecklistController.php`
+- `app/Http/Controllers/ProjectFunnelStepController.php`
+- `app/Http/Requests/ProjectFunnel/ReorderFunnelStepsRequest.php`
+- `app/Http/Requests/ProjectFunnel/ReorderStepChecklistsRequest.php`
+- `app/Http/Requests/ProjectFunnel/StoreFunnelStepRequest.php`
+- `app/Http/Requests/ProjectFunnel/StoreStepChecklistRequest.php`
+- `app/Http/Requests/ProjectFunnel/UpdateFunnelStepRequest.php`
+- `app/Http/Requests/ProjectFunnel/UpdateStepChecklistRequest.php`
+- `app/Http/Requests/StoreProjectFunnelRequest.php`
+- `app/Http/Resources/Collections/FunnelStepsCollection.php`
+- `app/Http/Resources/Collections/StepChecklistsCollection.php`
+- `app/Http/Resources/ProjectFunnel/StepChecklistResource.php`
+- `app/Mcp/Servers/ManagementServer.php`
+- `app/Mcp/Tools/Concerns/HasFunnelStepOutputSchema.php`
+- `app/Mcp/Tools/Concerns/HasFunnelStepWriteSchema.php`
+- `app/Mcp/Tools/Concerns/HasStepChecklistOutputSchema.php`
+- `app/Mcp/Tools/CreateFunnelStepTool.php`
+- `app/Mcp/Tools/CreateProjectFunnelTool.php`
+- `app/Mcp/Tools/CreateStepChecklistTool.php`
+- `app/Mcp/Tools/DeleteFunnelStepTool.php`
+- `app/Mcp/Tools/DeleteStepChecklistTool.php`
+- `app/Mcp/Tools/EditFunnelStepTool.php`
+- `app/Mcp/Tools/EditStepChecklistTool.php`
+- `app/Mcp/Tools/GetFunnelStepTool.php`
+- `app/Mcp/Tools/IndexFunnelStepsTool.php`
+- `app/Mcp/Tools/IndexStepChecklistsTool.php`
+- `app/Mcp/Tools/ReorderFunnelStepsTool.php`
+- `app/Mcp/Tools/ReorderProjectFunnelsTool.php`
+- `app/Mcp/Tools/ReorderStepChecklistsTool.php`
+- `app/Models/FunnelStep.php`
+- `app/Services/AI/Providers/ToolProvider.php`
+- `app/Services/ProjectFunnel/Steps/DeleteFunnelStep.php`
+- `app/Services/ProjectFunnel/Steps/DeleteStepChecklist.php`
+- `app/Services/ProjectFunnel/Steps/FunnelStepSortConfigRules.php`
+- `app/Services/ProjectFunnel/Steps/GetFunnelStep.php`
+- `app/Services/ProjectFunnel/Steps/GetFunnelSteps.php`
+- `app/Services/ProjectFunnel/Steps/GetStepChecklists.php`
+- `app/Services/ProjectFunnel/Steps/ReorderFunnelSteps.php`
+- `app/Services/ProjectFunnel/Steps/ReorderStepChecklists.php`
+- `app/Services/ProjectFunnel/Steps/StepChecklistRules.php`
+- `app/Services/ProjectFunnel/Steps/StoreFunnelStep.php`
+- `app/Services/ProjectFunnel/Steps/StoreStepChecklist.php`
+- `app/Services/ProjectFunnel/Steps/UpdateFunnelStep.php`
+- `app/Services/ProjectFunnel/Steps/UpdateStepChecklist.php`
+- `app/Services/ProjectFunnel/StoreProjectFunnel.php`
+- `app/Services/ProjectStep/ProjectStepOrderUpdate.php`
+- `app/Services/System/AvailableModelParams.php`
+- `app/Utils/QueryingModels/QueryingClasses/Traits/SorterTrait.php`
+
+## Tests (change-set)
+
+### `tests/Feature/Automation/CreateCustomerActionTest.php`
+- **describe:** Basic Customer Creation
+- **it:** should create a customer successfully with basic data
+- **it:** should create a customer with all possible fields
+- **it:** should create customer with minimal required fields
+- **it:** should handle customer creation with different document types (CPF/CNPJ)
+- **it:** should create customer with different customer types (headquarter/branch)
+- **describe:** Payload Validation
+- **it:** should return error when customer payload is missing
+- **it:** should handle validation errors from StoreCustomer service
+- **describe:** Template Engine Integration
+- **it:** should create customer with template variables
+- **it:** should parse user variables in customer data
+- **it:** should return error when template engine fails
+- **it:** should handle mixed template and static values
+- **it:** should render Twig templates inside nested form_answers payload
+- **describe:** Duplicate Prevention
+- **it:** should avoid creating duplicate customer when avoid_duplicates is disabled (normal)
+- **it:** should create new customer when avoid_duplicates is disabled (normal)
+- **it:** should not find duplicates when fields do not match
+- **describe:** Contacts Management
+- **it:** should create customer with contacts by simple passing the contact ids
+- **it:** should handle many contacts IDs as string separated by comma
+- **it:** should handle many contacts IDs as but using advanced syntax to parse the ids to string
+- **it:** should return error when contacts payload is invalid JSON
+
+### `tests/Feature/Automation/Triggers/ProjectContentAddedTriggerTest.php`
+- **describe:** content added trigger enqueueing
+- **it:** does not enqueue anything when the frame has no such automation
+- **it:** enqueues for content on the project timeline, with no channel at all
+- **it:** enqueues for content on a channel
+- **it:** ignores activity log records
+- **it:** ignores recovered conversation history
+- **it:** does not enqueue for content written from inside a running automation
+- **it:** stops enqueueing once the automation is deactivated
+- **it:** delays the job by the configured debounce seconds (default 20)
+- **it:** honours a temporary override of the debounce config for the job delay
+- **describe:** content added trigger debounce
+- **it:** fires once for a burst and carries every content of it
+- **it:** still fires once when the whole burst lands inside the same second
+- **it:** does not reach back across a gap longer than the debounce window
+- **it:** keeps contents in the same burst when the gap equals the debounce window
+- **it:** starts a new burst when the gap is one second past the debounce window
+- **it:** uses the same config value for the burst window as for the job delay
+- **it:** keeps the project timeline and a channel as separate conversations
+- **it:** leaves recovered history and activity logs out of the burst
+- **it:** does not fire for content that belongs to no project
+- **it:** does not fire when the content was deleted while the window was open
+- **describe:** content added trigger options
+- **it:** classifies content with no channel as the main scope
+- **it:** separates an internal channel from a client one
+- **it:** reads a customer reply as the customer and a cellphone reply as the team
+- **it:** restricts to a specific integration when one is configured
+- **it:** matches anything when no filter is configured
+- **describe:** content added trigger waits for transcription
+- **it:** fires a completed audio with the transcript as contents_text
+- **it:** fires a silent audio with the no-speech sentence and leaves the column empty
+- **it:** fires a failed audio with the failed sentence
+- **it:** fires a too-long audio with the duration-cap sentence
+- **it:** fires an insufficient-credits audio with the credits sentence so agents do not wait
+- **it:** does not fire while an audio in the same turn is still processing
+- **it:** does not fire a processing audio even after an hour
+- **it:** holds every later turn while an earlier audio is still processing
+- **it:** releases both turns in order once the earlier audio completes
+- **it:** requeues until the owner debounce elapses when transcription finishes early
+- **it:** fires a legacy audio with the company toggle off and does not wait for a transcript
+- **it:** releases a turn whose audio never entered processing because the toggle is off
+- **it:** fires a turn once and continues to a later unfired turn on a second call
+- **it:** forgets the content-added fired lock when releasing the trigger fails
+- **it:** discards content while the frame is read-only and fires it on a later run once the frame can write
+- **describe:** content added trigger per-frame debounce
+- **it:** delays the job by the frame configuration value
+- **it:** uses the frame configuration as the burst window
+- **it:** lets two frames keep independent debounce delays
+- **it:** lets two frames keep independent burst windows for the same gap
+- **it:** does not orphan a stepped-aside message when the frame debounce shrinks mid-flight
+- **it:** freezes the dispatch debounce seconds on the queued job
+
+### `tests/Feature/Mcp/Tools/ArchiveProjectFunnelHttpParityTest.php`
+- **describe:** archive MCP ↔ HTTP parity
+- **it:** mirrors the archive happy path on both the MCP tool and the REST route
+- **it:** mirrors the archive-with-projects domain error on both the MCP tool and the REST route
+- **it:** rejects invalid MCP archive payloads the same way as tool validation
+- **describe:** archive MCP input and failure context
+- **it:** rejects a missing or non-integer project_funnel_id
+- **it:** exposes project_funnel_id in failureContext
+
+### `tests/Feature/Mcp/Tools/CreateProjectFunnelToolTest.php`
+- **describe:** create-project-funnel-tool
+- **it:** applies default boolean flags when optional booleans are omitted
+- **it:** generates a unique prefix from the name when prefix is omitted
+- **it:** suffixes the generated prefix when the same name already exists in the frame
+- **it:** persists an explicit prefix that differs from the acronym generated from the name
+- **it:** appends the funnel at the end of the frame order list
+- **it:** creates a scalar funnel in the current frame
+- **it:** creates with optional scalar flags and frame-scoped foreign keys
+- **it:** still creates an inactive funnel when the active usage limit is full
+- **it:** returns usage limit error when active create exceeds quota
+- **it:** does not hand back quota it never took when the usage limit refuses the create
+- **it:** denies create without project_funnels.create
+- **it:** denies create when the user only has edit on an existing funnel
+- **it:** rejects foreign-frame form_id and business_area_id
+- **it:** rejects a missing name payload
+- **it:** requires at least one step
+- **it:** rejects an empty steps array
+- **it:** rolls back when StoreFunnelStep rejects sort_config after the funnel is saved
+- **it:** rejects a step sort_config that needs arguments without taking plan quota
+- **it:** gives the plan quota back when a step fails after the funnel was saved
+- **it:** rolls back prior steps when a later step_forward_id is invalid
+- **it:** rejects duplicate step names in the create payload
+- **it:** mirrors HTTP create with steps in the same frame
+- **it:** rejects a prefix longer than ten characters
+- **it:** rejects invalid prefix, condition, and typed optional fields
+- **it:** persists required steps from the MCP payload
+- **it:** exposes name in failureContext
+- **it:** accepts null for optional scalar fields
+- **it:** declares input schema properties for create
+- **it:** pins StoreFunnelStep validation rule lists used when creating steps (mutation)
+- **it:** persists step fill defaults and explicit flags through create (mutation)
+- **it:** still validates step_backward_id when step_forward_id is empty (mutation)
+- **it:** authorizes funnel update when StoreFunnelStep authorizeFunnel is true (mutation)
+- **it:** appends order on an empty funnel and rejects invalid StoreFunnelStep payloads (mutation)
+- **it:** rejects duplicate step names with the StoreFunnelStep message (mutation)
+- **it:** creates funnel steps with full nested payload fields (mutation)
+- **it:** requires step name in create schema items (mutation)
+
+### `tests/Feature/Mcp/Tools/EditProjectFunnelToolTest.php`
+- **describe:** edit-project-funnel-tool
+- **it:** partially updates scalars on a funnel in the current frame
+- **it:** clears nullable scalars when null is sent
+- **it:** accepts null for boolean flags and keeps current values
+- **it:** accepts null for name and condition and keeps current NOT NULL values
+- **it:** omits null for each NOT NULL scalar key independently (mutation)
+- **it:** clears funnel_config_template_id when null is sent
+- **it:** clears project_term when null is sent
+- **it:** updates prefix and echoes it in the structured response
+- **it:** updates boolean flags and project term in the current frame
+- **it:** deactivates the funnel when condition is set to inactive
+- **it:** keeps the edited funnel own prefix when re-saving the same acronym
+- **it:** rejects an explicit prefix already used by another funnel of the frame
+- **it:** updates funnel_config_template_id belonging to the funnel
+- **it:** rejects funnel_config_template_id that belongs to another funnel
+- **it:** returns usage limit error when activating exceeds quota
+- **it:** denies edit without project_funnels.edit.{id}
+- **it:** denies edit when the user only has edit on a neighboring funnel
+- **it:** returns not found for a funnel from another frame
+- **it:** rejects foreign-frame form_id and business_area_id
+- **it:** rejects a missing project_funnel_id
+- **it:** rejects a non-integer project_funnel_id payload
+- **it:** rejects an empty name when name is present
+- **it:** rejects invalid prefix, condition, and typed optional fields
+- **it:** exposes project_funnel_id in failureContext
+- **it:** declares input schema properties for edit
+
+### `tests/Feature/Mcp/Tools/FunnelStepToolsTest.php`
+- **describe:** index and get funnel step tools
+- **it:** lists steps in the same order as the HTTP index
+- **it:** returns the same step payload as HTTP show
+- **it:** does not find a funnel from another frame
+- **it:** does not get a step when the funnel belongs to another frame
+- **it:** denies index when user only has edit of another funnel (neighbor permission)
+- **it:** denies get when user only has edit of another funnel (neighbor permission)
+- **it:** does not get a step that belongs to another funnel in the same frame
+- **describe:** create funnel step tool
+- **it:** denies create when the user only has view (neighbor permission does not authorize)
+- **it:** creates a step matching HTTP create including order push
+- **it:** appends when order is omitted
+- **it:** persists allow_execution false when explicitly sent
+- **it:** treats allow_execution null as omitted and keeps the default true
+- **it:** persists form links, sibling refs, sort_config and flags on create
+- **it:** rejects step_backward_id from another funnel
+- **it:** rejects wrong type for sort_config
+- **it:** rejects sort_config without arguments on create
+- **it:** rejects sort_config fields that need arguments when arguments are empty on create
+- **it:** rejects a non-scalar argument_value_id in sort_config on create
+- **it:** rejects sort_config with non-array arguments on create
+- **it:** rejects empty sort_config array on create
+- **it:** rejects sort_config with an unknown field on create
+- **it:** rejects sort_config with missing or invalid direction on create
+- **it:** does not create on a funnel from another frame
+- **it:** rejects form_id from another frame
+- **it:** rejects null name without changing the funnel
+- **it:** rejects wrong type for order
+- **it:** rejects order below 1 on create
+- **it:** rejects a duplicate name in the same funnel ignoring case
+- **it:** rejects step_forward_id from another funnel
+- **describe:** edit funnel step tool
+- **it:** patches the same fields as HTTP and keeps omitted values
+- **it:** persists a non-null sort_config and invokes ProjectStepOrderUpdate
+- **it:** rejects sort_config without arguments on edit and keeps the previous value
+- **it:** rejects wrong type for sort_config on edit without mutating the step
+- **it:** rejects sort_config fields that need arguments when arguments are empty on edit and keeps the previous value
+- **it:** rejects sort_config with non-array arguments on edit and keeps the previous value
+- **it:** rejects empty sort_config array on edit and keeps the previous value
+- **it:** rejects sort_config with an unknown field on edit and keeps the previous value
+- **it:** rejects sort_config with missing or invalid direction on edit and keeps the previous value
+- **it:** ignores null on name and does not change the stored name
+- **it:** clears help_text when null is sent
+- **it:** rejects wrong type for form_id without mutating the step
+- **it:** ignores null on sensation_amount and boolean flags without mutating them
+- **it:** clears each announced nullable field when null is sent
+- **it:** denies edit when user only has view (neighbor permission)
+- **it:** does not find a step when the funnel belongs to another frame
+- **it:** does not edit a step that belongs to another funnel in the same frame
+- **it:** rejects a duplicate name on edit ignoring case
+- **it:** allows keeping the current name on edit including case-only changes
+- **it:** rejects step_forward_id from another funnel on edit
+- **it:** rejects step_backward_id from another funnel on edit
+- **it:** rejects form_id from another frame on edit
+- **it:** rejects pointing step_forward_id or step_backward_id at itself on edit
+- **describe:** delete funnel step tool
+- **it:** blocks delete of the last step without force
+- **it:** blocks delete of the last step even with force and mirrors HTTP
+- **it:** soft-deletes a step with no impediments when force is omitted
+- **it:** keeps the step when force is omitted and a project is linked
+- **it:** mirrors HTTP blocked delete slug and impediments
+- **it:** force-deletes matching HTTP force behavior
+- **it:** force-deletes one of two project steps without unlinking the project from the funnel
+- **it:** force does not clear forward references on other steps
+- **it:** force does not cascade automations or assistants
+- **it:** does not force-delete when force is the string 0
+- **it:** blocks delete for each announced impediment type
+- **it:** does not treat a completed goal as an impediment
+- **it:** force-deletes despite an active goal and completes it via the observer
+- **it:** denies delete when user only has view (neighbor permission)
+- **it:** does not delete a step from another frame
+- **it:** does not delete a step that belongs to another funnel in the same frame
+- **describe:** reorder funnel steps tool
+- **it:** reorders with the same result as HTTP
+- **it:** rejects incomplete step_ids the same way as HTTP
+- **it:** rejects reorder when step_ids contains duplicates
+- **it:** rejects wrong type for step_ids without reordering
+- **it:** rejects reorder when an id belongs to another funnel
+- **it:** denies reorder when user only has view (neighbor permission)
+- **it:** does not reorder a funnel from another frame
+- **it:** publishes only read funnel step tools in the agent ToolProvider catalogue
+- **it:** registers funnel step write tools on the management mcp server
+- **it:** keeps funnel step schema concern FQCNs visible to the coverage Via mapper
+- **describe:** funnel step tool output schemas
+- **it:** happy-path structured payload keys match outputSchema
+- **it:** keeps creating vs editing write-schema branches distinct (mutation)
+- **it:** embeds the step name in create and edit success messages (mutation)
+- **it:** pins input schemas and failureContext payloads for step tools (mutation)
+
+### `tests/Feature/Mcp/Tools/ReorderProjectFunnelsToolTest.php`
+- **describe:** reorder-project-funnels-tool
+- **it:** reorders project funnels of the current frame
+- **it:** keeps every order unique when a partial list is reordered
+- **it:** ignores foreign-frame ids and still reorders local ones
+- **it:** still reorders when the user lacks project_funnels.edit (same as HTTP reorder)
+- **it:** rejects a missing project_funnel_ids payload
+- **it:** rejects a non-array project_funnel_ids payload
+- **it:** rejects non-integer entries in project_funnel_ids
+- **it:** rejects a payload keyed by strings in project_funnel_ids
+- **it:** rejects duplicate ids in project_funnel_ids
+- **it:** returns project_funnel_ids as a zero-indexed list
+- **it:** persists order as integer indexes from the payload list
+- **it:** declares input schema for reorder
+- **it:** validates frame_id and project_funnel_ids in ReorderProjectFunnels rules
+- **it:** requires valid input when reordering via the service
+- **it:** reorders soft-deleted funnels via the service
+- **it:** casts list indexes to integers when persisting order
+- **describe:** reorder-project-funnels-tool service rules and exact slots
+- **it:** rejects a string-keyed payload when the service is called directly
+- **it:** rejects duplicate ids when the service is called directly
+- **it:** accepts numeric ids with a leading plus sign as the same funnel
+- **it:** gives a colliding unlisted funnel the slot right after the highest listed position
+- **it:** skips slots already held by unlisted funnels when resolving a collision
+
+### `tests/Feature/Mcp/Tools/StepChecklistToolsTest.php`
+- **describe:** index step checklists tool
+- **it:** lists the checklists in the same order and shape as the HTTP index
+- **it:** returns an empty list for a step without checklists
+- **it:** lets a user with only view read
+- **it:** denies a user that only has edit of a neighbor funnel
+- **it:** does not find a funnel of another frame, nor a step of another funnel
+- **it:** rejects ids that are not integers
+- **describe:** create step checklist tool
+- **it:** creates like the HTTP create, appending when order is omitted
+- **it:** pushes the siblings when order is given, like the HTTP create
+- **it:** treats null and blank optional arguments as not informed
+- **it:** rejects invalid input without creating anything
+- **it:** denies creation when the user only has view, or edit of a neighbor funnel
+- **it:** does not create on a funnel of another frame nor on a step of another funnel
+- **it:** records the creation in the activity log
+- **describe:** edit step checklist tool
+- **it:** patches like the HTTP patch and keeps the omitted fields and the position
+- **it:** clears info with null but ignores null on name and required
+- **it:** does not change info when it is blank
+- **it:** does not accept order: position changes only through reorder
+- **it:** rejects invalid input and keeps the stored values
+- **it:** does not find a checklist of another step, another funnel or another frame
+- **it:** does not edit through a step of another funnel, even with a checklist that belongs to that step
+- **it:** leaves the name alone when it is blank, like null
+- **it:** denies the edit when the user only has view, or edit of a neighbor funnel
+- **describe:** delete step checklist tool
+- **it:** hard deletes only that checklist, with its project checks, like the HTTP delete
+- **it:** does not find a checklist of another step, funnel or frame, and deletes nothing
+- **it:** does not delete through a step of another funnel or a funnel of another frame, even with a checklist that belongs to that step
+- **it:** rejects a checklist id that is not an integer
+- **it:** denies the delete when the user only has view, or edit of a neighbor funnel
+- **describe:** reorder step checklists tool
+- **it:** reorders 1-based with the same result as HTTP
+- **it:** rejects an invalid list with the same slug as HTTP and writes nothing
+- **it:** rejects a non-list value for checklist_ids
+- **it:** does not reorder a step of another funnel or frame
+- **it:** denies the reorder when the user only has view, or edit of a neighbor funnel
+- **describe:** step checklist tool registration and schemas
+- **it:** registers all five tools on the management server
+- **it:** does not publish a show tool for a single checklist
+- **it:** publishes only the read tool in the agent ToolProvider catalogue
+- **it:** pins input schemas, required arguments and failureContext payloads (mutation)
+- **it:** announces as nullable only what the service can store as null
+- **it:** keeps the structured output keys aligned with each output schema
+
+### `tests/Feature/Mcp/Tools/ToolAnnotationsTest.php`
+- **describe:** mcp tool contract
+- **it:** builds every registered tool on the shared BaseTool
+- **describe:** mcp tool annotations
+- **it:** declares every behavior hint explicitly on all management server tools
+- **it:** annotates each tool consistently with its actual behavior
+
+### `tests/Feature/ProjectFunnel/ArchiveRestoreRestTest.php`
+- **describe:** REST archive / restore project funnel
+- **it:** archives a funnel through POST /api/management/project-funnels/{funnel}/archive
+- **it:** rejects archive when the funnel still has linked projects
+- **it:** returns 404 for a funnel from another frame and leaves it active
+- **it:** restores a soft-deleted funnel through POST /api/management/project-funnels/{funnel}/restore
+- **it:** rejects archive when the user only has edit on a neighboring funnel
+- **it:** rejects restore when the user only has edit on a neighboring funnel
+- **it:** rejects a non-integer restore id with validation_errors instead of casting to zero
+- **it:** returns 404 for a soft-deleted funnel from another frame and leaves it trashed
+- **it:** keeps ProjectFunnelController FQCN visible to the coverage Via mapper
+
+### `tests/Feature/ProjectFunnel/DeleteFunnelTest.php`
+- **describe:** delete / archive project funnel
+- **it:** soft-deletes an empty funnel and returns the project_funnel payload
+- **it:** rejects archive when the funnel still has linked projects
+- **it:** fails validation when project_funnel_id is missing or not an integer
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown funnel id
+- **it:** returns 404 when the funnel is already soft-deleted
+- **it:** rejects archive when the user lacks project_funnels.edit on the funnel
+- **it:** rejects archive when the user only has edit on a neighboring funnel
+- **it:** requires authentication
+- **it:** defines ArchiveProjectFunnel validation rules for frame and funnel id
+- **it:** rejects invalid ArchiveProjectFunnel execute payloads before archiving
+- **it:** keeps FunnelController FQCN visible to the coverage Via mapper
+
+### `tests/Feature/ProjectFunnel/FunnelStepCrudTest.php`
+- **describe:** GET /project-funnels/{funnel}/steps
+- **it:** lists steps of the funnel in order via FunnelStepResource
+- **it:** returns 404 for a funnel of another frame
+- **it:** denies list when user only has edit of another funnel (neighbor permission)
+- **describe:** GET /project-funnels/{funnel}/steps/{step}
+- **it:** returns one step wrapped as funnel_step
+- **it:** returns 404 when the step belongs to another funnel in the same frame
+- **it:** returns 404 when showing a step of a funnel from another frame
+- **it:** denies show when user lacks view on the funnel (neighbor edit does not authorize)
+- **describe:** POST /project-funnels/{funnel}/steps
+- **it:** creates a step at the given order and pushes later steps
+- **it:** appends when order is omitted
+- **it:** persists form links, sibling refs, sort_config and flags on create
+- **it:** rejects a duplicate name in the same funnel ignoring case
+- **it:** rejects step_forward_id from another funnel
+- **it:** rejects step_backward_id from another funnel
+- **it:** rejects form_id from another frame
+- **it:** rejects wrong types on create inputs
+- **it:** rejects sort_config without arguments on create
+- **it:** rejects sort_config with non-array arguments on create
+- **it:** rejects empty sort_config array on create
+- **it:** rejects sort_config with an unknown field on create
+- **it:** rejects sort_config fields that need arguments when arguments are empty on create
+- **it:** rejects sort_config whose funnel argument belongs to another frame on create
+- **it:** rejects malformed sort_config argument elements on create instead of failing with 500
+- **it:** rejects malformed sort_config argument elements on update and keeps the previous value
+- **it:** accepts sort_config fields that need arguments when the arguments are valid on create
+- **it:** rejects sort_config with missing or invalid direction on create
+- **it:** rejects order below 1 on create
+- **it:** denies create when user has view but not edit (neighbor permission)
+- **it:** returns 404 when creating on a funnel of another frame
+- **it:** treats allow_execution null as omitted and keeps the default true
+- **it:** persists allow_execution false when explicitly sent
+- **describe:** PATCH /project-funnels/{funnel}/steps/{step}
+- **it:** updates only the fields sent
+- **it:** clears nullable fields when null is sent
+- **it:** updates scalar fields including sensation_amount and form flags
+- **it:** persists a non-null sort_config and invokes ProjectStepOrderUpdate
+- **it:** does not invoke ProjectStepOrderUpdate when sort_config is cleared
+- **it:** rejects sort_config without arguments on update and keeps the previous value
+- **it:** rejects sort_config fields that need arguments when arguments are empty on update and keeps the previous value
+- **it:** rejects sort_config with non-array arguments on update and keeps the previous value
+- **it:** rejects empty sort_config array on update and keeps the previous value
+- **it:** rejects sort_config with an unknown field on update and keeps the previous value
+- **it:** rejects sort_config with missing or invalid direction on update and keeps the previous value
+- **it:** rejects duplicate name on update
+- **it:** allows keeping the current name on update including case-only changes
+- **it:** rejects wrong types on update inputs
+- **it:** returns 404 for step of another funnel
+- **it:** returns 404 when updating a funnel of another frame
+- **it:** denies update when user has view but not edit (neighbor permission)
+- **it:** rejects sensation_amount null because the column is NOT NULL
+- **it:** rejects form_id from another frame on update
+- **it:** rejects step_forward_id from another funnel
+- **it:** rejects step_backward_id from another funnel
+- **it:** rejects pointing step_forward_id or step_backward_id at itself
+- **describe:** DELETE /project-funnels/{funnel}/steps/{step}
+- **it:** blocks delete of the last step without force
+- **it:** blocks delete of the last step even with force
+- **it:** re-checks the last-step rule under the funnel lock after a concurrent sibling delete
+- **it:** counts the funnel steps with a locking read so a stale snapshot cannot hide a concurrent delete
+- **it:** soft-deletes a step with no impediments
+- **it:** blocks delete when a project is on the step and lists the project in impediments
+- **it:** blocks delete when another step references it as forward
+- **it:** blocks delete when another step references it as backward
+- **it:** blocks delete when a restriction targets the step
+- **it:** blocks delete when an automation is linked to the step
+- **it:** blocks delete when an assistant is linked to the step
+- **it:** blocks delete when an active goal is linked to the step and lists the goal in impediments
+- **it:** does not treat a completed goal as an impediment
+- **it:** force-deletes despite an active goal and completes it via the observer
+- **it:** force-deletes despite projects and unlinks the project from the funnel when it was the only linked step
+- **it:** force-deletes one of two project steps without unlinking the project from the funnel
+- **it:** does not force-delete when force is the string false
+- **it:** force does not clear forward references on other steps
+- **it:** force does not cascade automations or assistants
+- **it:** returns 404 for step of another funnel
+- **it:** returns 404 when deleting from a funnel of another frame
+- **it:** denies delete when user has view but not edit (neighbor permission)
+- **describe:** PATCH /project-funnels/{funnel}/steps/reorder
+- **it:** reorders all steps by the given id list
+- **it:** rejects reorder when an id is missing
+- **it:** rejects reorder when step_ids contains duplicates
+- **it:** rejects reorder when an id belongs to another funnel
+- **it:** returns 404 when reordering a funnel of another frame
+- **it:** denies reorder when user has view but not edit (neighbor permission)
+- **describe:** coverage via pointers for step request and sort trait
+- **it:** keeps ReorderFunnelStepsRequest and SorterTrait FQCNs visible to the coverage Via mapper
+- **it:** pins ReorderFunnelStepsRequest validation rule lists (mutation)
+- **it:** pins FunnelStepResource keys including loaded relations (mutation)
+
+### `tests/Feature/ProjectFunnel/GetProjectFunnelTest.php`
+- **describe:** GET project funnel (POST /api/management/get-project-funnels)
+- **describe:** authorization and scoping
+- **it:** returns the funnel configuration when the user can view it
+- **it:** forbids users without view or view_all permission
+- **it:** forbids users who only have a neighboring funnel edit permission
+- **it:** answers 404 for a funnel of another frame
+- **it:** answers 404 for a funnel id that does not exist
+- **describe:** request validation (controller rules)
+- **it:** rejects requests without project_funnel_id
+- **it:** rejects a non-integer project_funnel_id
+- **it:** rejects an invalid include_automations value
+- **it:** rejects a non-integer offset
+- **it:** rejects an invalid with_trashed_relations value
+- **it:** returns validation errors before authorization when the payload is invalid
+- **describe:** access field
+- **it:** returns users who have the view permission with correct permission flags
+- **it:** does not include users without the view permission in access
+- **it:** returns multiple users in access when multiple have view permission
+- **it:** returns role_based_view_all correctly for users with projects.index_all role permission
+- **describe:** include_automations
+- **it:** returns automations grouped by step when include_automations is true
+- **it:** returns empty automation array for steps without automations
+- **it:** returns empty automations for all steps when user lacks automations.index permission
+- **it:** does not return automations when include_automations is false
+- **describe:** restrictions, blockings and trashed relations
+- **it:** returns step restrictions and tag funnel_step_blockings
+- **it:** includes soft-deleted tags when with_trashed_relations is true
+- **describe:** REST resource (GET /api/management/project-funnels/{funnel})
+- **it:** returns the full funnel configuration for the funnel
+- **it:** serializes the full funnel graph through API resources
+- **it:** serializes automations through resources on the full read
+- **it:** includes soft-deleted tags on REST show when with_trashed_relations is true (mutation)
+- **it:** uses the same project_funnel representation on read and write
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns complete step and form relations with missing attribute checks enabled
+- **it:** prevents unauthorized users from viewing a funnel
+- **it:** checks view permission before building the funnel configuration
+- **describe:** GET project funnels index scoping (GET /api/management/project-funnels)
+- **it:** lists only the funnels the user can view individually
+- **it:** returns no funnels when the user has no per-funnel view grant in the frame
+- **it:** resolves no viewable ids for a user without any relationship to the requested frame
+- **it:** resolves no viewable ids when no permissions team is set
+- **describe:** coverage via pointers for funnel graph serializers
+- **it:** keeps controller and nested resource FQCNs visible to the coverage Via mapper
+
+### `tests/Feature/ProjectFunnel/ProjectFunnelControllerTest.php`
+- **describe:** REST project funnel controller
+- **it:** lists the frame funnels filtered by search
+- **it:** shows the funnel with the same base representation as POST and PATCH
+- **it:** does not show a funnel from another frame
+- **it:** stores a funnel and returns it under project_funnel
+- **it:** updates a funnel and returns the same representation
+- **it:** archives and restores a funnel through the REST routes
+- **it:** returns the funnel metrics for the requested period
+
+### `tests/Feature/ProjectFunnel/ProjectFunnelCorrectionsTest.php`
+- **describe:** name length matches the varchar(255) column
+- **it:** rejects a name longer than 255 characters on POST project-funnels
+- **it:** rejects a name longer than 255 characters on PUT project-funnels/{id}
+- **it:** returns an MCP error instead of a database error for a name longer than 255 characters on create
+- **it:** returns an MCP error instead of a database error for a name longer than 255 characters on edit
+- **describe:** usage counter follows committed rows
+- **it:** does not consume usage when the insert fails on a duplicate prefix
+- **describe:** explicit prefix already used in the frame
+- **it:** rejects an explicit prefix on store instead of silently suffixing it
+- **it:** rejects an explicit prefix on update instead of silently suffixing it
+- **describe:** authorization runs before validation on store
+- **it:** answers 403 instead of 422 for a user without create permission and an invalid payload
+- **describe:** restore over REST respects the plan limit
+- **it:** answers 402 and keeps the funnel archived when the frame is at its limit
+- **describe:** legacy create order
+- **it:** takes an order above the highest one, counting archived funnels
+- **describe:** generated prefix from the name
+- **it:** uses the initials of a multi-word name
+- **it:** drops accents and non-letters before taking the initials
+- **it:** truncates the initials of a long name to ten characters
+- **it:** falls back to two random letters when the name has no letters
+
+### `tests/Feature/ProjectFunnel/ProjectFunnelRepresentationTest.php`
+- **describe:** project funnel representation
+- **it:** returns the same base representation on POST, PATCH and GET item
+- **describe:** project funnel model helpers
+- **it:** allows execution unless the flag is explicitly turned off
+- **it:** exposes no extra related model pivots
+
+### `tests/Feature/ProjectFunnel/ReorderFunnelsTest.php`
+- **describe:** reorder project funnels
+- **it:** should reorder project funnels based on the given IDs
+- **it:** should fail validation if project_funnel_ids is missing or invalid
+- **it:** rejects an empty project_funnel_ids array
+- **it:** rejects duplicate ids in the reorder payload instead of letting the last one win
+- **it:** only updates funnels present in the payload and leaves others untouched
+- **it:** keeps every order unique after a partial reorder
+- **it:** rejects a payload keyed by strings instead of collapsing every position to the same order
+- **it:** treats a numeric-string id as the same funnel and keeps every order unique
+- **it:** keeps the whole frame unique after a partial reorder, seeded funnels included
+- **it:** keeps an archived funnel order unique when a partial reorder collides with it
+- **it:** moves every unlisted funnel that collides with the list to a free slot
+- **it:** creates a new funnel above every order after a partial reorder
+- **it:** does not change the order of a funnel from another frame
+- **it:** reorders soft-deleted funnels in the same frame
+- **it:** ignores unknown funnel ids and still reorders known ones
+- **it:** still reorders when the user lacks project_funnels.edit (legacy index semantics)
+- **it:** requires authentication
+- **it:** rejects invalid ReorderProjectFunnels execute payloads before reordering
+- **it:** validates frame_id and project_funnel_ids in ReorderProjectFunnels rules
+- **describe:** ReorderProjectFunnels exact order slots
+- **it:** gives a colliding unlisted funnel the slot right after the highest listed position
+- **it:** skips slots already held by unlisted funnels when resolving a collision
+- **it:** keeps FunnelController FQCN visible to the coverage Via mapper
+
+### `tests/Feature/ProjectFunnel/RestoreFunnelTest.php`
+- **describe:** restore project funnel
+- **it:** restores a soft-deleted funnel and returns the project_funnel payload
+- **it:** keeps funnel order unique when a new funnel is created after archiving and the archived one is restored
+- **it:** still returns 200 when restoring an already active funnel
+- **it:** fails validation when project_funnel_id is missing or not an integer
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown funnel id
+- **it:** rejects restore when the user lacks project_funnels.edit on the funnel
+- **it:** rejects restore when the user only has edit on a neighboring funnel
+- **it:** requires authentication
+- **it:** returns 402 when restoring an active funnel would exceed the usage limit
+- **it:** restores an inactive archived funnel even when the active usage limit is full
+- **it:** defines RestoreProjectFunnel validation rules for frame and funnel id
+- **it:** rejects invalid RestoreProjectFunnel execute payloads before restoring
+- **describe:** ProjectFunnelUsageObserver transitions
+- **it:** takes a usage slot when an inactive funnel is reactivated
+- **it:** fails closed when reactivating an inactive funnel would exceed the limit
+- **it:** frees a usage slot when an active funnel is deactivated
+- **it:** does not release a usage slot when a trashed funnel is force deleted
+- **it:** keeps FunnelController FQCN visible to the coverage Via mapper
+
+### `tests/Feature/ProjectFunnel/StepChecklistCrudTest.php`
+- **describe:** GET /project-funnels/{funnel}/steps/{step}/checklists
+- **it:** lists the checklists of the step ordered by order, then id, with a stable payload
+- **it:** orders the query by order and then by id, so rows with the same order have a fixed position
+- **it:** returns an empty list for a step without checklists
+- **it:** lets a user with only view on the funnel read the list
+- **it:** denies the list when the user only has edit of a neighbor funnel
+- **it:** returns 404 for a funnel of another frame
+- **it:** returns 404 for a step of another funnel of the same frame
+- **it:** returns 404 for a step that does not exist
+- **describe:** POST /project-funnels/{funnel}/steps/{step}/checklists
+- **it:** creates on an empty step at order 1 with the defaults and answers with the stored checklist
+- **it:** stores the info and required that were sent
+- **it:** treats null info and required as not informed
+- **it:** appends at max(order) + 1 when order is omitted
+- **it:** appends at order 1 after checklists saved with the legacy order 0, leaving them in place
+- **it:** creates at the given order and pushes the siblings at that position or later by one
+- **it:** reads max(order) only after locking the step, so a checklist created at the same time is not overwritten
+- **it:** writes only the new checklist and leaves the siblings untouched when order is omitted
+- **it:** rejects invalid input without creating anything
+- **it:** denies creation to a user with only view on the funnel
+- **it:** denies creation to a user with edit only on a neighbor funnel
+- **it:** returns 404 and creates nothing for a funnel of another frame
+- **it:** returns 404 and creates nothing for a step of another funnel
+- **it:** records the creation in the activity log
+- **describe:** PATCH /project-funnels/{funnel}/steps/{step}/checklists/{checklist}
+- **it:** changes only the fields that were sent
+- **it:** updates the row in place instead of creating another one
+- **it:** toggles required both ways
+- **it:** clears info when null or blank is sent
+- **it:** does not move the checklist when order is sent, because reorder is the only way to reposition
+- **it:** never writes order through the update service, even when a caller hands them in
+- **it:** answers an empty body as a no-op
+- **it:** rejects invalid input and keeps the stored values
+- **it:** returns 404 for a checklist of another step of the same funnel
+- **it:** returns 404 for a checklist of a step of another funnel
+- **it:** returns 404 when the step in the URL belongs to another funnel than the one in the URL
+- **it:** records the change in the activity log
+- **it:** returns 404 for a funnel of another frame
+- **it:** returns 404 for a checklist id that does not exist
+- **it:** denies the edit to a user with only view on the funnel
+- **it:** denies the edit to a user with edit only on a neighbor funnel
+- **describe:** DELETE /project-funnels/{funnel}/steps/{step}/checklists/{checklist}
+- **it:** hard deletes only the given checklist and answers with it
+- **it:** also removes the checks that projects had on the checklist, without blocking
+- **it:** records the deletion in the activity log
+- **it:** does not delete anything when the same checklist is deleted twice
+- **it:** returns 404 for a checklist of another step of the same funnel
+- **it:** returns 404 for a checklist of a step of another funnel
+- **it:** returns 404 when the step in the URL belongs to another funnel than the one in the URL
+- **it:** returns 404 for a funnel of another frame
+- **it:** denies the delete to a user with only view on the funnel
+- **it:** denies the delete to a user with edit only on a neighbor funnel
+- **describe:** PATCH /project-funnels/{funnel}/steps/{step}/checklists/reorder
+- **it:** writes the order 1-based by position and answers with the ordered collection
+- **it:** accepts ids sent as numeric strings, as a form body would
+- **it:** accepts a single checklist and writes order 1
+- **it:** does not change the other fields while reordering
+- **it:** rejects an invalid list with 422 and writes nothing
+- **it:** rejects a list that is stale after a checklist was added
+- **it:** compares the list with the step only after locking it, so a checklist created at the same time makes the list stale
+- **it:** returns 404 for a funnel of another frame
+- **it:** returns 404 for a step of another funnel
+- **it:** denies the reorder to a user with only view on the funnel
+- **it:** denies the reorder to a user with edit only on a neighbor funnel
+- **it:** is not shadowed by the checklist binding: reorder is not read as a checklist id
+- **describe:** GET /project-funnels/{funnel}/steps/{step}/checklists/{checklist}
+- **it:** is not exposed, on purpose
+- **describe:** step checklist field contract
+- **it:** pins the rule lists shared by requests, services and tools (mutation)
+- **it:** keeps the form requests on the shared rules
+
+### `tests/Feature/ProjectFunnel/StoreProjectFunnelTest.php`
+- **describe:** POST /api/management/project-funnels (StoreProjectFunnel)
+- **it:** creates an active funnel with required steps and a generated prefix
+- **it:** returns the created funnel through the resource shape
+- **it:** applies persisted defaults when optional booleans and project_term are omitted
+- **it:** persists project_term when provided
+- **it:** assigns order one above the highest existing order before insert
+- **it:** assigns an order above every existing funnel even when orders have gaps
+- **it:** scopes auto prefix collision handling to the current frame
+- **it:** accepts an explicit prefix and frame-scoped foreign keys
+- **it:** returns 402 when an active create would exceed the usage limit
+- **it:** does not hand back quota it never took when the usage limit refuses the create
+- **it:** still creates an inactive funnel when the active usage limit is full
+- **it:** rejects create without project_funnels.create
+- **it:** rejects create when the user only has edit on an existing funnel
+- **it:** requires authentication
+- **it:** fails validation when name is missing
+- **it:** rejects html in the funnel name
+- **it:** rejects invalid optional field types and condition values
+- **it:** rejects malformed project_term payloads
+- **it:** accepts a valid project term key and locale payload
+- **it:** rejects malformed project_term when the service is called directly
+- **it:** rejects foreign-frame business_area_id and form_id
+- **it:** persists required steps and ignores hostile tags
+- **it:** requires at least one step
+- **it:** rejects an empty steps array
+- **it:** creates multiple steps in array order in the same transaction
+- **it:** rejects nested sort_config without arguments before creating the funnel
+- **it:** rolls back the funnel and prior steps when a later step fails after the funnel is saved
+- **it:** validates every step before the funnel row is inserted
+- **it:** does not consume the plan quota when a step with an invalid sort_config is rejected
+- **it:** gives the plan quota back when a step fails after the funnel was saved
+- **it:** does not give back quota that an inactive funnel never took when a step fails
+- **it:** rejects duplicate step names in the create payload
+- **it:** creates steps when the user has create but not edit on the new funnel
+- **it:** rejects an invalid prefix
+- **describe:** monolith POST /project-funnel still silent-inactive on limit
+- **it:** keeps CreateProjectFunnel catching the limit as INACTIVE
+- **it:** pins StoreFunnelStep validation rule lists (mutation)
+- **it:** pins StoreProjectFunnel validation rule lists (mutation)
+- **it:** persists step fill defaults and explicit flags via StoreFunnelStep (mutation)
+- **it:** still validates step_backward_id when step_forward_id is empty (mutation)
+- **it:** rejects duplicate step names case-insensitively via StoreFunnelStep (mutation)
+- **it:** appends order on an empty funnel and rejects invalid payloads in StoreFunnelStep (mutation)
+- **it:** honours explicit step order and validates StoreProjectFunnel directly (mutation)
+- **it:** normalizes sparse step keys before assigning order (mutation)
+- **describe:** StoreProjectFunnel service contract
+- **it:** rejects invalid input for every service rule
+- **it:** rejects a payload that omits a required service field
+- **it:** rejects a well-formed frame id that does not exist
+- **it:** rejects numeric-looking ids that are not integers
+- **it:** rejects a business area and a form from another frame
+- **it:** accepts null for every optional field and applies the defaults
+- **it:** starts the order at zero when the frame has no funnels yet
+
+### `tests/Feature/ProjectFunnel/UpdateProjectFunnelTest.php`
+- **describe:** PUT /api/management/project-funnels/{id} (UpdateProjectFunnel)
+- **it:** should update funnel_config_template_id
+- **it:** returns the updated funnel through the resource shape
+- **it:** should unset funnel_config_template_id
+- **it:** accepts PATCH with the same template_id contract
+- **it:** no-ops successfully when funnel_config_template_id is omitted
+- **it:** should fail when funnel_config_template_id does not belong to project_funnel
+- **it:** fails validation for a non-integer funnel_config_template_id
+- **it:** fails validation for an unknown funnel_config_template_id
+- **it:** fails validation when funnel_config_template_id is 0
+- **it:** prevents unauthorized users from updating project funnel
+- **it:** rejects update when the user only has edit on a neighboring funnel
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown project funnel id
+- **it:** requires authentication
+- **it:** updates scalar name and boolean flags without touching omitted fields
+- **it:** updates prefix via GenerateFunnelAcronym when provided
+- **it:** passes frame context and exclude id into GenerateFunnelAcronym when setting prefix
+- **it:** updates project_term, show_cost_info, and allow_execution
+- **it:** rejects an invalid prefix and keeps the previous value
+- **it:** rejects malformed project_term payloads and keeps the previous value
+- **it:** ignores hostile steps and tags and only applies scalar changes
+- **it:** accepts frame-scoped business_area_id and form_id
+- **it:** rejects foreign-frame business_area_id and form_id
+- **it:** returns 402 when activating a funnel would exceed the usage limit
+- **it:** deactivates even when the frame is already at its funnel limit
+- **describe:** step
+- **describe:** sort_config
+- **it:** should update from x to y
+- **it:** should call the service 
+- **it:** shouldn't call the service 
+- **it:** fails because validations
+- **describe:** ProjectFunnelRequest funnel_config_template_id closure
+- **it:** returns early when the custom rule receives null
+- **describe:** UpdateProjectFunnel service contract
+- **it:** leaves the funnel untouched when only the identifiers are sent
+- **it:** treats null on NOT NULL fields as an omitted value
+- **it:** accepts an empty prefix as a no-op
+- **it:** clears nullable references and project_term when null is sent
+- **it:** rejects invalid input for every service rule and keeps the funnel unchanged
+- **it:** requires the frame and funnel identifiers
+- **it:** rejects business areas, forms and templates that do not belong to the frame or funnel
+- **it:** rejects numeric-looking business area, form and template ids
+- **describe:** ProjectFunnelRequest rules over HTTP
+- **it:** keeps optional fields nullable and partial updates valid
+- **it:** rejects invalid values for each request rule with a validation error on that field
+- **describe:** UpdateProjectFunnel / ProjectFunnelRequest rule pins (mutation)
+- **it:** pins UpdateProjectFunnel validation rule lists
+- **it:** pins ProjectFunnelRequest validation rule lists
+
+### `tests/Feature/Studio/StudioAccessControlTest.php`
+- **describe:** studio access permission registry
+- **it:** registers studio.access as a global permission owned by the Property role
+- **it:** creates the permission through the migration, idempotently
+- **it:** builds a frame-qualified app permission name
+- **describe:** GET studio access
+- **it:** lists the users and frame roles that hold studio.access
+- **it:** never lists the global Property role nor holders of another frame
+- **it:** requires frame_settings.view
+- **it:** rejects application tokens
+- **describe:** PUT studio access
+- **it:** grants studio.access to the given users and roles
+- **it:** revokes whoever left the lists (sync)
+- **it:** empties the holders with empty lists but keeps the owner wildcard
+- **it:** does not touch the holders of another frame
+- **it:** rejects a user of another frame
+- **it:** rejects a role of another frame
+- **it:** rejects the global Property role
+- **it:** rejects a missing list, garbage ids and duplicates
+- **it:** requires frame_settings.edit.permissions
+- **it:** lets a member with frame_settings.edit.permissions manage it
+- **describe:** app access
+- **it:** grants the app permission, created in the current frame
+- **it:** lists the holders of the app
+- **it:** answers empty lists for an app nobody was granted
+- **it:** revokes whoever left the lists (sync)
+- **it:** deletes the app permission when both lists are empty
+- **it:** DELETE removes the app permission and every grant
+- **it:** DELETE of an app never shared is a no-op
+- **it:** keeps the same app key of another frame untouched
+- **it:** rejects a user or a role of another frame and the Property role
+- **it:** rejects an invalid app key
+- **it:** requires studio.access
+- **it:** lets a member with studio.access share an app
+- **describe:** get-auth-user access keys
+- **it:** gives the owner (wildcard) studio access and every app
+- **it:** gives nothing to a member without grants
+- **it:** reflects direct grants
+- **it:** reflects grants through a role
+- **it:** drops the app key once the access is revoked or the app deleted
+- **it:** ignores app permissions named after another frame
+- **describe:** frame scoping of each layer
+- **it:** the request rules reject users and roles outside the frame on their own
+- **it:** the sync service rejects users and roles outside the frame on its own
+- **describe:** roles screen and app permissions
+- **it:** setup-role keeps the app permissions the payload does not send
+- **it:** setup-role never attaches the app permission of another frame
+- **it:** hides the app permissions from the roles screen listing
+- **describe:** app tokens
+- **it:** keeps the tokens of generated apps out of the access endpoints
+- **it:** lets the Studio own token (app:studio) reach the access endpoints
+- **it:** still applies the permissions to the Studio token
+- **it:** never lets a generated app mint the Studio token
+- **it:** still reads get-auth-user with an app token
+- **describe:** studio signature on the app endpoints
+- **it:** passes a call signed for the authenticated user, frame, app and method
+- **it:** rejects a call without the signature header
+- **it:** rejects a malformed or wrong signature
+- **it:** rejects a signature made with another secret
+- **it:** accepts a timestamp inside the 300 s window
+- **it:** rejects an expired signature or one from beyond the window ahead
+- **it:** rejects a signature bound to another user, frame, app or method
+- **it:** rejects every call while the secret is not configured (fails closed)
+- **it:** keeps the studio access endpoint free of the signature
+- **describe:** manage all apps permission
+- **it:** registers studio.apps.manage as a global permission
+- **it:** creates the permission through the migration, idempotently
+- **it:** gives the owner (wildcard) studio_manage_apps in get-auth-user
+- **it:** denies studio_manage_apps to a member without the grant, even with studio.access
+- **it:** reflects a direct grant or a grant through a role
+- **it:** does not count a grant made in another frame
+- **describe:** app ownership transfer
+- **it:** answers the new owner of the app
+- **it:** accepts a target that holds studio.access through a role or the owner wildcard
+- **it:** lets any member with studio.access call it (the Worker checks owner or manager)
+- **it:** requires studio.access from the caller
+- **it:** rejects a call without signature or with a wrong one
+- **it:** rejects a missing or malformed user_id
+- **it:** rejects a user that does not exist
+- **it:** rejects a user of another frame only
+- **it:** rejects a member that is not active
+- **it:** rejects a member without studio.access, with a clear message
+- **it:** ignores studio.access the target holds only in another frame
+- **it:** takes the frame from the token, never from the body or the query
+- **it:** validates the new owner in the frame of the token even when the body names another
+- **it:** rejects an invalid app key
+- **it:** keeps generated app tokens out of the endpoint
+- **it:** persists nothing in the database
+- **it:** the request rules reject users outside the frame or inactive on their own
+- **it:** the service rejects users outside the frame or without studio.access on its own
+- **describe:** signed app endpoints for managers
+- **it:** accepts a caller holding studio.access or studio.apps.manage
+- **it:** refuses a caller holding neither permission
+- **it:** lets a manager share an app for real
+- **it:** still refuses a manager grant made in another frame
+- **describe:** transfer target message
+- **it:** explains in the app locale that the new owner needs studio.access
+
+### `tests/Service/ProjectStep/ProjectStepOrderUpdateTest.php`
+- **it:** check the validation rule
+- **it:** fails when funnel step has no sort configuration
+- **it:** tolerates legacy sort_config without arguments when reordering
+- **it:** updates project step order based on funnel step sort configuration
+- **it:** persists automatic reorder with one batch UPDATE and never an INSERT
+- **it:** skips the write when normalized order is already persisted
+- **it:** writes project_step rows in ascending id order during automatic reorder
+- **it:** chunks automatic reorder writes by 100 rows in globally ascending id order
+- **it:** does not retry SQLSTATE 1213 when an outer transaction is already open
+- **it:** reorders only the rows of its own step, never the same cards in other steps
+- **it:** never re-inserts a row that was unlinked between the read and the write
+- **it:** does not touch the order of a card in a step of another frame
+- **it:** keeps SorterTrait FQCN visible to the coverage Via mapper and exposes sortableFieldNames
+
+## Notebook titles
+
+- Caderno — index
+- notebook_id: `01a22cd1-6285-7245-a062-f2c4e760c5cd`
+- default_page_id: `11809`
+- pages: **2**
+- [Página principal](./11809-p-gina-principal.md) (`11809`)
+- [Detalhes técnicos](./11815-detalhes-t-cnicos.md) (`11815`)
+
+## project.md excerpt
+
+```markdown
+# DOP-1298 — [Config IA] 1.8 Checklists da etapa
+
+_Dumped at 2026-12-09T14:00:16-03:00_
+
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+
+## Meta
+
+- id: `01a22cce-4cfb-70c0-855c-0a748abfb101`
+- code: `DOP-1298`
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- funnel: `286` Dev - Olie Principal
+
+## Description
+
+Permite consultar, criar, editar, reordenar e excluir checklists de uma etapa de forma isolada, sem reenviar o funil inteiro.
+
+## Current funnel step
+
+- `1452` QA/CR (catalog: **QA/CR**)
+
+## Docs form (Finalize)
+
+### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
+
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): Tem que ver o que vai ser necessário alterar
+
+## Parent
+
+- parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
+- Card Spec also dumps the parent folder when `--with-parent` (default).
+```
+
