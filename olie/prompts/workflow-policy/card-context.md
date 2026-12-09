@@ -39,7 +39,7 @@ Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork
 
 1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
 2. User chooses → record escolha + motivo curto no plan.
-3. At author `finalize`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+3. At author `finalize` Phase A: if any answered this round, write `finalize-decisions.md` (heading below) — **script** posts via `save-media`. Same for Evidência → `finalize-evidence.md` (`evidence.md`). Colleague Pass/Fail also writes `finalize-evidence.md` in the review paste; Finalize posts it (never `save-media` for Evidência in the agent).
 
 | Trigger | Heading |
 | --- | --- |
@@ -50,4 +50,4 @@ Columns: `decisão` \| `opções` \| `escolha` \| `motivo`. Never description/Ca
 
 ## Card content vs chat
 
-`~/git/olie/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. On Corrigir from colleague review, also post **Testes esperados** (scenarios in pt-BR — not ledger paths). Gap/mutation/coverage detail stays in chat on reviewer-fix; Evidence table still required on Pass/Corrigir (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before finalize.
+`~/git/olie/prompts/` is private. On the card: findings the author can act on + Decisões/Evidência tables only. Ban: prompt paths, “next paste”, private e2e names, host-card/sandbox/ledger jargon. On Corrigir from colleague review, also post **Testes esperados** (scenarios in pt-BR — not ledger paths). Gap/mutation/coverage detail stays in chat on reviewer-fix; Evidence table still required on Pass/Corrigir via `finalize-evidence.md` (`evidence.md`). Next prompt **only in chat**. No premature product commit/PR hints before finalize.

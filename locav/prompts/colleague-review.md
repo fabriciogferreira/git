@@ -27,8 +27,8 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
 1. **Core** — run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
-2. **Gap** — when backend: read manager seed; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions.
-3. **Classify** — merge core findings + Gap into one list. Doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
+2. **Gap** — when backend: read manager seed; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
+3. **Classify** — merge core findings + Gap into one list. Rubric (`colleague-review-core.md` §6 / `gates.md`): doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
 **Refuse Pass** triad still applies (`gates.md`); missing triad → treat as Core Fail / Corrigir branch.
 
@@ -38,22 +38,22 @@ Revisor **does not** fix product code, even if the patch looks small.
 
 1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon).
 2. **Mandatory test packet** (same media or follow-up):
-   - Card block **Testes esperados**: each item = scenario + expected pass/fail.
-   - Scoreboard/chat: Gap titles; Coverage/Mutation remeasure hints after the fix. Do **not** invent % without a fresh artifact.
-3. Evidence (`workflow-policy/evidence.md`).
+   - Card block **Testes esperados**: each item = scenario + expected pass/fail (e.g. “criar funil com etapa inválida não incrementa a cota”; “payload inválido → 422”).
+   - Scoreboard/chat (more technical OK): Gap titles/descriptions; Coverage — files/scenarios to remeasure after the fix (or “remeasure tip after patch on X”); Mutation — which behaviors/asserts the new tests must kill (high level). Do **not** invent coverage/mutation % without a fresh artifact. If current `latest.json` is already `needs_work`, cite those gaps; else say “após o fix, re-rodar Coverage/Mutation no tip novo”.
+3. Evidence — write `locav/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`). **Do not** `save-media` for Evidência; manager **Finalize** posts it.
 4. Write `locav/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
 5. Scoreboard (§5). Stop — user runs **Finalize** → 'Corrigir'. No reviewer coverage/mutation loops.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
 
-1. Short plan in chat. Then implement:
+1. Short plan in chat (what you will add/fix). Then implement:
    - `tests_only` → tests for Gap **Tests to add** (command `add`);
    - `simple_fix` → tiny non-contract patch.
-2. Prefer leaving changes uncommitted for manager **Finalize**. Do not rewrite the author’s tests, do not create a new branch, do not push unless asked.
-3. **Generate, do not format or typecheck.** Ask before formatting.
-4. You may run **only** the new/changed test to validate. Do **not** measure Coverage/Mutation/full Tests.
-5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable).
-6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + evidence. If Core still Pass but gates stay open: `"result": "reviewer-fix"` (stay QA/CR).
+2. Keep changes in the working tree until ready. Prefer leaving them uncommitted for manager **Finalize** (it commits via `finalize-commits.json`, then Format as a separate commit, then push). If you must commit yourself, commit **only** those tests/simple fixes on the card branch. Do not rewrite the author’s tests, do not create a new branch, do not push unless the user asks.
+3. **Generate, do not format or typecheck.** No Pint/Prettier/`eslint --fix`; no PHPStan/`vue-tsc`/`tsc`. Style = manager **Format** (Finalize runs it on Pass). Ask before formatting.
+4. You may run **only** the new/changed test to validate the commit. Do **not** measure Coverage/Mutation/full Tests.
+5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable). Close gaps via `next coverage` / `correct coverages` / `next mutation` / `correct mutations` / `to correct` / `typecheck.md` — same prompts as author handoff; entry is this reviewer branch.
+6. When gates are `pass`/`empty`/`skipped` (or user skips): `"result": "pass"` + write `finalize-evidence.md` (still **no** `save-media` for Evidência). If Core still Pass but gates stay open and you stop without closing them: `"result": "reviewer-fix"` (stay QA/CR); list remaining gate work in the scoreboard — do **not** bounce to Corrigir for gate-only debt.
 
 ## 4. Outcome file
 
@@ -63,8 +63,8 @@ Do **not** approve PRs and do **not** move the card. Write `locav/cards/{{ code 
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json`. User runs manager **Finalize** (`finalize.md`): Pass → 'Validação'; `fail` → 'Corrigir'; `reviewer-fix` stays.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author). On Pass or Fail, `finalize-evidence.md` is required for Finalize. User runs manager **Finalize** (`finalize.md`): Pass → commit + Format commit + push → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays.
 
 ## 5. Scoreboard
 
-Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · findings by class · Gap/Coverage/Mutation/Tests status · test packet summary (Corrigir) or reviewer commits · UX/Cypress · PRs · funnel · incidents.
+Card · owners · started/ended · duration · backend · dump path · core Pass/Fail · bounce · author reproduce-handoff yes/no (quote) · findings by class · Gap/Coverage/Mutation/Tests status · test packet summary (Corrigir) or reviewer commits (Reviewer branch) · UX/Cypress · PRs · funnel · incidents.

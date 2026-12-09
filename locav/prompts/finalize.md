@@ -41,11 +41,14 @@ You judge Phase A (UX/code + **text files only**). Phase B only **confirms** the
 
 ## Colleague → 'Validação' or 'Corrigir'
 
-The review prompt writes `locav/cards/{{ code }}/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`). When Pass leaves dirty product clones, also write `finalize-commits.json` (same shape as author handoff).
+The review prompt writes under `locav/cards/{{ code }}/`:
+- `review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`)
+- `finalize-evidence.md` (obrigatório em Pass/Fail — `evidence.md`; agent **does not** `save-media`)
+- `finalize-commits.json` when Pass leaves dirty product clones (same shape as author handoff)
 
-The user runs manager **Finalize**. On `pass`: commit + Format + push → 'Validação'. On `fail`: move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'.
+The user runs manager **Finalize**. On `pass`: commit + Format + push, post Evidência, → 'Validação'. On `fail`: post Evidência + move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** re-drive `save-media`.
 
-After the artifact: on Pass, approve the card PRs and post evidence. On Fail, post evidence. Do not move again.
+After the artifact: on Pass, approve the card PRs. Do not move again.
 
 ## Production → 'Concluído' or 'Corrigir'
 

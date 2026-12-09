@@ -5,7 +5,7 @@ O agente grava textos no Card Spec. O script só lê e aplica:
 - finalize-commits.json — mensagem por repositório sujo
 - pr-bodies.json — corpo do PR já preenchido (Locav e Televisão)
 - review-outcome.json — pass/fail para o script mover o funil
-- finalize-evidence.md — Evidência (script posta via save-media)
+- finalize-evidence.md — Evidência (author + colleague pass/fail; script posta via save-media)
 - finalize-decisions.md — Decisões opcional (script posta via save-media)
 - finalize-audit.json — comentário de auditoria por repo (script `gh pr comment`)
 """
@@ -133,6 +133,15 @@ def author_handoff_blocker(*, evidence: str | None) -> str | None:
 
     Problema: sem finalize-evidence.md o script ainda commitava, pushava e
     movia para QA/CR, deixando needs_work só no fim (DOP-1306).
+    """
+    return evidence_handoff_blocker(evidence=evidence)
+
+
+def evidence_handoff_blocker(*, evidence: str | None) -> str | None:
+    """Missing finalize-evidence.md for author or colleague (pass/fail) handoff.
+
+    Problema: colleague QA/CR move-only não lia o arquivo; agente acabava
+    chamando save-media na review. Contrato: agente só texto; script posta.
     """
     if not (evidence or "").strip():
         return f"missing {EVIDENCE_FILENAME} (agent writes text; script posts)"

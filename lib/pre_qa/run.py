@@ -1685,6 +1685,41 @@ def main(argv: list[str] | None = None) -> int:
             write_artifact(args.out_dir, artifact)
             return 1
 
+        # Colleague Pass/Fail: agent writes finalize-evidence.md; script posts
+        # (same contract as author). Abort before commit/move if missing.
+        # Production posts when the file exists; does not require it yet.
+        require_colleague_evidence = kind == "colleague"
+        if require_colleague_evidence:
+            evidence_probe = read_card_text_file(
+                args.project, code, EVIDENCE_FILENAME, args.cards_root
+            )
+            evidence_blocker = author_handoff_blocker(evidence=evidence_probe)
+            if evidence_blocker:
+                artifact["status"] = "needs_work"
+                artifact["error"] = evidence_blocker
+                artifact["media"] = {
+                    "decisions": {
+                        "status": "skipped",
+                        "reason": f"no {DECISIONS_FILENAME}",
+                    },
+                    "evidence": {"status": "needs_work", "error": evidence_blocker},
+                }
+                agent_actions.append(
+                    f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), "
+                    "then re-run Finalize. Do not save-media for Evidência in the review paste."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                print(
+                    json.dumps(
+                        {
+                            "status": artifact["status"],
+                            "out": str(args.out_dir / "latest.json"),
+                        }
+                    )
+                )
+                return 1
+
         # Colleague Pass: commit dirty product trees + Format (own commit) + push,
         # then move — same as author handoff for WIP left after reviewer-fix.
         # Fail and production stay move-only.
@@ -1761,6 +1796,35 @@ def main(argv: list[str] | None = None) -> int:
                     artifact["agent_actions"] = agent_actions
                     write_artifact(args.out_dir, artifact)
                     return 1
+
+        # Post Evidência before move so a missing/failed post does not leave
+        # the card already on Validação/Corrigir without media.
+        artifact["media"] = post_finalize_card_texts(
+            mcp_token,
+            args.project,
+            code,
+            cards_root=args.cards_root,
+            dry_run=args.dry_run,
+            require_evidence=require_colleague_evidence,
+        )
+        evidence_status = (artifact["media"].get("evidence") or {}).get("status")
+        if evidence_status == "needs_work":
+            artifact["status"] = "needs_work"
+            agent_actions.append(
+                f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), "
+                "then re-run Finalize."
+            )
+            artifact["agent_actions"] = agent_actions
+            write_artifact(args.out_dir, artifact)
+            print(
+                json.dumps(
+                    {
+                        "status": artifact["status"],
+                        "out": str(args.out_dir / "latest.json"),
+                    }
+                )
+            )
+            return 1
 
         step = find_named_step(project_http, dest_name, project=args.project)
         if not step:

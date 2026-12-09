@@ -41,11 +41,14 @@ You judge Phase A (UX/code/docs + **text files only**). Phase B only **confirms*
 
 ## Colleague → 'Validação' or 'Corrigir'
 
-The review prompt writes `olie/cards/{{ code }}/review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`). When Pass leaves dirty product clones, also write `olie/cards/{{ code }}/finalize-commits.json` (same shape as author handoff — one conventional message per dirty directory; **api-main** scope = one `[a-z]+` word).
+The review prompt writes under `olie/cards/{{ code }}/`:
+- `review-outcome.json` (`{"version":1,"result":"pass"|"fail"|"reviewer-fix"}`)
+- `finalize-evidence.md` (obrigatório em Pass/Fail — `evidence.md`; agent **does not** `save-media`)
+- `finalize-commits.json` when Pass leaves dirty product clones (same shape as author — one conventional message per dirty directory; **api-main** scope = one `[a-z]+` word)
 
-The user runs manager **Finalize**. On `pass`: the script commits dirty clones, runs Format as its own commit, pushes the tip so open PRs update, sets **Revisor** to the authenticated user when empty (Olie filter 8665), then moves to 'Validação'. On `fail`: sets Revisor if needed + move-only to 'Corrigir' (no commit/Format). `reviewer-fix` stays on 'QA/CR'.
+The user runs manager **Finalize**. On `pass`: commit dirty clones, Format as its own commit, push tip, post Evidência, set **Revisor** when empty (filter 8665), → 'Validação'. On `fail`: post Evidência + set Revisor if needed + move-only to 'Corrigir'. `reviewer-fix` stays on 'QA/CR'. Phase B confirms the artifact — **do not** re-drive `save-media`.
 
-After the artifact: on Pass, approve the card PRs and post evidence. On Fail, post evidence. Do not move again.
+After the artifact: on Pass, approve the card PRs. Do not move again.
 
 ## Production → 'Concluído' or 'Corrigir'
 

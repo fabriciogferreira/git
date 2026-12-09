@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize colleague: Evidência via `finalize-evidence.md` (não MCP na review)
+
+- **problema:** no colleague Pass/Fail o script Finalize só movia o card e **não** lia/`save-media` de `finalize-evidence.md`. Prompts (TV/Olie) diziam “Evidence (`evidence.md`)” e `finalize.md` ainda pedia “post evidence” depois do artefato — o agente chamava `save-media` na review (Auto-review Ask) ou a Evidência sumia no Fail→Corrigir (TV-289).
+- **por que é um problema:** contrato “agente só texto; Finalize posta” (já do author) quebrava em QA/CR; atrito de permissão; Corrigir sem tabela de evidência.
+- **resolvido como:** `lib/pre_qa/run.py` — colleague exige `finalize-evidence.md`, posta **antes** do move; `evidence_handoff_blocker` em `plan.py`; prompts **olie / locav / televisão** (`colleague-review` no mesmo nível, `evidence`, `finalize`, `card-context`) + `ARTIFACT.md` — escrever arquivo, nunca `save-media` para Evidência na paste. Template volta a `{{ code }}`.
+
 ## Production-review: Auto-review pedia OK a cada clique de move no gui1
 
 - **problema:** na revisão em `gui1.olie.ai` o Auto-review bloqueava browser click/CDP que movia card de etapa (ou preenchia formulário) e exigia `requestSmartModeApproval` a cada ação — o `permissions.json` pedia Ask em “qualquer management write”, e o classificador tratava a UI do gui1 como o mesmo risco do MCP `move-project-to-funnel-step`.

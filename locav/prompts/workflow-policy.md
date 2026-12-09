@@ -9,7 +9,7 @@ Shared Locav rules split so agents **open only the module the current prompt nee
 | [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, moves that `finalize.md` owns, bans on hand checklist/curl (author → QA/CR = manager Finalize) |
 | [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, e2e runner, language/formatting |
 | [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, project media, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback/links |
-| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`save-media-tool`) |
+| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`finalize-*.md` → script `save-media`) |
 
 Prompts should cite the **section name** and the **module path**. Legacy references to this file alone still mean: open the matching module — not the whole tree.
 

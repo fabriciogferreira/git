@@ -10,7 +10,7 @@ Shared Olie rules split so agents **open only the module the current prompt need
 | [`workflow-policy/funnel-dev-olie-principal.md`](./workflow-policy/funnel-dev-olie-principal.md) | Ids estáveis das etapas do funil **Dev - Olie Principal** (286) — move por nome → `funnel_step_id` |
 | [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, CAPTCHA, payment cards, production URL, docs ban, private e2e, language/formatting |
 | [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, project media, Card Spec/media analyses, deferred decisions, card content vs chat, PR feedback/links |
-| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`save-media-tool`) |
+| [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`finalize-*.md` → script `save-media`) |
 
 Prompts should cite the **section name** and the **module path** (e.g. **Host card environment** in `workflow-policy/host.md`). Legacy references to this file alone still mean: open the matching module above — not the whole tree.
 
