@@ -41,11 +41,11 @@ Suites under meta (`televisao-*-e2e`). Writable root: workspace e2e folder when 
 
 ## Scribe
 
-API contract changes: update source annotations with the feature; regenerate at Finalize when the project requires a dedicated generate commit. Exclude Scribe-only noise from evidence `A..B` when documenting product diffs.
+API contract changes: update source annotations with the feature. **Do not** run `php artisan scribe:generate` in generating prompts — manager **Finalize** runs `workvm-host-card-scribe` after Format and commits only Scribe output (`docs: regenerate Scribe`), separate from the style commit. Exclude Format and Scribe commits from evidence `A..B` when documenting product diffs.
 
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles+bodies: English.
 - **Generate, do not format or typecheck.** No PHP CS Fixer, Biome `--write`, PHPStan, or `tsc` in generating prompts.
 - **Typecheck is manager Typecheck.** `typecheck.md` fixes artifact findings only.
-- **Style commit is manager Finalize.** Format runs PHP CS Fixer; Finalize may also own the Scribe generate commit when required. Ask before formatting.
+- **Style and Scribe commits are manager Finalize.** Format → `style: format PHP with …`; then Scribe → `docs: regenerate Scribe`. Ask before formatting.

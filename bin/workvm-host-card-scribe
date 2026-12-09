@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Scribe: gera docs da API Televisão e commita só a saída.
+# Problema: o agente rodava scribe:generate e misturava o diff no commit de
+# comportamento (ou no Format, via index.blade.php). Finalize Televisão
+# precisa de um commit só de Scribe, separado do Format.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+FORMAT_CLI=(python3 "$ROOT/lib/format/cli.py")
+SCRIBE_CLI=(python3 "$ROOT/lib/scribe/cli.py")
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-scribe — regenera Scribe e commita só a saída (Televisão)
+
+  workvm-host-card-scribe --project televisao --code <CODE>
+
+  Roda `php artisan scribe:generate --force -n` no container backend.
+  Commita só paths .scribe / resources/views/scribe / public/vendor/scribe.
+  Sem PHP no change-set e sem saída Scribe suja → no-op.
+EOF
+}
+
+project=""
+code=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$project" != "televisao" ]; then
+    printf 'Scribe generate só no projeto televisao (recebido: %s).\n' "${project:-?}"
+    exit 0
+fi
+
+if [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project televisao --code <CODE>"
+    exit 2
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "card ausente: $id (rode Open no manager)"
+    exit 1
+fi
+
+api_worktree="$(python3 -c "import json; print(json.load(open('$meta')).get('api_worktree') or '')")"
+if [ -z "$api_worktree" ]; then
+    api_worktree="$(workvm_host_card_git_root)/televisao"
+fi
+repo="$("${FORMAT_CLI[@]}" repo --project "$project" --api-worktree "$api_worktree")"
+
+base_name="preview"
+base=""
+for ref in "origin/$base_name" "$base_name"; do
+    if git -C "$repo" rev-parse --verify -q "$ref" >/dev/null; then
+        base="$(git -C "$repo" merge-base HEAD "$ref")"
+        break
+    fi
+done
+if [ -z "$base" ]; then
+    workvm_host_card_log "base $base_name não encontrada em $repo"
+    exit 1
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+git -C "$repo" diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php' > "$tmp/changed.txt"
+git -C "$repo" status --porcelain > "$tmp/before.txt"
+
+if [ "$("${SCRIBE_CLI[@]}" should --changed "$tmp/changed.txt" --porcelain "$tmp/before.txt")" != "yes" ]; then
+    printf 'Scribe não necessário (sem PHP no change-set nem saída Scribe suja).\n'
+    exit 0
+fi
+
+php_svc="$(workvm_host_card_php_compose_service "$project")"
+container="hc-${id}-${php_svc}-1"
+running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
+if [ "$running" != "true" ]; then
+    workvm_host_card_log "container parado: $container (abra o card antes do Scribe)"
+    exit 1
+fi
+
+docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
+workdir="$("${FORMAT_CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
+
+set +e
+docker exec -w "$workdir" "$container" php artisan scribe:generate --force -n
+status=$?
+set -e
+if [ "$status" -ne 0 ]; then
+    workvm_host_card_log "scribe:generate falhou (exit $status)"
+    exit "$status"
+fi
+
+git -C "$repo" status --porcelain > "$tmp/after.txt"
+"${SCRIBE_CLI[@]}" stage --porcelain "$tmp/after.txt" > "$tmp/stage.txt"
+
+if [ ! -s "$tmp/stage.txt" ]; then
+    printf 'Scribe não commitou (saída igual ao HEAD).\n'
+    exit 0
+fi
+
+mapfile -t stage < "$tmp/stage.txt"
+message="$("${SCRIBE_CLI[@]}" message)"
+git -C "$repo" commit -m "$message" -- "${stage[@]}"
+printf 'Commit Scribe: %s\n' "$message"

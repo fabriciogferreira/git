@@ -1,10 +1,13 @@
 """Decisões do Finalize que não chamam git, gh nem o board.
 
-O agente grava três arquivos no Card Spec. O script só lê:
+O agente grava textos no Card Spec. O script só lê e aplica:
 
 - finalize-commits.json — mensagem por repositório sujo
 - pr-bodies.json — corpo do PR já preenchido (Locav e Televisão)
 - review-outcome.json — pass/fail para o script mover o funil
+- finalize-evidence.md — Evidência (script posta via save-media)
+- finalize-decisions.md — Decisões opcional (script posta via save-media)
+- finalize-audit.json — comentário de auditoria por repo (script `gh pr comment`)
 """
 
 from __future__ import annotations
@@ -21,6 +24,9 @@ from olie_dev_funnel import REVISOR_FIELD_ID
 COMMIT_FILENAME = "finalize-commits.json"
 PR_BODY_FILENAME = "pr-bodies.json"
 REVIEW_OUTCOME_FILENAME = "review-outcome.json"
+EVIDENCE_FILENAME = "finalize-evidence.md"
+DECISIONS_FILENAME = "finalize-decisions.md"
+AUDIT_FILENAME = "finalize-audit.json"
 
 _REPOS = {
     "olie": ("api-main", "olie-fronts", "backoffice", "landing", "websocket"),
@@ -461,3 +467,40 @@ def pr_field_updates(project: str, answers: list[dict], prs: list[dict]) -> list
             )
             break
     return updates
+
+
+def funnel_form_targets(forms_payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Targets MCP de formulário no funil (L/T = ProjectFunnelAssignment, não step).
+
+    Problema: Finalize TV/Locav só olhava forms_from_project_funnel_steps →
+    Pull Request (front/back) no form do funil ficava written=skipped.
+    """
+    if not isinstance(forms_payload, dict):
+        return []
+    groups = forms_payload.get("forms") if isinstance(forms_payload.get("forms"), dict) else forms_payload
+    if not isinstance(groups, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    for key in (
+        "forms_from_project_funnel",
+        "forms_from_project_funnel_steps",
+        "forms_from_project_loose_forms",
+    ):
+        for item in groups.get(key) or []:
+            if isinstance(item, dict):
+                out.append(item)
+    return out
+
+
+def audit_bodies_for(payload: dict | None) -> dict[str, str]:
+    """finalize-audit.json → {repo: markdown body}."""
+    if not isinstance(payload, dict):
+        return {}
+    repos = payload.get("repos")
+    if not isinstance(repos, dict):
+        return {}
+    out: dict[str, str] = {}
+    for name, body in repos.items():
+        if isinstance(name, str) and isinstance(body, str) and body.strip():
+            out[name] = body.strip()
+    return out

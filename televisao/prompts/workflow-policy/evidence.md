@@ -6,7 +6,7 @@ Index: `~/git/televisao/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On `finalize.md`, Decisões first (if any) then Evidência (`card-context.md`).
+Author handoff: write the markdown into `televisao/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno, or PR. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
 
 | Trigger | Heading |
 | --- | --- |
@@ -17,7 +17,7 @@ Post via MCP **`save-media-tool`** only (never description, Caderno, or PR). On 
 
 `{N}` = count of same heading kind in Card Spec `media.md` + 1 (reuse same `###` to refresh a round). No sandbox/ledger/prompt paths in values. E2E: `verificado localmente (ok)` etc. — never name `televisao-*-e2e` (**Private E2E** in `host.md`).
 
-**Diff for % rows:** `A..B` = merge-base..last non-formatting commit. Exclude the style commit from manager **Format** (**Formatting** in `host.md`). State `diff: A..B` under the heading when Back % rows apply.
+**Diff for % rows:** `A..B` = merge-base..last product commit. Exclude the style commit from manager **Format** and the `docs: regenerate Scribe` commit (**Formatting** / **Scribe** in `host.md`). State `diff: A..B` under the heading when Back % rows apply.
 
 Omit Front or Back section if that surface was not touched. UX rows when UI touched: contraste (claro+escuro, padrão Olie — no axe gate), feedback (loading/erro API), comportamento (aceite/overlay/clicável).
 

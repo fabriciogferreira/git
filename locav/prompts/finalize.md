@@ -22,16 +22,16 @@ Reviewer-fix (core Pass, a test gate still open), Blocked, or any other stage �
 
 **Same exit for `implementation.md` and `correction.md`.** Card on 'Em andamento' or 'Corrigir' → `handoff=author`. Dirty clones need `finalize-commits.json` + `pr-bodies.json`, product commit, then Format as its own commit, then push tip — destination 'QA/CR'.
 
-You judge Phase A (UX/code) and Phase B (artifact + Decisões/Evidência). Manager **Finalize** owns commit, Format, push, `gh pr`, form fields, and the move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`. The menu label is **Finalize**; the artifact directory is still `pre-qa/`.
+You judge Phase A (UX/code + **text files only**). Phase B only **confirms** the artifact. Manager **Finalize** owns commit, Format, push, `gh pr`, form fields, Resolve, audit, Decisões/Evidência post, and the move. Contract: `~/git/lib/pre_qa/ARTIFACT.md`. The menu label is **Finalize**; the artifact directory is still `pre-qa/`.
 
 **Auto-entry:** after Typecheck `i run` with Tests + Typecheck green, `typecheck.md` already continues here into Phase A — do not ask for another paste.
 
-1. Phase A — Card Spec when present. Report UX/code (feedback, no dup submit, no stray console/debug, enums, no unrelated layout). Cypress: author branch owns specs when UI changed. Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run Pest, PHPStan, or PHP CS Fixer. Do not commit product clones. Write `locav/cards/{{ code }}/finalize-commits.json` with one conventional commit message per dirty clone. Keys: `LocavApi`, `locav-front`. Write `locav/cards/{{ code }}/pr-bodies.json` with filled `.github/pull_request_template.md` per clone that needs a new PR (keep headings). If Finalize `commits[]` shows `Invalid Commit Message` / `needs_work`, fix the JSON and ask the user to re-run — do not hand-commit. Hand to the user — do **not** `git commit` / `gh pr create` / move.
+1. Phase A — Card Spec when present. Report UX/code in chat. Cypress: author branch owns specs when UI changed. Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run Pest, PHPStan, or PHP CS Fixer. Do not commit product clones. **Do not** Resolve / `gh pr comment` / `set-form-answers` / `save-media`. Write under `locav/cards/{{ code }}/`: `finalize-commits.json`, `pr-bodies.json` (new PR), `finalize-evidence.md`, optional `finalize-decisions.md` / `finalize-audit.json` (Corrigir). If Finalize `commits[]` shows `Invalid Commit Message` / `needs_work`, fix the JSON and ask the user to re-run — do not hand-commit.
 2. **Close Phase A with an explicit line**:
    - Ready → **`Pode rodar o script Finalize`** (manager **Finalize**).
    - Not ready → **`Ainda não rode o Finalize`** + blockers.
-3. User runs manager **Finalize**. The script commits, runs Format as its own commit, pushes, creates a PR only when none is open (else edits the open one), fills **Pull Request (front)** / **Pull Request (back)** when present, and moves to 'QA/CR'.
-4. Phase B — read `~/.local/share/project-card-manager/pre-qa/locav/<code-lower>/latest.json`. `blocked` / `needs_work` / `error` → fix `agent_actions`; user re-runs **Finalize**. Apply `pass`: confirm move/PRs; on return from Corrigir → Resolve + audit (`card-context.md`); Decisões then Evidência (`evidence.md`). Report repos, PR URLs, stage.
+3. User runs manager **Finalize**. The script commits, Format, push, PR, forms, media/audit/Resolve (Corrigir), move to 'QA/CR'.
+4. Phase B — read `~/.local/share/project-card-manager/pre-qa/locav/<code-lower>/latest.json`. `blocked` / `needs_work` / `error` → fix text files / `agent_actions`; user re-runs **Finalize**. Apply `pass`: confirm move/PRs/`media`/`resolve` — **do not** re-drive Resolve/forms/`save-media`. Report repos, PR URLs, stage.
 
 | Chat | Do |
 | --- | --- |

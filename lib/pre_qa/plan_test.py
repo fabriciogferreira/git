@@ -3,9 +3,11 @@ import unittest
 
 from pre_qa.plan import (
     assignee_github_hints,
+    audit_bodies_for,
     base_branch,
     commit_message_for,
     commit_message_problem,
+    funnel_form_targets,
     handoff_kind,
     pick_stage,
     porcelain_secrets,
@@ -112,6 +114,25 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(len(updates), 1)
         self.assertEqual(updates[0]["id"], 2)
         self.assertIn("pull/9", updates[0]["answer"])
+
+    def test_funnel_form_targets_prefers_funnel_over_steps_only(self) -> None:
+        targets = funnel_form_targets(
+            {
+                "forms": {
+                    "forms_from_project_funnel": [
+                        {"form_id": 117, "project_funnel_id": 728},
+                    ],
+                    "forms_from_project_funnel_steps": [],
+                }
+            }
+        )
+        self.assertEqual(len(targets), 1)
+        self.assertEqual(targets[0]["form_id"], 117)
+        self.assertEqual(funnel_form_targets(None), [])
+        self.assertEqual(
+            audit_bodies_for({"repos": {"televisao-api": "  hello  ", "x": 1}}),
+            {"televisao-api": "hello"},
+        )
 
     def test_repo_map(self) -> None:
         self.assertIn("api-main", repos_for("olie"))

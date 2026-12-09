@@ -21,19 +21,26 @@ No Card Spec (`<project>/cards/<CODE>/`):
 | --- | --- | --- |
 | `finalize-commits.json` | saída do autor (Em progresso / Corrigir) **e** colleague Pass com clone sujo | `{"version":1,"repos":{"api-main":"feat(funnels): subject\n\nWhy."}}` — **api-main** scope = one `[a-z]+` word (CaptainHook `scopeCase: lower`; no `project-funnel`) |
 | `pr-bodies.json` | Locav e Televisão, ao criar PR | `{"version":1,"repos":{"LocavApi":"<template preenchido>"}}` |
+| `finalize-evidence.md` | saída do autor (Implementation / Correção) | markdown da tabela Evidência (`evidence.md`); **script** posta via `save-media-tool` |
+| `finalize-decisions.md` | se houve Decisões nesta rodada | markdown Decisões; **script** posta |
+| `finalize-audit.json` | retorno de Corrigir (opcional mas recomendado) | `{"version":1,"repos":{"televisao-api":"## Auditoria…"}}` — **script** `gh pr comment` |
 | `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
 | `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
 
 A chave de `repos` é o diretório do clone. Sem mensagem convencional num
 clone sujo, o Finalize para antes do commit. Sem corpo em Locav/Televisão,
-não cria o PR. `reviewer-fix` e `blocked` não movem.
+não cria o PR. Sem `finalize-evidence.md` na saída do autor → `needs_work`.
+`reviewer-fix` e `blocked` não movem.
+
+O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
+`save-media` no handoff — só grava esses arquivos. Phase B = confirmar o artefato.
 
 ## O que o script faz
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty; Format (commit próprio); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR; garante **assignee** no card (filtro 8663 Em progresso / equivalente L/T); move para QA/CR |
-| QA/CR | `pass` → commit dirty + Format (commit próprio) + push tip; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit) |
+| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
+| QA/CR | `pass` → commit dirty + Format (+ Scribe no Televisão) + push tip; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit) |
 | Revisão produção / Revisão de produção (L/T) | `pass` → Concluído; `fail` → Corrigir (move-only; sem commit/Format) |
 
 ## `latest.json` (version 1)
@@ -43,11 +50,15 @@ não cria o PR. `reviewer-fix` e `blocked` não movem.
 | `status` | `pass` \| `needs_work` \| `blocked` \| `error` |
 | `stage` / `handoff` | etapa lida e o tipo de saída (`author`, `colleague`, `production`) |
 | `commits` | `clean`, `committed`, `would_commit` ou `needs_work` por repo (autor e colleague Pass) |
-| `format` | saída do Format (autor e colleague Pass) |
-| `pushes` | author e colleague Pass: push tip após commit/Format (`ok`, `would_push`, `needs_work`) |
+| `format` | saída do Format (autor e colleague Pass) — commit `style: format PHP with …` |
+| `scribe` | Televisão: saída do Scribe (`ok` / `skipped` / `needs_work`); commit `docs: regenerate Scribe` quando a saída muda |
+| `pushes` | author e colleague Pass: push tip após commit/Format/Scribe (`ok`, `would_push`, `needs_work`) |
 | `repos[]` | commitlint e PR (`created`, `exists`, `skipped`, `needs_work`) — saída do autor |
 | `checklist` | toggle, ou `skipped` quando não criou PR |
 | `forms` | docs (Olie) e URLs de PR |
+| `media` | Decisões / Evidência postados (ou `needs_work` se faltar evidence) |
+| `audit` | `gh pr comment` por repo |
+| `resolve` | Resolve de threads (Corrigir) |
 | `move` | etapa de destino e `verified` |
 | `agent_actions[]` | o que ainda falta |
 

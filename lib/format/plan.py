@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 
+from scribe.plan import is_scribe_path
+
 _BLOCKED = ("vendor/", "storage/", "node_modules/", "bootstrap/cache/")
 
 
@@ -34,8 +36,13 @@ def resolve_repo(project: str, api_worktree: str) -> str | None:
 
 
 def is_php(path: str) -> bool:
-    normal = path.replace("\\", "/").lstrip("./")
+    normal = path.replace("\\", "/")
+    while normal.startswith("./"):
+        normal = normal[2:]
     if not normal.endswith(".php"):
+        return False
+    # Scribe blade/output is a dedicated Finalize commit (Televisão), not style.
+    if is_scribe_path(normal):
         return False
     return not normal.startswith(_BLOCKED)
 

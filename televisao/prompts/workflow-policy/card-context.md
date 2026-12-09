@@ -21,7 +21,7 @@ Write under `televisao/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media p
 | Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
-**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
+**Timing:** `correction.md` = fix + draft audit **in chat** + `local: resolvido` em `prs.md` / `prs-status.json` (o próximo Card Spec não apaga). Na Phase A do `finalize.md`, gravar `finalize-audit.json` + `finalize-evidence.md` (textos). **Manager Finalize** faz Resolve no GitHub + `gh pr comment` + posta Evidência — o agente **não** re-drive isso na Phase B. Feedback de PR para correção vem de `prs.md` do dump. Não chamar GitHub MCP nem `gh` na correção para Resolve/audit.
 
 **Merge conflicts:** Card Spec also dumps each PR’s GitHub `mergeable` / `mergeStateStatus` into `prs.md`. `CONFLICTING` or `DIRTY` → `**merge conflict: yes**` — mandatory correction finding even with zero review/chat comments (`correction.md` §0–§2).
 
@@ -35,7 +35,7 @@ Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork
 
 1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
 2. User chooses → record escolha + motivo curto no plan.
-3. At author `finalize`: if any answered this round, `save-media-tool` **Decisões** before Evidência (`evidence.md`):
+3. At author `finalize` Phase A: if any answered this round, write `finalize-decisions.md` (heading below) — **script** posts via `save-media`. Same for Evidência → `finalize-evidence.md` (`evidence.md`).
 
 | Trigger | Heading |
 | --- | --- |

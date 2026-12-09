@@ -25,6 +25,7 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(is_php("app/Foo.php"))
         self.assertFalse(is_php("vendor/pkg/Foo.php"))
         self.assertFalse(is_php("app/Foo.js"))
+        self.assertFalse(is_php("resources/views/scribe/index.blade.php"))
 
     def test_targets_include_dirty_php_once(self) -> None:
         dirty = parse_porcelain(" M app/Bar.php\n?? vendor/x.php\n")

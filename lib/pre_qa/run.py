@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Pre-QA mechanical runner: commitlint, gh PR, checklist, forms, move.
+"""Pre-QA mechanical runner: commitlint, gh PR, checklist, forms, move, media, Resolve.
 
 Problema: pre-qa.md misturava UX/docs/evidência com I/O (gh, board). Manager
-roda isto; o agente só julga o resto (lib/pre_qa/ARTIFACT.md).
+roda isto; o agente só grava textos (commits/PR body/evidence/audit) —
+lib/pre_qa/ARTIFACT.md.
 """
 
 from __future__ import annotations
@@ -28,14 +29,21 @@ from olie_dev_funnel import (  # noqa: E402
     DOCS_FORM_ID,
     PRE_QA_DOCS_FILENAME,
 )
+from format.plan import parse_porcelain  # noqa: E402
+from scribe.plan import is_scribe_path, non_scribe_paths  # noqa: E402
 from pre_qa.plan import (  # noqa: E402
+    AUDIT_FILENAME,
     COMMIT_FILENAME,
+    DECISIONS_FILENAME,
+    EVIDENCE_FILENAME,
     PR_BODY_FILENAME,
     REVIEW_OUTCOME_FILENAME,
     assignee_github_hints,
+    audit_bodies_for,
     base_branch,
     commit_message_for,
     commit_message_problem,
+    funnel_form_targets,
     handoff_kind,
     pick_stage,
     porcelain_secrets,
@@ -659,17 +667,35 @@ def commit_dirty_repos(
         if not porcelain.strip():
             results.append({"repo": name, "status": "clean"})
             continue
+        dirty = parse_porcelain(porcelain)
+        # Televisão: saída Scribe fica para workvm-host-card-scribe (commit próprio).
+        product_paths: list[str] | None = None
+        if project == "televisao" and name == "televisao-api":
+            product_paths = non_scribe_paths(dirty)
+            if not product_paths:
+                results.append(
+                    {
+                        "repo": name,
+                        "status": "clean",
+                        "note": "only Scribe output dirty; deferred to scribe commit",
+                    }
+                )
+                continue
         secrets = porcelain_secrets(porcelain)
         if secrets:
-            results.append(
-                {
-                    "repo": name,
-                    "status": "needs_work",
-                    "error": "refusing to commit secrets",
-                    "paths": secrets,
-                }
-            )
-            continue
+            # Ignore secrets that are only under deferred Scribe paths.
+            if product_paths is not None:
+                secrets = [s for s in secrets if not is_scribe_path(s)]
+            if secrets:
+                results.append(
+                    {
+                        "repo": name,
+                        "status": "needs_work",
+                        "error": "refusing to commit secrets",
+                        "paths": secrets,
+                    }
+                )
+                continue
         message = commit_message_for(payload, name)
         problem = commit_message_problem(message, name)
         if problem:
@@ -678,7 +704,10 @@ def commit_dirty_repos(
         if dry_run:
             results.append({"repo": name, "status": "would_commit"})
             continue
-        added = run(["git", "-C", str(path), "add", "-A"])
+        if product_paths is not None:
+            added = run(["git", "-C", str(path), "add", "--", *product_paths])
+        else:
+            added = run(["git", "-C", str(path), "add", "-A"])
         if added.returncode != 0:
             results.append(
                 {
@@ -722,6 +751,33 @@ def run_format(project: str, code: str, dry_run: bool) -> dict[str, Any]:
     if cp.returncode != 0:
         return {"status": "needs_work", "exit": cp.returncode, "output": output[-500:]}
     return {"status": "ok", "exit": 0, "output": output[-500:]}
+
+
+def run_scribe(project: str, code: str, dry_run: bool) -> dict[str, Any]:
+    """Televisão only: regenerate Scribe and commit output separately from Format."""
+    if project != "televisao":
+        return {"status": "skipped", "reason": "not televisao"}
+    if dry_run:
+        return {"status": "skipped", "reason": "dry-run"}
+    script = ROOT / "bin" / "workvm-host-card-scribe"
+    cp = run(["bash", str(script), "--project", project, "--code", code])
+    output = ((cp.stdout or "") + "\n" + (cp.stderr or "")).strip()
+    if cp.returncode != 0:
+        return {"status": "needs_work", "exit": cp.returncode, "output": output[-500:]}
+    return {"status": "ok", "exit": 0, "output": output[-500:]}
+
+
+def tip_changed_after_handoff(
+    commits: list[dict[str, Any]],
+    format_result: dict[str, Any] | None,
+    scribe_result: dict[str, Any] | None,
+) -> bool:
+    made_commits = any(
+        item.get("status") in ("committed", "would_commit") for item in commits
+    )
+    format_ok = (format_result or {}).get("status") == "ok"
+    scribe_ok = (scribe_result or {}).get("status") == "ok"
+    return bool(made_commits or format_ok or scribe_ok)
 
 
 def resolve_handoff_branch(
@@ -972,16 +1028,11 @@ def write_split_pr_forms(
         "get-model-dynamic-forms-tool",
         {"model": "project", "model_id": project_id},
     )
-    groups = (forms.get("forms") or forms) if isinstance(forms, dict) else {}
-    targets = groups.get("forms_from_project_funnel_steps") or []
+    targets = funnel_form_targets(forms if isinstance(forms, dict) else None)
+    # Um target de funil por projeto: o form Code Review (front/back) vive aí.
+    target = targets[0] if targets else None
     written: list[dict[str, Any]] = []
     for update in updates:
-        target = None
-        needle = str(update.get("id"))
-        for candidate in targets:
-            if needle and needle in json.dumps(candidate):
-                target = candidate
-                break
         if target is None:
             written.append({"id": update.get("id"), "repo": update.get("repo"), "status": "skipped"})
             continue
@@ -1004,6 +1055,234 @@ def write_split_pr_forms(
     out["written"] = written
     out["status"] = "set" if any(item.get("status") in ("set", "would_set") for item in written) else "skipped"
     return out
+
+
+def read_card_text_file(project: str, code: str, filename: str, cards_root: Path | None = None) -> str | None:
+    """Read markdown/text the agent saved under cards/<CODE>/ (same roots as load_card_json)."""
+    roots: list[Path] = []
+    if cards_root is not None:
+        roots.append(Path(cards_root))
+    roots.append(ROOT / project / "cards")
+    roots.append(Path.home() / "git" / project / "cards")
+    for env_key in ("WORKVM_CARD_SPEC_ROOT", "GIT_ROOT"):
+        raw = os.environ.get(env_key)
+        if raw:
+            roots.append(Path(raw) / project / "cards")
+    seen: set[Path] = set()
+    for root in roots:
+        card_dir = _resolve_card_spec_dir(root, code)
+        if card_dir is None:
+            continue
+        path = (card_dir / filename).resolve()
+        if path in seen or not path.is_file():
+            continue
+        seen.add(path)
+        text = path.read_text(encoding="utf-8").strip()
+        return text or None
+    return None
+
+
+def post_project_media(mcp_token: str, code: str, text: str, *, dry_run: bool) -> dict[str, Any]:
+    if dry_run:
+        return {"status": "would_post", "chars": len(text)}
+    res = mcp_call(
+        mcp_token,
+        "save-media-tool",
+        {"project_identifier": code, "text": text},
+    )
+    media_id = None
+    if isinstance(res, dict):
+        media = res.get("media") if isinstance(res.get("media"), dict) else {}
+        media_id = media.get("id")
+    return {
+        "status": "posted",
+        "media_id": media_id,
+        "message": (res.get("message") if isinstance(res, dict) else str(res))[:200],
+    }
+
+
+def post_finalize_card_texts(
+    mcp_token: str,
+    project: str,
+    code: str,
+    *,
+    cards_root: Path | None,
+    dry_run: bool,
+    require_evidence: bool,
+) -> dict[str, Any]:
+    """Post Decisões then Evidência from agent text files (agent does not MCP-post)."""
+    out: dict[str, Any] = {"decisions": {}, "evidence": {}}
+    decisions = read_card_text_file(project, code, DECISIONS_FILENAME, cards_root)
+    evidence = read_card_text_file(project, code, EVIDENCE_FILENAME, cards_root)
+    if decisions:
+        out["decisions"] = post_project_media(mcp_token, code, decisions, dry_run=dry_run)
+    else:
+        out["decisions"] = {"status": "skipped", "reason": f"no {DECISIONS_FILENAME}"}
+    if evidence:
+        out["evidence"] = post_project_media(mcp_token, code, evidence, dry_run=dry_run)
+    elif require_evidence:
+        out["evidence"] = {
+            "status": "needs_work",
+            "error": f"missing {EVIDENCE_FILENAME} (agent writes text; script posts)",
+        }
+    else:
+        out["evidence"] = {"status": "skipped", "reason": f"no {EVIDENCE_FILENAME}"}
+    return out
+
+
+def gh_unresolved_thread_ids(slug: str, number: int) -> list[str]:
+    query = (
+        "query($owner:String!,$name:String!,$n:Int!){"
+        "repository(owner:$owner,name:$name){pullRequest(number:$n){"
+        "reviewThreads(first:50){nodes{id isResolved}}}}}"
+    )
+    owner, _, name = slug.partition("/")
+    cp = run(
+        [
+            "gh",
+            "api",
+            "graphql",
+            "-f",
+            f"query={query}",
+            "-F",
+            f"owner={owner}",
+            "-F",
+            f"name={name}",
+            "-F",
+            f"n={number}",
+        ]
+    )
+    if cp.returncode != 0:
+        return []
+    try:
+        data = json.loads(cp.stdout or "{}")
+        nodes = (
+            data.get("data", {})
+            .get("repository", {})
+            .get("pullRequest", {})
+            .get("reviewThreads", {})
+            .get("nodes")
+            or []
+        )
+    except json.JSONDecodeError:
+        return []
+    return [str(n["id"]) for n in nodes if isinstance(n, dict) and not n.get("isResolved") and n.get("id")]
+
+
+def gh_resolve_thread(thread_id: str, *, dry_run: bool) -> dict[str, Any]:
+    if dry_run:
+        return {"id": thread_id, "status": "would_resolve"}
+    mutation = (
+        "mutation($id:ID!){resolveReviewThread(input:{threadId:$id})"
+        "{thread{id isResolved}}}"
+    )
+    cp = run(
+        [
+            "gh",
+            "api",
+            "graphql",
+            "-f",
+            f"query={mutation}",
+            "-F",
+            f"id={thread_id}",
+        ]
+    )
+    if cp.returncode != 0:
+        return {"id": thread_id, "status": "error", "stderr": (cp.stderr or "")[:200]}
+    return {"id": thread_id, "status": "resolved"}
+
+
+def resolve_pr_review_threads(
+    repos: list[dict[str, Any]],
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Resolve unresolved GitHub review threads on card PRs (Corrigir → QA/CR)."""
+    results: list[dict[str, Any]] = []
+    for repo in repos:
+        pr = repo.get("pr") or {}
+        slug = str(pr.get("slug") or "")
+        number = pr.get("number")
+        branch = str(repo.get("branch") or "")
+        if not slug:
+            continue
+        # Also close threads on older PRs of the same head (e.g. closed #111 after #124).
+        known = list_prs(slug, branch) if branch else []
+        numbers: list[int] = []
+        if isinstance(number, int):
+            numbers.append(number)
+        for item in known:
+            n = item.get("number")
+            if isinstance(n, int) and n not in numbers:
+                numbers.append(n)
+        for n in numbers:
+            ids = gh_unresolved_thread_ids(slug, n)
+            resolved = [gh_resolve_thread(tid, dry_run=dry_run) for tid in ids]
+            results.append(
+                {
+                    "slug": slug,
+                    "number": n,
+                    "unresolved_before": len(ids),
+                    "threads": resolved,
+                }
+            )
+    status = "ok"
+    if any(
+        t.get("status") == "error"
+        for row in results
+        for t in (row.get("threads") or [])
+    ):
+        status = "needs_work"
+    elif not results:
+        status = "skipped"
+    return {"status": status, "prs": results}
+
+
+def post_finalize_audits(
+    project: str,
+    code: str,
+    repos: list[dict[str, Any]],
+    *,
+    cards_root: Path | None,
+    dry_run: bool,
+) -> dict[str, Any]:
+    payload = load_card_json(project, code, AUDIT_FILENAME, cards_root)
+    bodies = audit_bodies_for(payload if isinstance(payload, dict) else None)
+    if not bodies:
+        return {"status": "skipped", "reason": f"no {AUDIT_FILENAME}"}
+    posted: list[dict[str, Any]] = []
+    for repo in repos:
+        name = str(repo.get("name") or "")
+        body = bodies.get(name)
+        pr = repo.get("pr") or {}
+        number = pr.get("number")
+        slug = str(pr.get("slug") or "")
+        if not body or not isinstance(number, int) or not slug:
+            continue
+        if dry_run:
+            posted.append({"repo": name, "number": number, "status": "would_comment"})
+            continue
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False, suffix=".md") as fh:
+            fh.write(body)
+            path = fh.name
+        try:
+            cp = run(["gh", "pr", "comment", str(number), "--repo", slug, "--body-file", path])
+        finally:
+            Path(path).unlink(missing_ok=True)
+        posted.append(
+            {
+                "repo": name,
+                "number": number,
+                "status": "posted" if cp.returncode == 0 else "error",
+                "stderr": (cp.stderr or "")[:200] if cp.returncode != 0 else "",
+            }
+        )
+    status = "ok"
+    if any(item.get("status") == "error" for item in posted):
+        status = "needs_work"
+    elif not posted:
+        status = "skipped"
+    return {"status": status, "comments": posted}
 
 
 def load_pre_qa_docs(code: str, cards_root: Path | None = None) -> dict[str, Any] | None:
@@ -1253,6 +1532,9 @@ def write_artifact(out_dir: Path, data: dict[str, Any]) -> None:
     lines.append(f"- checklist: `{json.dumps(data.get('checklist'), ensure_ascii=False)[:200]}`")
     lines.append(f"- forms.docs: `{json.dumps(data.get('forms', {}).get('docs'), ensure_ascii=False)[:200]}`")
     lines.append(f"- forms.prs: `{json.dumps(data.get('forms', {}).get('prs'), ensure_ascii=False)[:200]}`")
+    lines.append(f"- media: `{json.dumps(data.get('media'), ensure_ascii=False)[:200]}`")
+    lines.append(f"- audit: `{json.dumps(data.get('audit'), ensure_ascii=False)[:200]}`")
+    lines.append(f"- resolve: `{json.dumps(data.get('resolve'), ensure_ascii=False)[:200]}`")
     lines.append(f"- move: `{json.dumps(data.get('move'), ensure_ascii=False)[:300]}`")
     lines.extend(["", "## Agent actions", ""])
     for a in data.get("agent_actions") or []:
@@ -1290,9 +1572,8 @@ def main(argv: list[str] | None = None) -> int:
     data_dir = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "project-card-manager"
     measured_at = datetime.now().isoformat(timespec="seconds")
     agent_actions: list[str] = [
-        "Phase A UX/code-quality judgment still belongs to the agent (finalize.md).",
-        "Post Decisões (if any) then Evidência via save-media-tool after handoff.",
-        "§5.0 Resolve PR threads / audit comment when returning from Corrigir.",
+        "Phase A: agent writes texts only (finalize-commits / pr-bodies / evidence / audit).",
+        "Phase B: confirm artifact (repos/PRs/move/media) — do not re-drive Resolve, forms, or save-media.",
     ]
 
     artifact: dict[str, Any] = {
@@ -1409,12 +1690,20 @@ def main(argv: list[str] | None = None) -> int:
                 write_artifact(args.out_dir, artifact)
                 return 1
 
+            artifact["scribe"] = run_scribe(args.project, code, args.dry_run)
+            if artifact["scribe"].get("status") == "needs_work":
+                artifact["status"] = "needs_work"
+                agent_actions.append(
+                    "Scribe generate/commit failed. Open the card and re-run Finalize."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
+
             repos = detect_repos(args.api_worktree, branch, args.project)
-            made_commits = any(
-                item.get("status") in ("committed", "would_commit") for item in commits
-            )
-            format_ok = (artifact["format"] or {}).get("status") == "ok"
-            if repos and (made_commits or format_ok):
+            if repos and tip_changed_after_handoff(
+                commits, artifact.get("format"), artifact.get("scribe")
+            ):
                 pushes = push_repos(repos, dry_run=args.dry_run)
                 artifact["pushes"] = pushes
                 if any(item.get("status") == "needs_work" for item in pushes):
@@ -1425,7 +1714,7 @@ def main(argv: list[str] | None = None) -> int:
                         if item.get("status") == "needs_work"
                     ]
                     agent_actions.append(
-                        "Push failed after colleague Pass commit/Format "
+                        "Push failed after colleague Pass commit/Format/Scribe "
                         f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
                     )
                     artifact["agent_actions"] = agent_actions
@@ -1540,12 +1829,21 @@ def main(argv: list[str] | None = None) -> int:
         write_artifact(args.out_dir, artifact)
         return 1
 
+    artifact["scribe"] = run_scribe(args.project, code, args.dry_run)
+    if artifact["scribe"].get("status") == "needs_work":
+        artifact["status"] = "needs_work"
+        agent_actions.append(
+            "Scribe generate/commit failed. Open the card and re-run Finalize."
+        )
+        artifact["agent_actions"] = agent_actions
+        write_artifact(args.out_dir, artifact)
+        return 1
+
     repos = detect_repos(args.api_worktree, branch, args.project)
-    # Author (implementation + correction): push tip after commit/Format so open
-    # PRs update before create/edit — same mechanical step as colleague Pass.
-    made_commits = any(item.get("status") in ("committed", "would_commit") for item in commits)
-    format_ok = (artifact["format"] or {}).get("status") == "ok"
-    if repos and (made_commits or format_ok):
+    # Author: push tip after product commit / Format / Scribe so open PRs update.
+    if repos and tip_changed_after_handoff(
+        commits, artifact.get("format"), artifact.get("scribe")
+    ):
         pushes = push_repos(repos, dry_run=args.dry_run)
         artifact["pushes"] = pushes
         if any(item.get("status") == "needs_work" for item in pushes):
@@ -1556,7 +1854,7 @@ def main(argv: list[str] | None = None) -> int:
                 if item.get("status") == "needs_work"
             ]
             agent_actions.append(
-                "Push failed after author commit/Format "
+                "Push failed after author commit/Format/Scribe "
                 f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
             )
             artifact["agent_actions"] = agent_actions
@@ -1683,6 +1981,45 @@ def main(argv: list[str] | None = None) -> int:
             pr_results,
             dry_run=args.dry_run,
         )
+    if (artifact.get("forms") or {}).get("prs", {}).get("status") == "skipped":
+        written = (artifact["forms"]["prs"].get("written") or [])
+        if any(item.get("status") == "skipped" for item in written):
+            agent_actions.append(
+                "PR form fields were not written (funnel form target). Re-run Finalize after meta update."
+            )
+
+    # Agent texts → board/GitHub (Corrigir return: Resolve + audit + Evidência).
+    from_corrigir = (stage or "").strip().lower() == "corrigir"
+    artifact["media"] = post_finalize_card_texts(
+        mcp_token,
+        args.project,
+        code,
+        cards_root=args.cards_root,
+        dry_run=args.dry_run,
+        require_evidence=True,
+    )
+    if (artifact["media"].get("evidence") or {}).get("status") == "needs_work":
+        agent_actions.append(
+            f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
+        )
+    artifact["audit"] = post_finalize_audits(
+        args.project,
+        code,
+        artifact["repos"],
+        cards_root=args.cards_root,
+        dry_run=args.dry_run,
+    )
+    if from_corrigir and artifact["audit"].get("status") == "skipped":
+        agent_actions.append(
+            f"Optional: write {AUDIT_FILENAME} with repos.{{clone}} audit markdown for gh pr comment."
+        )
+    artifact["resolve"] = (
+        resolve_pr_review_threads(artifact["repos"], dry_run=args.dry_run)
+        if from_corrigir
+        else {"status": "skipped", "reason": "Resolve only when leaving Corrigir"}
+    )
+    if artifact["resolve"].get("status") == "needs_work":
+        agent_actions.append("Resolve review threads failed (gh graphql). Re-run Finalize or resolve manually.")
 
     created_new = any(
         (row.get("pr") or {}).get("status") in ("created", "would_create") for row in artifact["repos"]
@@ -1745,8 +2082,18 @@ def main(argv: list[str] | None = None) -> int:
         moved.get("status") == "moved" and moved.get("verified") is not False
     )
     ch_ok = (artifact.get("checklist") or {}).get("status") in ("toggled", "would_toggle", "skipped")
+    media_bad = (artifact.get("media") or {}).get("evidence", {}).get("status") == "needs_work"
+    resolve_bad = (artifact.get("resolve") or {}).get("status") == "needs_work"
+    audit_bad = (artifact.get("audit") or {}).get("status") == "needs_work"
+    forms_prs = (artifact.get("forms") or {}).get("prs") or {}
+    forms_written = forms_prs.get("written") or []
+    forms_bad = forms_prs.get("status") == "error" or (
+        bool(forms_prs.get("updates"))
+        and bool(forms_written)
+        and all(item.get("status") == "skipped" for item in forms_written)
+    )
 
-    if not lint_ok or pr_bad:
+    if not lint_ok or pr_bad or media_bad or resolve_bad or audit_bad or forms_bad:
         artifact["status"] = "needs_work"
     elif not move_ok or not ch_ok:
         artifact["status"] = "needs_work"
@@ -1755,6 +2102,10 @@ def main(argv: list[str] | None = None) -> int:
         artifact["note"] = "dry-run plan only; re-run without --dry-run to apply"
     else:
         artifact["status"] = "pass"
+        # Script owned I/O — Phase B is confirm-only.
+        agent_actions[:] = [
+            "Phase B: confirm repos/PRs/move/media/resolve in latest.json (no MCP/gh re-drive).",
+        ]
 
     artifact["agent_actions"] = agent_actions
     write_artifact(args.out_dir, artifact)

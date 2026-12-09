@@ -1,6 +1,18 @@
 # Histórico
 
 
+## Finalize Televisão: Format e Scribe em commits separados
+
+- **problema:** o Format já tinha commit próprio, mas o Scribe (`scribe:generate` + `.scribe` / `resources/views/scribe`) ia no commit de comportamento — ou no Format, porque `index.blade.php` é `.php`.
+- **por que é um problema:** review/evidência `A..B` inchava com ruído de docs; reviewers pediam commits limpos (TV-41).
+- **resolvido como:** `bin/workvm-host-card-scribe` + `lib/scribe/` — Finalize Televisão, após Format, gera e commita só saída Scribe (`docs: regenerate Scribe`). Product commit e Format excluem paths Scribe. Prompts: agente anota, não gera.
+
+## Finalize: agente só texto; script Resolve/audit/forms/Evidência
+
+- **problema:** após o menu Finalize, o agente ainda fazia `gh` Resolve, `gh pr comment`, `set-form-answers` e `save-media` (Phase B). Além disso, o form PR Locav/TV (`Pull Request (front/back)`) vivia em `forms_from_project_funnel` e o script só lia `forms_from_project_funnel_steps` → `written: skipped`.
+- **por que é um problema:** atrito e drift de permissões (Auto-review); handoff incompleto sem form; o contrato “Finalize mecânico / agente julga” quebrava.
+- **resolvido como:** `write_split_pr_forms` usa `funnel_form_targets` (funnel + steps + loose); script posta `finalize-evidence.md` / `finalize-decisions.md`, `finalize-audit.json` (`gh pr comment`), Resolve threads ao sair de Corrigir; prompts olie/locav/televisão + `ARTIFACT.md` / `evidence.md` / `card-context` — Phase A só escreve arquivos; Phase B só confirma o artefato.
+
 ## Finalize/Format Televisão: `hc-…-app-1` parado (serviço é `backend`)
 
 - **problema:** Finalize do TV-41 comitou API/front mas parou no Format com `container parado: hc-televisao-tv-41-app-1` → sem push/PR tip. O bin `workvm-host-card-format` hardcodava `app-1`; compose Televisão só sobe `backend`.
