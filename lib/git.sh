@@ -275,7 +275,7 @@ workvm_pull_repo() {
         return 0
     fi
 
-    # Stubs MCP (skip-worktree) no working tree bloqueiam ff-only; cursor.sh define.
+    # skip-worktree (MCP stub, .env.testing leftover, …) bloqueia ff-only; cursor.sh.
     if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
         workvm_mcp_prepare_repo_pull "$destination"
     fi

@@ -31,6 +31,8 @@ Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`l
 
 **Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 
+**Shared `televisao-api` + `.env.testing`:** the file is **tracked**. Do **not** `git update-index --skip-worktree` on it (hides dirt; Cursor/`git pull` then aborts when `preview` changes the file). Host-card Pest DB comes from compose / `phpunit` `force=true` + bridge `DB_DATABASE`, not from a local skip-worktree patch. Ensure/`workvm_pull_repo` restores HEAD and clears that bit when present.
+
 **Destroy** only on `finish card` / production Pass→done. Then stop main project compose from `televisao/project.conf`. Do not tear down `hc-televisao-data` while other cards need it.
 
 **Several cards:** one ensure/workspace per CODE.

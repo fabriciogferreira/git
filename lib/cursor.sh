@@ -448,19 +448,23 @@ workvm_mcp_restore_project_file() {
     fi
 }
 
-# Antes de pull/merge: stubs skip-worktree em .cursor/mcp.json bloqueiam ff-only
-# quando o remoto mexe nesses arquivos. Restaura o versionado; apply_mcp stub de novo.
+# Antes de pull/merge: skip-worktree no working tree bloqueia ff-only / Cursor
+# `git pull` quando o remoto mexe no arquivo (status fica limpo). Restaura HEAD
+# no mesmo inode e tira o bit. MCP: apply_mcp stub de novo depois. `.env.testing`
+# versionado (ex. televisao-api): patch local + skip-worktree era leftover —
+# não reaplica; Pest no host-card usa DB via compose/`phpunit`, não esse bit.
 workvm_mcp_prepare_repo_pull() {
     local repo="$1"
     local flag path file
     local restored=0
 
-    [ -d "$repo/.git" ] || return 0
+    [ -d "$repo/.git" ] || [ -f "$repo/.git" ] || return 0
 
     while read -r flag path; do
         [ "$flag" = "S" ] || continue
         case "$path" in
             .cursor/mcp.json|*/.cursor/mcp.json) ;;
+            .env.testing) ;;
             *) continue ;;
         esac
         file="$repo/$path"
@@ -468,12 +472,12 @@ workvm_mcp_prepare_repo_pull() {
             workvm_git_unskip_worktree "$repo" "$file"
             restored=$((restored + 1))
         else
-            echo "aviso: não restaurou stub MCP (arquivo preso?): $file" >&2
+            echo "aviso: não restaurou skip-worktree antes do pull (arquivo preso?): $file" >&2
         fi
     done < <(git -C "$repo" ls-files -v)
 
     if [ "$restored" -gt 0 ]; then
-        echo "→ MCP stubs restaurados antes do pull ($restored): $repo"
+        echo "→ skip-worktree restaurados antes do pull ($restored): $repo"
     fi
 }
 

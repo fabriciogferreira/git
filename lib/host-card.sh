@@ -1927,6 +1927,21 @@ workvm_host_card_ensure_clones() {
     workvm_host_card_log "CLONE_REPOS ($project) — clone/pull como no project-setup"
     workvm_clone_project_repos "${CLONE_REPOS[@]}"
     workvm_host_card_heal_clone_trees "$project"
+    # Cursor SCM / pull manual: .env.testing com skip-worktree (status limpo)
+    # bloqueia merge quando preview mexe no arquivo. workvm_pull_repo já limpa;
+    # aqui cobre clone atrás / pull pulado por branch e o próximo Sync do IDE.
+    if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
+        local entry dest rest
+        for entry in "${CLONE_REPOS[@]}"; do
+            rest="${entry#* }"
+            dest="${rest%% *}"
+            case "$dest" in
+                /*) ;;
+                *) dest="${GIT_ROOT}/${dest}" ;;
+            esac
+            workvm_mcp_prepare_repo_pull "$dest"
+        done
+    fi
 }
 
 # open PROJECT CODE: ensure + foca/abre o .code-workspace do card (não o clone ~/git/olie/api-main).

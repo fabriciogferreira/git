@@ -1,6 +1,12 @@
 # Histórico
 
 
+## Televisão: pull de `preview` abortava por `.env.testing` com skip-worktree
+
+- **problema:** ao abrir um card (TV-289) o Sync/Cursor fazia `git pull --tags origin preview` em `televisao-api` e abortava: *local changes to `.env.testing` would be overwritten by merge*. `git status` parecia limpo.
+- **por que é um problema:** o clone compartilhado ficava atrás do `preview` (ensure/`workvm_pull_repo` só avisava); o bit `skip-worktree` escondia patch local (ex. `BROADCAST_CONNECTION=log`) e o remoto também mudava o arquivo (ex. `FACE_*`). Mesma família do stub MCP.
+- **resolvido como:** `workvm_mcp_prepare_repo_pull` também restaura `.env.testing` + tira skip-worktree antes do merge; `workvm_host_card_ensure_clones` chama isso nos `CLONE_REPOS` após clone/pull (Cursor SCM limpo no open). Nota em `televisao/prompts/workflow-policy/host.md`: não marcar skip-worktree em `.env.testing` — Pest usa compose/`phpunit`/bridge.
+
 ## Production review: plano de critérios + deploy + evidência
 
 - **problema:** `production-review.md` pedia “primary + edges” sem checklist; a evidência de produção não tinha template; Pass podia sair de happy-path local/gui1 sem provar o critério do card nem que o deploy estava no ar.

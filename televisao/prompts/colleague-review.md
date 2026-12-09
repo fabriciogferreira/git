@@ -1,6 +1,6 @@
 # Colleague Card Review — coordinator
 
-Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix`.
+Review card `tv-289` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix`.
 
 Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
@@ -9,7 +9,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Need | Source |
 | --- | --- |
 | Host-card | Manager **Open**, then **Prepare** (starts the execution on 'QA/CR') |
-| Card Spec | `televisao/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
+| Card Spec | `televisao/cards/tv-289/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts → scoreboard **pending (user)**; Pass is eligible for `finalize` → 'Validação' only when `pass`/`empty`/`skipped` (or user skips). Do not move here.
@@ -26,7 +26,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Missing backend artifacts �
 
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
-1. **Core** — run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
+1. **Core** — run `colleague-review-core.md` for `tv-289` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
 2. **Gap** — when `televisao-api` touched: read manager seed; produce **Tests to add** / **No tests to add**.
 3. **Classify** — merge core findings + Gap. Doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
@@ -39,7 +39,7 @@ Revisor **does not** fix product code.
 1. Post product findings on the card (pt-BR; no class labels).
 2. **Mandatory test packet**: card block **Testes esperados** + scoreboard Gap/Coverage/Mutation hints.
 3. Evidence (`workflow-policy/evidence.md`).
-4. Write `televisao/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
+4. Write `televisao/cards/tv-289/review-outcome.json` with `"result": "fail"`.
 5. Scoreboard (§5). Stop — user runs **Finalize** → 'Corrigir'.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
@@ -52,7 +52,7 @@ Revisor **does not** fix product code.
 
 ## 4. Outcome file
 
-Do **not** approve PRs and do **not** move. Write `televisao/cards/{{ code }}/review-outcome.json` (`pass` / `fail` / `reviewer-fix`). On Pass with dirty clones, also `finalize-commits.json`. User runs manager **Finalize**.
+Do **not** approve PRs and do **not** move. Write `televisao/cards/tv-289/review-outcome.json` (`pass` / `fail` / `reviewer-fix`). On Pass with dirty clones, also `finalize-commits.json`. User runs manager **Finalize**.
 
 ## 5. Scoreboard
 
