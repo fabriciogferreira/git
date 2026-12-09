@@ -19,7 +19,9 @@ mutation): **[ORCHESTRATION.md](./ORCHESTRATION.md)**.
 ~/git/bin/workvm-sandbox destroy mut-b
 ```
 
-Teto padrão: **2** sandboxes (guest apertada). Override: `WORKVM_SANDBOX_MAX=3`.
+CLI default: **sem teto** (`WORKVM_SANDBOX_MAX=0`). Cap explícito: `WORKVM_SANDBOX_MAX=N`.
+(O teto conta sandboxes de **todos** os projetos — max=2 no jarvis com pools Olie órfãos
+bloqueava `cov-tv-*`.)
 Com N arquivos de mutation > teto, fila (ver ORCHESTRATION).
 
 ## Concorrência (resumo)

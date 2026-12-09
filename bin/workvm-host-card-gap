@@ -67,22 +67,10 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
-case "$project" in
-    olie) api_repo=api-main ;;
-    locav) api_repo=LocavApi ;;
-    televisao) api_repo=televisao-api ;;
-esac
-
-api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
-if [ -d "${dir}/worktree/${api_repo}" ]; then
-    api_main="${dir}/worktree/${api_repo}"
-elif [ -n "$api_worktree" ] && [ -d "${api_worktree}/${api_repo}" ]; then
-    api_main="${api_worktree}/${api_repo}"
-elif [ -n "$api_worktree" ] && [ -d "$api_worktree" ]; then
-    api_main="$api_worktree"
-else
-    api_main="${dir}/worktree/${api_repo}"
-fi
+# Mesmo path que Coverage/Mutation: worktree do card, senão GIT_ROOT/<project>/…
+# (Televisão = televisao-api compartilhado; não confiar em meta.api_worktree Olie).
+workvm_host_card_resolve_api_main "$project" "$id" || exit 1
+api_main="$WORKVM_HC_API_MAIN"
 
 # Card Spec dirs are UPPERCASE; cards.tsv / --code may be mixed case.
 card_git="${dir}/worktree/git"

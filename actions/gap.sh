@@ -60,6 +60,29 @@ CODE="$MENU_RESULT"
 # Match Card Spec dump dirs (UPPERCASE) even when cards.tsv stored lowercase.
 CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
 
+# Preferir bin do meta worktree do card (resolve_api_main / fallback televisao-api).
+HOST_CARD_GAP_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-gap" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_GAP_CMD"
+) || HOST_CARD_GAP_CMD="${HOST_CARD_GAP_CMD:-$SCRIPT_DIR/bin/workvm-host-card-gap}"
+
+if [ ! -f "$HOST_CARD_GAP_CMD" ] && [ ! -x "$HOST_CARD_GAP_CMD" ]; then
+    terminal_normal
+    printf "Wrapper Gap não encontrado: %s\n" "$HOST_CARD_GAP_CMD"
+    read -r _
+    exit 1
+fi
+
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_DIR="$DATA_DIR/gap/$PROJECT/$SAFE_CODE"
 ART_JSON="$ART_DIR/latest.json"

@@ -4,7 +4,10 @@
 # com DB/prefixo por id. Opt-out: WORKVM_SANDBOX_SHARED_DATA=0.
 
 workvm_sandbox_project_max() {
-    printf '%s\n' "${WORKVM_SANDBOX_MAX:-2}"
+    # 0 = sem teto (jarvis/host-card: Coverage/Mutation com N slots).
+    # Contagem do teto é global — max=2 com dezenas de sandboxes Olie bloqueava
+    # create cov-tv-* (65/2). Cap explícito: WORKVM_SANDBOX_MAX=N.
+    printf '%s\n' "${WORKVM_SANDBOX_MAX:-0}"
 }
 
 workvm_sandbox_project_mem_limit() {

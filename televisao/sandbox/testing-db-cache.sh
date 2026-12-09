@@ -125,6 +125,9 @@ PY
 }
 
 # phpunit.xml: force testing DB (belt; compose already sets SB_TESTING_DATABASE).
+# Also force CACHE_STORE=array: host/sandbox compose injects CACHE_STORE=redis,
+# which PHPUnit does not override without force=true — Pest --parallel then
+# shares Redis throttle:6,1 (public leads/complaints/sign-up → 429).
 workvm_televisao_testing_db_cache_patch_phpunit() {
     local phpunit="$1"
     local testing_db="$2"
@@ -135,6 +138,9 @@ workvm_televisao_testing_db_cache_patch_phpunit() {
     fi
     if grep -q 'name="DB_CONNECTION"' "$phpunit"; then
         sed -i -E 's|<env name="DB_CONNECTION"[^/]*/>|<env name="DB_CONNECTION" value="pgsql" force="true"/>|' "$phpunit"
+    fi
+    if grep -q 'name="CACHE_STORE"' "$phpunit"; then
+        sed -i -E 's|<env name="CACHE_STORE"[^/]*/>|<env name="CACHE_STORE" value="array" force="true"/>|' "$phpunit"
     fi
 }
 

@@ -193,9 +193,22 @@ if [ "$jobs_n" = "auto" ]; then
     fi
 fi
 
+# Televisão host-card = serviço `backend` sem PCOV. Com 1 lote Via, auto virava
+# jobs=1 serial e `compose exec app` → `service "app" is not running` / sem coverage.
+# Force sandbox pool mesmo com N=1 (imagem :sandbox tem PCOV).
+use_sandbox_pool=0
+if [ "$job_count" -eq 0 ]; then
+    :
+elif [ "$jobs_n" -gt 1 ]; then
+    use_sandbox_pool=1
+elif [ "$project" = "televisao" ]; then
+    use_sandbox_pool=1
+    jobs_n=1
+fi
+
 if [ "$job_count" -eq 0 ]; then
     workvm_host_card_log "nenhum lote Via a medir — scoring só ledger/skip"
-elif [ "$jobs_n" -gt 1 ]; then
+elif [ "$use_sandbox_pool" -eq 1 ]; then
     workvm_host_card_log "jobs=$jobs_n (warm pool sandbox Via-batch parallel)"
 
     workvm_coverage_copy_sb_job_log() {
@@ -308,14 +321,17 @@ elif [ "$jobs_n" -gt 1 ]; then
         done
     fi
 else
-    # --- serial no host-card (Olie; TV se compose app existir) ---
-    workvm_host_card_log "jobs=1 (serial host-card)"
+    # --- serial no host-card (Olie escape --jobs 1; TV vai pelo pool acima) ---
+    php_svc="$(workvm_host_card_php_compose_service "$project")"
+    workvm_host_card_log "jobs=1 (serial host-card, service=$php_svc)"
     if [ ! -d "$compose_dir" ] \
         || { [ ! -f "$compose_dir/compose.yaml" ] && [ ! -f "$compose_dir/compose.yml" ] \
             && [ ! -f "$compose_dir/docker-compose.yml" ] && [ ! -f "$compose_dir/compose.slim.yml" ]; }; then
-        workvm_host_card_log "jobs=1 precisa de compose app no host-card ($project). Use --jobs auto (sandbox)."
+        workvm_host_card_log "jobs=1 precisa de compose no host-card ($project). Use --jobs auto (sandbox)."
         exit 1
     fi
+    # Após reboot do Docker o PHP fica Exited (restart=no).
+    workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname" || exit 1
     (
         cd "$compose_dir"
         set -a
@@ -323,16 +339,16 @@ else
         source .env
         set +a
         export COMPOSE_PROJECT_NAME="$pname"
-        docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+        docker compose --profile slim exec -T "$php_svc" mkdir -p /tmp/pest-hc
         if [ "$project" = "olie" ]; then
             workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
         fi
 
-        if ! docker compose --profile slim exec -T app php -m | grep -qi '^pcov$'; then
+        if ! docker compose --profile slim exec -T "$php_svc" php -m | grep -qi '^pcov$'; then
             if ! docker compose --profile slim exec -T \
                 -e XDEBUG_MODE=coverage \
-                app php -m | grep -qi xdebug; then
-                workvm_host_card_log "sem PCOV/Xdebug no container app — coverage impossível"
+                "$php_svc" php -m | grep -qi xdebug; then
+                workvm_host_card_log "sem PCOV/Xdebug no container $php_svc — coverage impossível"
                 exit 1
             fi
             workvm_host_card_log "PCOV ausente; usando XDEBUG_MODE=coverage"
@@ -369,7 +385,7 @@ else
                 ${olie_env[@]+"${olie_env[@]}"} \
                 -e PEST_TIA_LOCALLY=0 \
                 ${cov_env[@]+"${cov_env[@]}"} \
-                app \
+                "$php_svc" \
                 vendor/bin/pest --coverage --compact "${vias[@]}" \
                 2>&1 | tee "$log"
             status=${PIPESTATUS[0]}

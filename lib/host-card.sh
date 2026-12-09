@@ -1040,22 +1040,38 @@ workvm_host_card_resolve_api_main() {
     export WORKVM_HC_API_MAIN WORKVM_HC_API_REPO
 }
 
+# Template .code-workspace do projeto. Preferir live ~/git/<project> —
+# meta_repo segue BASH_SOURCE (card clone via prefer_meta); gravar o
+# gerado sob o meta de outro card (ex. open TV a partir do DOP) deixa
+# dest em …/olie-…/televisao/ e os clones shared (~/git/televisao-api)
+# falham o exists → workspace só com e2e.
 workvm_host_card_workspace_src() {
     local project="$1"
-    printf '%s/%s/workspace.code-workspace\n' "$(workvm_host_card_meta_repo)" "$project"
+    local live meta
+    live="$(workvm_host_card_git_root)/${project}/workspace.code-workspace"
+    meta="$(workvm_host_card_meta_repo)/${project}/workspace.code-workspace"
+    if [ -f "$live" ]; then
+        printf '%s\n' "$live"
+        return 0
+    fi
+    printf '%s\n' "$meta"
 }
 
 workvm_host_card_write_workspace() {
     local project="$1"
     local id="$2"
     local code="${3:-$id}"
-    local src project_dir dest
+    local src project_dir dest git_root
     src="$(workvm_host_card_workspace_src "$project")"
     if [ ! -f "$src" ]; then
         workvm_host_card_log "workspace fonte ausente: $src"
         return 1
     fi
-    project_dir="$(dirname "$src")"
+    git_root="$(workvm_host_card_git_root)"
+    # Destino sempre no live GIT_ROOT/<project>/ (mesmo se o template veio do
+    # meta do card). Olie: stub no live; bind preenche com worktrees do card.
+    project_dir="${git_root}/${project}"
+    mkdir -p "$project_dir"
     dest="${project_dir}/${id}.code-workspace"
 
     # Olie: stub só se o arquivo ainda não existe. Nunca zerar folders num
@@ -1083,7 +1099,8 @@ PY
         return 0
     fi
 
-    # Outros projetos: paths relative; sem meta-repo `..` (foco / SCM).
+    # Outros: existência dos clones shared sob GIT_ROOT/<project> (não sob o
+    # meta clone do card — lá só há e2e/prompts versionados).
     WORKVM_HC_SRC="$src" WORKVM_HC_DEST="$dest" \
         WORKVM_HC_PROJECT_DIR="$project_dir" WORKVM_HC_CODE="$code" \
         WORKVM_HC_PROJECT="$project" python3 <<'PY'
@@ -1171,19 +1188,22 @@ EOF
     workvm_host_card_log "rule host-card-e2e-path → clone olie-e2e/meta"
 }
 
-# .code-workspace do card: meta-repo = worktree/git (nunca o ~/git ao vivo).
+# .code-workspace do card: meta worktree `git` = worktree/git do card.
 # Olie: só worktrees do card (CLONE_REPOS + meta + e2e).
-# Outros: clones do projeto (shared) + prompts no meta worktree + git.
+# Outros: clones shared em GIT_ROOT/<project> (não no meta_repo do script —
+# prefer_meta/BASH_SOURCE pode ser o clone de outro card); e2e privado
+# prefere worktree/git/<project>/*-e2e do card quando existir.
 workvm_host_card_bind_workspace_worktree() {
     local project="$1"
     local workspace="$2"
     local dir="$3"
-    local wt_root project_dir
+    local wt_root project_dir git_root
 
     [ -f "$workspace" ] || return 0
     wt_root="${dir}/worktree"
     [ -d "${wt_root}/git" ] || return 0
-    project_dir="$(workvm_host_card_meta_repo)/${project}"
+    git_root="$(workvm_host_card_git_root)"
+    project_dir="${git_root}/${project}"
 
     WORKVM_HC_WS="$workspace" WORKVM_HC_WT_ROOT="$wt_root" \
         WORKVM_HC_PROJECT="$project" WORKVM_HC_PROJECT_DIR="$project_dir" \
@@ -1226,7 +1246,7 @@ if project == "olie":
             folders.append({"name": p.name, "path": str(p)})
             seen.add(p.name)
 else:
-    # Clones shared sob a pasta do projeto; meta = worktree/git.
+    # Clones shared sob GIT_ROOT/<project>; e2e → meta do card se houver.
     # prompts já estão em git/<project>/prompts — sem root extra.
     raw0 = {}
     if ws.is_file():
@@ -1240,10 +1260,19 @@ else:
         if not rel or name in ("git", "prompts") or rel in (".", "..", "../"):
             continue
         target = Path(rel)
-        if not target.is_absolute():
-            target = (project_dir / rel).resolve()
-        if not target.exists():
-            continue
+        if target.is_absolute():
+            if not target.exists():
+                continue
+        else:
+            card_e2e = meta / project / rel
+            live = (project_dir / rel).resolve()
+            # Suíte privada: root do workspace = clone do card (host-card-e2e-path).
+            if (name.endswith("-e2e") or rel.endswith("-e2e")) and card_e2e.is_dir():
+                target = card_e2e.resolve()
+            elif live.exists():
+                target = live
+            else:
+                continue
         folders.append({"name": name or target.name, "path": str(target)})
         seen.add(name or target.name)
 
@@ -1958,24 +1987,35 @@ workvm_host_card_open() {
     # Prewarm: disparado no fim do ensure (open sempre chama ensure).
 }
 
-# Garante o app do card de pé antes de qualquer exec.
-# Problema: o daemon Docker reiniciando (ou um stop) deixava app/mysql/redis Exited
-# (restart: no) e o pest falhava com `service "app" is not running`.
+# Serviço PHP do compose do host-card (Olie/Locav=`app`; Televisão=`backend`).
+# Problema: Coverage/Pest/ensure hardcodavam `app` → TV falhava com
+# `service "app" is not running` mesmo com `hc-…-backend-1` Up.
+workvm_host_card_php_compose_service() {
+    case "$1" in
+        televisao) printf '%s\n' backend ;;
+        *) printf '%s\n' app ;;
+    esac
+}
+
+# Garante o PHP do card de pé antes de qualquer exec.
+# Problema: o daemon Docker reiniciando (ou um stop) deixava app/backend Exited
+# (restart: no) e o pest/coverage falhava com `service "…" is not running`.
 # Por que o ensure: é idempotente (resume o stack e não recria o que está saudável).
 workvm_host_card_ensure_stack_running() {
-    local project="$1" code="$2" compose_dir="$3" pname="$4" running
+    local project="$1" code="$2" compose_dir="$3" pname="$4" svc running
+    svc="$(workvm_host_card_php_compose_service "$project")"
     running="$(
         cd "$compose_dir" || exit 1
         set -a
         # shellcheck disable=SC1091
         source .env
         set +a
-        COMPOSE_PROJECT_NAME="$pname" docker compose --profile slim ps -q --status running app 2>/dev/null
+        COMPOSE_PROJECT_NAME="$pname" docker compose --profile slim ps -q --status running "$svc" 2>/dev/null
     )"
     if [ -n "$running" ]; then
         return 0
     fi
-    workvm_host_card_log "stack $pname sem app rodando → ensure"
+    workvm_host_card_log "stack $pname sem $svc rodando → ensure"
     WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" >/dev/null
 }
 

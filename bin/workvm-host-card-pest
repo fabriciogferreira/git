@@ -183,6 +183,7 @@ else
 fi
 
 workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname" || exit 1
+php_svc="$(workvm_host_card_php_compose_service "$project")"
 
 (
     cd "$compose_dir"
@@ -191,12 +192,12 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
     source .env
     set +a
     export COMPOSE_PROJECT_NAME="$pname"
-    docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+    docker compose --profile slim exec -T "$php_svc" mkdir -p /tmp/pest-hc
 
     if [ "$has_recreate" -eq 1 ]; then
         # --recreate-databases esvazia o MySQL; checksum igual faria pular
         # migrate:fresh → 0 tables. Só apaga checksums nesse caminho frio.
-        docker compose --profile slim exec -T app \
+        docker compose --profile slim exec -T "$php_svc" \
             sh -c 'rm -f storage/app/migration-checksum_*.txt'
     else
         # Espera ensure-prewarm (mesmo lock) e só então confere/clona faltantes.
@@ -207,7 +208,7 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
 
     # http AUTORUN pode ter config:cache'd DB_DATABASE=api_* no bind mount.
     workvm_host_card_log "pest $id: config:clear (evita cache api_* vs testing_*)"
-    docker compose --profile slim exec -T app php artisan config:clear >/dev/null 2>&1 || true
+    docker compose --profile slim exec -T "$php_svc" php artisan config:clear >/dev/null 2>&1 || true
 
     # -e no exec: workers do --parallel herdam o env do PHP pai.
     # PEST_TIA_LOCALLY=0: artisan não aceita --ci; env desliga TIA even if
@@ -224,7 +225,7 @@ workvm_host_card_ensure_stack_running "$project" "$code" "$compose_dir" "$pname"
         -e PEST_TIA_LOCALLY=0 \
         -e LOGIN_THROTTLE_PER_MINUTE=8 \
         -e MAGIC_LINK_THROTTLE_PER_MINUTE=10 \
-        app \
+        "$php_svc" \
         "${runner[@]}" "${run_args[@]}"
     pest_rc=$?
     set -e

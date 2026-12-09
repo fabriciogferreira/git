@@ -196,6 +196,42 @@ def parse_hunk_added_lines(diff_text: str) -> set[int]:
     return added
 
 
+def executable_php_lines(api_main: Path, rel_path: str, candidates: set[int]) -> set[int]:
+    """Drop blank / comment-only lines (Scribe @response diffs ≠ PCOV executable).
+
+    Pest expands uncovered ranges (e.g. 70..253) across docblocks; intersecting
+    those ints with comment hunks falsely fails Coverage on documentation-only
+    controller edits.
+    """
+    if not candidates:
+        return set()
+    fp = api_main / rel_path
+    if not fp.is_file():
+        return set(candidates)
+    lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
+    out: set[int] = set()
+    in_block = False
+    for n in candidates:
+        if n < 1 or n > len(lines):
+            continue
+        raw = lines[n - 1]
+        s = raw.strip()
+        if not s:
+            continue
+        if in_block:
+            if "*/" in s:
+                in_block = False
+            continue
+        if s.startswith("/*"):
+            if "*/" not in s:
+                in_block = True
+            continue
+        if s.startswith("*") or s.startswith("//") or s.startswith("#"):
+            continue
+        out.add(n)
+    return out
+
+
 def git_merge_base_ref(api_main: Path) -> str | None:
     """First existing integration branch (Olie=develop; Locav/TV=preview)."""
     for name in ("develop", "preview", "main", "master"):
@@ -607,6 +643,9 @@ def score_file(
             notes="no related test",
         )
 
+    # Docblock-only diffs (Scribe) must not gate Coverage / ratchet.
+    hunks = executable_php_lines(api_main, path, set(hunks))
+
     raw = None if not cov_row else cov_row.get("file_raw_pct")
     uncovered = list((cov_row or {}).get("uncovered_lines") or [])
     uncovered_n = (cov_row or {}).get("uncovered_count")
@@ -641,7 +680,9 @@ def score_file(
             in_scope_pct = 100.0
         else:
             if uncovered:
-                in_scope_uncovered = sorted(set(uncovered) & hunks)
+                in_scope_uncovered = sorted(
+                    executable_php_lines(api_main, path, set(uncovered) & hunks)
+                )
             else:
                 # No line list from Pest — if raw missing or 0 and hunks exist, flag hunks
                 if cov_row is None or (raw is not None and raw == 0.0):
@@ -671,7 +712,8 @@ def score_file(
 
     prev = (ledger_row or {}).get("file_raw")
     ratchet_target = None
-    if band == "large" and prev is not None:
+    if band == "large" and prev is not None and hunks:
+        # No ratchet on documentation-only diffs (empty executable hunks).
         ratchet_target = min(100.0, round(prev + 1.0, 1))
 
     notes_parts = [fqcn, f"band={band}"]
@@ -683,7 +725,11 @@ def score_file(
     status = "pass"
     agent_action = None
 
-    if in_scope_pct < 100.0 - 1e-9:
+    if not new_file and not hunks:
+        # Scribe/docblock-only change — Via raw % is irrelevant.
+        status = "pass"
+        agent_action = None
+    elif in_scope_pct < 100.0 - 1e-9:
         status = "fail"
         agent_action = (
             f"Cover in-scope lines {', '.join(compact_lines(in_scope_uncovered)) or '(unknown)'} "

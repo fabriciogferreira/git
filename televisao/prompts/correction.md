@@ -1,12 +1,12 @@
 # Card Correction Workflow
 
-Fix card `tv-16` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
+Fix card `tv-41` after review. Read Card Spec + PR feedback → plan → TDD. Shared policy: module index `workflow-policy.md`. **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth**.
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `televisao/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`TV-16`, not `tv-16`); if only a lowercase sibling exists, resolve case-insensitive (prefer `project.md` / `README.md`) before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `televisao/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`tv-41`, not `tv-41`); if only a lowercase sibling exists, resolve case-insensitive (prefer `project.md` / `README.md`) before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
 
 Read `project.md`, `media.md`, `notebook/`, and `prs.md` when present. Findings + requirements + Caderno are source of truth. Every actionable point in `prs.md` with `local: aberto` is a finding. **Also mandatory findings (in-scope):** any OPEN PR in `prs.md` with `mergeable: CONFLICTING` or `mergeStateStatus: DIRTY` (Card Spec dumps these via `gh` — do **not** wait for chat comments); media/chat asking to fix merge/rebase/conflito. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `televisao/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
 

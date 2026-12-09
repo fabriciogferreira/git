@@ -1,6 +1,42 @@
 # Histórico
 
 
+## Tests Televisão: Pest paralelo 429 em rotas públicas (`throttle:6,1`)
+
+- **problema:** gate Tests no TV-41 (e qualquer card TV) falhava ~17× com HTTP 429 em Lead/Complaint/DoctorSignUp. Rotas `public/*` usam `throttle:6,1`; o compose host-card injeta `CACHE_STORE=redis` no `backend`, e o `CACHE_STORE=array` do `phpunit.xml` **não** vence env já setado (sem `force="true"`). Pest `--parallel` (12 processos) compartilha o mesmo bucket Redis por IP → estoura o limite.
+- **por que é um problema:** atrito em todo Tests Televisão; parece falha de produto/card; PasswordPolicy já documentava o mesmo e desligava middleware à mão — não escala.
+- **resolvido como:** `lib/tests/run.py` `_pest_argv_compose` passa `-e CACHE_STORE=array` no `docker exec` (TV/Locav); sandbox TV `testing-db-cache` força `CACHE_STORE=array` no `phpunit.xml`; nota em `televisao/prompts/workflow-policy/host.md`. Serve do card continua em Redis.
+
+## Coverage: diff só Scribe/docblock falhava in-scope / ratchet
+
+- **problema:** SupportChatController (TV-41) mudou só `@response` Scribe; Pest expande uncovered `70..253` (inclui comentários) ∩ hunks de docblock → `needs_work` pedindo cobrir linhas 82..83 etc.; com ledger prev 100% o ratchet ainda exigia File raw 100% via MarkRead (~43%).
+- **por que é um problema:** gate Coverage impossível em PR de documentação de API; agente tenta “cobrir” comentários.
+- **resolvido como:** `lib/coverage/score.py` — `executable_php_lines` filtra blank/docblock dos hunks e do in-scope; diff sem linha executável → `pass` sem ratchet. Prefer-meta do card já usa este score.
+
+## Coverage Televisão: teto sandbox `65/2` bloqueava `cov-tv-*`
+
+- **problema:** após forçar warm pool no Coverage TV, o create falhava com `teto de sandboxes atingido (65/2)` → `sandbox ausente: cov-tv-41-0` → Pest não media e o artefato saía `needs_work` falso.
+- **por que é um problema:** o teto default 2 da Televisão conta sandboxes **globais** (dezenas de `cov-dop-*`/`mut-dop-*`); Coverage/Mutation TV nunca criam slot no jarvis com histórico Olie.
+- **resolvido como:** `televisao/sandbox/project.sh` default `WORKVM_SANDBOX_MAX=0` (igual Olie); `workvm_sandbox_default_max` também 0 para `televisao|locav`; README TV atualizado. Cap opcional continua via env.
+
+## Coverage Televisão: `service "app" is not running` (backend + PCOV)
+
+- **problema:** Coverage do TV-41 (auto, 1 lote Via → `jobs=1 serial host-card`) falhou com `service "app" is not running`. O compose Televisão sobe `backend` (`hc-…-backend-1`), sem serviço `app`; a imagem host-card também não tem PCOV/Xdebug.
+- **por que é um problema:** todo Coverage Televisão com um único lote Via quebra no manager; gate sem `latest.json`; ensure “sem app” re-subia o stack à toa e o `exec app` continuava falhando.
+- **resolvido como:** `workvm_host_card_php_compose_service` (TV=`backend`, senão `app`) em `ensure_stack_running` + Pest/Coverage serial; Coverage Televisão com N=1 força warm pool sandbox (`televisao/api-sandbox` + PCOV) em vez do host-card. Nota em `lib/coverage/ARTIFACT.md`.
+
+## Gap: Televisão `api-main ausente` (worktree sem clone)
+
+- **problema:** Gap do TV-41 falhava no seed com `api-main ausente: …/worktree/televisao-api`. O bin montava o path só via `meta.api_worktree` / `worktree/<repo>` e caía no worktree vazio; Televisão monta o clone compartilhado em `$GIT_ROOT/televisao/televisao-api`.
+- **por que é um problema:** todo card Televisão (e Locav sem worktree) quebra o Gap no manager; handoff `test-gap-analysis` sem `latest.json`; atrito em todo gate pós-validation.
+- **resolvido como:** `bin/workvm-host-card-gap` passa a usar `workvm_host_card_resolve_api_main` (já faz fallback `televisao-api` / `LocavApi` no live), igual Coverage/Mutation; `actions/gap.sh` faz `prefer_meta` do bin (como Coverage); nota em `lib/gap/ARTIFACT.md`.
+
+## Host-card Televisão/Locav: workspace sem clones (meta_repo do outro card)
+
+- **problema:** open do TV-41 a partir do card Olie (DOP-1306) gravou `meta.workspace` em `…/olie-dop-1306/worktree/git/televisao/televisao-tv-41.code-workspace` com só `televisao-*-e2e` + `git`. Sem `televisao-api` / `televisao-front` (nem meet).
+- **por que é um problema:** Explorer/SCM do card Televisão (e Locav/opbed no mesmo padrão) abrem sem os repos de produto; correction/implementation não editam API/front; atrito em todo open de projeto shared-clone quando o bin/`lib` veio de outro host-card (`prefer_meta` / `BASH_SOURCE` → `workvm_host_card_meta_repo`).
+- **resolvido como:** `write_workspace` / `workspace_src` preferem template e **dest** em `$GIT_ROOT/<project>/<id>.code-workspace` e checam existência dos clones sob o live (não sob o meta do script). `bind_workspace_worktree` (não-olie) resolve shared em `$GIT_ROOT/<project>`; `*-e2e` prefere `worktree/git/<project>/` do card. Teste `lib/host_card_workspace_shared_test.sh`; nota em `televisao/prompts/workflow-policy/host.md`.
+
 ## Finalize: menu Televisão/Locav rejeitado pelo bin (só olie) + stage Em andamento
 
 - **problema:** `actions/pre-qa.sh` lista `olie|locav|televisao`, mas `bin/workvm-host-card-pre-qa` exigia `--project olie` e hardcodava `…/git/olie/cards`. TV-16 → exit imediato, sem `pre-qa/televisao/tv-16/`. Depois do bin, dry-run ainda `blocked` com `Finalize does not move from stage unknown`: `plan._AUTHOR_STAGES` / `_STAGE_PREFERENCE` só tinham Olie (`Em progresso`), e `move_card` verificava etapa com funil Olie. No apply, commitou o front e parou no Format: `workvm-host-card-format` não fazia fallback de `api_worktree` → `repositório PHP do card não encontrado` → push nunca rodava (`ahead 1` local).

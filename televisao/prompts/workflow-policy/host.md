@@ -25,11 +25,11 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
   php artisan test --compact --parallel --processes=…
 ```
 
-Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan.
+Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
 
 **Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`.
 
-**Paths:** edit meta under workspace `git/` only. Product work in card worktrees. Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (never bare `~/git/televisao/…-e2e` outside workspace).
+**Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 
 **Destroy** only on `finish card` / production Pass→done. Then stop main project compose from `televisao/project.conf`. Do not tear down `hc-televisao-data` while other cards need it.
 

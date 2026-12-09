@@ -10,9 +10,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backend-container.sh"
 workvm_sandbox_default_max() {
     local project="$1"
     case "$project" in
-        televisao|opbed|locav|boilerplate-laravel|use-url-query|fabriciogferreira) printf '2\n' ;;
-        # 0 = sem teto (igual olie/sandbox/project.sh).
-        olie) printf '0\n' ;;
+        # 0 = sem teto (contagem global; max>0 + sandboxes Olie órfãs bloqueava TV/Locav).
+        olie|televisao|locav) printf '0\n' ;;
+        opbed|boilerplate-laravel|use-url-query|fabriciogferreira) printf '2\n' ;;
         *) printf '%s\n' "${WORKVM_SANDBOX_MAX:-3}" ;;
     esac
 }
