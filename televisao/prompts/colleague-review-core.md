@@ -32,6 +32,8 @@ Card findings via OlieFlowAi: product behavior only. On the card, do **not** wri
 
 Prefer Open checkout. Else author’s card branch; never rename/commit on it. Unrelated dirty work → stop.
 
+**Stale after author rebase:** if `git status -sb` shows ahead/behind vs `origin/<card-branch>`, the local tip is wrong for review. Sync to `origin/<branch>` before reading the diff (re-**Open**/ensure, or `workvm-host-card-git checkout -B <branch> origin/<branch>`). Do not review pre-rebase local commits; do not invent a develop→delete→recreate dance.
+
 ## 5. Checks
 
 - Match card + stated edges.

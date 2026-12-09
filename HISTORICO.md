@@ -1,5 +1,17 @@
 # Histórico
 
+## Colleague review lia tip local velho após rebase do autor
+
+- **problema:** no DOP-1298 o autor rebaseou; o clone do card ficava `ahead N, behind M` vs `origin/feature/…`. Ensure/Open só logava “já em $branch” e não realinhava. Colleague review lia commits pré-rebase; o revisor queria develop→apagar branch→baixar de novo.
+- **por que é um problema:** review do tip errado; atrito manual de checkout; `skip-worktree` ainda atrapalhava trocar de branch.
+- **resolvido como:** `workvm_host_card_checkout_card_branch` faz `checkout -B` para `origin/<branch>` quando o tip diverge (prepare/reapply skip-worktree; stash se dirty). Prompts `colleague-review` (+ core) olie/locav/televisão + `host.md`: sync to origin before review; Open/ensure basta — sem develop→delete.
+
+## Checkout no api-main bloqueado por skip-worktree (status limpo)
+
+- **problema:** no host-card, `git checkout` / SCM do Cursor no `api-main` falhava com *local changes would be overwritten*, mas `git status` dizia limpo. Culpados: `AGENTS.md` (stub multi-root) e `RouteServiceProvider.php` (rate-limiters e2e) com `skip-worktree`.
+- **por que é um problema:** o bit esconde a sujeira; o Git ainda recusa trocar de branch quando o arquivo no disco ≠ index e a outra branch mexe nele. Tirar o bit à mão a cada troca é atrito em todo card.
+- **resolvido como:** `workvm_mcp_prepare_repo_pull` restaura **todos** os paths S (não só mcp/`.env.testing`); `workvm_reapply_skip_worktree_repo` reaplica AGENTS/alwaysApply, stub MCP e rate-limiters; `workvm_pull_repo` reaplica após merge; `bin/workvm-host-card-git` faz prepare→`/usr/bin/git`→reapply em checkout/switch/pull/…; bind do `.code-workspace` seta `git.path` nesse wrapper. Nota em `meta-repo.mdc`.
+
 ## Colleague Fail: gate sweep antes do Corrigir (pacote completo)
 
 - **problema:** no Core Fail a review ia direto a Corrigir só com achados de produto; Gap/Coverage/Mutation/Tests/Typecheck ficavam para a próxima volta → ciclo “acho um erro → Corrigir → acho o próximo”.

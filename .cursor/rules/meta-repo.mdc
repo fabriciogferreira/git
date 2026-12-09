@@ -50,6 +50,8 @@ Manual (todos os projetos ou um): `bin/patch-clone-cursor.sh [projeto]`
 
 Assim rules de um clone não entram em todo chat multi-root. **Não commitar** essas mudanças nos repos da empresa.
 
+`skip-worktree` faz o `git status` parecer limpo, mas **bloqueia** checkout/switch/pull se o disco ≠ index. Antes de mudar a árvore: `workvm_mcp_prepare_repo_pull` (restaura HEAD + tira o bit); depois `workvm_reapply_skip_worktree_repo` (stub AGENTS, MCP, rate-limiters do host-card). O SCM do host-card usa `bin/workvm-host-card-git` via `git.path` no `.code-workspace` (bind) — prepare → git → reapply, sem tirar o bit à mão.
+
 ## MCP / env de sessão (Cursor)
 
 - Auto-review: fonte `~/git/.cursor/permissions.json`. `workvm_apply_cursor_permissions`

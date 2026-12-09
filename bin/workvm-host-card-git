@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
-# git wrapper for host-card api-main worktrees when Cursor agent hides docker.sock.
-# Problem: core.hooksPath often still points at live ~/git hooks; captainhook there
-# may be stale until meta pull. Prefer the card meta worktree hooks (agent-docker
-# fallback) whenever cwd is under host-cards/.../worktree/api-main.
+# git wrapper for host-card (and any clone with workvm skip-worktree patches).
+#
+# Problemas:
+# 1) core.hooksPath no api-main do card ainda apontava hooks do ~/git live;
+#    captainhook lá pode estar velho. Preferir hooks do meta worktree do card.
+# 2) Patches locais (AGENTS.md, RouteServiceProvider, mcp stub) usam
+#    skip-worktree — `git status` limpo, mas checkout/switch/pull abortam com
+#    "local changes would be overwritten". Cursor SCM chama este bin via
+#    git.path no .code-workspace; prepare → /usr/bin/git → reapply.
+#
+# Sempre chama /usr/bin/git (não `git` no PATH) para não recursar se este
+# script for o git.path do Cursor.
 set -euo pipefail
+
+REAL_GIT="${WORKVM_REAL_GIT:-/usr/bin/git}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="$(cd "${SCRIPT_DIR}/../lib" && pwd)"
 
 cwd="$(pwd -P 2>/dev/null || pwd)"
 hooks=""
@@ -16,7 +28,110 @@ if [[ "$cwd" =~ /host-cards/[^/]+/([^/]+)/worktree/api-main ]]; then
     fi
 fi
 
-if [ -n "$hooks" ]; then
-    exec git -c "core.hooksPath=$hooks" "$@"
-fi
-exec git "$@"
+run_git() {
+    if [ -n "$hooks" ]; then
+        "$REAL_GIT" -c "core.hooksPath=$hooks" "$@"
+    else
+        "$REAL_GIT" "$@"
+    fi
+}
+
+# First non-option argv that is the git subcommand (after -C/-c/…).
+workvm_git_subcommand() {
+    local -a args=("$@")
+    local i=0 n=${#args[@]}
+    while [ "$i" -lt "$n" ]; do
+        case "${args[$i]}" in
+            -C | -c | --git-dir | --work-tree | --namespace | --config-env)
+                i=$((i + 2))
+                continue
+                ;;
+            --git-dir=* | --work-tree=* | --namespace=* | --config-env=* | -c*)
+                i=$((i + 1))
+                continue
+                ;;
+            --)
+                i=$((i + 1))
+                [ "$i" -lt "$n" ] && printf '%s\n' "${args[$i]}"
+                return 0
+                ;;
+            -*)
+                i=$((i + 1))
+                continue
+                ;;
+            *)
+                printf '%s\n' "${args[$i]}"
+                return 0
+                ;;
+        esac
+    done
+    return 0
+}
+
+# Repo top-level for this invocation (-C wins; else cwd).
+workvm_git_repo_from_args() {
+    local -a args=("$@")
+    local i=0 n=${#args[@]}
+    while [ "$i" -lt "$n" ]; do
+        case "${args[$i]}" in
+            -C)
+                if [ $((i + 1)) -lt "$n" ]; then
+                    (cd "${args[$((i + 1))]}" && "$REAL_GIT" rev-parse --show-toplevel 2>/dev/null) && return 0
+                fi
+                i=$((i + 2))
+                continue
+                ;;
+            -C*)
+                (cd "${args[$i]#-C}" && "$REAL_GIT" rev-parse --show-toplevel 2>/dev/null) && return 0
+                i=$((i + 1))
+                continue
+                ;;
+            -c | --git-dir | --work-tree | --namespace | --config-env)
+                i=$((i + 2))
+                continue
+                ;;
+            --git-dir=* | --work-tree=* | --namespace=* | --config-env=* | -c*)
+                i=$((i + 1))
+                continue
+                ;;
+            -*)
+                i=$((i + 1))
+                continue
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+    "$REAL_GIT" rev-parse --show-toplevel 2>/dev/null || true
+}
+
+workvm_git_has_skip_worktree() {
+    local repo="$1"
+    local flag
+    [ -n "$repo" ] || return 1
+    while read -r flag _; do
+        [ "$flag" = "S" ] && return 0
+    done < <("$REAL_GIT" -C "$repo" ls-files -v 2>/dev/null)
+    return 1
+}
+
+sub="$(workvm_git_subcommand "$@" || true)"
+case "$sub" in
+    checkout | switch | pull | merge | rebase | reset | cherry-pick | am | revert)
+        repo="$(workvm_git_repo_from_args "$@" || true)"
+        if [ -n "$repo" ] && workvm_git_has_skip_worktree "$repo"; then
+            # shellcheck source=/dev/null
+            source "${LIB_DIR}/common.sh"
+            workvm_mcp_prepare_repo_pull "$repo"
+            set +e
+            run_git "$@"
+            rc=$?
+            set -e
+            workvm_reapply_skip_worktree_repo "$repo"
+            exit "$rc"
+        fi
+        ;;
+esac
+
+run_git "$@"

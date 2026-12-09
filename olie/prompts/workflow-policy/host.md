@@ -16,6 +16,8 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
 
+**Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
+
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on `~/.local/share/project-card-manager/ledgers`**) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (allowlisted host verbs: `ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 
 **Pest / artisan on the card (silent sandbox):** prefer `~/git/bin/workvm-host-card-pest --project olie --code '{{ code }}' -- …` when `docker.sock` is visible. If the Shell still hides the sock after `all`, use the bridge:

@@ -21,6 +21,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 3. Classify bounce from `media.md` logs (`workflow-policy/gates.md`). Record `bounce=yes/no`.
 4. Backend touch from dump/PRs — empty three-dot alone ≠ no backend.
 5. Prefer Open checkout; no destroy at end. Record `started_at` UTC.
+6. **Card branch tip (post-rebase):** on each product clone, if the card branch is ahead/behind `origin/<branch>` (author rebased/force-pushed), **do not** review the stale local tip. Sync to `origin` first — ask the user to re-run manager **Open** / `workvm-host-card ensure` (ensure now resets local → `origin/<branch>`), or run `workvm-host-card-git checkout -B <branch> origin/<branch>` in that clone. Going via `develop` + deleting the local branch is unnecessary. Unrelated dirty product work → stop (`colleague-review-core.md` §4).
 
 ## 2. Product review → Gap → classify
 

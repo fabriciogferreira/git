@@ -448,11 +448,12 @@ workvm_mcp_restore_project_file() {
     fi
 }
 
-# Antes de pull/merge: skip-worktree no working tree bloqueia ff-only / Cursor
-# `git pull` quando o remoto mexe no arquivo (status fica limpo). Restaura HEAD
-# no mesmo inode e tira o bit. MCP: apply_mcp stub de novo depois. `.env.testing`
-# versionado (ex. televisao-api): patch local + skip-worktree era leftover —
-# não reaplica; Pest no host-card usa DB via compose/`phpunit`, não esse bit.
+# Antes de pull/merge/checkout/switch: qualquer skip-worktree com conteúdo
+# local diferente do index faz o Git abortar (*local changes would be
+# overwritten*) mesmo com `git status` limpo. Restaura HEAD no mesmo inode e
+# tira o bit em **todos** os paths S. Depois: `workvm_reapply_skip_worktree_repo`
+# (AGENTS stub, alwaysApply→globs, MCP stub, rate-limiters do host-card).
+# `.env.testing` leftover: restaura e **não** reaplica (Pest usa compose/bridge).
 workvm_mcp_prepare_repo_pull() {
     local repo="$1"
     local flag path file
@@ -462,23 +463,53 @@ workvm_mcp_prepare_repo_pull() {
 
     while read -r flag path; do
         [ "$flag" = "S" ] || continue
-        case "$path" in
-            .cursor/mcp.json|*/.cursor/mcp.json) ;;
-            .env.testing) ;;
-            *) continue ;;
-        esac
+        [ -n "$path" ] || continue
         file="$repo/$path"
         if workvm_mcp_write_head_file "$repo" "$path" "$file"; then
             workvm_git_unskip_worktree "$repo" "$file"
             restored=$((restored + 1))
         else
-            echo "aviso: não restaurou skip-worktree antes do pull (arquivo preso?): $file" >&2
+            echo "aviso: não restaurou skip-worktree antes do git (arquivo preso?): $file" >&2
         fi
     done < <(git -C "$repo" ls-files -v)
 
     if [ "$restored" -gt 0 ]; then
-        echo "→ skip-worktree restaurados antes do pull ($restored): $repo"
+        echo "→ skip-worktree restaurados antes do git ($restored): $repo"
     fi
+}
+
+# Reaplica patches locais determinísticos depois de prepare + tree change.
+# Não recoloca leftover em `.env.testing`.
+workvm_reapply_skip_worktree_repo() {
+    local repo="$1"
+    local mcp marker card_root meta_script live_script
+
+    [ -d "$repo/.git" ] || [ -f "$repo/.git" ] || return 0
+
+    if declare -F workvm_patch_clone_cursor >/dev/null; then
+        workvm_patch_clone_cursor "$repo"
+    fi
+
+    mcp="$repo/.cursor/mcp.json"
+    marker="$repo/.cursor/${WORKVM_MCP_USER_MARKER}"
+    # Cursor pode manter mcp.json aberto (ETXTBSY / read-only). Falha não
+    # deve impedir o checkout; login/`workvm_apply_mcp` re-stub depois.
+    if [ -f "$marker" ]; then
+        workvm_mcp_stub_project_file "$mcp" "$marker" 2>/dev/null || true
+    fi
+
+    case "$repo" in
+        */host-cards/*/worktree/api-main)
+            card_root="${repo%/worktree/api-main}"
+            meta_script="${card_root}/worktree/git/olie/sandbox/host-card-patch-api-rate-limiters.py"
+            live_script="${HOME}/git/olie/sandbox/host-card-patch-api-rate-limiters.py"
+            if [ -f "$meta_script" ]; then
+                python3 "$meta_script" "$repo" >/dev/null || true
+            elif [ -f "$live_script" ]; then
+                python3 "$live_script" "$repo" >/dev/null || true
+            fi
+            ;;
+    esac
 }
 
 # Stub local: Cursor não registra MCP de projeto (exige opt-in e sobrescreve

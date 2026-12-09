@@ -1,6 +1,6 @@
 # DOP-1298 — [Config IA] 1.8 Checklists da etapa
 
-_Dumped at 2026-12-09T13:52:22-03:00_
+_Dumped at 2026-12-09T14:00:16-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

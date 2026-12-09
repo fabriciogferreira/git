@@ -73,6 +73,7 @@ alwaysApply: false
 | `bin/workvm-host-card-coverage` / `lib/coverage/` | Coverage do change-set (olie\|locav\|televisao): warm pool Via-batch, score, `latest.json` + ledger XDG. Agente só implementa gaps (`ARTIFACT.md`). |
 | `bin/workvm-host-card-mutation` / `lib/mutation/` | Mutation do change-set (olie\|locav\|televisao): warm pool por arquivo, score in-scope UNTESTED, `latest.json` + ledger XDG. Agente só aperta asserts (`ARTIFACT.md`). |
 | `bin/workvm-host-card` / `lib/host-card.sh` | Unidade de card/projeto no jarvis (clones do card em `worktree/`, portas, DNS, compose). Sem domain libvirt. Clone (não `git worktree`): a base fica livre e a branch do card não brigam com ela. |
+| `bin/workvm-host-card-git` | SCM/checkout com skip-worktree local (AGENTS, rate-limiters, MCP stub) abortava; wrapper prepare→`/usr/bin/git`→reapply + hooks do card no api-main. `git.path` no workspace do card. |
 | `bin/workvm-host-card-agent-bridge` + `systemd/workvm-host-card-agent-bridge.service` | Shell do agente pode “aprovar” ensure/exec sem elevar `all` (sock oculto). Bridge no user systemd processa pedidos no meta do card (`worktree/git`). |
 | `bin/workvm-host-card-agent-ensure` / `workvm-host-card agent-ensure` | Agente sandboxed grava o pedido e espera o resultado do bridge. |
 | `bin/workvm-host-card-agent-docker` / `workvm-host-card agent-docker` | Depois do ensure, `docker exec` no container do card via bridge quando o Shell ainda esconde `docker.sock`. |

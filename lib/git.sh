@@ -275,7 +275,7 @@ workvm_pull_repo() {
         return 0
     fi
 
-    # skip-worktree (MCP stub, .env.testing leftover, …) bloqueia ff-only; cursor.sh.
+    # skip-worktree (AGENTS stub, MCP, rate-limiters, …) bloqueia ff-only; cursor.sh.
     if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
         workvm_mcp_prepare_repo_pull "$destination"
     fi
@@ -294,13 +294,23 @@ workvm_pull_repo() {
         fi
         if ! git -C "$destination" merge --ff-only "$origin_ref"; then
             echo "aviso: pull --ff-only falhou: $destination (divergiu? mudanças locais?)" >&2
+            if declare -F workvm_reapply_skip_worktree_repo >/dev/null; then
+                workvm_reapply_skip_worktree_repo "$destination"
+            fi
             return 0
         fi
     else
         if ! git -C "$destination" pull --ff-only; then
             echo "aviso: pull --ff-only falhou: $destination (divergiu? mudanças locais?)" >&2
+            if declare -F workvm_reapply_skip_worktree_repo >/dev/null; then
+                workvm_reapply_skip_worktree_repo "$destination"
+            fi
             return 0
         fi
+    fi
+
+    if declare -F workvm_reapply_skip_worktree_repo >/dev/null; then
+        workvm_reapply_skip_worktree_repo "$destination"
     fi
 }
 

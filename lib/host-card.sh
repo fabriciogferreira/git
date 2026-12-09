@@ -154,12 +154,15 @@ workvm_host_card_resolve_api_card_branch() {
 }
 
 # Checkout da branch do card no clone do card (não mexe na base).
-# Ordem: branch local do clone → branch local da base (nunca deu push) → origin/<branch>.
+# Com origin/<branch>: alinha o tip local a origin (rebase/force-push do autor).
+# Sem origin: branch local do clone → branch local da base (nunca deu push).
+# Problema: "já em $branch" early-return deixava ahead/behind pós-rebase e a
+# colleague review lia commits velhos; Open/ensure parecia ok.
 workvm_host_card_checkout_card_branch() {
     local dst="$1"
     local src="$2"
     local code="$3"
-    local name branch cur
+    local name branch cur want have
 
     [ -n "$code" ] || return 0
     if [ ! -d "$dst" ] || { [ ! -d "${dst}/.git" ] && [ ! -f "${dst}/.git" ]; }; then
@@ -173,9 +176,40 @@ workvm_host_card_checkout_card_branch() {
         return 0
     fi
 
+    # seal_clone / fetch_base já refrescaram origin/* na base → dst.
+    if ! git -C "$dst" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
+        git -C "$dst" fetch --quiet "$src" \
+            "+refs/remotes/origin/${branch}:refs/remotes/origin/${branch}" 2>/dev/null || true
+    fi
+
+    if git -C "$dst" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
+        want="$(git -C "$dst" rev-parse "origin/${branch}")"
+        have="$(git -C "$dst" rev-parse "refs/heads/${branch}" 2>/dev/null || true)"
+        cur="$(git -C "$dst" branch --show-current 2>/dev/null || true)"
+        if [ "$cur" = "$branch" ] && [ -n "$have" ] && [ "$have" = "$want" ]; then
+            workvm_host_card_log "$name já em $branch (= origin)"
+            return 0
+        fi
+        if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
+            workvm_mcp_prepare_repo_pull "$dst"
+        fi
+        if [ -n "$(git -C "$dst" status --porcelain 2>/dev/null)" ]; then
+            workvm_host_card_log "stash local em $name (antes de alinhar origin/${branch})"
+            git -C "$dst" stash push -u -m "workvm-host-card: align ${branch} to origin" >/dev/null 2>&1 \
+                || workvm_host_card_log "stash falhou em $name (seguindo reset)"
+        fi
+        workvm_host_card_log "$name → $branch (origin/${branch})"
+        git -C "$dst" checkout -B "$branch" "origin/${branch}" \
+            || workvm_host_card_log "checkout -B $branch falhou em $name"
+        if declare -F workvm_reapply_skip_worktree_repo >/dev/null; then
+            workvm_reapply_skip_worktree_repo "$dst"
+        fi
+        return 0
+    fi
+
     cur="$(git -C "$dst" branch --show-current 2>/dev/null || true)"
     if [ "$cur" = "$branch" ]; then
-        workvm_host_card_log "$name já em $branch"
+        workvm_host_card_log "$name já em $branch (sem origin — tip local)"
         return 0
     fi
 
@@ -189,10 +223,6 @@ workvm_host_card_checkout_card_branch() {
         git -C "$dst" fetch --quiet "$src" "refs/heads/${branch}:refs/heads/${branch}" \
             && git -C "$dst" checkout "$branch" \
             || workvm_host_card_log "checkout $branch falhou em $name"
-    elif git -C "$dst" show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-        workvm_host_card_log "$name → $branch (de origin)"
-        git -C "$dst" checkout -B "$branch" "origin/${branch}" \
-            || workvm_host_card_log "checkout -B $branch falhou em $name"
     else
         workvm_host_card_log "$name: branch $branch sumiu após resolve"
     fi
@@ -1093,6 +1123,7 @@ if not dest.is_file():
             "scm.repositories.visible": 20,
         },
     }
+    # git.path is filled on bind_workspace_worktree (card meta wrapper).
     dest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
 PY
         printf '%s\n' "$dest"
@@ -1294,6 +1325,16 @@ settings["scm.alwaysShowRepositories"] = True
 settings["scm.repositories.visible"] = 20
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
+# skip-worktree local (AGENTS stub, rate-limiters, …): SCM checkout via
+# workvm-host-card-git (prepare → git → reapply). Prefer card meta bin.
+git_wrap = meta / "bin" / "workvm-host-card-git"
+live_wrap = Path.home() / "git" / "bin" / "workvm-host-card-git"
+if git_wrap.is_file() and os.access(git_wrap, os.X_OK):
+    settings["git.path"] = str(git_wrap)
+elif live_wrap.is_file() and os.access(live_wrap, os.X_OK):
+    settings["git.path"] = str(live_wrap)
+else:
+    settings.pop("git.path", None)
 # PHPStan tmpDir (phpstan.app.dist → storage/phpstan): git ignore alone still
 # leaves files in Explorer/open tabs; hide from the UI for this workspace.
 fe = settings.setdefault("files.exclude", {})

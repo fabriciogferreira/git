@@ -1,6 +1,14 @@
 # Media — DOP-1298
 
-_filter=default · 33 items_
+_filter=default · 34 items_
+
+## 01a25bbf-a713-72fc-a62b-70b72e12f2b9
+
+- at: `2026-12-09T17:00:16.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
 
 ## 01a25b5e-a663-723f-a02f-b88f723e1e68
 
