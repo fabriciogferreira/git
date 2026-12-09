@@ -1,10 +1,11 @@
 # PRs do card
 
-_Dumped at 2026-12-08T18:44:10-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-09T10:05:01-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
+Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
@@ -15,6 +16,9 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 - reviewDecision: `CHANGES_REQUESTED`
 - branch: `feature/DOP-1306-manage-step-assistants`
 - url: https://github.com/olie-ai/api-main/pull/779
+- mergeable: `CONFLICTING`
+- mergeStateStatus: `DIRTY`
+- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
 
 ### Reviews
 
