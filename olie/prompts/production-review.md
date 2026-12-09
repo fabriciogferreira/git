@@ -32,6 +32,8 @@ Confirm the card’s change is **on gui1** (merged PR tip + behavior visible, or
 
 Execute the plan on gui1. Payments: **Payment test cards** in `workflow-policy/host.md`. Per criterion: URL/area, action, expected vs observed (redact). Compare to the **card**, not only local. Happy-path browsing without the plan is not a Pass.
 
+**gui1 UI — no permission prompts:** that frame is the test tenant. Move cards, fill forms, and click freely to prove criteria — do not Ask the user / Auto-review for each click. MCP moves of the DOP card on the Dev board still follow board Ask rules (`workflow-policy/host.md`).
+
 ## Result (no move)
 
 - **Pass** → every planned criterion ok + deploy confirmed; next stage is 'Concluído'

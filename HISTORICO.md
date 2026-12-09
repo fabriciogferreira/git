@@ -1,5 +1,10 @@
 # Histórico
 
+## Production-review: Auto-review pedia OK a cada clique de move no gui1
+
+- **problema:** na revisão em `gui1.olie.ai` o Auto-review bloqueava browser click/CDP que movia card de etapa (ou preenchia formulário) e exigia `requestSmartModeApproval` a cada ação — o `permissions.json` pedia Ask em “qualquer management write”, e o classificador tratava a UI do gui1 como o mesmo risco do MCP `move-project-to-funnel-step`.
+- **por que é um problema:** gui1 é o frame de teste da revisão de produção; o atrito multiplica confirmações e atrasa (ou bloqueia) a verificação. O Ask continua necessário para writes MCP no board Dev (DOP).
+- **resolvido como:** allow explícito de browser em `https://gui1.olie.ai` + block restrito a tools MCP olie-flow-ai (board); nota em `workflow-policy/host.md` e `production-review.md`. Fonte `.cursor/permissions.json` → promover com `workvm_apply_cursor_permissions` / próximo `project-start`.
 
 ## Televisão: pull de `preview` abortava por `.env.testing` com skip-worktree
 
