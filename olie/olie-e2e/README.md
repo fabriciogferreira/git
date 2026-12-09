@@ -67,6 +67,14 @@ Canonical steps: `~/git/olie/prompts/workflow-policy/host.md` ("Temporary E2E
 CAPTCHA"). Do not stub the management API. Do not comment out or delete
 `RecaptchaValidate` / front `getToken()` code.
 
+## Feature specs — sem CODE no nome
+
+Arquivos em `tests/features/` são da **suite do projeto**, não da branch do card.
+Nome descritivo só (`content-scroll-to-bottom.spec.ts`), **sem** `dop-1168-` /
+`os-570-`. Finalize→Concluído e o purge do login tiram o prefixo se ainda existir
+(`lib/host_card_e2e_strip_code.py`). `test.describe` / dados de seed podem citar
+o CODE; o **filename** não.
+
 ## Feature gates (auto-skip)
 
 Specs under `tests/features/` (and OS-505 logs-hide cases) call `requireFeature` /

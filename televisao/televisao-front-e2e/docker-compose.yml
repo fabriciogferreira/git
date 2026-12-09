@@ -1,6 +1,7 @@
-# Standalone Playwright runner for televisao-front.
-# Uses host networking so Chromium's localhost matches NEXT_PUBLIC_API_URL
-# (http://localhost:8000) and the published front port (:3000).
+# Standalone Playwright runner for televisao-front (login / project-start).
+# Host-card NÃO usa este arquivo: sobe `televisao-front-e2e` via
+# televisao/sandbox/compose.e2e-host.yml no COMPOSE_PROJECT_NAME do card
+# (hc-<id>-televisao-front-e2e-1). container_name aqui é só o stack de login.
 #
 # Stack must already be up: cd ~/git/televisao/televisao-api && docker compose up -d
 # Run tests: ./run.sh
@@ -16,8 +17,7 @@ services:
     network_mode: host
     # Start as root so entrypoint can fix bind-mount perms, then drop to pwuser.
     user: "0:0"
-    # Host-card / login stack share this name; unless-stopped orphans e2e after
-    # card stop (same class as olie-e2e). ensure/Tests bring it up when needed.
+    # Login only. Host-card uses restart:no on the per-card service.
     restart: "no"
     env_file:
       - path: .env

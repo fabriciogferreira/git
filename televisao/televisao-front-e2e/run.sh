@@ -97,30 +97,45 @@ if [[ -z "${E2E_CANCEL_PRESCRIPTION_CONSULTATION_ID:-}" ]] || [[ -z "${E2E_CANCE
     echo "  prescription: ${E2E_CANCEL_PRESCRIPTION_ID}"
 fi
 
-# Manager Tests / host-card ensure already `compose up` with card URLs.
-# E2E_SKIP_COMPOSE=1 avoids a second build that would drop seed env timing.
-if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
-    docker compose up -d --build
+# Host-card: E2E_COMPOSE_PROJECT=hc-<id> → hc-<id>-televisao-front-e2e-1.
+# Login: docker compose nesta pasta (container_name televisao-front-e2e).
+compose_project="${E2E_COMPOSE_PROJECT:-}"
+if [[ -n "$compose_project" ]]; then
+    compose_service="${E2E_COMPOSE_SERVICE:-televisao-front-e2e}"
+else
+    compose_service="${E2E_COMPOSE_SERVICE:-e2e}"
 fi
-docker compose exec -T -u pwuser \
-    -e TZ=America/Sao_Paulo \
-    -e E2E_BASE_URL \
-    -e E2E_API_URL \
-    -e E2E_CHECKOUT_CONSULTATION_ID \
-    -e E2E_CHECKOUT_FLOW_CONSULTATION_ID \
-    -e E2E_OPEN_CONSULTATION_ID \
-    -e E2E_JOIN_MEETING_INSIDE_ID \
-    -e E2E_JOIN_MEETING_OUTSIDE_ID \
-    -e E2E_AUTENTIQUE_LINK_CONSULTATION_ID \
-    -e E2E_AUTENTIQUE_LINK_PRESCRIPTION_ID \
-    -e E2E_TV189_CONSULTATION_ID \
-    -e E2E_TV189_PRESCRIPTION_ID \
-    -e E2E_SUPPORT_CHAT_ISOLATION_MARKER \
-    -e E2E_CANCEL_PRESCRIPTION_CONSULTATION_ID \
-    -e E2E_CANCEL_PRESCRIPTION_ID \
-    -e E2E_DOCTOR_USER="${E2E_DOCTOR_USER:-doctor1@doctor.test}" \
-    -e E2E_DOCTOR_PASSWORD="${E2E_DOCTOR_PASSWORD:-password}" \
-    -e E2E_CLINIC_ADMIN_USER="${E2E_CLINIC_ADMIN_USER:-clinic-admin@clinic.com}" \
-    -e E2E_CLINIC_ADMIN_PASSWORD="${E2E_CLINIC_ADMIN_PASSWORD:-password}" \
-    -e E2E_WORKERS="${E2E_WORKERS:-1}" \
-    e2e npx playwright test --project=chromium "$@"
+pw_env=(
+    -e TZ=America/Sao_Paulo
+    -e E2E_BASE_URL
+    -e E2E_API_URL
+    -e E2E_CHECKOUT_CONSULTATION_ID
+    -e E2E_CHECKOUT_FLOW_CONSULTATION_ID
+    -e E2E_OPEN_CONSULTATION_ID
+    -e E2E_JOIN_MEETING_INSIDE_ID
+    -e E2E_JOIN_MEETING_OUTSIDE_ID
+    -e E2E_AUTENTIQUE_LINK_CONSULTATION_ID
+    -e E2E_AUTENTIQUE_LINK_PRESCRIPTION_ID
+    -e E2E_TV189_CONSULTATION_ID
+    -e E2E_TV189_PRESCRIPTION_ID
+    -e E2E_SUPPORT_CHAT_ISOLATION_MARKER
+    -e E2E_CANCEL_PRESCRIPTION_CONSULTATION_ID
+    -e E2E_CANCEL_PRESCRIPTION_ID
+    -e E2E_DOCTOR_USER="${E2E_DOCTOR_USER:-doctor1@doctor.test}"
+    -e E2E_DOCTOR_PASSWORD="${E2E_DOCTOR_PASSWORD:-password}"
+    -e E2E_CLINIC_ADMIN_USER="${E2E_CLINIC_ADMIN_USER:-clinic-admin@clinic.com}"
+    -e E2E_CLINIC_ADMIN_PASSWORD="${E2E_CLINIC_ADMIN_PASSWORD:-password}"
+    -e E2E_WORKERS="${E2E_WORKERS:-1}"
+)
+
+if [[ -n "$compose_project" ]]; then
+    docker exec -T -u pwuser "${pw_env[@]}" \
+        "${compose_project}-${compose_service}-1" \
+        npx playwright test --project=chromium "$@"
+else
+    if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
+        docker compose up -d --build
+    fi
+    docker compose exec -T -u pwuser "${pw_env[@]}" \
+        "$compose_service" npx playwright test --project=chromium "$@"
+fi

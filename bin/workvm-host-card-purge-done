@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# GC automático: host-cards em Concluído ≥ N dias (default 10), worktree limpo.
+# Problema: finish/Finalize às vezes não destroem; mut/cov/worktree ficam no login.
+# Disparo: project-start (login) e CLI manual. Não acopla ao open.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 "$ROOT/lib/host_card_purge_done.py" "$@"

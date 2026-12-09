@@ -19,7 +19,7 @@ import { setResolvedTheme } from '../helpers/theme'
  * Isolated work frame per worker — avoids shared-seed purge/kanban races.
  *
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
- *     tests/features/dop-1257-run-project-button-small-screens.spec.ts
+ *     tests/features/run-project-button-small-screens.spec.ts
  */
 
 const API = process.env.E2E_API_URL || 'http://api.olie.localhost'

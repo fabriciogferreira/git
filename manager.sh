@@ -37,7 +37,6 @@ Typecheck
 Finalize
 Close
 Stop
-Destroy
 Open
 Card Spec
 Exit
@@ -62,10 +61,6 @@ while true; do
             ;;
         Stop)
             "$SCRIPT_DIR/actions/stop.sh"
-            terminal_raw
-            ;;
-        Destroy)
-            "$SCRIPT_DIR/actions/destroy.sh"
             terminal_raw
             ;;
         "Card Spec")

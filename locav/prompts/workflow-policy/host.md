@@ -11,10 +11,9 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ```bash
 ~/git/bin/workvm-host-card ensure --project locav --code '{{ code }}'
 ~/git/bin/workvm-host-card open --project locav --code '{{ code }}'   # ensure + focus workspace
-~/git/bin/workvm-host-card destroy --project locav --code '{{ code }}'
 ```
 
-**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
@@ -31,9 +30,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/locav/LocavApi` alone when a card is open.
 
-**Destroy** only on `finish card` / production Pass→done after user confirms. Then also:
-`docker compose -f ~/git/locav/LocavApi/docker-compose.yml down`
-Do **not** destroy on QA/CR / Validação / Corrigir / end of implement paste. Do not tear down `hc-locav-data` while other cards need it.
+**Teardown (automatic):** Finalize production Pass→Concluído destroys the host-card (script). Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-locav-data` while other cards need it.
 
 **Several cards:** one ensure/workspace per CODE. No project-execution from this chat.
 

@@ -11,10 +11,9 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ```bash
 ~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'
 ~/git/bin/workvm-host-card open --project olie --code '{{ code }}'   # ensure + focus workspace
-~/git/bin/workvm-host-card destroy --project olie --code '{{ code }}'
 ```
 
-**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days; destroy only on `finish card` / production Pass after confirm.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
@@ -37,9 +36,7 @@ Olie host-card PHP service is compose **`app`** (`hc-olie-<code>-app-1`). Do **n
 
 **e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS` default **12** in compose (manager menu caps to **6** unless you export otherwise; http ok sob w8; w16 apertou FPM sem ganho de wall); `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; pack curto com `E2E_SUITE=smoke`. RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main); env **10000 só no serviço `http`** (Pest no `app` mantém 8/10 — senão testes de 429 ficam verdes falsos). Ensure também bumpa `frames.rate_limit_per_minute`. Medição 2026-12-08: sob e2e w8 o `http` **não** satura (FPM ≪ 32, auth p95 ~0,25s) — **não** multiplique containers API. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
 
-**Destroy** only on `finish card` / production Pass→done after user confirms. Then also:
-`docker compose -f ~/git/olie/docker-compose.yml down`
-Do **not** destroy on QA/CR / Validação / Corrigir / end of implement paste. Do not tear down `hc-olie-data` while other cards need it.
+**Teardown (automatic):** Finalize production Pass→Concluído destroys the host-card (script). Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-olie-data` while other cards need it.
 
 **Several cards:** one ensure/workspace per CODE. No project-execution from this chat.
 
@@ -90,6 +87,8 @@ Clone `~/git/olie/docs` out of scope (rule `olie-docs-hands-off`).
 ## Private E2E suites
 
 Writable root: workspace folder `olie-e2e` if present, else in-workspace path — never outside-workspace `~/git/olie/olie-e2e` (permission prompts). Chat may mention results; **never** cite `olie-e2e` / Playwright meta on card, Caderno, company repos, or PR bodies.
+
+**Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`). The suite is project-owned; Finalize→Concluído / login `purge-done` strip leftover prefixes via `lib/host_card_e2e_strip_code.py`.
 
 ## Language / Formatting
 

@@ -304,7 +304,7 @@ VIDEO_LLM_TIMEOUT=300
 
 ## 5. Fim do dia / desligar
 
-1. `workvm-host-card destroy` só quando o card terminou (`finish card` / done).
+1. Teardown do card é automático (Finalize→Concluído / purge no login). Close no manager só pausa.
 2. Parar Ollama se não precisar (libera VRAM).
 3. Meta-repo: se mudou overlay/prompt/script → commit + push; live `git pull --ff-only`.
 

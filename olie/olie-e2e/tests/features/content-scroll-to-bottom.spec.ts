@@ -14,7 +14,7 @@ import {
  *
  * Shared seed (RECAPTCHA test secret — see workflow-policy Temporary E2E CAPTCHA):
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
- *     tests/features/dop-1168-content-scroll-to-bottom.spec.ts
+ *     tests/features/content-scroll-to-bottom.spec.ts
  */
 
 const API = process.env.E2E_API_URL || 'http://api.olie.localhost'

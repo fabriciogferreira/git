@@ -967,11 +967,56 @@ workvm_host_card_pest_db_prewarm_kick() {
     esac
 }
 
-# Para prewarm em voo + destroy dos slots cov-/mut-<code>-* (antes do rm -rf do card).
+# Lista ids de sandbox ligados ao CODE (mut/cov slots + ad-hoc tipo dop1136-reorder).
+# Problema: destroy/close só derrubavam mut-/cov-<code>-0..3; sb-<code> ad-hoc
+# e slots >3 prendiam *_sb_net depois do teardown.
+# Uso: workvm_host_card_sandbox_ids_for_code <code>
+workvm_host_card_sandbox_ids_for_code() {
+    local code="$1"
+    local root safe_code
+    root="${WORKVM_SANDBOX_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes}"
+    [ -d "$root" ] || return 0
+    safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+    [ -n "$safe_code" ] || return 0
+    python3 - "$root" "$safe_code" <<'PY'
+import os, re, sys
+
+root, code = sys.argv[1], sys.argv[2].lower()
+compact = re.sub(r"[^a-z0-9]", "", code)
+hyphen = re.compile(rf"(^|[^a-z0-9]){re.escape(code)}([^a-z0-9]|$)")
+
+def compact_hit(name: str) -> bool:
+    s = re.sub(r"[^a-z0-9]", "", name.lower())
+    i = 0
+    while True:
+        j = s.find(compact, i)
+        if j < 0:
+            return False
+        before_ok = j == 0 or not s[j - 1].isdigit()
+        after = j + len(compact)
+        after_ok = after == len(s) or not s[after].isdigit()
+        if before_ok and after_ok:
+            return True
+        i = j + 1
+
+for name in sorted(os.listdir(root)):
+    path = os.path.join(root, name)
+    if not os.path.isdir(path):
+        continue
+    low = name.lower()
+    if low.startswith(f"mut-{code}-") or low.startswith(f"cov-{code}-"):
+        print(name)
+        continue
+    if hyphen.search(low) or compact_hit(low):
+        print(name)
+PY
+}
+
+# Para prewarm em voo + destroy de mut/cov/ad-hoc do CODE (antes do rm -rf do card).
 workvm_host_card_sandbox_prewarm_cancel() {
     local project="$1"
     local code="$2"
-    local id dir pid_file pid safe_code sid slot SB_BIN meta_repo prefix
+    local id dir pid_file pid safe_code sid SB_BIN meta_repo
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
     pid_file="${dir}/sandbox-prewarm.pid"
@@ -1001,21 +1046,30 @@ workvm_host_card_sandbox_prewarm_cancel() {
         fi
         rm -f "$pest_pid_file" 2>/dev/null || true
     fi
-    if ! workvm_host_card_mutation_coverage_project_ok "$project"; then
-        return 0
-    fi
-    safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+
     meta_repo="$(workvm_host_card_meta_repo)"
     SB_BIN="${WORKVM_SANDBOX_BIN:-$meta_repo/bin/workvm-sandbox}"
     [ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
     [ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
     [ -x "${SB_BIN:-}" ] || return 0
-    for prefix in cov mut; do
-        for slot in 0 1 2 3; do
-            sid="${prefix}-${safe_code}-${slot}"
-            "$SB_BIN" destroy "$sid" 2>/dev/null || true
+
+    safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+    while IFS= read -r sid; do
+        [ -n "$sid" ] || continue
+        workvm_host_card_log "sandbox → destroy ($sid)"
+        "$SB_BIN" destroy "$sid" </dev/null >/dev/null 2>&1 || true
+    done < <(workvm_host_card_sandbox_ids_for_code "$code")
+
+    # Fallback: slots clássicos 0..3 mesmo se o dir já sumiu do find.
+    if workvm_host_card_mutation_coverage_project_ok "$project"; then
+        local prefix slot
+        for prefix in cov mut; do
+            for slot in 0 1 2 3; do
+                sid="${prefix}-${safe_code}-${slot}"
+                "$SB_BIN" destroy "$sid" </dev/null >/dev/null 2>&1 || true
+            done
         done
-    done
+    fi
 }
 
 # Resolve Laravel API tree + sandbox --repo name for mutation/coverage.
@@ -1705,12 +1759,15 @@ workvm_host_card_set_boost_container() {
     printf 'hc-%s-app-1\n' "$id" >"$pointer"
 }
 
-# Aponta Playwright MCP para o olie-e2e do card (mesmo mcp.json compartilhado).
+# Aponta Playwright MCP para o e2e do card (mesmo mcp.json compartilhado).
+# Uso: workvm_host_card_set_e2e_container <id> [service]
+# service default olie-e2e; Televisão: televisao-front-e2e.
 workvm_host_card_set_e2e_container() {
     local id="$1"
+    local service="${2:-olie-e2e}"
     local pointer="${XDG_CONFIG_HOME:-$HOME/.config}/workvm/host-card-e2e-container"
     mkdir -p "$(dirname "$pointer")"
-    printf 'hc-%s-olie-e2e-1\n' "$id" >"$pointer"
+    printf 'hc-%s-%s-1\n' "$id" "$service" >"$pointer"
 }
 
 # Overlay → worktree/<repo>/.cursor (rules/skills na janela do card).
@@ -1832,14 +1889,17 @@ PY
         fi
     fi
 
-    # Login stack: Boost→olie-api-main, Playwright→olie-e2e. Host-card: wrappers.
-    # Playwright só com front no stack (sobe olie-e2e); back-only → omitir do
-    # mcp.json (senão Cursor fica em loading 180s num container que não existe).
+    # Login stack: Boost/Playwright com nomes fixos. Host-card: wrappers + pointer.
+    # Olie: Playwright só com front (olie-e2e). Televisão: sempre front-e2e do card.
     # PrimeVue → workvm-primevue-mcp.sh (npx absoluto + ensure mise).
-    if [ "$project" = "olie" ] && [ -f "$dest" ]; then
+    if [ -f "$dest" ] && { [ "$project" = "olie" ] || [ "$project" = "televisao" ]; }; then
         stack_groups=""
         want_e2e=0
-        if [ -n "$id" ]; then
+        e2e_service="olie-e2e"
+        if [ "$project" = "televisao" ]; then
+            want_e2e=1
+            e2e_service="televisao-front-e2e"
+        elif [ -n "$id" ]; then
             stack_groups="$(python3 -c "import json;print(' '.join(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('stack_groups') or []))" 2>/dev/null || true)"
             case " ${stack_groups} " in
                 *" front "*|*" frontend "*) want_e2e=1 ;;
@@ -1850,6 +1910,7 @@ PY
             WORKVM_HC_PW_WRAPPER="${meta_repo}/bin/workvm-host-card-playwright-mcp.sh" \
             WORKVM_HC_PV_WRAPPER="${meta_repo}/bin/workvm-primevue-mcp.sh" \
             WORKVM_HC_WANT_E2E="$want_e2e" \
+            WORKVM_HC_PROJECT="$project" \
             python3 <<'PY'
 import json, os
 from pathlib import Path
@@ -1858,6 +1919,7 @@ boost_w = os.environ["WORKVM_HC_BOOST_WRAPPER"]
 pw_w = os.environ["WORKVM_HC_PW_WRAPPER"]
 pv_w = os.environ["WORKVM_HC_PV_WRAPPER"]
 want_e2e = os.environ.get("WORKVM_HC_WANT_E2E", "0") == "1"
+project = os.environ.get("WORKVM_HC_PROJECT", "olie")
 data = json.loads(dest.read_text(encoding="utf-8"))
 servers = data.setdefault("mcpServers", {})
 boost = servers.get("laravel-boost")
@@ -1865,9 +1927,10 @@ if isinstance(boost, dict):
     boost["command"] = boost_w
     boost["args"] = []
     servers["laravel-boost"] = boost
-pv = servers.get("primevue")
-if isinstance(pv, dict) or pv is None:
-    servers["primevue"] = {"command": pv_w, "args": []}
+if project == "olie":
+    pv = servers.get("primevue")
+    if isinstance(pv, dict) or pv is None:
+        servers["primevue"] = {"command": pv_w, "args": []}
 if want_e2e:
     pw = servers.get("playwright")
     if isinstance(pw, dict):
@@ -1881,15 +1944,23 @@ else:
 dest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
         if [ -n "$id" ]; then
-            workvm_host_card_set_boost_container "$id"
-            workvm_host_card_log "laravel-boost → hc-${id}-app-1"
+            if [ "$project" = "olie" ]; then
+                workvm_host_card_set_boost_container "$id"
+                workvm_host_card_log "laravel-boost → hc-${id}-app-1"
+            elif [ "$project" = "televisao" ]; then
+                # Boost TV aponta ao backend do card (overlay usa televisao-backend).
+                printf 'hc-%s-backend-1\n' "$id" >"${XDG_CONFIG_HOME:-$HOME/.config}/workvm/host-card-boost-container"
+                workvm_host_card_log "laravel-boost → hc-${id}-backend-1"
+            fi
             if [ "$want_e2e" -eq 1 ]; then
-                workvm_host_card_set_e2e_container "$id"
-                workvm_host_card_log "playwright → hc-${id}-olie-e2e-1"
+                workvm_host_card_set_e2e_container "$id" "$e2e_service"
+                workvm_host_card_log "playwright → hc-${id}-${e2e_service}-1"
             else
                 workvm_host_card_log "playwright omitido (stack back-only; add --group front)"
             fi
-            workvm_host_card_log "primevue → workvm-primevue-mcp.sh"
+            if [ "$project" = "olie" ]; then
+                workvm_host_card_log "primevue → workvm-primevue-mcp.sh"
+            fi
         fi
     fi
 }
@@ -2343,21 +2414,49 @@ workvm_host_card_destroy() {
         workvm_host_card_log "uso: destroy --project <…> --code <CODE>"
         return 2
     fi
-    local id dir meta workspace compose_project
+    local id dir meta workspace compose_project compose_dir
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
     meta="$(workvm_host_card_meta_path "$project" "$id")"
     if [ ! -f "$meta" ]; then
+        # Mesmo sem meta: derruba mut/cov/ad-hoc órfãos do CODE (GC / re-run).
+        workvm_host_card_log "meta ausente ($id) — só sandboxes/redes do código"
+        workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
+        WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
         workvm_host_card_log "já ausente: $id"
         return 0
     fi
     workspace="$(python3 -c "import json;print(json.load(open('$meta')).get('workspace',''))")"
     compose_project="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project',''))")"
+    compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
+    [ -n "$compose_dir" ] || compose_dir="${dir}/compose"
+    [ -n "$compose_project" ] || compose_project="hc-${id}"
 
-    # Para create em voo + limpa cov-<code>-* antes do teardown.
+    # Para create em voo + mut/cov/ad-hoc do CODE (não só slots 0..3).
     workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
 
     workvm_host_card_run_hook "$project" destroy "$id" "$dir" || true
+
+    # Hook pode não ter compose down (ex. Locav). Garante down -v + orphan cleanup.
+    if [ -d "$compose_dir" ] && {
+        [ -f "$compose_dir/compose.yaml" ] || [ -f "$compose_dir/compose.yml" ] \
+            || [ -f "$compose_dir/docker-compose.yml" ] || [ -f "$compose_dir/compose.slim.yml" ]
+    }; then
+        workvm_host_card_log "compose down -v ($compose_project)"
+        (
+            cd "$compose_dir"
+            set -a
+            # shellcheck disable=SC1091
+            [ -f .env ] && source .env
+            set +a
+            export COMPOSE_PROJECT_NAME="$compose_project"
+            docker compose --profile "*" down -v --remove-orphans 2>/dev/null \
+                || docker compose down -v --remove-orphans 2>/dev/null \
+                || true
+        ) || true
+    elif [ -n "$compose_project" ] && command -v docker >/dev/null 2>&1; then
+        docker compose -p "$compose_project" down -v --remove-orphans 2>/dev/null || true
+    fi
 
     if [ -n "$compose_project" ] && command -v docker >/dev/null 2>&1; then
         # Best-effort: no Docker socket / empty project must not fail destroy.
@@ -2368,6 +2467,8 @@ workvm_host_card_destroy() {
             | while read -r net; do docker network rm "$net" >/dev/null 2>&1 || true; done || true
     fi
 
+    WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
+
     # Clone meta de qualquer projeto (Olie já remove no hook — idempotente).
     workvm_host_card_remove_meta_clone "$dir"
 
@@ -2375,6 +2476,9 @@ workvm_host_card_destroy() {
         rm -f "$workspace"
     fi
     workvm_host_card_rm_rf "$dir" || true
+    # Depois do rm do meta: exclude_id já não existe; conta só outros runtimes.
+    workvm_host_card_maybe_stop_shared_data "$project" "$id" >/dev/null || true
+    workvm_host_card_maybe_stop_proxy "$id" >/dev/null || true
     workvm_host_card_log "destroyed $id"
 
     # Pointers MCP não podem apontar para container já apagado.
@@ -2512,7 +2616,7 @@ for d in root.iterdir():
 PY
 }
 
-# Quantos host-cards (meta.json) existem neste projeto.
+# Quantos host-cards (meta.json) existem neste projeto (estado no disco).
 workvm_host_card_count_project_metas() {
     local project="$1"
     local root n
@@ -2525,7 +2629,48 @@ workvm_host_card_count_project_metas() {
     printf '%s\n' "$(printf '%s' "$n" | tr -d '[:space:]')"
 }
 
-# Para hc-*-data quando o último card do projeto fecha (libera RAM; volumes ficam).
+# Quantos runtimes ainda usam o shared data do projeto (stacks hc-* Up ou
+# sandboxes mut/cov dos códigos). meta.json no disco NÃO conta — close preserva
+# meta, então contar metas deixava MySQL/Redis/Pg ligados para sempre.
+# Uso: workvm_host_card_count_running_project_runtimes <project> [exclude_id]
+workvm_host_card_count_running_project_runtimes() {
+    local project="$1"
+    local exclude_id="${2:-}"
+    local root meta id pname code safe_code sid slot prefix n=0
+    root="$(workvm_host_card_root)/${project}"
+    if [ ! -d "$root" ] || ! command -v docker >/dev/null 2>&1; then
+        printf '0\n'
+        return 0
+    fi
+    for meta in "$root"/*/meta.json; do
+        [ -f "$meta" ] || continue
+        id="$(basename "$(dirname "$meta")")"
+        [ -n "$exclude_id" ] && [ "$id" = "$exclude_id" ] && continue
+        pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')" 2>/dev/null || true)"
+        [ -n "$pname" ] || pname="hc-${id}"
+        if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=${pname}" --filter status=running 2>/dev/null || true)" ]; then
+            n=$((n + 1))
+            continue
+        fi
+        # Warm pool mut/cov do código ainda Up → shared data ainda necessário.
+        code="$(python3 -c "import json;print(json.load(open('$meta')).get('code') or '')" 2>/dev/null || true)"
+        [ -n "$code" ] || continue
+        safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+        for prefix in mut cov; do
+            for slot in 0 1 2 3; do
+                sid="${prefix}-${safe_code}-${slot}"
+                if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=sb-${sid}" --filter status=running 2>/dev/null || true)" ] \
+                    || [ -n "$(docker ps -q --filter "name=sb-${sid}-" --filter status=running 2>/dev/null || true)" ]; then
+                    n=$((n + 1))
+                    break 2
+                fi
+            done
+        done
+    done
+    printf '%s\n' "$n"
+}
+
+# Para hc-*-data quando nenhum card/sandbox do projeto precisa mais (volumes ficam).
 workvm_host_card_stop_shared_data() {
     local project="$1"
     local root data_dir pname
@@ -2555,10 +2700,15 @@ workvm_host_card_stop_shared_data() {
             return 0
             ;;
     esac
-    if [ ! -d "$data_dir" ] || [ ! -f "$data_dir/compose.yaml" ]; then
+    if [ ! -d "$data_dir" ] || { [ ! -f "$data_dir/compose.yaml" ] && [ ! -f "$data_dir/compose.yml" ]; }; then
+        # Fallback: compose project ainda pode existir sem dir local.
+        if command -v docker >/dev/null 2>&1; then
+            workvm_host_card_log "shared data stop ($pname) — via project name"
+            docker compose -p "$pname" stop 2>/dev/null || true
+        fi
         return 0
     fi
-    workvm_host_card_log "shared data stop ($pname) — último card do projeto"
+    workvm_host_card_log "shared data stop ($pname) — último runtime do projeto"
     (
         cd "$data_dir"
         set -a
@@ -2568,6 +2718,85 @@ workvm_host_card_stop_shared_data() {
         export COMPOSE_PROJECT_NAME="$pname"
         docker compose stop
     ) || true
+}
+
+# Limpa e2e de nome fixo do login (legado). O e2e do card vai no compose
+# hc-<id> (close/stop já faz down). Só roda quando o projeto ficou sem runtime.
+workvm_host_card_stop_project_e2e_composites() {
+    local project="$1"
+    local c
+    [ "$project" = "televisao" ] || return 0
+    for c in televisao-front-e2e televisao-meet-front-e2e; do
+        if docker inspect "$c" >/dev/null 2>&1; then
+            workvm_host_card_log "e2e legado ($c) → rm — último runtime do projeto"
+            docker rm -f "$c" >/dev/null 2>&1 || true
+        fi
+    done
+}
+
+# Depois de stop/close/destroy deste card: se ninguém mais usa o shared, para.
+# Uso: workvm_host_card_maybe_stop_shared_data <project> <exclude_id>
+# Stdout: shared_stopped=0|1
+workvm_host_card_maybe_stop_shared_data() {
+    local project="$1"
+    local exclude_id="$2"
+    local n
+    case "$project" in
+        olie|locav|televisao|opbed|boilerplate-laravel) ;;
+        *)
+            printf 'shared_stopped=0\n'
+            return 0
+            ;;
+    esac
+    n="$(workvm_host_card_count_running_project_runtimes "$project" "$exclude_id")"
+    if [ "${n:-0}" -eq 0 ]; then
+        workvm_host_card_stop_shared_data "$project" || true
+        workvm_host_card_stop_project_e2e_composites "$project" || true
+        printf 'shared_stopped=1\n'
+        return 0
+    fi
+    workvm_host_card_log "shared data mantido ($n runtime(s) ativo(s) em $project)"
+    printf 'shared_stopped=0\n'
+    return 0
+}
+
+# Soma runtimes Up em todos os projetos host-card (opcional exclude_id do card
+# que acabou de parar). Proxy Caddy é global — só para com total 0.
+workvm_host_card_count_all_running_runtimes() {
+    local exclude_id="${1:-}"
+    local root proj n=0 c
+    root="$(workvm_host_card_root)"
+    if [ ! -d "$root" ]; then
+        printf '0\n'
+        return 0
+    fi
+    for proj in "$root"/*/; do
+        [ -d "$proj" ] || continue
+        proj="$(basename "$proj")"
+        c="$(workvm_host_card_count_running_project_runtimes "$proj" "$exclude_id")"
+        n=$((n + ${c:-0}))
+    done
+    printf '%s\n' "$n"
+}
+
+# Para workvm-host-card-proxy se nenhum card/sandbox estiver Up.
+# Uso: workvm_host_card_maybe_stop_proxy [exclude_id]
+# Stdout: proxy_stopped=0|1
+workvm_host_card_maybe_stop_proxy() {
+    local exclude_id="${1:-}"
+    local n meta_repo
+    n="$(workvm_host_card_count_all_running_runtimes "$exclude_id")"
+    if [ "${n:-0}" -eq 0 ]; then
+        meta_repo="$(workvm_host_card_meta_repo)"
+        # shellcheck source=host-card-proxy.sh
+        source "${meta_repo}/lib/host-card-proxy.sh"
+        workvm_host_card_proxy_stop || true
+        printf 'proxy_stopped=1\n'
+        return 0
+    fi
+    workvm_host_card_log "proxy mantido ($n runtime(s) host-card ativo(s))"
+    printf 'proxy_stopped=0\n'
+    return 0
 }
 
 # Libera subnets Docker antes do compose up do card (mesmo prune do sandbox).
@@ -2771,12 +3000,16 @@ workvm_host_card_close() {
     workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
     WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
 
-    n="$(workvm_host_card_count_project_metas "$project")"
-    if [ "${n:-0}" -le 1 ]; then
-        workvm_host_card_stop_shared_data "$project" || true
-    else
-        workvm_host_card_log "shared data mantido ($n cards em $project)"
-    fi
+    # meta.json permanece (≠ destroy); shared/proxy só param se ninguém mais Up.
+    local shared_line shared_stopped=0 proxy_line proxy_stopped=0
+    shared_line="$(workvm_host_card_maybe_stop_shared_data "$project" "$id" | tail -n1)"
+    case "$shared_line" in
+        shared_stopped=1) shared_stopped=1 ;;
+    esac
+    proxy_line="$(workvm_host_card_maybe_stop_proxy "$id" | tail -n1)"
+    case "$proxy_line" in
+        proxy_stopped=1) proxy_stopped=1 ;;
+    esac
 
     if [ -n "$workspace" ]; then
         # shellcheck source=session.sh
@@ -2786,8 +3019,87 @@ workvm_host_card_close() {
 
     workvm_host_card_log "closed $id"
     printf 'id=%s\n' "$id"
-    printf 'shared_stopped=%s\n' "$([ "${n:-0}" -le 1 ] && echo 1 || echo 0)"
+    printf 'shared_stopped=%s\n' "$shared_stopped"
+    printf 'proxy_stopped=%s\n' "$proxy_stopped"
     printf 'cursor_closed=%s\n' "$([ -n "$workspace" ] && echo 1 || echo 0)"
+}
+
+# Para o stack do card (compose stop). Se for o último runtime do projeto,
+# para também hc-*-data (olie/locav/televisao). ≠ close (não fecha Cursor /
+# não destroy mut/cov) e ≠ destroy (não apaga meta/worktree).
+workvm_host_card_stop() {
+    local project="" code=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --project) project="$2"; shift 2 ;;
+            --code) code="$2"; shift 2 ;;
+            *)
+                workvm_host_card_log "flag desconhecida: $1"
+                return 2
+                ;;
+        esac
+    done
+    if [ -z "$project" ] || [ -z "$code" ]; then
+        workvm_host_card_log "uso: stop --project <…> --code <CODE>"
+        return 2
+    fi
+    if ! workvm_host_card_project_ok "$project"; then
+        workvm_host_card_log "projeto inválido: $project"
+        return 2
+    fi
+
+    local id dir meta compose_dir pname shared_line shared_stopped=0
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    meta="$(workvm_host_card_meta_path "$project" "$id")"
+    if [ ! -f "$meta" ]; then
+        workvm_host_card_log "card ausente: $id"
+        return 1
+    fi
+
+    compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
+    pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
+    [ -n "$compose_dir" ] || compose_dir="${dir}/compose"
+    [ -n "$pname" ] || pname="hc-${id}"
+
+    if [ -d "$compose_dir" ] && {
+        [ -f "$compose_dir/compose.yaml" ] || [ -f "$compose_dir/compose.yml" ] \
+            || [ -f "$compose_dir/docker-compose.yml" ] || [ -f "$compose_dir/compose.slim.yml" ]
+    }; then
+        workvm_host_card_log "compose stop ($pname)"
+        (
+            cd "$compose_dir"
+            set -a
+            # shellcheck disable=SC1091
+            [ -f .env ] && source .env
+            set +a
+            export COMPOSE_PROJECT_NAME="$pname"
+            docker compose --profile "*" stop 2>/dev/null \
+                || docker compose stop 2>/dev/null \
+                || true
+        ) || true
+    elif [ -n "$pname" ] && command -v docker >/dev/null 2>&1; then
+        workvm_host_card_log "compose stop via project name ($pname)"
+        docker compose -p "$pname" stop 2>/dev/null || true
+    else
+        workvm_host_card_log "sem compose do card"
+        return 1
+    fi
+
+    local proxy_line proxy_stopped=0
+    shared_line="$(workvm_host_card_maybe_stop_shared_data "$project" "$id" | tail -n1)"
+    case "$shared_line" in
+        shared_stopped=1) shared_stopped=1 ;;
+    esac
+    proxy_line="$(workvm_host_card_maybe_stop_proxy "$id" | tail -n1)"
+    case "$proxy_line" in
+        proxy_stopped=1) proxy_stopped=1 ;;
+    esac
+
+    workvm_host_card_log "stopped $id"
+    printf 'id=%s\n' "$id"
+    printf 'shared_stopped=%s\n' "$shared_stopped"
+    printf 'proxy_stopped=%s\n' "$proxy_stopped"
 }
 
 workvm_host_card_list() {

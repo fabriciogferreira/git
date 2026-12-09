@@ -1,6 +1,6 @@
-# Standalone Playwright runner for televisao-meet-front.
-# Uses host networking so Chromium's localhost matches VITE_* env
-# (API :8000, core :10001) and the published meet front port (:3001).
+# Standalone Playwright runner for televisao-meet-front (login / project-start).
+# Host-card: compositing via televisao/sandbox/compose.e2e-host.yml →
+# hc-<id>-televisao-meet-front-e2e-1 (não este container_name).
 #
 # Stack must already be up: cd ~/git/televisao/televisao-api && docker compose up -d
 # Run tests: ./run.sh
@@ -16,7 +16,6 @@ services:
     network_mode: host
     # Start as root so entrypoint can fix bind-mount perms, then drop to pwuser.
     user: "0:0"
-    # Shared name with login stack; unless-stopped orphans after card stop.
     restart: "no"
     env_file:
       - path: .env

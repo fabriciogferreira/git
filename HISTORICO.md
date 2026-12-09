@@ -1,5 +1,11 @@
 # Histórico
 
+## Destroy incompleto + host-cards Concluído acumulavam mut/cov/worktree
+
+- **problema:** `destroy` só derrubava slots `mut-/cov-<code>-0..3` e dependia do hook para compose down (Locav não tinha). Sandboxes ad-hoc (`dop1136-reorder`) e redes ficavam. Cards em Concluído sem `finish card`/Destroy ocupavam disco e `*_sb_net` por semanas; acoplar GC ao `open` atrasaria o card errado. Specs e2e privados ficavam `dop-NNNN-*.spec.ts` depois do merge. Menu Destroy / `finish card` pediam teardown manual.
+- **por que é um problema:** próximo open/Mutation falha com address pool `fully subnetted`; RAM/disco de cards mortos; GC manual esquecido; filename de teste amarra suite do projeto à branch.
+- **resolvido como:** `lib/host-card.sh` — `sandbox_ids_for_code` (mut/cov + ad-hoc por CODE) no close/destroy; destroy faz compose `down -v`, prune de redes, e limpa sandboxes mesmo sem meta. `bin/workvm-host-card-purge-done` + `lib/host_card_purge_done.py` — no login (`project-start`) destrói cards locais em Concluído ≥10d com worktree limpo. Finalize production Pass → Concluído chama destroy. `lib/host_card_e2e_strip_code.py` tira o prefixo CODE de `olie-e2e/tests/features/`. Removidos menu **Destroy**, `actions/destroy.sh` e o chat command `finish card` (prompts/gates/host). CLI `destroy` fica só para Finalize/purge.
+
 ## Finalize colleague Pass não aprovava os PRs
 
 - **problema:** no colleague Pass o script Finalize commitava, formatava, fazia push, postava Evidência e movia para Validação, mas não rodava `gh pr review --approve`. O prompt `finalize.md` pedia o approve na Phase B, então o agente chamava `gh` e o Auto-review bloqueava (DOP-1139, api-main#762 e olie-fronts#836).
@@ -17,6 +23,24 @@
 - **problema:** AUTORUN do `http` faz `route:cache` → `bootstrap/cache/routes-v7.php` no bind mount do worktree. Depois de rebase/rename (ex. `project-funnels.legacy.index` no DOP-1306), o arquivo fica stale. O menu Tests só limpava `config:clear` → ~900 fails com a mesma `Route [… ] not defined` sem regressão de produto.
 - **por que é um problema:** gate Tests vermelho em qualquer card cujo tip muda nomes de rota enquanto o cache do boot do `http` permanece; parece falha do card.
 - **resolvido como:** `bin/workvm-host-card-pest` e `agent-bridge` fazem `route:clear` junto com `config:clear` antes do Pest; o pest re-aplica `route:cache` no `http` depois (e2e). Comentário em `compose.host-card-shared-data.yml`. Sessão DOP-1306: `route:clear` no card antes de re-rodar Tests.
+
+## Proxy Caddy (`workvm-host-card-proxy`) ficava Up sem card
+
+- **problema:** o proxy DNS compartilhado usava `restart: unless-stopped` e close/stop não o paravam. Ficava em :80 horas depois do último card.
+- **por que é um problema:** processo/porta órfãos; parece “projeto ainda rodando”.
+- **resolvido como:** `workvm_host_card_proxy_stop` + `maybe_stop_proxy` (total de runtimes Up em todos os projetos = 0) no close/stop/destroy; compose do proxy com `restart: "no"`.
+
+## Televisão e2e: container por card (não `televisao-*-e2e` fixo)
+
+- **problema:** `televisao-front-e2e` / `televisao-meet-front-e2e` tinham `container_name` fixo e subiam fora do compose do card. Close/stop do card não os derrubava; N cards brigavam pelo mesmo runner/URL.
+- **por que é um problema:** e2e órfão após close; nome “por projeto” enganava; Tests/MCP apontavam para um único container compartilhado.
+- **resolvido como:** `televisao/sandbox/compose.e2e-host.yml` no `COMPOSE_PROJECT_NAME` do card (`hc-<id>-televisao-*-e2e-1`); ensure retira os nomes fixos; `run.py`/`run.sh` usam `E2E_COMPOSE_PROJECT` + service; MCP pointer por card. Login mantém o `docker-compose.yml` com `container_name` só para `project-start`.
+
+## Stop/Close: shared data só parava com 1 meta.json (quase nunca)
+
+- **problema:** close contava `meta.json` no disco para decidir se parava `hc-*-data`. Close/Stop preservam meta, então N cards fechados deixavam MySQL/Redis/Pg (olie/locav/televisao) ligados. O menu Stop nem chamava essa lógica.
+- **por que é um problema:** RAM/CPU do shared data com 0 cards em uso; atrito ao “fechar o dia” / último card do projeto.
+- **resolvido como:** `workvm_host_card_count_running_project_runtimes` (stacks `hc-*` Up + mut/cov dos códigos; exclude do card que acabou de parar). `maybe_stop_shared_data` no close/stop/destroy; Stop do manager → `workvm-host-card stop`; Televisão também `docker compose stop` dos e2e de projeto.
 
 ## Close: mut/cov + Exited prendiam subnet; open falhava `fully subnetted`
 
@@ -1973,7 +1997,7 @@ resolvido como: o que foi feito e por que dessa forma
 
 - **problema:** Stop só dava `compose stop` e deixava a janela Cursor e o `hc-*-data` ligados; Destroy apagava meta/worktree demais para “só fechar o dia”.
 - **por que é um problema:** RAM do shared data e janelas órfãs com 0 cards em uso.
-- **resolvido como:** `workvm-host-card close` + menu **Close**: derruba o stack do card, `workvm_close_cursor_workspace`, e se `count(meta.json)==1` no projeto → stop do `hc-*-data`. Meta/worktree ficam (Open retoma). **Evolução:** close agora usa `compose down` (sem `-v`) + destroy mut/cov do código para liberar subnets — ver entrada “Close: mut/cov + Exited prendiam subnet”.
+- **resolvido como:** `workvm-host-card close` + menu **Close**: derruba o stack do card, `workvm_close_cursor_workspace`, e para o `hc-*-data` quando ninguém mais do projeto precisa. Meta/worktree ficam (Open retoma). **Evoluções:** compose down + destroy mut/cov (subnets); shared baseado em runtimes Up (não meta.json) — ver entradas “Close: mut/cov…” e “Stop/Close: shared data…”.
 
 ## Mutation/Coverage manager: Locav + Televisão (warm pool)
 

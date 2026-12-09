@@ -14,7 +14,7 @@ import { measureContrastRatio, setResolvedTheme } from '../helpers/theme'
  * secret (see ~/git/olie/prompts/workflow-policy.md).
  *
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
- *     tests/features/dop-1263-channel-last-activity-translations.spec.ts
+ *     tests/features/channel-last-activity-translations.spec.ts
  */
 
 const API = process.env.E2E_API_URL || 'http://api.olie.localhost'

@@ -18,16 +18,15 @@ Estado: `~/.local/share/workvm/host-cards/<project>/<id>/` (clones em `worktree/
 ```bash
 ~/git/bin/workvm-host-card ensure  --project <olie|locav|televisao|…> --code <CODE>
 ~/git/bin/workvm-host-card open    --project … --code …
-~/git/bin/workvm-host-card destroy --project … --code …
 ```
 
-Shell do agente: `required_permissions: ["all"]` no ensure/destroy (grava `~/.cursor/mcp.json` e estado). Se o footer continuar sandboxed → `agent-ensure` / bridge.
+Shell do agente: `required_permissions: ["all"]` no ensure (grava `~/.cursor/mcp.json` e estado). Se o footer continuar sandboxed → `agent-ensure` / bridge.
 
 **Card Spec:** com o host-card aberto, o `open` e o menu gravam em `worktree/git/<project>/cards/<CODE>/`. Sem card aberto, o menu grava em `~/git/<project>/cards/<CODE>/`. `notebook/` e `*.json` são gitignored.
 
-## Destroy
+## Teardown (automático)
 
-Remove compose do card, redes/volumes desse projeto, clones (`worktree/`) / metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards. No finalize/`finish card`, também `docker compose down` do stack principal do `project.conf` quando aplicável (`workflow-policy/host.md`).
+Não há menu Destroy nem comando de chat. Finalize→Concluído e o purge do login (`project-start`) chamam `workvm-host-card destroy` por baixo. Remove compose do card, redes/volumes desse projeto, clones (`worktree/`) / metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards.
 
 ## Sandbox filho
 

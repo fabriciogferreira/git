@@ -4,7 +4,7 @@
 # Problema: a mesma sequência estava copiada em cada projeto e já divergia
 # (compose opcional, timeout, e2e). A diferença fica em project.conf.
 # Um passo que não cabe em variável vai em start.hook.sh
-# (função workvm_project_after_compose).
+# (função workvm_project_after_compose). No fim: purge-done (Concluído ≥10d).
 
 workvm_project_log() {
     printf '%s %s\n' "${WORKVM_PROJECT_LOG_TAG:-workvm}" "$*"
@@ -123,6 +123,15 @@ workvm_project_start() {
     fi
 
     workvm_project_start_e2e
+
+    # GC de host-cards em Concluído ≥10d (worktree limpo). Best-effort: falha
+    # de MCP/token não derruba o login. Desliga: WORKVM_HOST_CARD_PURGE_DONE=0.
+    local purge_bin="${repo_root}/bin/workvm-host-card-purge-done"
+    if [ -x "$purge_bin" ] || [ -f "$purge_bin" ]; then
+        workvm_project_log "purge host-cards Concluído ≥${WORKVM_HOST_CARD_PURGE_DONE_DAYS:-10}d"
+        chmod +x "$purge_bin" 2>/dev/null || true
+        "$purge_bin" || workvm_project_log "purge-done falhou; continuando"
+    fi
 
     # A instalação confere o projeto com a janela aberta. O login da VM
     # sobe o compose sem Cursor nem Brave.

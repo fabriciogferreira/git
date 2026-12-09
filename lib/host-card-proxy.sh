@@ -148,6 +148,24 @@ workvm_host_card_proxy_rm_stale_container() {
     docker rm -f "$name" >/dev/null 2>&1 || true
 }
 
+# Para o Caddy compartilhado (libera :80). Volumes/Caddyfile ficam.
+# Problema: restart unless-stopped + close sem stop deixava proxy Up sem card.
+workvm_host_card_proxy_stop() {
+    local proxy_dir name=workvm-host-card-proxy
+    proxy_dir="$(workvm_host_card_proxy_dir)"
+    if [ -d "$proxy_dir" ] && { [ -f "$proxy_dir/compose.yaml" ] || [ -f "$proxy_dir/compose.yml" ]; }; then
+        workvm_host_card_log "proxy stop (Caddy) — nenhum host-card ativo"
+        (
+            cd "$proxy_dir"
+            docker compose stop 2>/dev/null || true
+        ) || true
+    fi
+    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$name"; then
+        docker rm -f "$name" >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
 workvm_host_card_proxy_ensure() {
     local proxy_dir caddy port
     proxy_dir="$(workvm_host_card_proxy_dir)"
@@ -157,12 +175,14 @@ workvm_host_card_proxy_ensure() {
     mkdir -p "$proxy_dir"
     cat >"${proxy_dir}/compose.yaml" <<EOF
 # Proxy compartilhado dos host-cards (Caddy :${port}).
+# restart: "no" — close do último card para o proxy; unless-stopped
+# trazia de volta no reboot do Docker sem nenhum card Up.
 services:
   caddy:
     image: caddy:2-alpine
     container_name: workvm-host-card-proxy
     network_mode: host
-    restart: unless-stopped
+    restart: "no"
     volumes:
       - ${caddy}:/etc/caddy/Caddyfile:ro
 EOF

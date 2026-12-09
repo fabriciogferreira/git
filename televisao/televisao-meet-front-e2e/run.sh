@@ -22,8 +22,21 @@ if ! curl -fsS --connect-timeout 2 "${E2E_BASE_URL:-http://localhost:3001}/" >/d
     exit 1
 fi
 
-# Manager Tests may set E2E_SKIP_COMPOSE=1 after ensure already brought the runner up.
-if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
-    docker compose up -d --build
+# Host-card: E2E_COMPOSE_PROJECT=hc-<id> → hc-<id>-televisao-meet-front-e2e-1.
+compose_project="${E2E_COMPOSE_PROJECT:-}"
+if [[ -n "$compose_project" ]]; then
+    compose_service="${E2E_COMPOSE_SERVICE:-televisao-meet-front-e2e}"
+else
+    compose_service="${E2E_COMPOSE_SERVICE:-e2e}"
 fi
-docker compose exec -T -u pwuser e2e npx playwright test --project=chromium "$@"
+
+if [[ -n "$compose_project" ]]; then
+    docker exec -T -u pwuser \
+        "${compose_project}-${compose_service}-1" \
+        npx playwright test --project=chromium "$@"
+else
+    if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
+        docker compose up -d --build
+    fi
+    docker compose exec -T -u pwuser "$compose_service" npx playwright test --project=chromium "$@"
+fi

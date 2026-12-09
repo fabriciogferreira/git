@@ -80,7 +80,7 @@ menu "$CONFIRM_MENU" "Close card $PROJECT / $CODE?"
 terminal_normal
 manager_banner "$PROJECT" "$CODE"
 printf 'Fechando card %s / %s...\n' "$PROJECT" "$CODE"
-printf '(compose down + mut/cov destroy + Cursor; shared data só se for o último card)\n\n'
+printf '(compose down + mut/cov destroy + Cursor; shared data só se for o último runtime Up)\n\n'
 
 if bash "$HOST_CARD_CMD" close --project "$PROJECT" --code "$CODE"; then
     STATUS=0
@@ -91,7 +91,7 @@ fi
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
     printf 'Card fechado.\n'
-    printf 'Meta/worktree preservados (Open retoma). Destroy para apagar.\n'
+    printf 'Meta/worktree preservados (Open retoma). Teardown apaga no Finalize→Concluído / purge do login.\n'
 else
     printf 'Falha ao fechar o card (exit %s).\n' "$STATUS"
 fi

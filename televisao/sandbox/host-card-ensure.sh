@@ -98,6 +98,11 @@ EOF
     cp -f "${meta_repo}/televisao/sandbox/compose.host.yml" "$compose_dir/compose.yaml"
     cp -f "${meta_repo}/televisao/sandbox/compose.host-shared-data.yml" \
         "$compose_dir/compose.host-shared-data.yml"
+    local compose_e2e
+    compose_e2e="$(workvm_host_card_prefer_meta_file televisao "$id" \
+        televisao/sandbox/compose.e2e-host.yml \
+        "${meta_repo}/televisao/sandbox/compose.e2e-host.yml")"
+    cp -f "$compose_e2e" "$compose_dir/compose.e2e-host.yml"
     # Dockerfile precisa estar no context do build (BuildKit recusa path fora)
     cp -f "${meta_repo}/televisao/sandbox/Dockerfile.host-api" "${api}/Dockerfile.host-card"
     if [ -d "${api}/.git" ] || [ -f "${api}/.git" ]; then
@@ -109,6 +114,13 @@ EOF
     fi
 
     pname="hc-${id}"
+    # E2E por card (hc-<id>-televisao-*-e2e-1), não o container fixo do login.
+    # Prefere suíte no meta worktree do card (workspace host-card-e2e-path).
+    local e2e_front e2e_meet
+    e2e_front="${dir}/worktree/git/televisao/televisao-front-e2e"
+    e2e_meet="${dir}/worktree/git/televisao/televisao-meet-front-e2e"
+    [ -d "$e2e_front" ] || e2e_front="${git_root}/televisao/televisao-front-e2e"
+    [ -d "$e2e_meet" ] || e2e_meet="${git_root}/televisao/televisao-meet-front-e2e"
     {
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_API=%s\n' "$api"
@@ -129,9 +141,23 @@ EOF
         printf 'APP_URL=%s\n' "$app_url"
         printf 'FRONTEND_URL=%s/\n' "$front_url"
         printf 'HC_BACKEND_IMAGE=televisao-backend:host-card\n'
+        printf 'SB_E2E_FRONT=%s\n' "$e2e_front"
+        printf 'SB_E2E_MEET=%s\n' "$e2e_meet"
+        printf 'E2E_BASE_URL=%s\n' "$front_url"
+        printf 'E2E_API_URL=%s\n' "$app_url"
+        # Meet front ainda não sobe no host-card; suite usa :3001 do login se houver.
+        printf 'E2E_MEET_BASE_URL=%s\n' "http://127.0.0.1:3001"
+        printf 'E2E_WORKERS=%s\n' "${E2E_WORKERS:-${WORKVM_TV_E2E_WORKERS:-12}}"
         workvm_host_card_write_resource_env
-        printf 'COMPOSE_FILE=compose.yaml:compose.host-shared-data.yml\n'
+        printf 'COMPOSE_FILE=compose.yaml:compose.host-shared-data.yml:compose.e2e-host.yml\n'
     } >"$compose_dir/.env"
+
+    mkdir -p \
+        "${e2e_front}/test-results" "${e2e_front}/playwright-report" \
+        "${e2e_meet}/test-results" "${e2e_meet}/playwright-report"
+    chmod -R a+rwX \
+        "${e2e_front}/test-results" "${e2e_front}/playwright-report" \
+        "${e2e_meet}/test-results" "${e2e_meet}/playwright-report" 2>/dev/null || true
 
     workvm_host_card_apply_compose_limits "$compose_dir"
 
@@ -185,12 +211,13 @@ PY
     workvm_host_card_televisao_ensure_db_seed "$id" || return 1
     workvm_host_card_proxy_ensure || workvm_host_card_log "proxy DNS falhou — use portas diretas"
 
-    # Playwright MCP + manager Tests: use card DNS (same origin as NEXT_PUBLIC_API_URL).
-    # Port URLs (:port_base) cross-origin the API DNS and break login e2e.
-    workvm_host_card_televisao_ensure_e2e "$front_url" "$app_url"
+    # Derruba os containers fixos do login (nome por projeto) se ainda existirem —
+    # o card agora tem hc-<id>-televisao-*-e2e-1 no próprio compose.
+    workvm_host_card_televisao_retire_project_e2e_containers || true
 
     workvm_host_card_log "API  ${app_url}  (→ :${port_base})"
     workvm_host_card_log "Front ${front_url}  (→ :$((port_base + 1)))"
+    workvm_host_card_log "e2e  hc-${id}-televisao-front-e2e-1 / hc-${id}-televisao-meet-front-e2e-1"
 }
 
 # Seed the card DB when empty (login e2e users: doctor1@, clinic-admin@, …).
@@ -215,29 +242,16 @@ workvm_host_card_televisao_ensure_db_seed() {
     docker exec "$container" php artisan db:seed --force --no-interaction
 }
 
-# Sobe televisao-front-e2e (E2E_COMPOSE_DIRS) com URLs do card.
-# Problema: host-card ensure não subia o Playwright; Tests fechava error
-# "container e2e ausente" e o MCP apontava para stack :3000/:8000 ou nada.
-workvm_host_card_televisao_ensure_e2e() {
-    local front_url="$1" api_url="$2"
-    local git_root e2e_dir
-    git_root="$(workvm_host_card_git_root)"
-    e2e_dir="${git_root}/televisao/televisao-front-e2e"
-    if [ ! -d "$e2e_dir" ] || [ ! -f "${e2e_dir}/docker-compose.yml" ]; then
-        workvm_host_card_log "e2e dir ausente: ${e2e_dir}"
-        return 0
-    fi
-    mkdir -p "${e2e_dir}/test-results" "${e2e_dir}/playwright-report"
-    chmod -R a+rwX "${e2e_dir}/test-results" "${e2e_dir}/playwright-report" 2>/dev/null || true
-    workvm_host_card_log "e2e compose up (${e2e_dir}) → ${front_url} / ${api_url}"
-    (
-        unset COMPOSE_FILE
-        cd "$e2e_dir"
-        export E2E_BASE_URL="$front_url"
-        export E2E_API_URL="$api_url"
-        # Recreate so a previous login-stack env does not stick.
-        docker compose up -d --build --force-recreate --remove-orphans
-    ) || workvm_host_card_log "e2e compose failed at ${e2e_dir}; continuing"
+# Remove containers de nome fixo (login / E2E_COMPOSE_DIRS) para não colidir
+# com hc-<id>-televisao-*-e2e-1 nem ficar órfãos após close do card.
+workvm_host_card_televisao_retire_project_e2e_containers() {
+    local c
+    for c in televisao-front-e2e televisao-meet-front-e2e; do
+        if docker inspect "$c" >/dev/null 2>&1; then
+            workvm_host_card_log "e2e legado ($c) → rm (agora é por card)"
+            docker rm -f "$c" >/dev/null 2>&1 || true
+        fi
+    done
 }
 
 # KEY=value no .env sem apagar o resto (sed in-place).

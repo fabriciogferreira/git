@@ -13,8 +13,6 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 | `try again` | Resume this prompt from the blocked item. |
 | `to correct` | Only after validation **Needs code fixes**. |
 | `add` | Only after gap **Tests to add**. |
-| `finish card` | Destroy host-card (**Host** in `workflow-policy/host.md`). |
-
 Full table: `workflow-policy/gates.md`.
 
 ### 0. Card Spec

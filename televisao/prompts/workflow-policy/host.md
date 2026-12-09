@@ -11,10 +11,9 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ```bash
 ~/git/bin/workvm-host-card ensure --project televisao --code '{{ code }}'
 ~/git/bin/workvm-host-card open --project televisao --code '{{ code }}'   # ensure + focus workspace
-~/git/bin/workvm-host-card destroy --project televisao --code '{{ code }}'
 ```
 
-**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id across days; destroy only on `finish card` / production Pass after confirm.
+**Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id across days.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
@@ -29,13 +28,13 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
 
-**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`.
+**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
 
 **Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 
 **Shared `televisao-api` + `.env.testing`:** the file is **tracked**. Do **not** `git update-index --skip-worktree` on it (hides dirt; Cursor/`git pull` then aborts when `preview` changes the file). Host-card Pest DB comes from compose / `phpunit` `force=true` + bridge `DB_DATABASE`, not from a local skip-worktree patch. Ensure/`workvm_pull_repo` restores HEAD and clears that bit when present.
 
-**Destroy** only on `finish card` / production Pass→done. Then stop main project compose from `televisao/project.conf`. Do not tear down `hc-televisao-data` while other cards need it.
+**Teardown (automatic):** Finalize production Pass→Concluído destroys the host-card (script). Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-televisao-data` while other cards need it.
 
 **Several cards:** one ensure/workspace per CODE.
 

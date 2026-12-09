@@ -67,7 +67,6 @@ Workers never move the funnel. The coordinator records the outcome; `finalize.md
 | `add front` / `add back` | `workvm-host-card add --group …` |
 | `finalize` | Close the current stage and move to the next (`finalize.md`). |
 | `i run` | After the gate you just measured: read that artifact. After **Typecheck** green (+ Tests green), auto-run `finalize.md` Phase A and say when they may run the **Finalize** script — do not wait for “rode o finalize prompt”. |
-| `finish card` | destroy card + main `docker compose down` (local only). |
 | `colleague review CODE` / `run prompt NAME CODE` | Load template; substitute CODE **in memory**; never write the file. |
 | `resolva` / `documente` / `resolva permanentemente` | After prompt-health stop (`stop-on-broken-tooling`). `resolva` = no meta writes; `documente` / `resolva permanentemente` = workspace `git/` only, never bare `~/git`. |
 

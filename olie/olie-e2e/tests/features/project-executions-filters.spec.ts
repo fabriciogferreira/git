@@ -13,7 +13,7 @@ import { resolvePageOrigin } from '../helpers/navigation'
  * (see ~/git/olie/prompts/workflow-policy.md / correction.md).
  *
  *   docker compose exec e2e npx playwright test --project=chromium --workers=1 \
- *     tests/features/dop-1233-project-executions-filters.spec.ts
+ *     tests/features/project-executions-filters.spec.ts
  */
 
 async function dismissBlockingSwal(page: Page) {

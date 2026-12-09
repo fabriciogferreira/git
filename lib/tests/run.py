@@ -722,10 +722,11 @@ def ensure_tv_db_seed(ctx: Ctx) -> str | None:
 
 
 def ensure_tv_e2e_container(ctx: Ctx, name: str, e2e_dir: Path) -> str | None:
-    """Bring up shared televisao-*-e2e compose pointed at this card's ports.
+    """Bring up per-card televisao-*-e2e on the host-card compose project.
 
-    Host-card ensure also does this; Tests retries here so a cold gate does not
-    die with `container e2e ausente` when the stack itself is already up.
+    Service lives in `compose.e2e-host.yml` → `hc-<id>-televisao-*-e2e-1`
+    (same idea as olie-e2e). Legacy fixed names (`televisao-front-e2e`) are
+    only a fallback for the login stack.
     """
     candidates = _tv_e2e_container_candidates(ctx.card_id, name)
     base, api = _tv_e2e_urls(ctx.meta, name)
@@ -736,30 +737,58 @@ def ensure_tv_e2e_container(ctx: Ctx, name: str, e2e_dir: Path) -> str | None:
             text=True,
             capture_output=True,
         )
-        if (cur.stdout or "").strip() == base:
+        want = base if name != "televisao-meet-front-e2e" else base
+        if (cur.stdout or "").strip() == want:
             return running
-        log(f"[{name}] E2E_BASE_URL drift ({(cur.stdout or '').strip()!r} → {base}) — recreate")
-    compose = e2e_dir / "docker-compose.yml"
-    if not compose.is_file():
-        compose = e2e_dir / "compose.yml"
-    if not compose.is_file():
-        return None
+        log(f"[{name}] E2E_BASE_URL drift ({(cur.stdout or '').strip()!r} → {want}) — recreate")
+
     (e2e_dir / "test-results").mkdir(parents=True, exist_ok=True)
     (e2e_dir / "playwright-report").mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "E2E_BASE_URL": base, "E2E_API_URL": api}
-    env.pop("COMPOSE_FILE", None)
-    log(f"[{name}] docker compose up -d (E2E_BASE_URL={base} E2E_API_URL={api})")
-    cp = subprocess.run(
-        ["docker", "compose", "up", "-d", "--build", "--force-recreate", "--remove-orphans"],
-        cwd=str(e2e_dir),
-        env=env,
-        text=True,
-        capture_output=True,
-    )
-    if cp.returncode != 0:
-        tail_err = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
-        log(f"[{name}] compose up falhou: {tail_err}")
-        return None
+
+    compose_dir = Path(str(ctx.meta.get("compose_dir") or ""))
+    pname = str(ctx.meta.get("compose_project") or f"hc-{ctx.card_id}")
+    service = name  # televisao-front-e2e | televisao-meet-front-e2e
+    if compose_dir.is_dir() and (compose_dir / "compose.e2e-host.yml").is_file():
+        env = {**os.environ, "E2E_BASE_URL": base, "E2E_API_URL": api}
+        if name == "televisao-meet-front-e2e":
+            env["E2E_MEET_BASE_URL"] = base
+        log(f"[{name}] compose up -d {service} (-p {pname} @ {compose_dir})")
+        cp = subprocess.run(
+            [
+                "docker", "compose", "-p", pname, "up", "-d", "--build",
+                "--force-recreate", "--no-deps", service,
+            ],
+            cwd=str(compose_dir),
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+        if cp.returncode != 0:
+            tail_err = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+            log(f"[{name}] card compose up falhou: {tail_err}")
+            return None
+    else:
+        # Login / sem host-card: compose da suíte (container_name fixo).
+        compose = e2e_dir / "docker-compose.yml"
+        if not compose.is_file():
+            compose = e2e_dir / "compose.yml"
+        if not compose.is_file():
+            return None
+        env = {**os.environ, "E2E_BASE_URL": base, "E2E_API_URL": api}
+        env.pop("COMPOSE_FILE", None)
+        log(f"[{name}] docker compose up -d (legacy suite @ {e2e_dir})")
+        cp = subprocess.run(
+            ["docker", "compose", "up", "-d", "--build", "--force-recreate", "--remove-orphans"],
+            cwd=str(e2e_dir),
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+        if cp.returncode != 0:
+            tail_err = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+            log(f"[{name}] compose up falhou: {tail_err}")
+            return None
+
     for _ in range(45):
         running = next((c for c in candidates if _container_running(c)), None)
         if running:
@@ -839,6 +868,11 @@ def run_e2e_tv(
                 "E2E_WORKERS": str(workers),
                 # Container already up with card URLs from ensure_tv_e2e_container.
                 "E2E_SKIP_COMPOSE": "1",
+                # Per-card compose project/service (hc-<id>-televisao-*-e2e-1).
+                "E2E_COMPOSE_PROJECT": str(
+                    ctx.meta.get("compose_project") or f"hc-{ctx.card_id}"
+                ),
+                "E2E_COMPOSE_SERVICE": name,
             }
         )
         argv = ["bash", str(run_sh)]

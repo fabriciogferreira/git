@@ -58,7 +58,7 @@ antes da cópia no meta.
 - Lint e typecheck contam como teste nos repos sem suíte.
 - `landing` `test:e2e` fica de fora (precisa do site no ar).
 - Node/Bun rodam no host ou em container efêmero; cache em `~/.cache/workvm-tests/`.
-- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`). Televisão: `televisao-front-e2e` via `E2E_COMPOSE_DIRS`; ensure/Tests sobem o compose com **DNS do card** (`front_dns`/`api_dns`, mesma origem que `NEXT_PUBLIC_API_URL` — não usar só `:port`); se o DB do card estiver sem users, rodam `php artisan db:seed`; a suite vai via `./run.sh` (seeds `E2E_*` + chromium, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`). **Workers:** menu Tests default `E2E_WORKERS=12` na Televisão (override com `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`).
+- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`). Televisão: `hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` no compose do card (`compose.e2e-host.yml`); ensure/Tests usam **DNS do card** (`front_dns`/`api_dns`); se o DB do card estiver sem users, rodam `php artisan db:seed`; a suite vai via `./run.sh` (`E2E_COMPOSE_PROJECT=hc-<id>`, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`). Login ainda pode ter `televisao-front-e2e` fixo (`E2E_COMPOSE_DIRS`). **Workers:** default `E2E_WORKERS=12` na Televisão.
 
 ## `latest.json` (version 2)
 

@@ -96,6 +96,50 @@ def run(cmd: list[str], *, cwd: Path | None = None, check: bool = False) -> subp
     )
 
 
+def destroy_host_card_after_done(
+    host_project: str,
+    code: str,
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Production Pass → Concluído: strip e2e CODE prefix + destroy host-card.
+
+    Problema: sem destroy no Finalize, cards Concluído ficavam com mut/cov e
+    worktree até o GC do login (≥10d). Specs `dop-NNNN-*.spec.ts` no e2e
+    privado continuavam amarrados à branch.
+    """
+    from host_card_e2e_strip_code import strip_project_features
+
+    e2e_rows = strip_project_features(host_project, code=code, dry_run=dry_run)
+    if dry_run:
+        return {"status": "dry_run", "e2e_renames": e2e_rows}
+    if os.environ.get("WORKVM_HOST_CARD_DESTROY_ON_DONE", "1").strip() in (
+        "0",
+        "false",
+        "no",
+    ):
+        return {
+            "status": "skipped",
+            "reason": "WORKVM_HOST_CARD_DESTROY_ON_DONE=0",
+            "e2e_renames": e2e_rows,
+        }
+    bin_path = ROOT / "bin" / "workvm-host-card"
+    if not bin_path.is_file():
+        return {
+            "status": "skipped",
+            "reason": f"missing {bin_path}",
+            "e2e_renames": e2e_rows,
+        }
+    cp = run(
+        [str(bin_path), "destroy", "--project", host_project, "--code", code],
+        check=False,
+    )
+    if cp.returncode != 0:
+        err = (cp.stderr or cp.stdout or f"exit {cp.returncode}").strip()
+        return {"status": "error", "error": err[:400], "e2e_renames": e2e_rows}
+    return {"status": "destroyed", "e2e_renames": e2e_rows}
+
+
 def norm(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "").strip().lower())
 
@@ -1979,6 +2023,22 @@ def main(argv: list[str] | None = None) -> int:
         move_ok = args.skip_move or args.dry_run or (
             artifact["move"].get("status") == "moved" and artifact["move"].get("verified") is not False
         )
+        # Production Pass → Concluído: libera worktree/mut/cov agora; login
+        # purge-done limpa o que escapar (≥10d).
+        if (
+            move_ok
+            and kind == "production"
+            and dest_name == "Concluído"
+            and not args.skip_move
+        ):
+            artifact["destroy"] = destroy_host_card_after_done(
+                args.project, code, dry_run=args.dry_run
+            )
+            if artifact["destroy"].get("status") == "error":
+                agent_actions.append(
+                    "Card moved to Concluído but host-card destroy failed; "
+                    "login purge-done will retry (≥10d) or re-run Finalize."
+                )
         artifact["status"] = "pass" if move_ok else "needs_work"
         artifact["agent_actions"] = agent_actions
         write_artifact(args.out_dir, artifact)
