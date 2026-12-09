@@ -118,6 +118,9 @@ services:
       # config:cache grava DB=api_* no volume compartilhado com `app` — Pest
       # precisa de config:clear (workvm-host-card-pest / agent-bridge) senão
       # ParaTest tenta DROP api_*_test_N (sandbox sem GRANT).
+      # route:cache grava routes-v7.php no mesmo bind — se ficar stale após
+      # rename/add de rotas no worktree, Pest explode em RouteNotFoundException
+      # (ex. project-funnels.legacy.*). Pest também faz route:clear.
       AUTORUN_ENABLED: "true"
       AUTORUN_LARAVEL_MIGRATION: "false"
       AUTORUN_LARAVEL_STORAGE_LINK: "false"

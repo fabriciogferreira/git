@@ -268,9 +268,10 @@ PY
             ) 9>"$lock_path"
         fi
         docker exec "$resolved" mkdir -p /tmp/pest-hc >/dev/null 2>&1 || true
-        # http AUTORUN config:cache grava api_* no volume; -e DB_DATABASE=testing_*
-        # não vence → DROP api_*_test_N Access denied. Mirror workvm-host-card-pest.
+        # http AUTORUN config:cache / route:cache no volume: DB=api_* e rotas
+        # stale. Mirror workvm-host-card-pest (config:clear + route:clear).
         docker exec "$resolved" php artisan config:clear >/dev/null 2>&1 || true
+        docker exec "$resolved" php artisan route:clear >/dev/null 2>&1 || true
     fi
 
     log "docker exec $resolved ← $req"

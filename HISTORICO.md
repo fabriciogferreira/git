@@ -1,5 +1,11 @@
 # Histórico
 
+## Host-card: `route:cache` do http envenena Pest (`RouteNotFoundException` em massa)
+
+- **problema:** AUTORUN do `http` faz `route:cache` → `bootstrap/cache/routes-v7.php` no bind mount do worktree. Depois de rebase/rename (ex. `project-funnels.legacy.index` no DOP-1306), o arquivo fica stale. O menu Tests só limpava `config:clear` → ~900 fails com a mesma `Route [… ] not defined` sem regressão de produto.
+- **por que é um problema:** gate Tests vermelho em qualquer card cujo tip muda nomes de rota enquanto o cache do boot do `http` permanece; parece falha do card.
+- **resolvido como:** `bin/workvm-host-card-pest` e `agent-bridge` fazem `route:clear` junto com `config:clear` antes do Pest; o pest re-aplica `route:cache` no `http` depois (e2e). Comentário em `compose.host-card-shared-data.yml`. Sessão DOP-1306: `route:clear` no card antes de re-rodar Tests.
+
 ## Mutation: baseline 0-byte por pool de subnet Docker esgotado
 
 - **problema:** Mutation DOP-1306 saiu `needs_work` com 3 baselines vazias (`StepAssistant*` / `ToolAnnotations`). `job run` no `mut-dop-1306-0` falhava: `all predefined address pools have been fully subnetted`. Apps `sb-*-app` **Exited** ainda prendiam `*_sb_net`; o prune só removia rede com `len Containers=0`, então o ensure_running não liberava espaço. Log 0-byte: `copy_sb_job_log` truncava o dest sem job id.

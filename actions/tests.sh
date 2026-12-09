@@ -75,7 +75,7 @@ SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-'
 ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/latest.json"
 [ "$MODE" = "changed" ] && ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/changed.json"
 
-# Preferir bin do meta worktree do card (pest/config:clear unpushed).
+# Preferir bin do meta worktree do card (pest/config:clear+route:clear unpushed).
 # host-card.sh é bash — não source direto neste #!/bin/sh.
 HOST_CARD_TESTS_CMD=$(
     bash -c '
