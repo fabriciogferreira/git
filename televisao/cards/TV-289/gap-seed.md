@@ -1,8 +1,8 @@
 # Gap seed — TV-289
 
 - status: `ready`
-- measured_at: 2026-12-09T12:20:23
-- tip: `5225680a01fa0d0126f9aa47b67c04257aca8bbe`
+- measured_at: 2026-12-10T13:37:47
+- tip: `80ed3f099255dfb08394ea527ecd635184cd115a`
 - api_main: `/home/fabricio/git/televisao/televisao-api`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/televisao/televisao-tv-289/worktree/git/televisao/cards/TV-289`
 
@@ -23,6 +23,7 @@
 - `app/Observers/DoctorProfilePictureObserver.php`
 - `app/Providers/AppServiceProvider.php`
 - `app/Services/ClinicService.php`
+- `app/Services/DoctorFaceEmbeddingService.php`
 - `app/Services/DoctorService.php`
 - `app/Services/EyeExaminationService.php`
 - `app/Services/FinancialTransactionService.php`
@@ -156,11 +157,19 @@
 - **it:** rejects sign-up without a profile picture and does not create the doctor
 - **it:** rejects an empty profile picture and does not create the doctor
 - **it:** rejects a profile picture outside the upload rules and does not create the doctor
+- **it:** rejects sign-up at the service layer when enroll reports no face
+- **it:** rejects a profile picture without a detectable face
 
 ### `tests/Feature/FaceDiscrepancy/ConsultationFaceDiscrepancyTest.php`
 - **it:** resolves consultation, doctor and overriddenBy relations
 - **it:** exposes discrepancyScreenshot morph scoped to discrepancy_screenshot relation
 - **it:** links face discrepancies from consultation
+
+### `tests/Feature/FaceEmbedding/DoctorApproveFaceEnrollTest.php`
+- **it:** persists the face embedding during administrative approval
+- **it:** persists the embedding when enroll succeeds
+- **it:** does not persist an embedding when enroll reports no face
+- **it:** restores a soft deleted embedding on re-enroll
 
 ### `tests/Feature/FaceEmbedding/DoctorFaceEmbeddingTest.php`
 - **it:** casts embedding as encrypted array and stores ciphertext in the database
@@ -245,6 +254,11 @@
 
 ### `tests/Unit/Services/MediaServiceTest.php`
 - **it:** soft deletes the media when its file is removed
+- **it:** stores a video file as VIDEO media
+- **it:** stores an image file as IMAGE media
+- **it:** replaces an image with a video keeping the same media record
+- **it:** returns null and stores nothing when there is no file and no current media
+- **it:** casts the factory video state to the VIDEO type
 
 ## Notebook titles
 
@@ -259,7 +273,7 @@
 ```markdown
 # TV-289 — Classe `Image` - Refatorar para `Media`
 
-_Dumped at 2026-12-09T11:04:05-03:00_
+_Dumped at 2026-12-10T13:32:00-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

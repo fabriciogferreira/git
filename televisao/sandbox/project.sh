@@ -95,12 +95,50 @@ workvm_sandbox_televisao_ensure_sandbox_image() {
         "${meta_repo}/televisao/sandbox"
 }
 
+# Jobs de Coverage e Mutation passam TMPDIR=/tmp/pest-hc. O pool do sandbox
+# não cria esse diretório, e UploadedFile::fake falha ao gravar o temporário.
+workvm_sandbox_televisao_ensure_pest_tmpdir() {
+    local id="$1"
+    workvm_sandbox_container_compose "$id" exec -T app mkdir -p /tmp/pest-hc
+}
+
+# O sync exclui bootstrap/cache e storage/framework. O worktree do sandbox
+# não recria esses diretórios, e o PackageManifest aborta com
+# "directory must be present and writable" antes do Pest.
+# O chmod roda no container: storage/logs e framework/testing/disks podem
+# pertencer a root, e o host não altera esse modo.
+workvm_sandbox_televisao_ensure_writable_dirs() {
+    local id="$1"
+    local wt="${2:-}"
+    local api
+    if [ -z "$wt" ]; then
+        wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    fi
+    [ -n "$wt" ] || return 0
+    api="${wt}/televisao-api"
+    [ -d "${api}/bootstrap" ] || return 0
+    mkdir -p \
+        "${api}/bootstrap/cache" \
+        "${api}/storage/app/private" \
+        "${api}/storage/app/public" \
+        "${api}/storage/framework/cache/data" \
+        "${api}/storage/framework/sessions" \
+        "${api}/storage/framework/testing" \
+        "${api}/storage/framework/views" \
+        "${api}/storage/logs" || return 1
+    workvm_sandbox_container_compose "$id" exec -T \
+        -w /work/televisao-api \
+        app sh -c 'mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && chmod -R ugo+rwx bootstrap/cache storage'
+}
+
 # create / após sync / antes do job: dump hit|rebuild + import + patch TestCase.
 workvm_sandbox_televisao_ensure_testing_db_cache() {
     local id="$1"
     local wt="${2:-}"
     local testing_db api_db
 
+    workvm_sandbox_televisao_ensure_pest_tmpdir "$id" || return 1
+    workvm_sandbox_televisao_ensure_writable_dirs "$id" "$wt" || return 1
     workvm_sandbox_televisao_shared_data_enabled || return 0
     workvm_sandbox_televisao_load_testing_db_cache || return 1
     if [ -z "$wt" ]; then

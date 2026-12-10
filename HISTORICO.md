@@ -1,5 +1,23 @@
 # Histórico
 
+## Coverage Televisão: sandbox sem WebP no GD
+
+- **problema:** no TV-289 o Coverage do sandbox falhou em `ClinicUpdateTest` e `DoctorSignUpTest` com `LogicException: imagewebp function is not defined and image cannot be generated.` Os jobs saíram com exit 2. O GD de `televisao/api-sandbox:latest` não tinha WebP; o backend do host-card tem.
+- **por que é um problema:** os testes geram `logo.webp` e `photo.webp` com `UploadedFile::fake()->image()`. Sem `imagewebp`, esses casos falham em todo card medido no sandbox, e o Coverage parece defeito de produto.
+- **resolvido como:** `televisao/sandbox/Dockerfile.app` instala `libwebp-dev` e configura GD com `--with-webp`. O build confere `imagewebp`. O `create` reconstrói a imagem quando o Dockerfile muda. Os containers antigos do pool precisam ser recriados para usar a imagem nova.
+
+## Coverage Televisão: /tmp/pest-hc ausente no sandbox
+
+- **problema:** no TV-289 o Coverage do pool falhou nos testes com upload: `fwrite(): Argument #1 ($stream) must be of type resource, false given`. O artefato saiu `needs_work` com linhas descobertas. Os containers `cov-tv-289-*` não tinham `/tmp/pest-hc`.
+- **por que é um problema:** o job passa `TMPDIR=/tmp/pest-hc`, e o caminho do pool não cria esse diretório. `UploadedFile::fake` não grava o temporário, e o Coverage parece falta de teste.
+- **resolvido como:** `televisao/sandbox/project.sh` cria `/tmp/pest-hc` no container antes do cache de teste e de cada job, no mesmo ponto em que prepara `bootstrap/cache`.
+
+## Coverage e Mutation Televisão: bootstrap/cache ausente no sandbox
+
+- **problema:** no TV-289 o Pest do sandbox parou em `The /work/televisao-api/bootstrap/cache directory must be present and writable.` O Mutation marcou 18 baselines como `blocked` sem resumo Pest. O Coverage gravou `needs_work` com linhas descobertas, porque os jobs falharam na mesma exceção.
+- **por que é um problema:** o sync exclui `bootstrap/cache` e `storage/framework`, e o worktree do sandbox não recria `bootstrap/cache`. Coverage e Mutation da Televisão não chegam a executar os testes, e o gate parece falha do card.
+- **resolvido como:** `televisao/sandbox/project.sh` cria `bootstrap/cache`, `storage/framework/*`, `storage/logs` e `storage/app/*` no worktree antes do cache de teste e de cada job. O `chmod` roda dentro do container, porque `storage/logs` e `storage/framework/testing/disks` podem pertencer a root.
+
 ## Televisão: clone compartilhado ficava na branch de outro card
 
 - **problema:** no TV-41 o `televisao-meet-front` estava em `refactor/TV-289-replace-image-with-media`, porque esse clone não tem branch do TV-41 e o open deixava o HEAD como estava. O diff contra `preview` tratava o meet-front como alterado. O Finalize não commitou nem enviou esse repo, porque o checkout não estava na branch do card.

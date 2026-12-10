@@ -3,6 +3,7 @@
 # exige PHP ≥ 8.4.1 e coverage/mutation precisam de PCOV. Build local no
 # meta — não altera Dockerfile.host-api nem a imagem do host-card.
 # git: Pest TIA (PEST_TIA_LOCALLY) exige o binário.
+# GD com WebP: UploadedFile::fake()->image('*.webp') chama imagewebp.
 FROM php:8.4-cli-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -13,8 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libpng-dev \
       libjpeg62-turbo-dev \
       libfreetype6-dev \
+      libwebp-dev \
       libicu-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
       pdo_pgsql \
       pgsql \
@@ -29,6 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && php -m | grep -qi pcov \
     && php -m | grep -qi pdo_pgsql \
+    && php -r 'exit(function_exists("imagewebp") ? 0 : 1);' \
     && command -v git >/dev/null \
     && php -r 'exit(version_compare(PHP_VERSION, "8.4.0", ">=") ? 0 : 1);'
 

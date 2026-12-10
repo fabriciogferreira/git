@@ -1,6 +1,6 @@
 # TV-289 — Classe `Image` - Refatorar para `Media`
 
-_Dumped at 2026-12-09T11:04:05-03:00_
+_Dumped at 2026-12-10T13:40:21-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
