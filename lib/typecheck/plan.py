@@ -137,6 +137,13 @@ def tsc_findings(text: str) -> list[dict]:
     return found
 
 
+def checker_env_failure(exit_code: int, findings: list[dict]) -> bool:
+    """tsc exits 2 when it reports diagnostics. Install failure also exits 2, with no TS lines."""
+    if exit_code in (125, 126, 127):
+        return True
+    return exit_code == 2 and not findings
+
+
 def judge(exit_code: int | None, findings: list[dict], parsed: bool, env_error: str | None) -> tuple[str, str]:
     if env_error:
         return "error", env_error

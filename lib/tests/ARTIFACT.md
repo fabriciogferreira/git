@@ -52,13 +52,13 @@ Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV monta live),
 usa `$GIT_ROOT/televisao/<repo>` — o mesmo fallback do `resolve_api_main`. Sem isso
 o gate fecha `empty` com `clone ausente no card` em segundos. Locav idem
-(`$GIT_ROOT/locav/<repo>`). E2E TV: `$GIT_ROOT/televisao/televisao-*-e2e` (compose)
-antes da cópia no meta.
+(`$GIT_ROOT/locav/<repo>`). E2E TV: cópia no meta do card quando existe; senão
+`$GIT_ROOT/televisao/televisao-*-e2e`.
 
 - Lint e typecheck contam como teste nos repos sem suíte.
 - `landing` `test:e2e` fica de fora (precisa do site no ar).
 - Node/Bun rodam no host ou em container efêmero; cache em `~/.cache/workvm-tests/`.
-- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`). Televisão: `hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` no compose do card (`compose.e2e-host.yml`); ensure/Tests usam **DNS do card** (`front_dns`/`api_dns`); se o DB do card estiver sem users, rodam `php artisan db:seed`; a suite vai via `./run.sh` (`E2E_COMPOSE_PROJECT=hc-<id>`, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`). Login ainda pode ter `televisao-front-e2e` fixo (`E2E_COMPOSE_DIRS`). **Workers:** default `E2E_WORKERS=12` na Televisão.
+- **e2e** Olie precisa do grupo `front` (`hc-<id>-olie-e2e-1`). Televisão: `hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` no compose do card (`compose.e2e-host.yml`); ensure/Tests usam **DNS do card** (`front_dns`/`api_dns`); se o DB do card estiver sem users, rodam `php artisan db:seed`; a suite vai via `./run.sh` (`E2E_COMPOSE_PROJECT=hc-<id>`, `E2E_API_CONTAINER=hc-<id>-backend-1`, `E2E_SKIP_COMPOSE=1`). O meet-front do card escuta em `port_base+2`; Tests sobe o serviço `meet-front` se essa URL ainda não responder. `docker exec` do host-card não usa `-T`. Login ainda pode ter `televisao-front-e2e` fixo (`E2E_COMPOSE_DIRS`). **Workers:** default `E2E_WORKERS=12` na Televisão.
 
 ## `latest.json` (version 2)
 

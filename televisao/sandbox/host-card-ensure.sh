@@ -8,7 +8,7 @@ workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
     local meta_repo git_root compose_dir port_base wt api front
-    local code dns_slug front_env pname app_url front_url
+    local code dns_slug front_env pname app_url front_url meet_front meet_url
     local host_uid host_gid db_suffix api_db testing_db redis_prefix
 
     meta_repo="$(workvm_host_card_meta_repo)"
@@ -22,6 +22,7 @@ workvm_host_card_ensure_hook() {
     wt="${git_root}/televisao"
     api="${wt}/televisao-api"
     front="${wt}/televisao-front"
+    meet_front="${wt}/televisao-meet-front"
     port_base="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['port_base'])")"
     code="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['code'])")"
     dns_slug="$(workvm_host_card_dns_slug "$code")"
@@ -29,6 +30,7 @@ workvm_host_card_ensure_hook() {
     host_gid="$(id -g)"
     app_url="http://api.${dns_slug}.olie.localhost"
     front_url="http://devframe.${dns_slug}.olie.localhost"
+    meet_url="http://127.0.0.1:$((port_base + 2))"
 
     if [ ! -d "$api" ]; then
         workvm_host_card_log "clone ausente: ${api} (rode project-setup televisao no host)"
@@ -125,11 +127,13 @@ EOF
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_API=%s\n' "$api"
         printf 'SB_FRONT=%s\n' "$front"
+        printf 'SB_MEET_FRONT=%s\n' "$meet_front"
         printf 'SB_FRONT_ENV=%s\n' "$front_env"
         printf 'SB_DOCKERFILE=Dockerfile.host-card\n'
         printf 'SB_DNS_SLUG=%s\n' "$dns_slug"
         printf 'SB_PORT_API=%s\n' "$port_base"
         printf 'SB_PORT_FRONT=%s\n' "$((port_base + 1))"
+        printf 'SB_PORT_MEET=%s\n' "$((port_base + 2))"
         printf 'HOST_UID=%s\n' "$host_uid"
         printf 'HOST_GID=%s\n' "$host_gid"
         printf 'DB_DATABASE=%s\n' "$api_db"
@@ -145,8 +149,7 @@ EOF
         printf 'SB_E2E_MEET=%s\n' "$e2e_meet"
         printf 'E2E_BASE_URL=%s\n' "$front_url"
         printf 'E2E_API_URL=%s\n' "$app_url"
-        # Meet front ainda não sobe no host-card; suite usa :3001 do login se houver.
-        printf 'E2E_MEET_BASE_URL=%s\n' "http://127.0.0.1:3001"
+        printf 'E2E_MEET_BASE_URL=%s\n' "$meet_url"
         printf 'E2E_WORKERS=%s\n' "${E2E_WORKERS:-${WORKVM_TV_E2E_WORKERS:-12}}"
         workvm_host_card_write_resource_env
         printf 'COMPOSE_FILE=compose.yaml:compose.host-shared-data.yml:compose.e2e-host.yml\n'
@@ -180,6 +183,7 @@ meta["api_dns"] = f"http://api.{slug}.olie.localhost"
 meta["front_dns"] = f"http://devframe.{slug}.olie.localhost"
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base + 1}"
+meta["meet_front_url"] = f"http://127.0.0.1:{port_base + 2}"
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")
@@ -217,6 +221,7 @@ PY
 
     workvm_host_card_log "API  ${app_url}  (→ :${port_base})"
     workvm_host_card_log "Front ${front_url}  (→ :$((port_base + 1)))"
+    workvm_host_card_log "Meet  ${meet_url}"
     workvm_host_card_log "e2e  hc-${id}-televisao-front-e2e-1 / hc-${id}-televisao-meet-front-e2e-1"
 }
 

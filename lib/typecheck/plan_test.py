@@ -4,6 +4,7 @@ from typecheck.plan import (
     aggregate,
     annotate,
     app_php,
+    checker_env_failure,
     extract_json_object,
     front_packages,
     in_changeset,
@@ -59,6 +60,14 @@ class PlanTest(unittest.TestCase):
         )
         status, _reason = judge(1, findings, parsed=True, env_error=None)
         self.assertEqual(status, "fail")
+
+    def test_tsc_exit_2_with_diagnostics_is_not_environment(self) -> None:
+        findings = tsc_findings(
+            "src/lib/Spellbinder/request.ts(202,9): error TS2578: Unused '@ts-expect-error' directive.\n"
+        )
+        self.assertFalse(checker_env_failure(2, findings))
+        self.assertTrue(checker_env_failure(2, []))
+        self.assertTrue(checker_env_failure(127, findings))
 
     def test_unparsed_failure(self) -> None:
         status, reason = judge(1, [], parsed=False, env_error=None)

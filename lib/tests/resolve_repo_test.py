@@ -39,7 +39,7 @@ class ResolveRepoDirTest(unittest.TestCase):
                 got = resolve_repo_dir("televisao", wt, "televisao-front", "biome")
             self.assertEqual(got, card)
 
-    def test_tv_e2e_prefers_live_package(self) -> None:
+    def test_tv_e2e_prefers_card_package(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             wt = root / "worktree"
@@ -54,7 +54,7 @@ class ResolveRepoDirTest(unittest.TestCase):
                 got = resolve_repo_dir(
                     "televisao", wt, "televisao-front-e2e", "e2e_tv_front"
                 )
-            self.assertEqual(got, live)
+            self.assertEqual(got, meta)
 
     def test_changed_paths_ignores_parent_meta_git(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -78,6 +78,13 @@ class ResolveRepoDirTest(unittest.TestCase):
         base, api = _tv_e2e_urls(meta, "televisao-front-e2e")
         self.assertEqual(base, "http://devframe.tv-16.olie.localhost")
         self.assertEqual(api, "http://api.tv-16.olie.localhost")
+
+    def test_tv_meet_e2e_url_uses_card_port(self) -> None:
+        meta = {"port_base": 28000}
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("E2E_BASE_URL", None)
+            base, _api = _tv_e2e_urls(meta, "televisao-meet-front-e2e")
+        self.assertEqual(base, "http://127.0.0.1:28002")
 
 
 if __name__ == "__main__":

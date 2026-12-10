@@ -41,6 +41,7 @@ from tests.run import (  # noqa: E402
 from typecheck.plan import (  # noqa: E402
     aggregate,
     annotate,
+    checker_env_failure,
     extract_json_object,
     judge,
     phpstan_findings,
@@ -238,11 +239,11 @@ def run_bun_typecheck(
         code = run_logged(argv, log_path)
     else:
         code = run_logged(argv, log_path)
-    if code in (2, 125, 126, 127):
-        res.update(status="error", reason="ambiente: bun/docker falhou (veja o log)", exit_code=code)
-        return
     text = read_log(log_path)
     findings = tsc_findings(text)
+    if checker_env_failure(code, findings):
+        res.update(status="error", reason="ambiente: bun/docker falhou (veja o log)", exit_code=code)
+        return
     apply_judge(res, code, findings, code == 0 or bool(findings), (), changed)
     res["tool"] = "tsc"
 
@@ -250,11 +251,11 @@ def run_bun_typecheck(
 def run_tsc(kind: str, commands: list[tuple[str, str]], repo: Path, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
     argv = node_argv(kind, repo, commands)
     code = run_logged(argv, log_path)
-    if code in (2, 125, 126, 127):
-        res.update(status="error", reason="ambiente: install/docker falhou (veja o log)", exit_code=code)
-        return
     text = read_log(log_path)
     findings = tsc_findings(text)
+    if checker_env_failure(code, findings):
+        res.update(status="error", reason="ambiente: install/docker falhou (veja o log)", exit_code=code)
+        return
     apply_judge(res, code, findings, code == 0 or bool(findings), (), changed)
 
 

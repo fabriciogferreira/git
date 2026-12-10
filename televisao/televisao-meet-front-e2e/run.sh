@@ -31,7 +31,10 @@ else
 fi
 
 if [[ -n "$compose_project" ]]; then
-    docker exec -T -u pwuser \
+    # docker exec has no -T (that flag is compose exec). Docker 29 rejects -T.
+    docker exec -u pwuser \
+        -e E2E_BASE_URL \
+        -e E2E_MEET_ROOM \
         "${compose_project}-${compose_service}-1" \
         npx playwright test --project=chromium "$@"
 else

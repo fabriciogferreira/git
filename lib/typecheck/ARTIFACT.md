@@ -65,4 +65,4 @@ mexeu fica no JSON com `in_changeset: false` e não muda `status` para `fail`.
 1. Usuário: manager → **Typecheck** (depois de **Tests**).
 2. `needs_work` → o prompt corrige os findings `in_changeset` e o usuário roda de novo.
 3. `pass` ou `empty` → próximo é **Format**, depois `finalize.md`.
-4. `error` → ambiente (container parado, install). Não editar código.
+4. `error` → ambiente (container parado, install). Não editar código. Exit 2 do `tsc` com diagnóstico não é ambiente.

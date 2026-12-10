@@ -1,8 +1,8 @@
 # Gap seed — TV-41
 
 - status: `ready`
-- measured_at: 2026-12-08T21:13:56
-- tip: `b7cae09cbaee87822221b44f1e9fdaab9f2fc716`
+- measured_at: 2026-12-10T11:58:07
+- tip: `38f6ec87d4ca6587526e023c46bba43eac24578b`
 - api_main: `/home/fabricio/git/televisao/televisao-api`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/televisao/televisao-tv-41/worktree/git/televisao/cards/TV-41`
 
@@ -12,6 +12,7 @@
 
 - `app/Http/Controllers/SupportChatController.php`
 - `app/Models/Clinic.php`
+- `app/Models/SupportChat.php`
 - `app/Services/SupportChatService.php`
 
 ## Tests (change-set)
@@ -29,6 +30,8 @@
 - **it:** does not broadcast when the deleted message belongs to a chat owned by neither clinic nor doctor
 - **it:** broadcasts a message delete without an authenticated actor
 - **it:** forbids a super collaborator from marking a support chat as read
+- **it:** boots the support chat controller for HTTP mark-read routes
+- **it:** uses morph support chat on clinic instead of the removed belongsTo
 
 ### `tests/Feature/SupportChat/SupportChatResolveTest.php`
 - **describe:** resolve and reopen support chat
@@ -44,6 +47,7 @@
 - **it:** forbids a doctor from resolving another doctor chat
 - **it:** forbids a super collaborator from resolving a clinic chat
 - **it:** forbids resolve and reopen across clinics and for doctors
+- **it:** keeps clinic datetime and decimal casts for support chat owners
 
 ## Notebook titles
 
@@ -54,7 +58,7 @@
 ```markdown
 # TV-41 — Chat de suporte - Médico x Super
 
-_Dumped at 2026-12-08T20:58:22-03:00_
+_Dumped at 2026-12-10T11:40:43-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

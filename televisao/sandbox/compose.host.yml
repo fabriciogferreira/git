@@ -108,6 +108,32 @@ services:
       - backend
     networks: [hc_net]
 
+  # Host-card did not start meet-front, so meet e2e looked at login :3001 and failed when that port was closed.
+  meet-front:
+    image: oven/bun:1.2.15-alpine
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /srv
+    volumes:
+      - ${SB_MEET_FRONT}:/srv
+    ports:
+      - "${SB_PORT_MEET}:3000"
+    environment:
+      # src/env.ts rejects missing VITE_* and leaves #root empty, so smoke never sees the shell.
+      VITE_API_BASE_URL: https://meet-es-api.dashboard.enterscience.com.br/
+      VITE_APP_BASE_URL: http://127.0.0.1:${SB_PORT_MEET}/
+      VITE_CORE_BASE_URL: http://127.0.0.1:10001/
+      VITE_API_BACKEND: ${APP_URL}/api/
+      VITE_STUN_URL: stun:stun.1.google.com:19302
+      VITE_TURN_URL: turn:coturn.dashboard.enterscience.com.br:3478?transport=udp
+      VITE_TURN_USERNAME: enterscience-call
+      VITE_TURN_CREDENTIAL: super-duper-password
+    entrypoint: ["sh", "-c"]
+    command:
+      [
+        "bun install && bun run dev -- --host 0.0.0.0 --port 3000",
+      ]
+    networks: [hc_net]
+
 networks:
   hc_net:
     driver: bridge

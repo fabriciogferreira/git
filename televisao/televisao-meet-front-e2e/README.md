@@ -15,7 +15,7 @@ cd ~/git/televisao/televisao-api && docker compose up -d
 Smoke coverage in `tests/meet.smoke.spec.ts`:
 
 - App shell loads (theme toggle on `/`)
-- Guest meet room `/meet/:id` shows join UI (name field, camera preview controls)
+- Guest meet room `/meet/:id?token=` shows join UI (name field, camera preview controls)
 - Participant name field accepts input on the join form
 
 Container uses `network_mode: host` so Chromium `localhost` matches

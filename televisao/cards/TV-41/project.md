@@ -1,6 +1,6 @@
 # TV-41 — Chat de suporte - Médico x Super
 
-_Dumped at 2026-12-08T20:58:22-03:00_
+_Dumped at 2026-12-10T11:40:43-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

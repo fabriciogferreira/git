@@ -1,6 +1,188 @@
 # Media — TV-41
 
-_filter=default · 42 items_
+_filter=default · 58 items_
+
+## 01a26066-40eb-726e-8e0f-f4961adf4290
+
+- at: `2026-12-10T14:40:43.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em desenvolvimento</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3706 - [TV] PLAY IN
+
+## 01a26066-2bb6-7344-8509-4b4db2854b59
+
+- at: `2026-12-10T14:40:38.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Tele.Visão</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a26066-22f7-724b-b72b-311f4b6c5744
+
+- at: `2026-12-10T14:40:36.000000Z`
+- by: —
+- type: `1`
+
+Card movido para correção. Resolver:
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a26066-21bf-7089-82f4-149f7c2486a6
+
+- at: `2026-12-10T14:40:35.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3709 - [TV] PLAY OUT - REVISÃO
+
+## 01a26066-208b-73b8-badd-b18bd9ba3867
+
+- at: `2026-12-10T14:40:35.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Tele.Visão</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a26065-f18f-71f1-ab6d-fcf42557a757
+
+- at: `2026-12-10T14:40:23.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em revisão</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #3708 - [TV] PLAY IN - REVISÃO
+
+## 01a25bd5-53f0-712b-9ccb-4b295b8076c0
+
+- at: `2026-12-09T17:23:57.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> 
+
+- [ ] Revise os testes do backend. Estão falhando
+- [ ] Faça o merge do front E do backend
+- [ ] Mova o card para validação
+
+## 01a25a8d-bc70-713d-b674-289a4bb2666e
+
+- at: `2026-12-09T11:26:07.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Revisado</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: <u@10b85b8e-da2d-4372-b62c-a14aa08dab01:Henrique Angelo>
+
+## 01a25a8c-e6b4-700d-a70e-bbdf5a362cba
+
+- at: `2026-12-09T11:25:13.000000Z`
+- by: Henrique Angelo
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> revisado
+
+## 01a25843-aa49-73a5-a30d-2885a3ee85cd
+
+- at: `2026-12-09T00:45:59.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>https://github.com/TelevisaoHope/televisao-api/pull/111</s> para <b>https://github.com/TelevisaoHope/televisao-api/pull/124</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25843-5ece-7124-86c1-6b49c2ef6285
+
+- at: `2026-12-09T00:45:39.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | verificado localmente (ok) |
+| tsc | ok |
+| lint | ok |
+| contraste | n/a |
+| feedback | loading+erro API ok |
+| comportamento | aceite+overlay+clicável ok |
+
+**Back**
+diff: b7cae09..1da260b (sem Format)
+| check | resultado |
+| --- | --- |
+| pint | ok |
+| phpstan | ok |
+| mutation | pass (79–87% no diff; meta 1 pp: sim) |
+| coverage | 100% no diff; meta 1 pp: sim |
+| all test | pass |
+
+
+## 01a25842-76a9-73c9-8d8f-e8f4349a3401
+
+- at: `2026-12-09T00:44:40.000000Z`
+- by: —
+- type: `1`
+
+Card movido para QA/CR. Revisores:
+
+<u@10b85b8e-da2d-4372-b62c-a14aa08dab01:Henrique Angelo>
+
+## 01a25842-74d0-733b-83e1-939b1af2d075
+
+- at: `2026-12-09T00:44:40.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Tele.Visão</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2581f-47e5-7054-b48a-06c65dbe94a5
+
+- at: `2026-12-09T00:06:14.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | loading+erro de página preservando lista (ok) |
+| comportamento | n/a |
+
+**Back**
+diff: b7cae09..working-tree (correção local; push pendente)
+| check | resultado |
+| --- | --- |
+| php-cs-fixer | n/a |
+| phpstan | n/a |
+| mutation | n/a |
+| coverage | n/a |
+| all test | SupportChat 137 passed / MarkRead 11 passed |
+
+
+## 01a25818-3f8e-72be-8846-c995f95ac355
+
+- at: `2026-12-08T23:58:33.000000Z`
+- by: —
+- type: `1`
+
+Card movido para correção. Resolver:
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25818-3ef6-739e-87ba-80972a0d9147
+
+- at: `2026-12-08T23:58:33.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Tele.Visão</b> alterado. Ação de: Sistema. Automação: #3537 - [TV] Movido de Etapa
 
 ## 01a25818-13be-702f-86f6-50c35ac72323
 

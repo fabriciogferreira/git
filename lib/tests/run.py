@@ -133,11 +133,11 @@ def resolve_repo_dir(project: str, wt_root: Path, name: str, kind: str) -> Path:
         return wt_root / "git"
 
     if kind in ("e2e_tv_front", "e2e_tv_meet"):
-        # Workspace + E2E_COMPOSE_DIRS use GIT_ROOT; meta also vendors a copy.
+        # Card worktree first so a host-card fix to run.sh is what Tests executes.
         for cand in (
-            git_root() / "televisao" / name,
             wt_root / "git" / "televisao" / name,
             wt_root / name,
+            git_root() / "televisao" / name,
         ):
             if _has_git(cand) or _has_pkg(cand):
                 return cand
@@ -810,10 +810,16 @@ def _tv_e2e_urls(meta: dict[str, Any], name: str) -> tuple[str, str]:
     """
     api = str(meta.get("api_dns") or meta.get("api_url") or "http://127.0.0.1:8000")
     if name == "televisao-meet-front-e2e":
+        port_base = meta.get("port_base")
+        card_meet = (
+            f"http://127.0.0.1:{int(port_base) + 2}"
+            if port_base is not None
+            else "http://127.0.0.1:3001"
+        )
         base = str(
             os.environ.get("E2E_BASE_URL")
             or meta.get("meet_front_url")
-            or "http://127.0.0.1:3001"
+            or card_meet
         )
     else:
         base = str(meta.get("front_dns") or meta.get("front_url") or "http://127.0.0.1:3000")
@@ -870,6 +876,94 @@ def ensure_tv_db_seed(ctx: Ctx) -> str | None:
         tail_err = ((seed_cp.stderr or "") + (seed_cp.stdout or ""))[-800:]
         return f"db:seed falhou em {container}: {tail_err}"
     return None
+
+
+def _http_ok(url: str) -> bool:
+    cp = subprocess.run(
+        ["curl", "-fsS", "--connect-timeout", "2", "-o", "/dev/null", url],
+        text=True,
+        capture_output=True,
+    )
+    return cp.returncode == 0
+
+
+def _set_env_key(path: Path, key: str, value: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    prefix = f"{key}="
+    replaced = False
+    out: list[str] = []
+    for line in lines:
+        if line.startswith(prefix):
+            out.append(prefix + value)
+            replaced = True
+        else:
+            out.append(line)
+    if not replaced:
+        out.append(prefix + value)
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+def ensure_tv_meet_front(ctx: Ctx) -> str | None:
+    """Start the card meet-front on port_base+2 when the meet suite runs.
+
+    Ensure used to leave meet-front stopped. The suite then required login :3001,
+    which is closed on a host-card that never started that process.
+    """
+    base, _api = _tv_e2e_urls(ctx.meta, "televisao-meet-front-e2e")
+    probe = base.rstrip("/") + "/"
+    pname = str(ctx.meta.get("compose_project") or f"hc-{ctx.card_id}")
+    meet_ctr = f"{pname}-meet-front-1"
+    env_ready = False
+    if _http_ok(probe):
+        cur = subprocess.run(
+            ["docker", "exec", meet_ctr, "printenv", "VITE_STUN_URL"],
+            text=True,
+            capture_output=True,
+        )
+        env_ready = cur.returncode == 0 and bool((cur.stdout or "").strip())
+        if env_ready:
+            return None
+
+    compose_dir = Path(str(ctx.meta.get("compose_dir") or ""))
+    if not compose_dir.is_dir():
+        return f"meet-front ausente em {base} (compose_dir ausente)"
+
+    src = ROOT / "televisao" / "sandbox" / "compose.host.yml"
+    if src.is_file():
+        shutil.copyfile(src, compose_dir / "compose.yaml")
+
+    port_base = int(ctx.meta.get("port_base") or 0)
+    meet_src = git_root() / "televisao" / "televisao-meet-front"
+    card_meet = ctx.wt_root / "televisao-meet-front"
+    if (card_meet / "package.json").is_file():
+        meet_src = card_meet
+    if not (meet_src / "package.json").is_file():
+        return f"televisao-meet-front ausente em {meet_src}"
+
+    env_file = compose_dir / ".env"
+    _set_env_key(env_file, "SB_MEET_FRONT", str(meet_src))
+    _set_env_key(env_file, "SB_PORT_MEET", str(port_base + 2))
+    _set_env_key(env_file, "E2E_MEET_BASE_URL", f"http://127.0.0.1:{port_base + 2}")
+
+    log(f"[televisao-meet-front] compose up -d meet-front (-p {pname} @ {compose_dir})")
+    cp = subprocess.run(
+        [
+            "docker", "compose", "-p", pname, "up", "-d", "--no-deps",
+            "--force-recreate", "meet-front",
+        ],
+        cwd=str(compose_dir),
+        text=True,
+        capture_output=True,
+    )
+    if cp.returncode != 0:
+        tail_err = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+        return f"meet-front compose up falhou: {tail_err}"
+
+    for _ in range(90):
+        if _http_ok(probe):
+            return None
+        time.sleep(2)
+    return f"meet-front não respondeu em {base}"
 
 
 def ensure_tv_e2e_container(ctx: Ctx, name: str, e2e_dir: Path) -> str | None:
@@ -981,6 +1075,11 @@ def run_e2e_tv(
     if seed_err:
         res.update(status="error", reason=seed_err)
         return
+    if kind == "e2e_tv_meet":
+        meet_err = ensure_tv_meet_front(ctx)
+        if meet_err:
+            res.update(status="error", reason=meet_err)
+            return
     container = ensure_tv_e2e_container(ctx, name, e2e_dir)
     if not container:
         res.update(

@@ -1,5 +1,23 @@
 # Histórico
 
+## Typecheck: `tsc` com exit 2 virava erro de ambiente
+
+- **problema:** no TV-41 o Typecheck do meet-front saiu `error` com `ambiente: bun/docker falhou`. O log mostrou `bun install --frozen-lockfile` concluído e `tsc --noEmit` com diagnósticos `TS2578`, `TS2307`, `TS2352`, `TS2353` e `TS2339`. O processo terminou com código 2.
+- **por que é um problema:** o `tsc` usa exit 2 quando há diagnósticos. O runner tratava todo exit 2 como falha de ambiente e descartava os findings, então o gate não separava erro no change-set de erro fora dele.
+- **resolvido como:** `lib/typecheck/plan.py` só classifica exit 2 como ambiente quando o log não tem linha de diagnóstico do `tsc`. Com findings, `lib/typecheck/run.py` julga o change-set. Exit 125, 126 e 127 continuam erro de ambiente. O caso está em `lib/typecheck/plan_test.py`.
+
+## Tests Televisão: e2e do host-card com `docker exec -T` e meet-front parado
+
+- **problema:** no TV-41 o Tests passou Pest e Biome, e as suítes Playwright falharam. `televisao-front-e2e` saiu 125 com `unknown shorthand flag: 'T' in -T`, porque o `run.sh` do host-card chamava `docker exec -T` e o Docker 29.9.2 não aceita esse flag (`-T` é do `docker compose exec`). `televisao-meet-front-e2e` saiu 1 com `televisao-meet-front not reachable at http://127.0.0.1:3001`: o ensure não subia o meet-front e a suíte apontava para a porta do login.
+- **por que é um problema:** o gate Tests fica `needs_work` em todo card Televisão cujo front ou meet-front mudou, mesmo com a suíte de produto verde. O Playwright do card nem chega a abrir.
+- **resolvido como:** `televisao/televisao-front-e2e/run.sh` e `televisao/televisao-meet-front-e2e/run.sh` chamam `docker exec` sem `-T`. O meet passa `E2E_BASE_URL` para o processo do Playwright. `compose.host.yml` sobe `meet-front` em `port_base+2`, e `host-card-ensure.sh` grava `SB_MEET_FRONT`, `SB_PORT_MEET` e `meet_front_url`. `lib/tests/run.py` executa a cópia e2e do meta do card e sobe `meet-front` quando a URL do card ainda não responde. O serviço recebe as `VITE_*` que `src/env.ts` exige; sem elas o Vite responde 200 e o `#root` fica vazio. Tests recria o container quando `VITE_STUN_URL` ainda não está no ambiente.
+
+## Host-card: Laravel Boost MCP estoura o handshake
+
+- **problema:** no TV-41 o Laravel Boost conectou e listou 10 tools, e cerca de 13s depois ficou em erro. O log do Cursor registrou `MCP error -32001: Request timed out`. A janela do card sobe o MCP antes do backend `hc-*-backend-1` existir. `workvm-docker-mcp.sh` espera o container em silêncio por até 180s, e o Cursor abandona o `initialize` em ~30s. Depois do timeout o servidor fica sem tools, mesmo com `php artisan boost:mcp` respondendo.
+- **por que é um problema:** a correção Laravel pede as tools do Boost (`search-docs`, `application-info`). Com a discovery falha, o prompt para no host-card seguinte sempre que o compose ainda está subindo.
+- **resolvido como:** `bin/workvm-host-card-boost-mcp.sh` passa a achar também `hc-*-backend-1` e delega a `bin/workvm-host-card-boost-mcp-proxy.py`. Se o container subiu há menos de 45s, ou o artisan ainda não responde, o proxy devolve o `initialize` na hora e encaminha o stdio quando o Boost do container aceita o handshake. Com o container já estável, o caminho continua sendo o `docker exec` direto.
+
 ## Finalize Locav: Format sem container de app
 
 - **problema:** no LCV-31 o Finalize commitou `LocavApi` e parou no Format com `container parado: hc-locav-lcv-31-app-1`. O commit ficou local, `ahead 1`, sem push.
