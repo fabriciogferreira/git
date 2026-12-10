@@ -578,6 +578,173 @@ def github_resolved_thread_roots(owner: str, repo: str, number: int) -> set[int]
     return roots
 
 
+FAILED_CHECK_CONCLUSIONS = {
+    "FAILURE",
+    "TIMED_OUT",
+    "CANCELLED",
+    "ACTION_REQUIRED",
+    "STARTUP_FAILURE",
+}
+FAILED_CHECK_STATES = {"FAILURE", "ERROR"}
+ANSI_RE = re.compile(r"(?:\x1b|\^\[)\[[0-9;]*[A-Za-z]")
+ACTIONS_JOB_RE = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")
+SUMMARY_LINE_RE = re.compile(r"Tests:\s+\d+")
+ERROR_LINE_RE = re.compile(
+    r"(SQLSTATE|PDOException|##\[error\]|password authentication|\bError:)",
+    re.IGNORECASE,
+)
+FAILURE_EXCERPT_LIMIT = 40
+
+
+def check_is_failed(item: dict[str, Any]) -> bool:
+    conclusion = str(item.get("conclusion") or "").upper()
+    state = str(item.get("state") or "").upper()
+    return conclusion in FAILED_CHECK_CONCLUSIONS or state in FAILED_CHECK_STATES
+
+
+def log_message(line: str) -> str:
+    parts = line.split("\t")
+    text = parts[-1] if parts else line
+    text = ANSI_RE.sub("", text).strip()
+    return re.sub(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s*", "", text).strip()
+
+
+def failure_excerpt(log: str, job_name: str | None = None, limit: int = FAILURE_EXCERPT_LIMIT) -> list[str]:
+    """Short unique failure lines. Repeated Pest failures would otherwise fill prs.md."""
+    summary: list[str] = []
+    errors: list[str] = []
+    failed: list[str] = []
+    fallback: list[str] = []
+    seen: set[str] = set()
+    for raw in log.splitlines():
+        if job_name:
+            head = raw.split("\t", 1)[0].strip()
+            if head and head != job_name and "\t" in raw:
+                continue
+        text = log_message(raw)
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        if SUMMARY_LINE_RE.search(text):
+            summary.append(text)
+        elif "FAILED" in text:
+            failed.append(text)
+        elif ERROR_LINE_RE.search(text):
+            errors.append(text)
+        elif len(fallback) < 15:
+            fallback.append(text)
+    picked: list[str] = []
+    if failed:
+        picked.append(failed[0])
+        if len(failed) > 1:
+            picked.append(f"{len(failed)} linhas FAILED no log")
+    picked.extend(errors)
+    picked.extend(summary)
+    if not picked:
+        picked = fallback
+    return picked[:limit]
+
+
+def failed_step_names(jobs: list[Any], job_id: str | None) -> list[str]:
+    names: list[str] = []
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        if job_id and str(job.get("databaseId") or "") != str(job_id):
+            continue
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            if str(step.get("conclusion") or "").lower() == "failure":
+                names.append(str(step.get("name") or "?"))
+    return names
+
+
+def check_failure_reason(owner: str, repo: str, item: dict[str, Any]) -> list[str]:
+    if item.get("state") and not item.get("conclusion"):
+        desc = str(item.get("description") or "").strip()
+        return [desc] if desc else ["_motivo indisponível: status sem descrição_"]
+    details = str(item.get("detailsUrl") or item.get("targetUrl") or "")
+    match = ACTIONS_JOB_RE.search(details)
+    if not match:
+        desc = str(item.get("description") or "").strip()
+        return [desc] if desc else ["_motivo indisponível: check sem log de Actions_"]
+    run_id, job_id = match.group(1), match.group(2)
+    lines: list[str] = []
+    try:
+        jobs_payload = json.loads(
+            run_gh(["run", "view", run_id, "--repo", f"{owner}/{repo}", "--json", "jobs"])
+        )
+        steps = failed_step_names(jobs_payload.get("jobs") or [], job_id)
+        if steps:
+            lines.append("step: " + ", ".join(steps))
+    except (RuntimeError, json.JSONDecodeError) as e:
+        lines.append(f"_motivo indisponível: {e}_")
+    try:
+        log = run_gh(["run", "view", run_id, "--repo", f"{owner}/{repo}", "--log-failed"])
+        job_name = str(item.get("name") or "") or None
+        lines.extend(failure_excerpt(log, job_name))
+    except RuntimeError as e:
+        lines.append(f"_motivo indisponível: {e}_")
+    return lines or ["_motivo indisponível: log vazio_"]
+
+
+def pr_check_lines(
+    checks: list[dict[str, Any]],
+    reason_for: Any = None,
+) -> list[str]:
+    """GitHub Actions results for Card Spec.
+
+    Problema: prs.md gravava só mergeStateStatus. UNSTABLE não dizia qual
+    check falhou nem por quê, e a correção não via o CI de tests.
+    """
+    lines = ["### Checks", ""]
+    if not checks:
+        return lines + ["_nenhum check_", ""]
+    for item in checks:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name") or item.get("context") or "?"
+        workflow = item.get("workflowName") or "—"
+        status = item.get("status") or item.get("state") or "—"
+        conclusion = item.get("conclusion") or item.get("state") or "—"
+        url = item.get("detailsUrl") or item.get("targetUrl") or ""
+        lines.append(
+            f"- **{name}** · workflow `{workflow}` · status `{status}` · conclusion `{conclusion}`"
+        )
+        if url:
+            lines.append(f"  - url: {url}")
+        if check_is_failed(item) and reason_for is not None:
+            reasons = reason_for(item) or []
+            if reasons:
+                lines.append("  - motivo:")
+                for reason in reasons:
+                    lines.append(f"    - {reason}")
+        lines.append("")
+    return lines
+
+
+def fetch_pr_checks(url: str) -> list[dict[str, Any]]:
+    meta = json.loads(run_gh(["pr", "view", url, "--json", "statusCheckRollup"]))
+    checks = meta.get("statusCheckRollup") or []
+    return [item for item in checks if isinstance(item, dict)]
+
+
+def pr_checks_section(owner: str, repo: str, url: str) -> list[str]:
+    try:
+        checks = fetch_pr_checks(url)
+    except (RuntimeError, json.JSONDecodeError) as e:
+        return ["### Checks", "", f"_erro ao buscar os checks: {e}_", ""]
+
+    def reason_for(item: dict[str, Any]) -> list[str]:
+        try:
+            return check_failure_reason(owner, repo, item)
+        except Exception as e:  # dump must keep the rest of the PR section
+            return [f"_motivo indisponível: {e}_"]
+
+    return pr_check_lines(checks, reason_for)
+
+
 def pr_merge_status_lines(meta: dict[str, Any]) -> list[str]:
     """GitHub mergeability for Card Spec — conflicts without relying on chat comments.
 
@@ -632,6 +799,7 @@ def pr_section_lines(owner: str, repo: str, number: int, pr_status: dict[str, An
         f"- url: {meta.get('url') or url}",
         *pr_merge_status_lines(meta),
         "",
+        *pr_checks_section(owner, repo, meta.get("url") or url),
         "### Reviews",
         "",
     ]
@@ -702,6 +870,7 @@ def write_prs(out: Path, card_texts: list[str], dumped_at: str) -> list[str]:
         "Thread já resolvida no GitHub entra como resolvido também.",
         "Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); "
         "`CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).",
+        "Cada PR também traz `### Checks`: resultado das Actions (`statusCheckRollup`) e, se falhou, o motivo.",
         "",
         'Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.',
         "",
@@ -733,8 +902,8 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
         "- [media.md](./media.md) — timeline (`filter=default`)",
-        "- [prs.md](./prs.md) — PRs linkados: reviews, threads, comentários e "
-        "`mergeable`/`mergeStateStatus` (via `gh`), com `- local:`",
+        "- [prs.md](./prs.md) — PRs linkados: reviews, threads, comentários, "
+        "`mergeable`/`mergeStateStatus` e checks das Actions (via `gh`), com `- local:`",
         "- `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga",
         "- `pre-qa-docs.json` — written by **implementation** before manager Finalize "
         "(answers for form 762)",

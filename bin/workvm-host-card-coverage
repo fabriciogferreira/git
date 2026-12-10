@@ -195,13 +195,15 @@ fi
 
 # Televisão host-card = serviço `backend` sem PCOV. Com 1 lote Via, auto virava
 # jobs=1 serial e `compose exec app` → `service "app" is not running` / sem coverage.
+# Locav host-card é shared-data-only: com 1 lote o serial sai em
+# `jobs=1 precisa de compose no host-card (locav)`.
 # Force sandbox pool mesmo com N=1 (imagem :sandbox tem PCOV).
 use_sandbox_pool=0
 if [ "$job_count" -eq 0 ]; then
     :
 elif [ "$jobs_n" -gt 1 ]; then
     use_sandbox_pool=1
-elif [ "$project" = "televisao" ]; then
+elif [ "$project" = "televisao" ] || [ "$project" = "locav" ]; then
     use_sandbox_pool=1
     jobs_n=1
 fi

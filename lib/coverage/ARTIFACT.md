@@ -58,8 +58,9 @@ Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo
 `bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto]`.
 
 Default `--jobs auto`: warm pool `cov-<code>-i` (profile `mutation`), um lote
-Via por slot, `WORKVM_COVERAGE_KEEP_POOL=1`. Televisão com 1 lote Via também usa o
-pool (host-card = serviço `backend` sem PCOV). Escape Olie `--jobs 1` = serial no
+Via por slot, `WORKVM_COVERAGE_KEEP_POOL=1`. Televisão e Locav com 1 lote Via
+também usam o pool (Televisão: serviço `backend` sem PCOV; Locav: host-card
+shared-data-only, sem compose de app). Escape Olie `--jobs 1` = serial no
 host-card com `workvm_host_card_php_compose_service` + `ensure_stack_running`.
 Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
 

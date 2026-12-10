@@ -11,7 +11,7 @@ Gates: cover 100% of in-scope executable hunks; **new/small** (≤80 executable 
 ## What the user does
 
 1. Manager → **Coverage** → project `locav` → card.
-2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = warm pool of sandboxes (`--jobs auto`, N≤2, one Via batch per slot); `--jobs 1` needs host-card compose (Locav: use auto). You still **do not** measure.
+2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = warm pool of sandboxes (`--jobs auto`, N≤2, one Via batch per slot). Locav with one Via batch still uses that pool, because the host-card is shared-data-only and has no app compose. You still **do not** measure.
 3. User pastes the path to `latest.json` / `latest.md` (or asks you to open it).
 
 Default artifact path:

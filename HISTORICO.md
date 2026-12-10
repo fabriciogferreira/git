@@ -1,5 +1,29 @@
 # Histórico
 
+## Coverage Locav: sandbox sem vendor, pdo_pgsql e PCOV
+
+- **problema:** no LCV-31 o pool criou `cov-lcv-31-0`, mas o create ficou `failed` e o `job run` não gerou id. O cache do banco de teste chama `php artisan migrate:fresh`, e o worktree não tem `vendor` (`Failed opening required '/work/LocavApi/vendor/autoload.php'`). A imagem do `app` era `php:8.3-cli`, sem `pdo_pgsql`, PCOV nem Composer.
+- **por que é um problema:** Coverage e Mutation da Locav não chegam ao Pest. O artefato marca linhas como descobertas sem medição.
+- **resolvido como:** `locav/sandbox/Dockerfile.app` gera `locav/api-sandbox:latest` com PHP 8.3, `pdo_pgsql`, PCOV, git e Composer. `compose.slim.yml` usa essa imagem no `app` e no `http`. `project.sh` reconstrói a imagem quando o Dockerfile muda e roda `composer install` no worktree do sandbox antes do cache de teste, porque o worktree git não traz `vendor/` e o clone do host pode não tê-lo.
+
+## Coverage Locav: um lote Via caía no serial sem compose
+
+- **problema:** no LCV-31, depois do skip de `SystemService.php`, o Coverage ficou com um lote Via e escolheu `jobs=1 (serial host-card, service=app)`. Saiu `jobs=1 precisa de compose no host-card (locav). Use --jobs auto (sandbox).` e `latest.json` não foi atualizado.
+- **por que é um problema:** o host-card Locav é `shared-data-only`, sem compose de aplicação. Qualquer card com um único lote Via, inclusive o último arquivo depois de um skip por sha, não mede coverage.
+- **resolvido como:** `bin/workvm-host-card-coverage` usa o pool de sandbox também quando o projeto é `locav` e há um lote, como já fazia a Televisão. `bin/workvm-host-card-mutation` faz o mesmo para Locav com um arquivo, porque o serial tem a mesma ausência de compose. `lib/coverage/ARTIFACT.md` e `locav/prompts/coverage-testing.md` registram o pool com um lote.
+
+## Coverage Locav: teto sandbox `48/2` bloqueava `cov-lcv-*`
+
+- **problema:** no LCV-31 o Coverage criava o pool com `teto de sandboxes atingido (48/2)`, depois `sandbox ausente:cov-lcv-31-0` e `job run sem job id`. O Pest não media e o artefato saía `needs_work` falso (`User.php` linha 23 descoberta).
+- **por que é um problema:** o teto da Locav conta sandboxes globais, inclusive `cov-dop-*`, `mut-dop-*` e `cov-tv-*` deixados por outros cards. Coverage e Mutation da Locav não criam slot enquanto esse histórico existir, e o agente recebe linhas “descobertas” de uma medição que não rodou.
+- **resolvido como:** `locav/sandbox/project.sh` passa `workvm_sandbox_project_max` para `${WORKVM_SANDBOX_MAX:-0}`, igual à Televisão. `workvm_sandbox_create` usa esse hook, então o default 0 de `workvm_sandbox_default_max` deixava de valer enquanto o plugin devolvia 2. `locav/sandbox/README.md` documenta o teto aberto e o cap explícito.
+
+## Card Spec não gravava o resultado das Actions
+
+- **problema:** `prs.md` trazia `mergeable` e `mergeStateStatus`, mas não o resultado de cada check. No LCV-31, LocavApi#218 aparecia só como `UNSTABLE`, e a correção não via que o job **Unit testing** tinha falhado nem o motivo.
+- **por que é um problema:** `UNSTABLE` não diz qual action passou ou falhou. Sem o log no dump, o plano de correção trata o CI vermelho como detalhe de merge e segue sem o finding.
+- **resolvido como:** `lib/olie_card_dump.py` lê `statusCheckRollup` de cada PR e grava `### Checks` em `prs.md` (nome, workflow, status, conclusão, URL). Check falho inclui o step e um trecho curto do `--log-failed`, com linhas repetidas removidas. Falha ao buscar checks fica na seção e não aborta o dump. Teste: `lib/olie_card_dump_pr_checks_test.py`.
+
 ## Destroy incompleto + host-cards Concluído acumulavam mut/cov/worktree
 
 - **problema:** `destroy` só derrubava slots `mut-/cov-<code>-0..3` e dependia do hook para compose down (Locav não tinha). Sandboxes ad-hoc (`dop1136-reorder`) e redes ficavam. Cards em Concluído sem `finish card`/Destroy ocupavam disco e `*_sb_net` por semanas; acoplar GC ao `open` atrasaria o card errado. Specs e2e privados ficavam `dop-NNNN-*.spec.ts` depois do merge. Menu Destroy / `finish card` pediam teardown manual.

@@ -3,8 +3,59 @@
 # Isola worktree por sandbox; PostgreSQL/Redis via hc-locav-data com DB/prefixo.
 # Opt-out: WORKVM_SANDBOX_SHARED_DATA=0.
 
+# PHP 8.3 + pdo_pgsql + PCOV + Composer. A imagem stock php:8.3-cli não sobe o Artisan.
+workvm_sandbox_locav_ensure_sandbox_image() {
+    local meta_repo dockerfile want have
+    meta_repo="$(workvm_sandbox_meta_repo)"
+    dockerfile="${meta_repo}/locav/sandbox/Dockerfile.app"
+    if [ ! -f "$dockerfile" ]; then
+        workvm_sandbox_log "Dockerfile.app ausente: $dockerfile"
+        return 1
+    fi
+    want="$(sha256sum "$dockerfile" | awk '{print $1}')"
+    have="$(docker image inspect locav/api-sandbox:latest \
+        --format '{{index .Config.Labels "workvm.dockerfile_sha"}}' 2>/dev/null || true)"
+    if [ -n "$have" ] && [ "$have" = "$want" ]; then
+        return 0
+    fi
+    workvm_sandbox_log "build locav/api-sandbox:latest (PHP 8.3 + PCOV; sha=${want:0:12})"
+    docker build \
+        -t locav/api-sandbox:latest \
+        --label "workvm.dockerfile_sha=${want}" \
+        -f "$dockerfile" \
+        "${meta_repo}/locav/sandbox"
+}
+
+# O worktree git não traz vendor/. Sem isto o artisan do cache de teste não sobe.
+workvm_sandbox_locav_ensure_vendor() {
+    local id="$1"
+    local wt api lock_sha stamp
+    wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    [ -n "$wt" ] || return 0
+    api="${wt}/LocavApi"
+    [ -f "${api}/composer.lock" ] || return 0
+    lock_sha="$(sha256sum "${api}/composer.lock" | awk '{print $1}')"
+    stamp="${api}/vendor/.workvm-lock-sha"
+    if [ -x "${api}/vendor/bin/pest" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$lock_sha" ]; then
+        return 0
+    fi
+    workvm_sandbox_log "composer install no sandbox $id"
+    workvm_sandbox_container_compose "$id" exec -T \
+        -w /work/LocavApi \
+        -e COMPOSER_ALLOW_SUPERUSER=1 \
+        app composer install --no-interaction --prefer-dist --no-progress || return 1
+    [ -x "${api}/vendor/bin/pest" ] || {
+        workvm_sandbox_log "vendor/bin/pest ausente após composer install em $api"
+        return 1
+    }
+    printf '%s\n' "$lock_sha" >"$stamp"
+}
+
 workvm_sandbox_project_max() {
-    printf '%s\n' "${WORKVM_SANDBOX_MAX:-2}"
+    # 0 = sem teto. A contagem é global: max=2 com sandboxes cov/mut de outros
+    # cards bloqueava create cov-lcv-* (48/2) e o Coverage saía needs_work sem Pest.
+    # Cap explícito: WORKVM_SANDBOX_MAX=N.
+    printf '%s\n' "${WORKVM_SANDBOX_MAX:-0}"
 }
 
 workvm_sandbox_project_mem_limit() {
@@ -76,6 +127,7 @@ workvm_sandbox_locav_ensure_testing_db_cache() {
     local wt="${2:-}"
     local testing_db api_db
 
+    workvm_sandbox_locav_ensure_vendor "$id" || return 1
     workvm_sandbox_locav_shared_data_enabled || return 0
     workvm_locav_load_testing_db_cache || return 1
     if [ -z "$wt" ]; then
@@ -293,6 +345,7 @@ workvm_sandbox_project_render_compose() {
 
     meta_repo="$(workvm_sandbox_meta_repo)"
     tmpl="${meta_repo}/locav/sandbox/compose.slim.yml"
+    workvm_sandbox_locav_ensure_sandbox_image || return 1
     db_slug="$(workvm_sandbox_locav_db_slug "$id")"
     api_db="db_${db_slug}"
     testing_db="db_${db_slug}_test"

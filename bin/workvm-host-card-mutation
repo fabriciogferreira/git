@@ -361,7 +361,9 @@ workvm_mutation_run_file_on_sandbox() {
 export -f workvm_mutation_run_file_on_sandbox
 export SB_BIN run_dir project api_main api_repo
 
-if [ "$jobs_n" -gt 1 ]; then
+# Locav host-card é shared-data-only. Com um arquivo, auto reduz jobs para 1 e
+# o serial sai em `jobs=1 precisa de compose app no host-card (locav)`.
+if [ "$jobs_n" -gt 1 ] || [ "$project" = "locav" ]; then
     # --- warm pool: um *Test.php por sandbox, reusa slots entre ondas ---
     workvm_host_card_log "jobs=$jobs_n (warm pool sandbox file-parallel)"
     pool=()

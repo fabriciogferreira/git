@@ -5,6 +5,7 @@
 #
 # Profiles: tests | mutation | e2e | slim
 # Env: SB_MEM, SB_CPUS, SB_WORKTREE
+# Requer imagem locav/api-sandbox:latest (Dockerfile.app — PHP 8.3 + pdo_pgsql + PCOV).
 
 services:
   postgresql:
@@ -41,7 +42,7 @@ services:
       retries: 20
 
   app:
-    image: php:8.3-cli
+    image: locav/api-sandbox:latest
     profiles: ["tests", "mutation", "e2e", "slim"]
     # LocavApi fica em /work/LocavApi (SB_WORKTREE monta o dir com LocavApi + front).
     working_dir: /work/LocavApi
@@ -71,7 +72,7 @@ services:
 
   # HTTP só para e2e/slim/gui — mutation/tests são CLI no `app`.
   http:
-    image: php:8.3-cli
+    image: locav/api-sandbox:latest
     profiles: ["e2e", "slim"]
     working_dir: /work
     volumes:
