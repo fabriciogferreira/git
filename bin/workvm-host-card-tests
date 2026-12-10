@@ -64,6 +64,8 @@ fi
 
 # Prefer card meta clone so unpushed pest/tests fixes apply before push to ~/git.
 # meta_worktree já é …/worktree/git — rel sem prefixo "git/".
+workvm_host_card_align_shared_branches "$project" "$code" || true
+
 run_py="$(workvm_host_card_prefer_meta_file "$project" "$id" \
     "lib/tests/run.py" \
     "$ROOT/lib/tests/run.py")"

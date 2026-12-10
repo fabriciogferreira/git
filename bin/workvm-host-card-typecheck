@@ -59,6 +59,8 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
+workvm_host_card_align_shared_branches "$project" "$code" || true
+
 run_py="$(workvm_host_card_prefer_meta_file "$project" "$id" \
     "lib/typecheck/run.py" \
     "$ROOT/lib/typecheck/run.py")"

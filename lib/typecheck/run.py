@@ -32,6 +32,7 @@ from tests.run import (  # noqa: E402
     ensure_bun_modules_writable,
     _has_git,
     _node_script,
+    align_shared_branches,
     changed_paths,
     resolve_repo_dir,
     run_logged,
@@ -312,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     if shutil.which("git") is None:
         log("typecheck: git ausente")
         return 1
+    align_shared_branches(args.project, args.code)
 
     card_id = str(meta.get("id") or "")
     wt = meta.get("api_worktree") or ""

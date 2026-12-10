@@ -114,6 +114,31 @@ def git_root() -> Path:
     return Path(os.environ.get("GIT_ROOT") or str(Path.home() / "git")).expanduser()
 
 
+def align_shared_branches(project: str, code: str) -> None:
+    """Move shared Televisão clones with no card branch onto preview.
+
+    Another card's checkout otherwise looks changed against preview, and
+    Finalize skips the repo because it is not on the card branch.
+    """
+    if project != "televisao":
+        return
+    script = ROOT / "lib" / "host-card.sh"
+    if not script.is_file():
+        return
+    subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source "$1" && workvm_host_card_align_shared_branches "$2" "$3"',
+            "align",
+            str(script),
+            project,
+            code,
+        ],
+        check=False,
+    )
+
+
 def _has_git(path: Path) -> bool:
     return (path / ".git").exists()
 
@@ -1287,6 +1312,7 @@ def main(argv: list[str] | None = None) -> int:
     if shutil.which("git") is None:
         log("tests: git ausente")
         return 1
+    align_shared_branches(args.project, args.code)
 
     data_dir = Path(args.data_dir)
     safe = re.sub(r"[^a-z0-9._-]+", "_", args.code.lower())

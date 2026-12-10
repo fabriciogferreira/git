@@ -15,6 +15,8 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id across days.
 
+**Shared clone without a card branch:** Televisão product clones are shared. On Open/ensure, and again before Tests, Typecheck, and Finalize, a clone whose branches do not contain the card code checks out `preview`. Dirty work is stashed first. A clone that already has the card branch stays on that branch.
+
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert`). Not “host broken”. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).

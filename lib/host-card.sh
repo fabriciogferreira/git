@@ -228,6 +228,78 @@ workvm_host_card_checkout_card_branch() {
     fi
 }
 
+# Branch padrão do projeto. Televisão e Locav integram em preview.
+workvm_host_card_default_branch() {
+    case "$1" in
+        televisao|locav) printf '%s\n' preview ;;
+        olie) printf '%s\n' develop ;;
+        *) return 1 ;;
+    esac
+}
+
+# Clone compartilhado sem branch deste card volta para preview.
+# Problema: o clone fica na branch de outro card (TV-41 mediu meet-front em
+# refactor/TV-289-...). O diff contra preview trata o repo como alterado, e o
+# Finalize não commita porque o checkout não está na branch do card.
+workvm_host_card_align_shared_branches() {
+    local project="$1"
+    local code="$2"
+    local git_root default repo path branch cur target
+
+    [ "$project" = "televisao" ] || return 0
+    [ -n "$code" ] || return 0
+    default="$(workvm_host_card_default_branch "$project")" || return 0
+    git_root="$(workvm_host_card_git_root)"
+
+    for repo in televisao-api televisao-front televisao-meet-front televisao-meet-core; do
+        path="${git_root}/televisao/${repo}"
+        if [ ! -d "${path}/.git" ] && [ ! -f "${path}/.git" ]; then
+            continue
+        fi
+        branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
+        if [ -n "$branch" ]; then
+            target="$branch"
+        else
+            target="$default"
+        fi
+        cur="$(git -C "$path" branch --show-current 2>/dev/null || true)"
+        if [ "$cur" = "$target" ]; then
+            continue
+        fi
+        if [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]; then
+            workvm_host_card_log "stash local em $repo (antes de $cur → $target)"
+            git -C "$path" stash push -u -m "workvm-host-card: ${cur:-detached} before ${target}" >/dev/null \
+                || {
+                    workvm_host_card_log "stash falhou em $repo — checkout mantido em $cur"
+                    continue
+                }
+        fi
+        if [ "$target" = "$default" ]; then
+            if git -C "$path" show-ref --verify --quiet "refs/heads/${default}"; then
+                workvm_host_card_log "$repo sem branch com $code → $default"
+                git -C "$path" checkout "$default" \
+                    || workvm_host_card_log "checkout $default falhou em $repo"
+            elif git -C "$path" show-ref --verify --quiet "refs/remotes/origin/${default}"; then
+                workvm_host_card_log "$repo sem branch com $code → origin/$default"
+                git -C "$path" checkout -B "$default" "origin/${default}" \
+                    || workvm_host_card_log "checkout origin/$default falhou em $repo"
+            else
+                workvm_host_card_log "$repo: branch padrão $default ausente"
+            fi
+            continue
+        fi
+        if git -C "$path" show-ref --verify --quiet "refs/remotes/origin/${target}"; then
+            workvm_host_card_log "$repo → $target (origin/${target})"
+            git -C "$path" checkout -B "$target" "origin/${target}" \
+                || workvm_host_card_log "checkout $target falhou em $repo"
+        elif git -C "$path" show-ref --verify --quiet "refs/heads/${target}"; then
+            workvm_host_card_log "$repo → $target"
+            git -C "$path" checkout "$target" \
+                || workvm_host_card_log "checkout $target falhou em $repo"
+        fi
+    done
+}
+
 # Busca todas as branches do origin da base (refspec explícito, sem mudar a config).
 # Problema: a base ~/git/olie/api-main tinha refspec de uma branch só
 # (+refs/heads/develop:refs/remotes/origin/develop); o `fetch origin` não trazia a
@@ -2192,6 +2264,7 @@ workvm_host_card_ensure() {
             return 1
         fi
     fi
+    workvm_host_card_align_shared_branches "$project" "$code" || true
     # Antes do Cursor: MCP + proxy (VM fazia isso no project-start/login).
     if ! workvm_host_card_ensure_olie_mcp "$project" "$id"; then
         if [ "$resumed" = "1" ]; then

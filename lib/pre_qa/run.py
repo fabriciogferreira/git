@@ -1682,6 +1682,21 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     code = args.code.strip().upper()
+    if args.project == "televisao":
+        script = ROOT / "lib" / "host-card.sh"
+        if script.is_file():
+            subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    'source "$1" && workvm_host_card_align_shared_branches "$2" "$3"',
+                    "align",
+                    str(script),
+                    args.project,
+                    code,
+                ],
+                check=False,
+            )
     data_dir = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "project-card-manager"
     measured_at = datetime.now().isoformat(timespec="seconds")
     agent_actions: list[str] = [

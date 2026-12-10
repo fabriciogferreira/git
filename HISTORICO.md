@@ -1,5 +1,11 @@
 # Histórico
 
+## Televisão: clone compartilhado ficava na branch de outro card
+
+- **problema:** no TV-41 o `televisao-meet-front` estava em `refactor/TV-289-replace-image-with-media`, porque esse clone não tem branch do TV-41 e o open deixava o HEAD como estava. O diff contra `preview` tratava o meet-front como alterado. O Finalize não commitou nem enviou esse repo, porque o checkout não estava na branch do card.
+- **por que é um problema:** Tests, Typecheck e Finalize medem o clone compartilhado. A branch de outro card entra no gate, e a alteração local desse clone fica sem commit.
+- **resolvido como:** `workvm_host_card_align_shared_branches` em `lib/host-card.sh` faz checkout de `preview` quando nenhum branch contém o código do card, e mantém a branch do card quando ela existe. Trabalho sujo vai para o stash antes da troca. A função roda no ensure e no início de Tests, Typecheck e Finalize. O caso está em `lib/host_card_align_shared_branches_test.sh`.
+
 ## Typecheck: `tsc` com exit 2 virava erro de ambiente
 
 - **problema:** no TV-41 o Typecheck do meet-front saiu `error` com `ambiente: bun/docker falhou`. O log mostrou `bun install --frozen-lockfile` concluído e `tsc --noEmit` com diagnósticos `TS2578`, `TS2307`, `TS2352`, `TS2353` e `TS2339`. O processo terminou com código 2.

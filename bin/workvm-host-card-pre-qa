@@ -122,6 +122,8 @@ for conf in "${HOME}/.config/environment.d/"*.conf; do
 done
 set +a
 
+workvm_host_card_align_shared_branches "$project" "$code" || true
+
 workvm_host_card_log "pre-qa $id → $api_worktree (cards=$card_spec_root)"
 set +e
 PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}" python3 "$RUN_PY" \
