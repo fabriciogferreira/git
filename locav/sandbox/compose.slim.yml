@@ -5,7 +5,7 @@
 #
 # Profiles: tests | mutation | e2e | slim
 # Env: SB_MEM, SB_CPUS, SB_WORKTREE
-# Requer imagem locav/api-sandbox:latest (Dockerfile.app — PHP 8.3 + pdo_pgsql + PCOV).
+# Requer imagem locav/api-sandbox:latest (Dockerfile.app — PHP 8.3 + pdo_pgsql + PCOV + GD).
 
 services:
   postgresql:

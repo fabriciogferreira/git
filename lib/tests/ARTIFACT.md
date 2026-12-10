@@ -35,8 +35,8 @@ Só repos que o card **alterou** (commits vs base + staged + unstaged + untracke
 
 | Repo | Runner (full) | Test Changed |
 | --- | --- | --- |
-| `LocavApi` | Pest no container host-card `app` (fallback `locav-backend`) | só `*Test.php` alterados |
-| `locav-front` | `bun run lint` | igual |
+| `LocavApi` | Pest no container host-card `app` (fallback `locav-backend`); se os dois faltam, Pest no sandbox `tests-<code>-0` | só `*Test.php` alterados |
+| `locav-front` | `bun install --frozen-lockfile` e depois `bun run lint` | igual |
 
 Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 

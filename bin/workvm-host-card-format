@@ -104,13 +104,43 @@ fi
 php_svc="$(workvm_host_card_php_compose_service "$project")"
 container="hc-${id}-${php_svc}-1"
 running="$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null || printf 'false')"
+# O host-card Locav é shared-data-only e não sobe hc-<id>-app-1.
+# Sem este caminho o Format para e o Finalize não faz push.
+format_via_sandbox=0
+sandbox_vendor_mount=()
 if [ "$running" != "true" ]; then
-    workvm_host_card_log "container parado: $container (abra o card antes do Format)"
-    exit 1
+    if [ "$project" != "locav" ]; then
+        workvm_host_card_log "container parado: $container (abra o card antes do Format)"
+        exit 1
+    fi
+    format_via_sandbox=1
+    if [ ! -x "$repo/vendor/bin/php-cs-fixer" ] && [ ! -x "$repo/vendor/bin/pint" ]; then
+        sandbox_root="$(dirname "$repo")/.sandboxes"
+        found_vendor=""
+        if [ -d "$sandbox_root" ]; then
+            for candidate in "$sandbox_root"/*/LocavApi/vendor; do
+                if [ -x "$candidate/bin/php-cs-fixer" ]; then
+                    found_vendor="$candidate"
+                    break
+                fi
+            done
+        fi
+        if [ -n "$found_vendor" ]; then
+            sandbox_vendor_mount=(-v "$found_vendor:/work/LocavApi/vendor:ro")
+        else
+            docker run --rm \
+                -v "$repo:/work/LocavApi" \
+                -w /work/LocavApi \
+                -e COMPOSER_ALLOW_SUPERUSER=1 \
+                locav/api-sandbox:latest \
+                composer install --no-interaction --prefer-dist --no-progress --no-scripts
+        fi
+    fi
+    workdir="/work/LocavApi"
+else
+    docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
+    workdir="$("${CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
 fi
-
-docker inspect "$container" --format '{{json .Mounts}}' > "$tmp/mounts.json"
-workdir="$("${CLI[@]}" workdir --repo "$repo" --mounts "$tmp/mounts.json")"
 
 mapfile -t targets < "$tmp/targets.txt"
 tool_lines="$("${CLI[@]}" tool --repo "$repo")"
@@ -121,6 +151,33 @@ message="$("${CLI[@]}" message --tool "$tool")"
 format_chunk() {
     local status
     set +e
+    if [ "$format_via_sandbox" = "1" ]; then
+        if [ "$tool" = "pint" ]; then
+            docker run --rm \
+                -v "$repo:/work/LocavApi" \
+                "${sandbox_vendor_mount[@]}" \
+                -w "$workdir" \
+                locav/api-sandbox:latest \
+                php vendor/bin/pint --format agent "$@"
+            status=$?
+        else
+            docker run --rm \
+                -v "$repo:/work/LocavApi" \
+                "${sandbox_vendor_mount[@]}" \
+                -w "$workdir" \
+                locav/api-sandbox:latest \
+                php vendor/bin/php-cs-fixer fix --config="$config" "$@"
+            status=$?
+        fi
+        set -e
+        if [ "$tool" = "pint" ]; then
+            [ "$status" -eq 0 ] || return "$status"
+        else
+            # 8 = fixer 3 reporta arquivo alterado em algumas versões.
+            [ "$status" -eq 0 ] || [ "$status" -eq 8 ] || return "$status"
+        fi
+        return 0
+    fi
     if [ "$tool" = "pint" ]; then
         docker exec -w "$workdir" "$container" vendor/bin/pint --format agent "$@"
         status=$?

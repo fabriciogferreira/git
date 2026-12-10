@@ -444,13 +444,20 @@ def porcelain_secrets(porcelain: str) -> list[str]:
     for line in porcelain.splitlines():
         if len(line) < 4:
             continue
+        status = line[:2]
         path = line[3:].strip()
         if path.startswith('"') and path.endswith('"') and len(path) >= 2:
             path = path[1:-1]
         if " -> " in path:
             path = path.split(" -> ", 1)[1].strip()
-        if secret_path(path):
-            found.append(path)
+        if not secret_path(path):
+            continue
+        name = path.replace("\\", "/").rstrip("/").split("/")[-1]
+        # .env.testing já versionado guarda a APP_KEY de teste, não um segredo local.
+        # Um arquivo novo (??) continua recusado.
+        if name == ".env.testing" and status not in {"??", "!!"}:
+            continue
+        found.append(path)
     return found
 
 

@@ -191,6 +191,24 @@ def _node_script(prelude: str, install: str, steps: list[tuple[str, str]]) -> st
     return "\n".join(p for p in parts if p)
 
 
+def ensure_bun_modules_writable(repo_dir: Path) -> None:
+    """node_modules vazio pode pertencer a root. O install roda como o usuário do host."""
+    modules = repo_dir / "node_modules"
+    if not modules.exists() or os.access(modules, os.W_OK):
+        return
+    subprocess.run(
+        [
+            "docker", "run", "--rm",
+            "-v", f"{repo_dir}:/app",
+            "oven/bun:1",
+            "sh", "-c",
+            f"chown -R {os.getuid()}:{os.getgid()} /app/node_modules && chmod -R u+rwX /app/node_modules",
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+
 def _docker_node(image: str, repo_dir: Path, script: str, caches: dict[str, str]) -> list[str]:
     # --user do host: node_modules criado como root quebraria o destroy do card.
     cmd = [
@@ -456,6 +474,128 @@ def _pest_argv_compose(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str
     ]
 
 
+def _sandbox_state(sb_bin: str, sid: str) -> str:
+    proc = subprocess.run([sb_bin, "status", sid], text=True, capture_output=True)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return ""
+    try:
+        return str(json.loads(proc.stdout).get("state") or "")
+    except json.JSONDecodeError:
+        return ""
+
+
+def run_locav_pest_sandbox(
+    ctx: Ctx,
+    repo_dir: Path,
+    paths: list[str],
+    res: dict[str, Any],
+    log_path: Path,
+) -> None:
+    """Pest da Locav no sandbox quando o host-card não tem container de app.
+
+    O host-card Locav é shared-data-only: `hc-<id>-app-1` e `locav-backend`
+    não existem. Coverage e Mutation já medem no pool de sandboxes.
+    """
+    sb_bin = str(ROOT / "bin" / "workvm-sandbox")
+    safe = re.sub(r"[^a-z0-9._-]+", "_", ctx.code.lower())
+    sid = f"tests-{safe}-0"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    notes: list[str] = []
+
+    def fail_env(reason: str, detail: str) -> None:
+        log_path.write_text(detail, encoding="utf-8")
+        res.update(status="error", reason=reason, runner="pest", exit_code=1)
+
+    if not Path(sb_bin).is_file():
+        fail_env("workvm-sandbox ausente", f"ausente: {sb_bin}\n")
+        return
+
+    state = _sandbox_state(sb_bin, sid)
+    if state not in ("ready", "idle", "running_job"):
+        subprocess.run([sb_bin, "destroy", sid], text=True, capture_output=True)
+        created = subprocess.run(
+            [sb_bin, "create", "--name", sid, "--project", "locav", "--profile", "tests"],
+            text=True,
+            capture_output=True,
+        )
+        notes.append(created.stdout)
+        notes.append(created.stderr)
+        state = _sandbox_state(sb_bin, sid)
+        if state not in ("ready", "idle", "running_job"):
+            fail_env(
+                f"sandbox {sid} não ficou pronto (state={state or 'desconhecido'})",
+                "".join(notes),
+            )
+            return
+
+    synced = subprocess.run(
+        [sb_bin, "sync", sid, "--from", str(repo_dir), "--repo", "LocavApi"],
+        text=True,
+        capture_output=True,
+    )
+    notes.append(synced.stdout)
+    notes.append(synced.stderr)
+    if synced.returncode != 0:
+        fail_env(f"sync do sandbox {sid} falhou", "".join(notes))
+        return
+
+    # Serial: o banco de teste do sandbox é um só. --parallel pediria
+    # bancos extras que este provisionamento não cria.
+    cmd = [
+        "env", "PEST_TIA_LOCALLY=0", "APP_ENV=testing", "CACHE_STORE=array",
+        "php", "-d", "memory_limit=2G", "vendor/bin/pest", "--compact",
+    ]
+    if ctx.mode == "changed":
+        tests = sorted(p for p in paths if p.endswith("Test.php") and (repo_dir / p).is_file())
+        if not tests:
+            res.update(status="skipped", reason="nenhum *Test.php alterado")
+            return
+        res["files"] = tests
+        cmd.extend(tests)
+
+    job = subprocess.run([sb_bin, "job", "run", sid, "--", *cmd], text=True, capture_output=True)
+    job_id = ""
+    for line in reversed((job.stdout or "").splitlines()):
+        if line.strip():
+            job_id = line.strip().split()[-1]
+            break
+    data_home = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share")))
+    job_dir = data_home / "workvm" / "sandboxes" / sid / "jobs" / job_id
+    chunks = ["".join(notes), f"sandbox={sid} job={job_id}\n"]
+    for name in ("stdout.log", "stderr.log"):
+        part = job_dir / name
+        if part.is_file():
+            chunks.append(part.read_text(encoding="utf-8", errors="replace"))
+    if job.stderr:
+        chunks.append(job.stderr)
+    text = "".join(chunks)
+    log_path.write_text(text, encoding="utf-8")
+    res["exit_code"] = job.returncode
+    res["runner"] = "pest"
+    if not job_id or "before_job failed" in text or "ensure_running failed" in text:
+        res.update(status="error", reason=f"Pest no sandbox {sid} não rodou")
+        return
+    if ctx.mode == "full":
+        score_out = ctx.run_dir / "LocavApi-score"
+        score_cmd = [
+            sys.executable, str(ctx.score_py),
+            "--project", ctx.project, "--code", ctx.code,
+            "--exit-code", str(job.returncode), "--log", str(log_path),
+            "--out-dir", str(score_out), "--api-main", str(repo_dir),
+            "--git-root", str(Path.home() / "git"),
+        ]
+        if ctx.ledger.parent.is_dir() or os.environ.get("WORKVM_TESTS_FORCE_LEDGER"):
+            score_cmd += ["--ledger", str(ctx.ledger)]
+        subprocess.run(score_cmd, capture_output=True, text=True)
+        try:
+            scored = json.loads((score_out / "latest.json").read_text(encoding="utf-8"))
+            res["summary"] = scored.get("summary")
+            res["failures"] = scored.get("failures") or []
+        except (OSError, json.JSONDecodeError):
+            pass
+    res["status"] = "pass" if job.returncode == 0 else "fail"
+
+
 def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
     api_name = PEST_API_REPO.get(ctx.project, "api-main")
     log_path = ctx.run_dir / f"{api_name}.log"
@@ -466,6 +606,12 @@ def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) ->
     else:
         argv = _pest_argv_compose(ctx, paths, repo_dir, res)
     if argv is None:
+        if (
+            ctx.project == "locav"
+            and res.get("status") == "error"
+            and "parado" in str(res.get("reason") or "")
+        ):
+            run_locav_pest_sandbox(ctx, repo_dir, paths, res, log_path)
         return
 
     # Clear config cache so testing DB env wins (olie bin does this; mirror here).
@@ -528,15 +674,20 @@ def run_node(ctx: Ctx, kind: str, name: str, repo_dir: Path, paths: list[str], r
 
 def _host_or_docker_bun(repo_dir: Path, script: str) -> list[str]:
     """Prefer host bun; else oven/bun image with the repo mounted."""
+    # Locav lint chama `eslint` via node_modules. Sem install, o script sai 127.
+    prepared = script
+    if script == "bun run lint":
+        ensure_bun_modules_writable(repo_dir)
+        prepared = "bun install --frozen-lockfile || exit 2; bun run lint"
     bun = shutil.which("bun") or shutil.which("bunx")
     if bun and Path(bun).name == "bun":
-        return ["sh", "-c", f"cd {shlex.quote(str(repo_dir))} && {script}"]
+        return ["sh", "-c", f"cd {shlex.quote(str(repo_dir))} && {prepared}"]
     if shutil.which("bunx") and "biome" in script:
         return ["sh", "-c", f"cd {shlex.quote(str(repo_dir))} && {script}"]
     return _docker_node(
         "oven/bun:1",
         repo_dir,
-        f"cd /app && {script}",
+        f"cd /app && {prepared}",
         {str(CACHE_ROOT / "bun"): "/cache/bun"},
     )
 

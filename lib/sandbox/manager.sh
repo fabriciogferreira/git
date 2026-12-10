@@ -298,13 +298,20 @@ workvm_sandbox_sync() {
     workvm_sandbox_assert_safe_sync_dest "$dest" "$wt" || return 1
     mkdir -p "$dest"
     workvm_sandbox_log "sync $from/ → $dest/"
+    local -a rsync_excludes=(
+        --exclude .git
+        --exclude vendor
+        --exclude node_modules
+        --exclude storage/logs
+        --exclude storage/framework
+        --exclude bootstrap/cache
+    )
+    # Chaves Passport root:600 no clone não são legíveis pelo sync do host.
+    if [ -e "${from}/storage/oauth-private.key" ] && [ ! -r "${from}/storage/oauth-private.key" ]; then
+        rsync_excludes+=(--exclude storage/oauth-private.key --exclude storage/oauth-public.key)
+    fi
     rsync -a --delete \
-        --exclude .git \
-        --exclude vendor \
-        --exclude node_modules \
-        --exclude storage/logs \
-        --exclude storage/framework \
-        --exclude bootstrap/cache \
+        "${rsync_excludes[@]}" \
         "${from}/" "${dest}/"
     # Hook pós-sync usa o container (checksum/import). App parado → sync falhava; religa antes.
     local backend

@@ -66,6 +66,7 @@ from pre_qa.mgmt import (  # noqa: E402
     ensure_board_revisor,
     get_project_details,
     get_project_http,
+    project_for_handoff,
     load_mcp_token,
     load_mgmt_token,
     mcp_call,
@@ -1718,7 +1719,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     artifact["project_id"] = project_id
 
-    project_http = get_project_http(mgmt_token, project_id)
+    project_http = project_for_handoff(mgmt_token, project_id, project)
     # merge forms from whichever has them
     if not project.get("all_forms_answers") and project_http.get("all_forms_answers"):
         project["all_forms_answers"] = project_http["all_forms_answers"]

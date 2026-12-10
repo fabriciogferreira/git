@@ -14,6 +14,7 @@ CLI: `~/git/bin/workvm-sandbox`.
 
 Own-card: manager **Mutation** / **Coverage** (`--jobs auto`, N≤2) cria o pool
 `mut-<code>-i` / `cov-<code>-i` com `--project locav` e sync `--repo LocavApi`.
+**Tests** usa `tests-<code>-0` quando o host-card não tem container de app.
 `working_dir` do app = `/work/LocavApi`.
 
 CLI default: **sem teto** (`WORKVM_SANDBOX_MAX=0`). A contagem do teto é global; um max positivo com sandboxes de outros cards impede criar `cov-lcv-*` / `mut-lcv-*`. Cap explícito: `WORKVM_SANDBOX_MAX=N`.
@@ -39,7 +40,7 @@ Contrato de fan-out: `ORCHESTRATION.md`.
 
 - `compose.host-data.yml` — shared pgsql+redis
 - `host-card-shared-data.sh` — ensure/provision/drop
-- `Dockerfile.app` — `locav/api-sandbox:latest` (PHP 8.3 + pdo_pgsql + PCOV + Composer); build no `create` quando a imagem falta ou o Dockerfile muda
+- `Dockerfile.app` — `locav/api-sandbox:latest` (PHP 8.3 + pdo_pgsql + PCOV + GD + Composer); build no `create` quando a imagem falta ou o Dockerfile muda
 - `compose.slim.yml` + `compose.sandbox-shared-data.yml` — sandbox
 - `testing-db-cache.sh` — dump/import Postgres (estilo vendor)
 - `project.sh` — hooks do Manager

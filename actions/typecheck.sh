@@ -68,6 +68,22 @@ printf 'Card:     %s\n' "$CODE"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Checando tipos dos repos alterados...\n\n'
 
+# Preferir o bin do meta do card, como o menu Tests, para correções ainda não publicadas.
+HOST_CARD_TYPECHECK_CMD=$(
+    bash -c '
+        set -euo pipefail
+        ROOT="$1"; PROJECT="$2"; CODE="$3"; FALLBACK="$4"
+        source "$ROOT/lib/host-card.sh"
+        if ! declare -F workvm_host_card_prefer_meta_file >/dev/null 2>&1; then
+            printf "%s\n" "$FALLBACK"
+            exit 0
+        fi
+        ID="$(workvm_host_card_id "$PROJECT" "$CODE")"
+        workvm_host_card_prefer_meta_file "$PROJECT" "$ID" \
+            "bin/workvm-host-card-typecheck" "$FALLBACK"
+    ' _ "$SCRIPT_DIR" "$PROJECT" "$CODE" "$HOST_CARD_TYPECHECK_CMD"
+) || HOST_CARD_TYPECHECK_CMD="${HOST_CARD_TYPECHECK_CMD:-$SCRIPT_DIR/bin/workvm-host-card-typecheck}"
+
 bash "$HOST_CARD_TYPECHECK_CMD" \
     --project "$PROJECT" \
     --code "$CODE"

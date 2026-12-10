@@ -1,5 +1,59 @@
 # Histórico
 
+## Finalize Locav: Format sem container de app
+
+- **problema:** no LCV-31 o Finalize commitou `LocavApi` e parou no Format com `container parado: hc-locav-lcv-31-app-1`. O commit ficou local, `ahead 1`, sem push.
+- **por que é um problema:** o host-card Locav é `shared-data-only` e não sobe container de aplicação. O Format exige `hc-<id>-app-1`, então o handoff não envia o commit nem move o card.
+- **resolvido como:** `bin/workvm-host-card-format` roda Pint ou PHP CS Fixer em `locav/api-sandbox:latest` quando o projeto é `locav` e esse container não está no ar. O `vendor` vazio do clone usa o `vendor` já instalado num sandbox Locav, ou `composer install --no-scripts` na imagem.
+
+## Finalize parava no 401 do token de management
+
+- **problema:** no LCV-31 o Finalize abortou com `HTTP 401 GET https://api.olie.ai/api/management/projects/...` e `Unauthenticated`. O `latest.json` não foi gravado e o commit não rodou. O token do MCP seguia válido.
+- **por que é um problema:** o handoff lê o card pela API de management antes de commitar. Com `OLIE_MANAGEMENT_TOKEN` recusado, nenhum card sai de Em andamento, mesmo com o MCP autenticado.
+- **resolvido como:** `project_for_handoff` em `lib/pre_qa/mgmt.py` usa o payload de `get-project-details-tool` quando o HTTP de management responde 401. Esse payload já traz funis, etapas e forms. O move já caía no MCP quando o HTTP falhava.
+
+## Finalize recusava `.env.testing` já versionado
+
+- **problema:** no LCV-31 o handoff precisava gravar a `APP_KEY` de teste em `.env.testing`, arquivo já versionado. O Finalize trata todo `.env.*` sujo como segredo e para com `refusing to commit secrets`.
+- **por que é um problema:** a chave curta impede a suíte, e a correção não consegue commitar o arquivo que a suíte lê. O card fica sem saída para QA/CR.
+- **resolvido como:** `lib/pre_qa/plan.py` deixa passar `.env.testing` quando o arquivo já está no índice. Um `.env.testing` ainda não rastreado continua recusado, assim como `.env` e os demais `.env.*`. O caso está em `lib/pre_qa/plan_test.py`.
+
+## Tests Locav: sandbox sem GD
+
+- **problema:** no LCV-31 o Pest do sandbox falhou em `MaterialStoreTest` e `MaterialUpdateTest` com `LogicException: GD extension is not installed.` `UploadedFile::fake()->image()` gera o arquivo com GD, e `locav/api-sandbox:latest` não instalava a extensão.
+- **por que é um problema:** o host-card Locav roda Tests no sandbox. Sem GD, os testes de upload de material falham em todo card, e o gate fica `needs_work` sem defeito de produto.
+- **resolvido como:** `locav/sandbox/Dockerfile.app` instala `gd` com PNG, JPEG, FreeType e WebP, e o build confere `php -m`. O `create` reconstrói `locav/api-sandbox:latest` quando o Dockerfile muda. `README.md` e `compose.slim.yml` citam a extensão.
+
+## Tests Locav: chaves Passport 777, memória do Pest e node_modules de root
+
+- **problema:** no LCV-31 o Pest no sandbox falhou em massa e abortou com `Allowed memory size of 134217728 bytes exhausted`. O log registrou `Key file ".../oauth-public.key" permissions are not correct` com modo `777`. O lint do front falhou com `EACCES` em `node_modules`, diretório `root:root` modo `755`.
+- **por que é um problema:** o `chmod -R ugo+rwx storage` deixa as chaves Passport ilegíveis para o OAuth, e o limite padrão de 128M impede imprimir as falhas. O install do front roda como uid 1000 e não grava num diretório de root.
+- **resolvido como:** `locav/sandbox/project.sh` devolve as chaves OAuth para modo `600` depois do chmod e depois de gerá-las. O Pest do sandbox sobe com `memory_limit=2G`. `lib/tests/run.py` entrega `node_modules` ao usuário do host, via container root, quando o diretório não é gravável. O typecheck do front usa o mesmo ajuste.
+
+## Tests Locav: sem container de app e lint sem node_modules
+
+- **problema:** no LCV-31 o menu Tests saiu `error`. LocavApi procurou `hc-locav-lcv-31-app-1` e o fallback `locav-backend`, e os dois estavam ausentes. O lint do front rodou `bun run lint` em `oven/bun:1` e falhou com `eslint: command not found` (exit 127), porque `node_modules` estava vazio.
+- **por que é um problema:** o host-card Locav é `shared-data-only` e não sobe container de aplicação. O gate de regressão não executa Pest nem o lint, e o card não consegue fechar Tests.
+- **resolvido como:** `lib/tests/run.py` roda o Pest da Locav no sandbox `tests-<code>-0` quando o container de app não existe, com sync do clone e o cache do banco de teste. O lint instala as dependências com `bun install --frozen-lockfile` antes de `bun run lint`. O typecheck do front faz o mesmo install antes do `tsc`, e o menu Typecheck passa a preferir o bin e o `run.py` do meta do card.
+
+## Coverage Locav: chmod de storage/logs root no host
+
+- **problema:** no LCV-31 o sync falhou com `chmod: changing permissions of '.../storage/logs': Operation not permitted`. O diretório e `laravel.log` pertenciam a `root`, criados pelo container. O job saiu `before_job failed (testing-db-cache / project hook)`.
+- **por que é um problema:** o manager roda como o usuário do host e não altera o modo de arquivos `root`. A preparação dos diretórios aborta, e o Pest não mede coverage.
+- **resolvido como:** `locav/sandbox/project.sh` cria os diretórios graváveis e aplica o `chmod` de dentro do container, que roda como root.
+
+## Coverage Locav: bootstrap/cache ausente no sandbox
+
+- **problema:** no LCV-31 o `composer install` do sandbox parou em `The /work/LocavApi/bootstrap/cache directory must be present and writable.` O job seguinte saiu `before_job failed (testing-db-cache / project hook)` e o Pest não rodou.
+- **por que é um problema:** o sync exclui `bootstrap/cache` e `storage/framework`, e o worktree do sandbox não recria esses diretórios. Coverage e Mutation da Locav não chegam ao Pest.
+- **resolvido como:** `locav/sandbox/project.sh` cria `bootstrap/cache`, `storage/framework/*`, `storage/logs` e `storage/app/*` no worktree, com escrita liberada, antes do `composer install`.
+
+## Coverage Locav: stamp do vendor root e chaves Passport ilegíveis
+
+- **problema:** no LCV-31 o `composer install` do sandbox terminou, e o create falhou com `vendor/.workvm-lock-sha: Permission denied`. O `vendor` pertence a `root`. O sync seguinte falhou com `Permission denied` em `storage/oauth-private.key` e `storage/oauth-public.key`, que no clone são `root:root` modo `600`.
+- **por que é um problema:** o sandbox fica `failed`, o Pest não roda, e o Coverage marca linhas como descobertas sem medição.
+- **resolvido como:** `locav/sandbox/project.sh` grava o stamp pelo container, que é root, e gera as chaves Passport no worktree quando elas faltam. `lib/sandbox/manager.sh` exclui essas duas chaves do rsync quando o processo do host não consegue lê-las.
+
 ## Coverage Locav: sandbox sem vendor, pdo_pgsql e PCOV
 
 - **problema:** no LCV-31 o pool criou `cov-lcv-31-0`, mas o create ficou `failed` e o `job run` não gerou id. O cache do banco de teste chama `php artisan migrate:fresh`, e o worktree não tem `vendor` (`Failed opening required '/work/LocavApi/vendor/autoload.php'`). A imagem do `app` era `php:8.3-cli`, sem `pdo_pgsql`, PCOV nem Composer.

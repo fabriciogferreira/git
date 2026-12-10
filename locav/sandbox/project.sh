@@ -26,6 +26,16 @@ workvm_sandbox_locav_ensure_sandbox_image() {
         "${meta_repo}/locav/sandbox"
 }
 
+# O sync exclui bootstrap/cache e storage/framework. Sem esses diretórios o
+# package:discover do Composer falha com "directory must be present and writable".
+# O chmod roda no container: storage/logs pode pertencer a root, e o host não altera esse modo.
+workvm_sandbox_locav_ensure_writable_dirs() {
+    local id="$1"
+    workvm_sandbox_container_compose "$id" exec -T \
+        -w /work/LocavApi \
+        app sh -c 'mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && chmod -R ugo+rwx bootstrap/cache storage && for key in storage/oauth-private.key storage/oauth-public.key; do if [ -f "$key" ]; then chmod 600 "$key"; fi; done'
+}
+
 # O worktree git não traz vendor/. Sem isto o artisan do cache de teste não sobe.
 workvm_sandbox_locav_ensure_vendor() {
     local id="$1"
@@ -34,9 +44,11 @@ workvm_sandbox_locav_ensure_vendor() {
     [ -n "$wt" ] || return 0
     api="${wt}/LocavApi"
     [ -f "${api}/composer.lock" ] || return 0
+    workvm_sandbox_locav_ensure_writable_dirs "$id" || return 1
     lock_sha="$(sha256sum "${api}/composer.lock" | awk '{print $1}')"
     stamp="${api}/vendor/.workvm-lock-sha"
     if [ -x "${api}/vendor/bin/pest" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$lock_sha" ]; then
+        workvm_sandbox_locav_ensure_passport_keys "$id" || return 1
         return 0
     fi
     workvm_sandbox_log "composer install no sandbox $id"
@@ -48,7 +60,19 @@ workvm_sandbox_locav_ensure_vendor() {
         workvm_sandbox_log "vendor/bin/pest ausente após composer install em $api"
         return 1
     }
-    printf '%s\n' "$lock_sha" >"$stamp"
+    # vendor/ nasce do Composer no container, como root. O manager roda como o usuário do host.
+    printf '%s\n' "$lock_sha" | workvm_sandbox_container_compose "$id" exec -T \
+        -w /work/LocavApi \
+        app tee vendor/.workvm-lock-sha >/dev/null || return 1
+    workvm_sandbox_locav_ensure_passport_keys "$id" || return 1
+}
+
+# As chaves no clone podem ser root:600. O sync do host não as lê; o container gera as suas.
+workvm_sandbox_locav_ensure_passport_keys() {
+    local id="$1"
+    workvm_sandbox_container_compose "$id" exec -T \
+        -w /work/LocavApi \
+        app sh -c 'if [ ! -f storage/oauth-private.key ] || [ ! -f storage/oauth-public.key ]; then php artisan passport:keys --force; fi; chmod 600 storage/oauth-private.key storage/oauth-public.key'
 }
 
 workvm_sandbox_project_max() {

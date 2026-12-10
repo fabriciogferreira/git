@@ -140,6 +140,10 @@ class PlanTest(unittest.TestCase):
             porcelain_secrets('?? .env\n M .env.example\n?? "app/credentials.json"\n'),
             [".env", "app/credentials.json"],
         )
+        self.assertEqual(
+            porcelain_secrets("M  .env.testing\n M .env.testing\n?? .env.testing\n M .env.local\n"),
+            [".env.testing", ".env.local"],
+        )
         updates = pr_field_updates(
             "locav",
             [

@@ -29,6 +29,7 @@ from tests.run import (  # noqa: E402
     CACHE_ROOT,
     PNPM_PRELUDE,
     _docker_node,
+    ensure_bun_modules_writable,
     _has_git,
     _node_script,
     changed_paths,
@@ -224,6 +225,9 @@ def run_bun_typecheck(
         script = "bun run typecheck"
     else:
         script = "bunx tsc --noEmit"
+    # Sem node_modules o binário do checker não existe e o gate sai 127.
+    ensure_bun_modules_writable(repo)
+    script = f"bun install --frozen-lockfile || exit 2; {script}"
     bun = shutil.which("bun")
     if bun:
         argv = ["sh", "-c", f"cd {shlex.quote(str(repo))} && {script}"]

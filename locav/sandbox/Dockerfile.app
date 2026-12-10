@@ -1,6 +1,7 @@
 # Imagem CLI do sandbox Locav (Pest / mutation / coverage).
 # Problema: compose.slim usava php:8.3-cli sem pdo_pgsql, PCOV, git ou Composer.
 # O create falhava no artisan (vendor ausente) e pest --coverage não media.
+# GD entra porque UploadedFile::fake()->image() gera PNG e falha sem a extensão.
 # Build local no meta — não altera o Dockerfile do LocavApi.
 FROM php:8.3-cli-bookworm
 
@@ -13,7 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libpq-dev \
       libzip-dev \
       libicu-dev \
+      libpng-dev \
+      libjpeg-dev \
+      libfreetype-dev \
+      libwebp-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
+      gd \
       pdo_pgsql \
       pgsql \
       intl \
@@ -26,6 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && php -m | grep -qi pcov \
     && php -m | grep -qi pdo_pgsql \
+    && php -m | grep -qi '^gd$' \
     && command -v git >/dev/null \
     && command -v composer >/dev/null
 

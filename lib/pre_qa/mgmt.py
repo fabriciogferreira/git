@@ -138,6 +138,24 @@ def get_project_http(mgmt_token: str, project_id: str) -> dict[str, Any]:
     return raw.get("project") or raw.get("data") or raw
 
 
+def project_for_handoff(
+    mgmt_token: str,
+    project_id: str,
+    mcp_project: dict[str, Any],
+) -> dict[str, Any]:
+    """Usa o HTTP de management e, se o token estiver recusado, o payload do MCP.
+
+    O token de management pode estar vencido enquanto o MCP segue autenticado.
+    get-project-details-tool já traz funnels.steps, etapa atual e forms.
+    """
+    try:
+        return get_project_http(mgmt_token, project_id)
+    except RuntimeError as exc:
+        if "HTTP 401" not in str(exc):
+            raise
+        return mcp_project
+
+
 def toggle_checklist(mgmt_token: str, project_id: str, step_checklist_id: int) -> Any:
     return http_json(
         "POST",

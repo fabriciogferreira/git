@@ -59,7 +59,11 @@ if [ ! -f "$meta" ]; then
     exit 1
 fi
 
-exec python3 "$ROOT/lib/typecheck/run.py" \
+run_py="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+    "lib/typecheck/run.py" \
+    "$ROOT/lib/typecheck/run.py")"
+
+exec python3 "$run_py" \
     --project "$project" \
     --code "$code" \
     --meta "$meta"
