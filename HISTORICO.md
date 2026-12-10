@@ -1,5 +1,11 @@
 # Histórico
 
+## Correção: agente postava Evidência com save-media-tool
+
+- **problema:** no DOP-1306 a correção chamou `save-media-tool` para postar `### Evidência — 3º Correção`. O prompt de correção dizia “Post Evidência now”, e o agente tratou isso como ação no card.
+- **por que é um problema:** postar Evidência, Decisões e form é papel do script Finalize. A chamada MCP no paste de correção pede aprovação, duplica o post do script e foge do contrato em que o agente só gera o texto.
+- **resolvido como:** `correction.md` da Olie, Locav e Televisão manda escrever só `finalize-evidence.md`. `workflow-policy/evidence.md` e a rule `finalize-script-owns-card-writes.mdc` deixam explícito que o agente gera o markdown e o Finalize posta.
+
 ## Coverage Televisão: sandbox sem WebP no GD
 
 - **problema:** no TV-289 o Coverage do sandbox falhou em `ClinicUpdateTest` e `DoctorSignUpTest` com `LogicException: imagewebp function is not defined and image cannot be generated.` Os jobs saíram com exit 2. O GD de `televisao/api-sandbox:latest` não tinha WebP; o backend do host-card tem.

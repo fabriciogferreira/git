@@ -6,7 +6,7 @@ Index: `~/git/locav/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Author handoff **and** colleague Pass/Fail: write the markdown into `locav/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). **Do not** call `save-media-tool` for Evidência in the review/implementation paste. **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno, or PR. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
+Author handoff, correction, **and** colleague Pass/Fail: write the markdown into `locav/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). The agent only generates that text. **Do not** call `save-media-tool` for Evidência or Decisões in implementation, correction, review, or finalize Phase A/B. **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno, or PR. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
 
 | Trigger | Heading |
 | --- | --- |

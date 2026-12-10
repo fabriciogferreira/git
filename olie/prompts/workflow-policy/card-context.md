@@ -39,7 +39,7 @@ Signals: “decidir”, “a critério…”, “TBD”, `X ou Y` as a real fork
 
 1. **Stop** — list options + **recommendation** (ground in this card’s Card Spec + parent/children dumps when listed; cite CODE).
 2. User chooses → record escolha + motivo curto no plan.
-3. At author `finalize` Phase A: if any answered this round, write `finalize-decisions.md` (heading below) — **script** posts via `save-media`. Same for Evidência → `finalize-evidence.md` (`evidence.md`). Colleague Pass/Fail also writes `finalize-evidence.md` in the review paste; Finalize posts it (never `save-media` for Evidência in the agent).
+3. At author `finalize` Phase A: if any answered this round, write `finalize-decisions.md` (heading below) — **script** posts via `save-media`. Same for Evidência → `finalize-evidence.md` (`evidence.md`). Colleague Pass/Fail and correction also write `finalize-evidence.md`; Finalize posts it. The agent never calls `save-media-tool` for Evidência or Decisões.
 
 | Trigger | Heading |
 | --- | --- |

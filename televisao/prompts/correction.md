@@ -46,4 +46,4 @@ Do **not** Resolve threads here. Draft the audit checklist in chat. Public close
 
 Every finding addressed or documented; **Testes esperados** / Gap checklist cleared or deferred with user OK. Mark `prs.md` / `prs-status.json` `resolvido` when those files exist.
 
-**Do not** commit/push/PR/Format here — next is `recommendation.md` → `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'**. Post `### Evidência — {N}º Correção` now (`evidence.md`).
+**Do not** commit/push/PR/Format here — next is `recommendation.md` → `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'**. Write `### Evidência — {N}º Correção` only into `televisao/cards/{{ code }}/finalize-evidence.md` (`evidence.md`). The agent generates that markdown; it does **not** call `save-media-tool` or any other card-write MCP. Manager **Finalize** posts Evidência and Decisões.

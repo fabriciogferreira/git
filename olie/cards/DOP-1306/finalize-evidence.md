@@ -1,7 +1,7 @@
-### Evidência — 2º Correção
+### Evidência — 3º Correção
 
 **Back**
-diff: 10bf0e93..4a56d425 (sem Pint; dirty create destination vai no tip do Finalize)
+diff: 083e0547..75f33150 (rebase em develop; teste de null no edit fica no commit do Finalize)
 
 | check | resultado |
 | --- | --- |
@@ -9,4 +9,4 @@ diff: 10bf0e93..4a56d425 (sem Pint; dirty create destination vai no tip do Final
 | phpstan | n/a (binário ausente; typecheck empty) |
 | mutation | 100% no diff; meta 1 pp: n/a |
 | coverage | 100% no diff; meta 1 pp: n/a |
-| all test | 14814 passed / 10 skipped (suite completa api-main) |
+| all test | 15784 passed / 10 skipped (suite completa api-main) |

@@ -46,4 +46,4 @@ Do **not** Resolve threads or post review-body audit comments here (**Closing PR
 
 Every finding addressed or documented; **Testes esperados** / Gap checklist cleared or explicitly deferred with user OK. For each finding from `prs.md` closed this pass: set `- local: resolvido` and `prs-status.json` when those files exist.
 
-**Do not** commit/push/PR/Format here — next is `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'**. Manager **Finalize** owns commits/PRs/move. Post `### Evidência — {N}º Correção` now (`evidence.md`).
+**Do not** commit/push/PR/Format here — next is `implementation-validation.md`, then gates, then `finalize.md` **Author → 'QA/CR'**. Manager **Finalize** owns commits/PRs/move. Write `### Evidência — {N}º Correção` only into `locav/cards/{{ code }}/finalize-evidence.md` (`evidence.md`). The agent generates that markdown; it does **not** call `save-media-tool` or any other card-write MCP. Manager **Finalize** posts Evidência and Decisões.

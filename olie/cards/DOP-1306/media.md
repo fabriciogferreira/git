@@ -1,6 +1,136 @@
 # Media — DOP-1306
 
-_filter=default · 40 items_
+_filter=default · 50 items_
+
+## 01a2615e-de58-7206-94a9-9d5131b4c93e
+
+- at: `2026-12-10T19:12:16.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>Vinicius Cruz</s> para <b>Vinicius Cruz, Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
+
+## 01a2615d-eb50-7271-bc04-4b2b53623744
+
+- at: `2026-12-10T19:11:14.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2615d-e3d3-73fe-a334-9f5b8e3ecba2
+
+- at: `2026-12-10T19:11:12.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 3º Correção
+
+**Back**
+diff: 083e0547..75f33150 (rebase em develop; teste de null no edit fica no commit do Finalize)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | 100% no diff; meta 1 pp: n/a |
+| coverage | 100% no diff; meta 1 pp: n/a |
+| all test | 15784 passed / 10 skipped (suite completa api-main) |
+
+## 01a26120-d4b2-709b-aee8-d39dcb44525d
+
+- at: `2026-12-10T18:04:31.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2610e-1c11-7307-860d-94b91acf5024
+
+- at: `2026-12-10T17:44:04.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **Validação** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1306: api-main handoff](https://github.com/olie-ai/api-main/pull/779) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a2610e-1b29-7311-9d76-50b38edb1a24
+
+- at: `2026-12-10T17:44:04.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a26021-0959-7164-85f4-e8ff02bc562d
+
+- at: `2026-12-10T13:25:07.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a25c3c-2f25-73a6-819a-372dbb31522f
+
+- at: `2026-12-09T19:16:17.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25c3c-2814-73c6-8bea-f2d28872b806
+
+- at: `2026-12-09T19:16:16.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º Correção
+
+**Back**
+diff: 10bf0e93..4a56d425 (sem Pint; dirty create destination vai no tip do Finalize)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | 100% no diff; meta 1 pp: n/a |
+| coverage | 100% no diff; meta 1 pp: n/a |
+| all test | 14814 passed / 10 skipped (suite completa api-main) |
+
+## 01a25c3c-25bb-7296-a40a-4bd760cd5bfd
+
+- at: `2026-12-09T19:16:15.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Adicione informações sobre o que precisa ser atualizado</b> alterada de <s>## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
+
+### Correção QA/CR
+
+`PATCH`/`edit` que deixar o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) responde **422**.</s> para <b>## Nested step assistants
+
+Documentar o CRUD aninhado:
+
+`/project-funnels/{project_funnel}/steps/{step}/assistants`
+
+- `GET` index, `POST` store, `GET` show, `PATCH`/`PUT` update, `DELETE` destroy
+- Path params: `project_funnel`, `step`, `assistant`
+- Soft-delete / 402 / ownership do funil conforme a implementação
+
+As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-1291); marcar como supersedidas no Postman se fizer sentido.
+
+### Correção QA/CR
+
+`POST`/`create` e `PATCH`/`edit` que deixarem o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) respondem **422**.</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a25bab-0edf-7097-a725-ae696b26ade4
 

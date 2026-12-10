@@ -1,0 +1,20 @@
+---
+description: Evita o agente postar Evidência, Decisões ou form no card; o script Finalize é quem executa essas ações
+alwaysApply: true
+---
+
+# Finalize script owns card writes
+
+O agente **gera o texto**. O script **Finalize** executa a ação no card.
+
+## Always
+
+- Evidência e Decisões: gravar só em `finalize-evidence.md` / `finalize-decisions.md` sob `*/cards/<CODE>/`.
+- Form de documentação: gravar só em `pre-qa-docs.json`.
+- Deixar o manager **Finalize** chamar `save-media-tool`, `set-form-answers-tool`, move de etapa, checklist, commit, push e PR.
+
+## Never
+
+- Chamar `save-media-tool` para postar `### Evidência` ou `### Decisões` em implementation, correction, colleague review ou `finalize.md`.
+- Chamar `set-form-answers-tool` no paste de implementação ou correção.
+- Tratar “Post Evidência now” como ordem para MCP. Isso significa escrever o arquivo local.

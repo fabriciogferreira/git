@@ -1,6 +1,6 @@
 # DOP-1306 — [Config IA] 1.13 Assistentes da etapa
 
-_Dumped at 2026-12-09T13:37:48-03:00_
+_Dumped at 2026-12-10T16:12:17-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -17,7 +17,7 @@ Permite consultar e gerenciar assistentes de uma etapa pelas rotas REST aninhada
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1452` QA/CR (catalog: **QA/CR**)
 
 ## Docs form (Finalize)
 
@@ -38,7 +38,7 @@ As rotas legadas em `/steps/{step}/assistants` continuam (tela atual até DOP-12
 
 ### Correção QA/CR
 
-`PATCH`/`edit` que deixar o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) responde **422**.
+`POST`/`create` e `PATCH`/`edit` que deixarem o assistente sem destino de resultado (`result_as_media` falso e `result_as_dynamic_form` vazio) respondem **422**.
 
 ## Parent
 

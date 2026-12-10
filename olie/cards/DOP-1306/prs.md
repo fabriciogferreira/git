@@ -1,11 +1,12 @@
 # PRs do card
 
-_Dumped at 2026-12-09T13:37:48-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-10T16:12:17-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
 Thread já resolvida no GitHub entra como resolvido também.
 Cada PR OPEN traz `mergeable` / `mergeStateStatus` (via `gh`); `CONFLICTING` ou `DIRTY` → `**merge conflict: yes**` (finding obrigatório na correção).
+Cada PR também traz `### Checks`: resultado das Actions (`statusCheckRollup`) e, se falhou, o motivo.
 
 Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"status": "resolvido", "note": "..."}}}}`.
 
@@ -16,9 +17,31 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 - reviewDecision: `CHANGES_REQUESTED`
 - branch: `feature/DOP-1306-manage-step-assistants`
 - url: https://github.com/olie-ai/api-main/pull/779
-- mergeable: `CONFLICTING`
-- mergeStateStatus: `DIRTY`
-- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `BLOCKED`
+
+### Checks
+
+- **tests (shard 1/4)** · workflow `Tests` · status `IN_PROGRESS` · conclusion `—`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025282/job/149433271814
+
+- **lint-commits** · workflow `Conventional Commits` · status `COMPLETED` · conclusion `SUCCESS`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025421/job/149433271939
+
+- **tests (shard 2/4)** · workflow `Tests` · status `IN_PROGRESS` · conclusion `—`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025282/job/149433271893
+
+- **tests (shard 3/4)** · workflow `Tests` · status `IN_PROGRESS` · conclusion `—`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025282/job/149433272025
+
+- **tests (shard 4/4)** · workflow `Tests` · status `IN_PROGRESS` · conclusion `—`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025282/job/149433271871
+
+- **run-phpstan** · workflow `Tests` · status `IN_PROGRESS` · conclusion `—`
+  - url: https://github.com/olie-ai/api-main/actions/runs/48625025282/job/149433271416
+
+- **security/snyk (guilherme22001)** · workflow `—` · status `SUCCESS` · conclusion `SUCCESS`
+  - url: https://app.snyk.io/org/guilherme22001/pr-checks/45c867a0-bf92-4070-bbda-c466a8910001
 
 ### Reviews
 
@@ -51,4 +74,24 @@ _nenhuma_
 
 ### Comentários gerais
 
-_nenhum_
+**fabriciogferreira** · 2026-12-09T19:16:17Z · comment `7562859039`
+
+- local: `resolvido` — Auditoria da correção anterior; sem pedido novo de produto
+
+## Auditoria — correção DOP-1306
+
+- **F1 (bloqueante):** `UpdateStepAssistant` valida destino mesclado → 422 se `result_as_media` falso e `result_as_dynamic_form` vazio; testes REST + MCP. `StoreStepAssistant` alinhado na mesma regra no create (dirty → commit Finalize).
+- **F2:** texto MCP do schema de exclusividade ajustado.
+- **F3:** DELETE 200 mantido (contrato do épico).
+- **F4/F5:** corpo do PR e rebase/force-with-lease no tip via Finalize.
+
+**fabriciogferreira** · 2026-12-10T19:11:14Z · comment `7597395273`
+
+- local: `aberto`
+
+## Auditoria — correção DOP-1306
+
+- **F1 (bloqueante):** `UpdateStepAssistant` valida destino mesclado → 422 se `result_as_media` falso e `result_as_dynamic_form` vazio; testes REST + MCP. `StoreStepAssistant` alinhado na mesma regra no create (dirty → commit Finalize).
+- **F2:** texto MCP do schema de exclusividade ajustado.
+- **F3:** DELETE 200 mantido (contrato do épico).
+- **F4/F5:** corpo do PR e rebase/force-with-lease no tip via Finalize.

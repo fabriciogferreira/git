@@ -87,7 +87,7 @@ alwaysApply: false
 | `life.md` | Vida operacional (hardware, host, fluxos, atritos) num só lugar. Não substitui o HISTORICO. |
 | `host-cards-no-vm.md` | Contrato host-card (aceite cumprido — programação só no jarvis). |
 | `olie/prompts/` | Prompts do projeto **Olie** (colar no agente; ao lado de `olie/cards/`). Inglês, Markdown; aspas / `{{ }}` não se traduz. |
-| `olie/prompts/workflow-policy.md` + `workflow-policy/` | Índice fino + módulos (`tools`, `gates`, `board`, `host`, `card-context`, `evidence`). Agente abre só o módulo do prompt. |
+| `olie/prompts/workflow-policy.md` + `workflow-policy/` | Índice fino + módulos (`tools`, `gates`, `board`, `host`, `card-context`, `evidence`). Agente abre só o módulo do prompt. Evidência: agente escreve o arquivo; Finalize posta. |
 | `locav/prompts/` | Prompts Locav + `workflow-policy/` modular (como Olie). |
 | `televisao/prompts/` | Prompts Televisão + `workflow-policy/` modular (como Olie). |
 | `vid2agent-code/prompts/` | Prompts do projeto **vid2agent-code**. |
