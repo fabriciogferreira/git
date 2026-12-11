@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize: destroy abortava e o Close ficava sem meta.json
+
+- **problema:** no DOP-1137 o Finalize de produção passou, moveu o card para Concluído e o destroy do host-card saiu com erro. O workspace ficou só com `worktree/api-main/storage/framework`. O Close seguinte respondeu `card ausente: olie-dop-1137` e saiu com código 1. O DOP-1299 gravou o mesmo erro de destroy.
+- **por que é um problema:** o Finalize executa o bin do clone meta do card. O destroy apaga esse clone e depois faz `source` de `lib/host-card-proxy.sh` a partir dele. Com `set -e`, o arquivo ausente aborta o teardown. O `rm -rf` ainda pode perder a corrida com um diretório recriado em `storage/framework`. Sem `meta.json`, o Close recusa o card e a janela fica presa no workspace quebrado. O erro gravado no artefato corta em 400 caracteres e esconde a falha real.
+- **resolvido como:** `workvm_host_card_load_proxy_helpers` carrega o proxy antes de apagar o clone e, se o arquivo do clone já sumiu, lê o checkout vivo. `workvm_host_card_rm_card_dir` tenta de novo a remoção e falha se o diretório continuar. Destroy sem `meta.json` também apaga o resto. Close sem `meta.json` remove esse resto, fecha a janela Cursor do card e retorna 0. O artefato do Finalize guarda o fim do stderr do destroy, não só os primeiros 400 caracteres.
+
 ## Correção: agente postava Evidência com save-media-tool
 
 - **problema:** no DOP-1306 a correção chamou `save-media-tool` para postar `### Evidência — 3º Correção`. O prompt de correção dizia “Post Evidência now”, e o agente tratou isso como ação no card.

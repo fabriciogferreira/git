@@ -2471,6 +2471,47 @@ workvm_host_card_status() {
     cat "$meta"
 }
 
+# Finalize roda o bin do clone meta do card. Esse clone some no destroy;
+# um source posterior de host-card-proxy.sh falha com ENOENT e aborta o
+# script (set -e), deixando o Close sem meta.json.
+workvm_host_card_load_proxy_helpers() {
+    local candidate live
+    if declare -F workvm_host_card_proxy_reload >/dev/null 2>&1; then
+        return 0
+    fi
+    candidate="$(workvm_host_card_meta_repo)/lib/host-card-proxy.sh"
+    live="$(workvm_host_card_git_root)/lib/host-card-proxy.sh"
+    if [ -f "$candidate" ]; then
+        # shellcheck source=/dev/null
+        source "$candidate"
+        return 0
+    fi
+    if [ -f "$live" ]; then
+        # shellcheck source=/dev/null
+        source "$live"
+        return 0
+    fi
+    workvm_host_card_log "host-card-proxy.sh ausente — reload do proxy pulado"
+    return 1
+}
+
+# rm do diretório do card, com segunda tentativa se um watcher recriar
+# storage/framework enquanto a árvore some.
+workvm_host_card_rm_card_dir() {
+    local dir="$1"
+    [ -e "$dir" ] || return 0
+    workvm_host_card_rm_rf "$dir" || true
+    if [ -e "$dir" ]; then
+        sleep 1
+        workvm_host_card_rm_rf "$dir" || true
+    fi
+    if [ -e "$dir" ]; then
+        workvm_host_card_log "falha ao remover diretório do card: $dir"
+        return 1
+    fi
+    return 0
+}
+
 workvm_host_card_destroy() {
     local project="" code=""
     while [ $# -gt 0 ]; do
@@ -2492,13 +2533,18 @@ workvm_host_card_destroy() {
     dir="$(workvm_host_card_dir "$project" "$id")"
     meta="$(workvm_host_card_meta_path "$project" "$id")"
     if [ ! -f "$meta" ]; then
-        # Mesmo sem meta: derruba mut/cov/ad-hoc órfãos do CODE (GC / re-run).
+        # Mesmo sem meta: derruba mut/cov/ad-hoc órfãos do CODE (GC / re-run)
+        # e o resto que um destroy parcial deixou (Close precisa disso limpo).
         workvm_host_card_log "meta ausente ($id) — só sandboxes/redes do código"
         workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
         WORKVM_SANDBOX_NET_MIN_AGE_S=0 workvm_host_card_prune_docker_networks || true
+        if [ -d "$dir" ]; then
+            workvm_host_card_rm_card_dir "$dir" || return 1
+        fi
         workvm_host_card_log "já ausente: $id"
         return 0
     fi
+    workvm_host_card_load_proxy_helpers || true
     workspace="$(python3 -c "import json;print(json.load(open('$meta')).get('workspace',''))")"
     compose_project="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project',''))")"
     compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
@@ -2548,7 +2594,11 @@ workvm_host_card_destroy() {
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
         rm -f "$workspace"
     fi
-    workvm_host_card_rm_rf "$dir" || true
+    if ! workvm_host_card_rm_card_dir "$dir"; then
+        workvm_host_card_maybe_stop_shared_data "$project" "$id" >/dev/null || true
+        workvm_host_card_maybe_stop_proxy "$id" >/dev/null || true
+        return 1
+    fi
     # Depois do rm do meta: exclude_id já não existe; conta só outros runtimes.
     workvm_host_card_maybe_stop_shared_data "$project" "$id" >/dev/null || true
     workvm_host_card_maybe_stop_proxy "$id" >/dev/null || true
@@ -2559,13 +2609,14 @@ workvm_host_card_destroy() {
 
     # Open Recent do Cursor ainda listava o .code-workspace apagado.
     if [ -n "$workspace" ]; then
-        workvm_host_card_forget_cursor_workspace "$workspace"
+        workvm_host_card_forget_cursor_workspace "$workspace" || true
     fi
 
-    # Drop DNS routes for this card (meta already gone).
-    # shellcheck source=host-card-proxy.sh
-    source "$(workvm_host_card_meta_repo)/lib/host-card-proxy.sh"
-    workvm_host_card_proxy_reload || true
+    # Drop DNS routes for this card (meta already gone). Helpers were loaded
+    # before the clone meta was removed; fallback reads the live checkout.
+    if workvm_host_card_load_proxy_helpers; then
+        workvm_host_card_proxy_reload || true
+    fi
 
     # Colleague review deixa api-main/olie-fronts na branch do card; volta à base.
     workvm_host_card_restore_clone_bases "$project" "$id" || true
@@ -3034,8 +3085,23 @@ workvm_host_card_close() {
     dir="$(workvm_host_card_dir "$project" "$id")"
     meta="$(workvm_host_card_meta_path "$project" "$id")"
     if [ ! -f "$meta" ]; then
-        workvm_host_card_log "card ausente: $id"
-        return 1
+        # Finalize→Concluído já destrói o host-card. Close depois disso
+        # precisa limpar resto e fechar a janela, em vez de falhar.
+        workspace="$(workvm_host_card_git_root)/${project}/${id}.code-workspace"
+        if [ -d "$dir" ]; then
+            workvm_host_card_log "meta ausente ($id) — removendo resto do destroy"
+            workvm_host_card_sandbox_prewarm_cancel "$project" "$code" || true
+            workvm_host_card_rm_card_dir "$dir" || return 1
+        else
+            workvm_host_card_log "já destruído: $id"
+        fi
+        # shellcheck source=session.sh
+        source "$(workvm_host_card_meta_repo)/lib/session.sh" 2>/dev/null \
+            || source "$(workvm_host_card_git_root)/lib/session.sh"
+        workvm_close_cursor_workspace "$workspace" || true
+        workvm_host_card_log "closed $id"
+        printf 'id=%s\n' "$id"
+        return 0
     fi
 
     workspace="$(python3 -c "import json;print(json.load(open('$meta')).get('workspace') or '')")"

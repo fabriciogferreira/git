@@ -137,7 +137,9 @@ def destroy_host_card_after_done(
     )
     if cp.returncode != 0:
         err = (cp.stderr or cp.stdout or f"exit {cp.returncode}").strip()
-        return {"status": "error", "error": err[:400], "e2e_renames": e2e_rows}
+        if len(err) > 1200:
+            err = err[:400] + "\n…\n" + err[-800:]
+        return {"status": "error", "error": err, "e2e_renames": e2e_rows}
     return {"status": "destroyed", "e2e_renames": e2e_rows}
 
 
