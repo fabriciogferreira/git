@@ -44,55 +44,56 @@ EOF
 
 while true; do
     menu "$MAIN_MENU" "$MAIN_TITLE"
+    ACTION_ROOT=$(manager_action_root "$SCRIPT_DIR")
 
     case "$MENU_RESULT" in
         Prepare)
-            "$SCRIPT_DIR/actions/prepare.sh"
+            "$ACTION_ROOT/actions/prepare.sh"
             terminal_raw
             ;;
         Open)
             # Open serve para abrir outro card: sem contexto, escolhe na lista.
-            MANAGER_CONTEXT_PROJECT= MANAGER_CONTEXT_CODE= "$SCRIPT_DIR/actions/open.sh"
+            MANAGER_CONTEXT_PROJECT= MANAGER_CONTEXT_CODE= "$ACTION_ROOT/actions/open.sh"
             terminal_raw
             ;;
         Close)
-            "$SCRIPT_DIR/actions/close.sh"
+            "$ACTION_ROOT/actions/close.sh"
             terminal_raw
             ;;
         Stop)
-            "$SCRIPT_DIR/actions/stop.sh"
+            "$ACTION_ROOT/actions/stop.sh"
             terminal_raw
             ;;
         "Card Spec")
-            "$SCRIPT_DIR/actions/card-spec.sh"
+            "$ACTION_ROOT/actions/card-spec.sh"
             terminal_raw
             ;;
         Gap)
-            "$SCRIPT_DIR/actions/gap.sh"
+            "$ACTION_ROOT/actions/gap.sh"
             terminal_raw
             ;;
         Tests)
-            "$SCRIPT_DIR/actions/tests.sh"
+            "$ACTION_ROOT/actions/tests.sh"
             terminal_raw
             ;;
         "Test Changed")
-            "$SCRIPT_DIR/actions/tests.sh" --changed
+            "$ACTION_ROOT/actions/tests.sh" --changed
             terminal_raw
             ;;
         Coverage)
-            "$SCRIPT_DIR/actions/coverage.sh"
+            "$ACTION_ROOT/actions/coverage.sh"
             terminal_raw
             ;;
         Mutation)
-            "$SCRIPT_DIR/actions/mutation.sh"
+            "$ACTION_ROOT/actions/mutation.sh"
             terminal_raw
             ;;
         Typecheck)
-            "$SCRIPT_DIR/actions/typecheck.sh"
+            "$ACTION_ROOT/actions/typecheck.sh"
             terminal_raw
             ;;
         Finalize)
-            "$SCRIPT_DIR/actions/pre-qa.sh"
+            "$ACTION_ROOT/actions/pre-qa.sh"
             terminal_raw
             ;;
         Exit)

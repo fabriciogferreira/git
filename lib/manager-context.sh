@@ -71,6 +71,24 @@ manager_context_register_card() {
     fi
 }
 
+# Pasta de onde o menu dispara actions/.
+# Problema: o Finalize→Concluído apaga o clone meta do card, e o manager
+# que já estava aberto ainda chama "$SCRIPT_DIR/actions/close.sh" nesse
+# caminho. O Close então não executa. Se o clone sumiu, usa o checkout vivo.
+manager_action_root() {
+    preferred=$1
+    if [ -n "$preferred" ] && [ -f "$preferred/actions/close.sh" ]; then
+        printf '%s\n' "$preferred"
+        return 0
+    fi
+    live=${GIT_ROOT:-$HOME/git}
+    if [ -f "$live/actions/close.sh" ]; then
+        printf '%s\n' "$live"
+        return 0
+    fi
+    printf '%s\n' "$preferred"
+}
+
 # Exporta MANAGER_CONTEXT_PROJECT / MANAGER_CONTEXT_CODE (vazios sem contexto).
 manager_context_load() {
     MANAGER_CONTEXT_PROJECT=

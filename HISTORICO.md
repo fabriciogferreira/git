@@ -1,5 +1,11 @@
 # Histórico
 
+## Close: menu do card não achava actions/ depois do destroy
+
+- **problema:** no DOP-1298 o Finalize de produção passou, moveu o card para Concluído e destruiu o host-card. A janela `olie-dop-1298 (Workspace)` ficou aberta. O Close do manager dessa janela não executava: o menu chamava `actions/close.sh` no clone meta já apagado.
+- **por que é um problema:** `manager.sh` guarda `SCRIPT_DIR` do clone do card. Depois do destroy esse caminho não existe, então Close, Stop e as outras ações do menu falham antes de rodar. O Close sem `meta.json` já sabe limpar o resto e fechar a janela, mas o menu do card destruído não chega a chamá-lo.
+- **resolvido como:** `manager_action_root` em `lib/manager-context.sh` devolve `SCRIPT_DIR` enquanto `actions/close.sh` existir ali. Se o clone sumiu, devolve `GIT_ROOT` ou `~/git`. O menu usa essa pasta em cada ação. O caso está em `lib/manager_action_root_test.sh`.
+
 ## Finalize: destroy abortava e o Close ficava sem meta.json
 
 - **problema:** no DOP-1137 o Finalize de produção passou, moveu o card para Concluído e o destroy do host-card saiu com erro. O workspace ficou só com `worktree/api-main/storage/framework`. O Close seguinte respondeu `card ausente: olie-dop-1137` e saiu com código 1. O DOP-1299 gravou o mesmo erro de destroy.

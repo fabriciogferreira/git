@@ -37,6 +37,9 @@ lib/**/*.pyc
 !life.md
 !host-setup.md
 !host-cards-no-vm.md
+# Planos de desenho ainda não implementados (gitignore padrão ignora tudo)
+!plans/
+!plans/**
 !manager.sh
 !config/
 !config/**
