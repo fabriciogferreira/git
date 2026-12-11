@@ -36,7 +36,7 @@ Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`l
 
 **Shared `televisao-api` + `.env.testing`:** the file is **tracked**. Do **not** `git update-index --skip-worktree` on it (hides dirt; Cursor/`git pull` then aborts when `preview` changes the file). Host-card Pest DB comes from compose / `phpunit` `force=true` + bridge `DB_DATABASE`, not from a local skip-worktree patch. Ensure/`workvm_pull_repo` restores HEAD and clears that bit when present.
 
-**Teardown (automatic):** Finalize production Pass→Concluído destroys the host-card (script). Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-televisao-data` while other cards need it.
+**Teardown (automatic):** Finalize production Pass→Concluído leaves the host-card in place. Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-televisao-data` while other cards need it.
 
 **Several cards:** one ensure/workspace per CODE.
 

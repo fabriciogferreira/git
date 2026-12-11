@@ -45,7 +45,7 @@ O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
 | --- | --- |
 | Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
 | QA/CR | exige `finalize-evidence.md`; posta Evidência antes do move; `pass` → commit dirty + Format (+ Scribe no Televisão) + push tip + `gh pr review --approve` nos PRs abertos da branch; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit, sem approve); card já em Validação com `review-outcome` pass → só aprova (não move de novo) |
-| Revisão produção / Revisão de produção (L/T) | `pass` → Concluído + destroy automático do host-card (`destroy` no artefato); `fail` → Corrigir (move-only). Login `purge-done` limpa Concluído ≥10d. Agente não roda destroy. |
+| Revisão produção / Revisão de produção (L/T) | `pass` → Concluído (o host-card permanece); `fail` → Corrigir (move-only). Login `purge-done` limpa Concluído ≥10d. Agente não roda destroy. |
 
 ## `latest.json` (version 1)
 

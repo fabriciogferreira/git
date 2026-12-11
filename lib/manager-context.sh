@@ -72,7 +72,7 @@ manager_context_register_card() {
 }
 
 # Pasta de onde o menu dispara actions/.
-# Problema: o Finalize→Concluído apaga o clone meta do card, e o manager
+# Problema: um destroy do host-card apaga o clone meta, e o manager
 # que já estava aberto ainda chama "$SCRIPT_DIR/actions/close.sh" nesse
 # caminho. O Close então não executa. Se o clone sumiu, usa o checkout vivo.
 manager_action_root() {

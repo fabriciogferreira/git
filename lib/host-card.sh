@@ -3085,8 +3085,8 @@ workvm_host_card_close() {
     dir="$(workvm_host_card_dir "$project" "$id")"
     meta="$(workvm_host_card_meta_path "$project" "$id")"
     if [ ! -f "$meta" ]; then
-        # Finalize→Concluído já destrói o host-card. Close depois disso
-        # precisa limpar resto e fechar a janela, em vez de falhar.
+        # Um destroy anterior (purge do login) pode ter apagado o host-card.
+        # Close depois disso precisa limpar resto e fechar a janela, em vez de falhar.
         workspace="$(workvm_host_card_git_root)/${project}/${id}.code-workspace"
         if [ -d "$dir" ]; then
             workvm_host_card_log "meta ausente ($id) — removendo resto do destroy"

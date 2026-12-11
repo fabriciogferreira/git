@@ -34,4 +34,4 @@ Execute the plan on production. Record URL/area, action, expected vs observed (r
 
 Pass → every planned criterion ok + deploy confirmed; propose Concluído. Fail → propose Corrigir (do not fix here). Blocked → missing access/data/deploy/observable surface.
 
-Write `locav/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. Do not move. The user runs manager **Finalize**. After a pass artifact: destroy + main compose down (`workflow-policy/host.md`). Evidence table — **Production review** template in `workflow-policy/evidence.md`. Meta commit media analyses before destroy.
+Write `locav/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. Do not move. The user runs manager **Finalize**. After a pass artifact, leave the host-card in place; login `purge-done` destroys it later. Evidence table — **Production review** template in `workflow-policy/evidence.md`. Meta commit media analyses at close.

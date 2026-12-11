@@ -16,7 +16,7 @@ Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` /
 
 ## Card media analyses
 
-Write under `olie/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media pass (same dir as Card Spec). Never create a lowercase sibling. Commit/push only at author `finalize` (if dirty), or in `finalize.md` before a production destroy — not mid-impl/correction.
+Write under `olie/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media pass (same dir as Card Spec). Never create a lowercase sibling. Commit/push only at author `finalize` (if dirty), or in `finalize.md` on a production Pass — not mid-impl/correction.
 
 ## Closing PR review feedback
 

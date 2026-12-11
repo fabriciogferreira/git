@@ -91,7 +91,7 @@ fi
 printf '\n========================================\n'
 if [ "$STATUS" -eq 0 ]; then
     printf 'Card fechado.\n'
-    printf 'Meta/worktree preservados (Open retoma). Teardown apaga no Finalize→Concluído / purge do login.\n'
+    printf 'Meta/worktree preservados (Open retoma). Teardown apaga no purge do login.\n'
 else
     printf 'Falha ao fechar o card (exit %s).\n' "$STATUS"
 fi

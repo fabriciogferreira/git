@@ -8,7 +8,7 @@ Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`wo
 
 1. Assume host-card **open** (no re-`ensure`). Local stack ≠ production evidence. Manager **Prepare** on 'Revisão produção' starts the execution — do not start one from chat.
 2. **Card Spec** at `olie/cards/dop-1298/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
-3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close (before destroy).
+3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close.
 4. **gui1 only:** load URL + accounts from `~/.config/environment.d/olie-gui1.conf` (`OLIE_GUI1_*` — **Production verification** in `workflow-policy/host.md`). Missing file/vars → **Blocked** (ask user to create the conf; do not invent passwords). Not esolie / `*.olie.localhost`.
 5. reCAPTCHA challenge → unlock browser, ask user to solve, continue after they confirm. Do not solve it yourself.
 6. Do not print or repeat passwords/tokens/PII in chat, report, or card.
@@ -50,8 +50,8 @@ Execute the plan on the scenario you set up. Payments: **Payment test cards** in
 - **Fail** → criterion, steps, expected/actual, impact; next stage is 'Corrigir' — do not fix here
 - **Blocked** → login/creds/deploy missing, or product cannot create the needed surface; **not** “scenario wasn’t already there”
 
-Do **not** move and do **not** destroy. Write `olie/cards/dop-1298/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
+Do **not** move and do **not** destroy. Write `olie/cards/dop-1298/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Concluído'; Fail → 'Corrigir'; Blocked stays. Login `purge-done` destroys the host-card later.
 
 ## Done
 
-Report code, plan criteria, setup created, each result, and the verdict. Post `### Evidência — {N}º Revisão produção` via `save-media-tool` using the **Production review** template in `workflow-policy/evidence.md`. Meta commit/push of new analyses happens in `finalize.md` before destroy.
+Report code, plan criteria, setup created, each result, and the verdict. Post `### Evidência — {N}º Revisão produção` via `save-media-tool` using the **Production review** template in `workflow-policy/evidence.md`. Meta commit/push of new analyses happens in `finalize.md`.

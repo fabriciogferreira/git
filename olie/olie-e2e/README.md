@@ -71,7 +71,7 @@ CAPTCHA"). Do not stub the management API. Do not comment out or delete
 
 Arquivos em `tests/features/` são da **suite do projeto**, não da branch do card.
 Nome descritivo só (`content-scroll-to-bottom.spec.ts`), **sem** `dop-1168-` /
-`os-570-`. Finalize→Concluído e o purge do login tiram o prefixo se ainda existir
+`os-570-`. O purge do login tira o prefixo se ainda existir
 (`lib/host_card_e2e_strip_code.py`). `test.describe` / dados de seed podem citar
 o CODE; o **filename** não.
 

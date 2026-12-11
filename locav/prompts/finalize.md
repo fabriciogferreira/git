@@ -54,6 +54,6 @@ After the artifact: confirm `approvals` in `latest.json`. Do not approve PRs you
 
 The production review writes the same file with `pass` or `fail` (`blocked` does not get a pass/fail file). The user runs **Finalize**. The script moves `pass` → 'Concluído' and `fail` → 'Corrigir'.
 
-After a pass artifact: commit/push new `locav/cards/{CODE}/` analyses if needed. The **Finalize script** destroys the host-card on Concluído (login `purge-done` catches leftovers). Do **not** run destroy yourself. Do not move again.
+After a pass artifact: commit/push new `locav/cards/{CODE}/` analyses if needed. Leave the host-card in place. Login `purge-done` destroys Concluído cards later. Do **not** run destroy yourself. Do not move again.
 
 Name the destination in any confirm UI. Incoming restrictions: fill the form, then retry the move once (`workflow-policy/board.md`).

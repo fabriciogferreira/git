@@ -26,7 +26,7 @@ Shell do agente: `required_permissions: ["all"]` no ensure (grava `~/.cursor/mcp
 
 ## Teardown (automático)
 
-Não há menu Destroy nem comando de chat. Finalize→Concluído e o purge do login (`project-start`) chamam `workvm-host-card destroy` por baixo. Remove compose do card, redes/volumes desse projeto, clones (`worktree/`) / metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards.
+Não há menu Destroy nem comando de chat. O purge do login (`project-start`) chama `workvm-host-card destroy` por baixo. O Finalize de produção não destrói o host-card. Remove compose do card, redes/volumes desse projeto, clones (`worktree/`) / metadados e workspace gerado. **Não** derruba `hc-*-data` compartilhado nem outros cards.
 
 ## Sandbox filho
 

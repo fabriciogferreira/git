@@ -18,7 +18,7 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
   status  --project <…> --code <CODE>
   stop    --project <…> --code <CODE>
   close   --project <…> --code <CODE>
-  destroy --project <…> --code <CODE>  # interno: Finalize→Concluído / purge-done (sem menu)
+  destroy --project <…> --code <CODE>  # interno: purge-done do login (sem menu)
   purge-done [--days N] [--dry-run]   # Concluído ≥N d (default 10); login chama isto
   list
   agent-ensure --project <…> --code <CODE>   # pedido ao bridge (sandbox-safe)

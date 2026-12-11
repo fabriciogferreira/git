@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize de produção destruía o host-card na hora
+
+- **problema:** o Finalize de Pass da revisão de produção movia o card para Concluído e em seguida destruía o host-card. No DOP-1143 isso apagou o worktree logo depois do move.
+- **por que é um problema:** o login já faz esse teardown com `purge-done` (Concluído ≥10d, worktree limpo). Destruir no Finalize some com o card antes dessa limpeza e fecha a janela no meio do fluxo.
+- **resolvido como:** `lib/pre_qa/run.py` não chama mais destroy depois do move para Concluído. O host-card permanece; `purge-done` no login continua sendo o teardown.
+
 ## Close: menu do card não achava actions/ depois do destroy
 
 - **problema:** no DOP-1298 o Finalize de produção passou, moveu o card para Concluído e destruiu o host-card. A janela `olie-dop-1298 (Workspace)` ficou aberta. O Close do manager dessa janela não executava: o menu chamava `actions/close.sh` no clone meta já apagado.
@@ -142,7 +148,7 @@
 
 - **problema:** `destroy` só derrubava slots `mut-/cov-<code>-0..3` e dependia do hook para compose down (Locav não tinha). Sandboxes ad-hoc (`dop1136-reorder`) e redes ficavam. Cards em Concluído sem `finish card`/Destroy ocupavam disco e `*_sb_net` por semanas; acoplar GC ao `open` atrasaria o card errado. Specs e2e privados ficavam `dop-NNNN-*.spec.ts` depois do merge. Menu Destroy / `finish card` pediam teardown manual.
 - **por que é um problema:** próximo open/Mutation falha com address pool `fully subnetted`; RAM/disco de cards mortos; GC manual esquecido; filename de teste amarra suite do projeto à branch.
-- **resolvido como:** `lib/host-card.sh` — `sandbox_ids_for_code` (mut/cov + ad-hoc por CODE) no close/destroy; destroy faz compose `down -v`, prune de redes, e limpa sandboxes mesmo sem meta. `bin/workvm-host-card-purge-done` + `lib/host_card_purge_done.py` — no login (`project-start`) destrói cards locais em Concluído ≥10d com worktree limpo. Finalize production Pass → Concluído chama destroy. `lib/host_card_e2e_strip_code.py` tira o prefixo CODE de `olie-e2e/tests/features/`. Removidos menu **Destroy**, `actions/destroy.sh` e o chat command `finish card` (prompts/gates/host). CLI `destroy` fica só para Finalize/purge.
+- **resolvido como:** `lib/host-card.sh` — `sandbox_ids_for_code` (mut/cov + ad-hoc por CODE) no close/destroy; destroy faz compose `down -v`, prune de redes, e limpa sandboxes mesmo sem meta. `bin/workvm-host-card-purge-done` + `lib/host_card_purge_done.py` — no login (`project-start`) destrói cards locais em Concluído ≥10d com worktree limpo. `lib/host_card_e2e_strip_code.py` tira o prefixo CODE de `olie-e2e/tests/features/`. Removidos menu **Destroy**, `actions/destroy.sh` e o chat command `finish card` (prompts/gates/host). CLI `destroy` fica para o purge do login.
 
 ## Finalize colleague Pass não aprovava os PRs
 
