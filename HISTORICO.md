@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize: push NFF pós-rebase sem `--force-with-lease`
+
+- **problema:** no DOP-1140 o Finalize author commitou e Formatou, mas o push saiu `needs_work` com `non-fast-forward` depois do rebase da correção em `develop`. O tip local e o remoto divergiram; o script só tentava `git push` normal.
+- **por que é um problema:** o PR ficava no tip pré-rebase, forms/move não rodavam, e o `agent_actions` pedia “Rebase/resolve” mesmo com o rebase já feito. Todo card que rebaseia na correção batia no mesmo muro.
+- **resolvido como:** `push_card_branch` em `lib/pre_qa/run.py` — após NFF, `fetch` + só `--force-with-lease` quando HEAD e `origin/<branch>` divergem (nunca se só estamos atrás; nunca em develop/preview/main/master). Helpers testáveis em `plan.py`. Docs: `ARTIFACT.md`.
+
 ## Finalize de produção destruía o host-card na hora
 
 - **problema:** o Finalize de Pass da revisão de produção movia o card para Concluído e em seguida destruía o host-card. No DOP-1143 isso apagou o worktree logo depois do move.

@@ -3,6 +3,7 @@ import unittest
 
 from pre_qa.plan import (
     EVIDENCE_FILENAME,
+    allow_force_with_lease,
     assignee_github_hints,
     audit_bodies_for,
     author_handoff_blocker,
@@ -21,6 +22,7 @@ from pre_qa.plan import (
     previous_author_evidence_gap,
     project_has_assignee,
     project_has_revisor,
+    push_stderr_is_non_fast_forward,
     repos_for,
     restriction_needs_assignee,
     restriction_needs_revisor,
@@ -315,6 +317,29 @@ class PlanTest(unittest.TestCase):
             ["viniciusrvcruz"],
         )
         self.assertEqual(reviewers_from_config(["@me"], defaults={}), [])
+
+    def test_push_nff_and_force_with_lease_guards(self) -> None:
+        self.assertTrue(
+            push_stderr_is_non_fast_forward(
+                "! [rejected] feature/x -> feature/x (non-fast-forward)\n"
+                "error: failed to push some refs\n"
+                "hint: Updates were rejected because the tip of your current branch is behind\n"
+                "hint: its remote counterpart. If you want to integrate the remote changes,\n"
+                "hint: use 'git pull' before pushing again.\n"
+                "hint: See the 'Note about fast-forwards' in 'git push --help' for details.\n"
+            )
+        )
+        self.assertTrue(
+            push_stderr_is_non_fast_forward(
+                "error: failed to push some refs to 'origin'\nhint: Updates were rejected. hint: fetch first"
+            )
+        )
+        self.assertFalse(push_stderr_is_non_fast_forward("Permission denied (publickey)."))
+        self.assertTrue(allow_force_with_lease("feature/DOP-1140-funnel-config-unified-api"))
+        self.assertFalse(allow_force_with_lease("develop"))
+        self.assertFalse(allow_force_with_lease("preview"))
+        self.assertFalse(allow_force_with_lease("main"))
+        self.assertFalse(allow_force_with_lease(""))
 
 
 if __name__ == "__main__":

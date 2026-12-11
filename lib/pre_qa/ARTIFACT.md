@@ -43,8 +43,8 @@ O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip; PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
-| QA/CR | exige `finalize-evidence.md`; posta Evidência antes do move; `pass` → commit dirty + Format (+ Scribe no Televisão) + push tip + `gh pr review --approve` nos PRs abertos da branch; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit, sem approve); card já em Validação com `review-outcome` pass → só aprova (não move de novo) |
+| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip (NFF pós-rebase → `--force-with-lease` só se HEAD e `origin/<branch>` divergiram; nunca em develop/preview/main/master); PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
+| QA/CR | exige `finalize-evidence.md`; posta Evidência antes do move; `pass` → commit dirty + Format (+ Scribe no Televisão) + push tip (mesmo NFF/`--force-with-lease`) + `gh pr review --approve` nos PRs abertos da branch; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit, sem approve); card já em Validação com `review-outcome` pass → só aprova (não move de novo) |
 | Revisão produção / Revisão de produção (L/T) | `pass` → Concluído (o host-card permanece); `fail` → Corrigir (move-only). Login `purge-done` limpa Concluído ≥10d. Agente não roda destroy. |
 
 ## `latest.json` (version 1)
@@ -56,7 +56,7 @@ O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
 | `commits` | `clean`, `committed`, `would_commit` ou `needs_work` por repo (autor e colleague Pass) |
 | `format` | saída do Format (autor e colleague Pass) — commit `style: format PHP with …` |
 | `scribe` | Televisão: saída do Scribe (`ok` / `skipped` / `needs_work`); commit `docs: regenerate Scribe` quando a saída muda |
-| `pushes` | author e colleague Pass: push tip após commit/Format/Scribe (`ok`, `would_push`, `needs_work`) |
+| `pushes` | author e colleague Pass: push tip após commit/Format/Scribe (`ok`, `would_push`, `needs_work`; `force_with_lease: true` quando o retry pós-rebase rodou) |
 | `approvals` | colleague Pass: `gh pr review --approve` por repo (`approved`, `would_approve`, `skipped`, `needs_work`). Agente não chama `gh` |
 | `repos[]` | commitlint e PR (`created`, `exists`, `skipped`, `needs_work`) — saída do autor |
 | `checklist` | toggle, ou `skipped` quando não criou PR |

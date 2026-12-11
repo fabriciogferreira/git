@@ -44,6 +44,9 @@ _REPOS = {
 
 _BASE = {"olie": "develop", "locav": "preview", "televisao": "preview"}
 
+# Never --force-with-lease these (Finalize only rewrites card-branch tips after rebase).
+PROTECTED_PUSH_BRANCHES = frozenset({"develop", "preview", "master", "main"})
+
 # slot do formulário de code review → nome do clone
 _PR_SLOT = {
     "locav": {"locav-front": "front", "LocavApi": "back"},
@@ -563,3 +566,21 @@ def audit_bodies_for(payload: dict | None) -> dict[str, str]:
         if isinstance(name, str) and isinstance(body, str) and body.strip():
             out[name] = body.strip()
     return out
+
+
+def push_stderr_is_non_fast_forward(stderr: str) -> bool:
+    """True when git push failed because the tip diverged (typical after rebase)."""
+    text = (stderr or "").lower()
+    if "non-fast-forward" in text:
+        return True
+    if "failed to push some refs" in text and (
+        "fetch first" in text or "updates were rejected" in text
+    ):
+        return True
+    return False
+
+
+def allow_force_with_lease(branch: str) -> bool:
+    """Card branches only — never rewrite develop/preview/main/master."""
+    name = (branch or "").strip()
+    return bool(name) and name not in PROTECTED_PUSH_BRANCHES

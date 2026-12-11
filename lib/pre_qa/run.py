@@ -38,6 +38,7 @@ from pre_qa.plan import (  # noqa: E402
     EVIDENCE_FILENAME,
     PR_BODY_FILENAME,
     REVIEW_OUTCOME_FILENAME,
+    allow_force_with_lease,
     assignee_github_hints,
     audit_bodies_for,
     author_handoff_blocker,
@@ -53,6 +54,7 @@ from pre_qa.plan import (  # noqa: E402
     pr_decision,
     pr_field_updates,
     previous_author_evidence_gap,
+    push_stderr_is_non_fast_forward,
     repos_for,
     restriction_needs_assignee,
     restriction_needs_revisor,
@@ -500,20 +502,10 @@ def create_or_edit_pr(
         return out
 
     if not dry_run:
-        push = run(
-            ["git", "-C", repo["path"], "push", "-u", "origin", f"HEAD:{repo['branch']}"],
-        )
-        out["push_exit"] = push.returncode
-        if push.returncode != 0:
-            push2 = run(
-                ["git", "-C", repo["path"], "push", "-u", "origin", repo["branch"]],
-            )
-            out["push_exit"] = push2.returncode
-            out["push_stderr"] = (push2.stderr or push.stderr or "")[:400]
-            if push2.returncode != 0:
-                out["status"] = "needs_work"
-                out["error"] = "git push failed"
-                return out
+        pushed = push_card_branch(repo["path"], repo["branch"])
+        out.update(pushed)
+        if pushed.get("status") == "needs_work":
+            return out
 
     if decision == "reuse" or open_pr:
         existing = open_pr
@@ -868,6 +860,89 @@ def resolve_handoff_branch(
     return None
 
 
+def branch_diverged_from_remote(repo_path: str, branch: str) -> bool:
+    """True when HEAD and origin/<branch> share no ancestry either way (rebase tip).
+
+    Behind-only (HEAD ancestor of remote) must not force — that would drop remote commits.
+    """
+    remote_ref = f"refs/remotes/origin/{branch}"
+    show = run(["git", "-C", repo_path, "rev-parse", "--verify", remote_ref])
+    if show.returncode != 0:
+        return False
+    head_in_remote = run(
+        ["git", "-C", repo_path, "merge-base", "--is-ancestor", "HEAD", remote_ref],
+    )
+    remote_in_head = run(
+        ["git", "-C", repo_path, "merge-base", "--is-ancestor", remote_ref, "HEAD"],
+    )
+    return head_in_remote.returncode != 0 and remote_in_head.returncode != 0
+
+
+def push_card_branch(repo_path: str, branch: str) -> dict[str, Any]:
+    """Push HEAD to origin/<branch>; on NFF after rebase, retry --force-with-lease.
+
+    Problema: correção faz rebase em develop e o tip diverge do remoto; Finalize
+    só dava `git push` e saía needs_work (non-fast-forward).
+    """
+    out: dict[str, Any] = {"status": "ok"}
+    push = run(
+        ["git", "-C", repo_path, "push", "-u", "origin", f"HEAD:{branch}"],
+    )
+    out["push_exit"] = push.returncode
+    if push.returncode == 0:
+        return out
+
+    push2 = run(
+        ["git", "-C", repo_path, "push", "-u", "origin", branch],
+    )
+    out["push_exit"] = push2.returncode
+    stderr = push2.stderr or push.stderr or ""
+    out["push_stderr"] = stderr[:400]
+    if push2.returncode == 0:
+        return out
+
+    if not (
+        allow_force_with_lease(branch) and push_stderr_is_non_fast_forward(stderr)
+    ):
+        out["status"] = "needs_work"
+        out["error"] = "git push failed"
+        return out
+
+    fetch = run(["git", "-C", repo_path, "fetch", "origin", branch])
+    if fetch.returncode != 0:
+        out["status"] = "needs_work"
+        out["error"] = "git fetch before force-with-lease failed"
+        out["push_stderr"] = (fetch.stderr or stderr)[:400]
+        return out
+
+    if not branch_diverged_from_remote(repo_path, branch):
+        out["status"] = "needs_work"
+        out["error"] = "git push failed (not diverged; refuse force-with-lease)"
+        return out
+
+    lease = run(
+        [
+            "git",
+            "-C",
+            repo_path,
+            "push",
+            "--force-with-lease",
+            "-u",
+            "origin",
+            f"HEAD:{branch}",
+        ],
+    )
+    out["push_exit"] = lease.returncode
+    out["push_stderr"] = (lease.stderr or stderr)[:400]
+    out["force_with_lease"] = True
+    if lease.returncode == 0:
+        out["status"] = "ok"
+        return out
+    out["status"] = "needs_work"
+    out["error"] = "git push --force-with-lease failed"
+    return out
+
+
 def push_repos(repos: list[dict[str, Any]], *, dry_run: bool) -> list[dict[str, Any]]:
     """Push card-branch tips so open PRs pick up colleague Pass commits / Format."""
     results: list[dict[str, Any]] = []
@@ -881,19 +956,8 @@ def push_repos(repos: list[dict[str, Any]], *, dry_run: bool) -> list[dict[str, 
             out["status"] = "would_push"
             results.append(out)
             continue
-        push = run(
-            ["git", "-C", repo["path"], "push", "-u", "origin", f"HEAD:{repo['branch']}"],
-        )
-        out["push_exit"] = push.returncode
-        if push.returncode != 0:
-            push2 = run(
-                ["git", "-C", repo["path"], "push", "-u", "origin", repo["branch"]],
-            )
-            out["push_exit"] = push2.returncode
-            out["push_stderr"] = (push2.stderr or push.stderr or "")[:400]
-            if push2.returncode != 0:
-                out["status"] = "needs_work"
-                out["error"] = "git push failed"
+        pushed = push_card_branch(repo["path"], repo["branch"])
+        out.update(pushed)
         results.append(out)
     return results
 
@@ -1915,7 +1979,9 @@ def main(argv: list[str] | None = None) -> int:
                     ]
                     agent_actions.append(
                         "Push failed after colleague Pass commit/Format/Scribe "
-                        f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
+                        f"({'; '.join(failed)}). Fix remote access / divergence, "
+                        "then re-run Finalize "
+                        "(script retries --force-with-lease when tips diverge after rebase)."
                     )
                     artifact["agent_actions"] = agent_actions
                     write_artifact(args.out_dir, artifact)
@@ -2117,7 +2183,9 @@ def main(argv: list[str] | None = None) -> int:
             ]
             agent_actions.append(
                 "Push failed after author commit/Format/Scribe "
-                f"({'; '.join(failed)}). Rebase/resolve and re-run Finalize."
+                f"({'; '.join(failed)}). Fix remote access / divergence, "
+                "then re-run Finalize "
+                "(script retries --force-with-lease when tips diverge after rebase)."
             )
             artifact["agent_actions"] = agent_actions
             write_artifact(args.out_dir, artifact)
