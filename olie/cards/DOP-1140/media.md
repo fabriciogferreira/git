@@ -1,6 +1,38 @@
 # Media — DOP-1140
 
-_filter=default · 27 items_
+_filter=default · 31 items_
+
+## 01a265ea-8f90-718f-95e5-92aedf35cf51
+
+- at: `2026-12-11T16:23:20.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2657d-5a8c-7177-8163-de72b6b5aed2
+
+- at: `2026-12-11T14:24:03.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1140: api-main handoff](https://github.com/olie-ai/api-main/pull/789) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a2657d-57e2-73e1-9f2e-8a972fa4a8c9
+
+- at: `2026-12-11T14:24:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a26577-fc21-7185-b2f0-d3df8fc69392
+
+- at: `2026-12-11T14:18:11.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>Fabrício G. Ferreiraa</s> para <b>Fabrício G. Ferreiraa, Vinicius Cruz</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>. Automação: #5625 - QA/CR e Revisão produção: ao iniciar execução, adicionar quem iniciou como Revisor
 
 ## 01a262c9-3e3c-70da-be24-e32474b33c0a
 

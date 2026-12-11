@@ -1,8 +1,8 @@
 # Gap seed — DOP-1140
 
 - status: `ready`
-- measured_at: 2026-12-10T21:43:01
-- tip: `ff4c556f611642246f72f1bbf3e0b8522ef64e8b`
+- measured_at: 2026-12-11T13:37:42
+- tip: `435b305be1ceaf889994289fe72ec2f83691a1c7`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/git/olie/cards/DOP-1140`
 
@@ -11,32 +11,6 @@
 ## App files (change-set)
 
 - `app/Http/Controllers/FunnelController.php`
-- `app/Http/Controllers/FunnelsControllers/FunnelStepRestrictionController.php`
-- `app/Http/Controllers/ProjectFunnelStepAssistantController.php`
-- `app/Http/Requests/ProjectFunnel/ChecksStepRestrictionRoute.php`
-- `app/Http/Requests/ProjectFunnel/StoreProjectFunnelStepAssistantRequest.php`
-- `app/Http/Requests/ProjectFunnel/StoreStepRestrictionRequest.php`
-- `app/Http/Requests/ProjectFunnel/UpdateProjectFunnelStepAssistantRequest.php`
-- `app/Http/Requests/ProjectFunnel/UpdateStepRestrictionRequest.php`
-- `app/Http/Resources/ProjectFunnel/StepAssistantResource.php`
-- `app/Http/Resources/ProjectFunnel/StepRestrictionResource.php`
-- `app/Mcp/Servers/ManagementServer.php`
-- `app/Mcp/Tools/Concerns/DescribesQueryingFilters.php`
-- `app/Mcp/Tools/Concerns/HasStepAssistantWriteSchema.php`
-- `app/Mcp/Tools/Concerns/HasStepRestrictionWriteSchema.php`
-- `app/Mcp/Tools/CreateStepAssistantTool.php`
-- `app/Mcp/Tools/CreateStepRestrictionTool.php`
-- `app/Mcp/Tools/DeleteStepAssistantTool.php`
-- `app/Mcp/Tools/DeleteStepRestrictionTool.php`
-- `app/Mcp/Tools/EditStepAssistantTool.php`
-- `app/Mcp/Tools/EditStepRestrictionTool.php`
-- `app/Mcp/Tools/GetStepAssistantTool.php`
-- `app/Mcp/Tools/GetStepRestrictionTool.php`
-- `app/Mcp/Tools/IndexStepAssistantsTool.php`
-- `app/Mcp/Tools/IndexStepRestrictionsTool.php`
-- `app/Models/StepRestriction.php`
-- `app/Rules/ScalarFilterValue.php`
-- `app/Services/AI/Providers/ToolProvider.php`
 - `app/Services/ProjectFunnel/FunnelAttachment/StoreFunnelAttachment.php`
 - `app/Services/ProjectFunnel/FunnelStatus/DeleteFunnelStatus.php`
 - `app/Services/ProjectFunnel/FunnelStatus/RestoreFunnelStatus.php`
@@ -51,15 +25,10 @@
 - `app/Services/ProjectFunnel/ReplaceProjectFunnelAccess.php`
 - `app/Services/ProjectFunnel/ReplaceProjectFunnelTemplateProjects.php`
 - `app/Services/ProjectFunnel/SaveProjectFunnelConfiguration.php`
-- `app/Services/ProjectFunnel/StepAssistant/Concerns/ResolvesFunnelStepOwnership.php`
 - `app/Services/ProjectFunnel/StepAssistant/DeleteStepAssistant.php`
-- `app/Services/ProjectFunnel/StepAssistant/GetStepAssistant.php`
-- `app/Services/ProjectFunnel/StepAssistant/IndexStepAssistants.php`
 - `app/Services/ProjectFunnel/StepAssistant/StoreStepAssistant.php`
 - `app/Services/ProjectFunnel/StepAssistant/UpdateStepAssistant.php`
 - `app/Services/ProjectFunnel/StepRestriction/DeleteStepRestriction.php`
-- `app/Services/ProjectFunnel/StepRestriction/GetStepRestriction.php`
-- `app/Services/ProjectFunnel/StepRestriction/IndexStepRestrictions.php`
 - `app/Services/ProjectFunnel/StepRestriction/StoreStepRestriction.php`
 - `app/Services/ProjectFunnel/StepRestriction/UpdateStepRestriction.php`
 - `app/Services/ProjectFunnel/Steps/DeleteFunnelStep.php`
@@ -73,17 +42,6 @@
 - `app/Services/ProjectFunnel/UpdateProjectFunnel.php`
 
 ## Tests (change-set)
-
-### `tests/Feature/Mcp/Tools/HasStepRestrictionWriteSchemaTest.php`
-- **it:** boots the querying-filter description trait used by the write schema
-- **it:** lists every filter_objects item rule for create and edit validation
-- **it:** exposes every writable step restriction field on create and edit
-- **it:** marks direction and restriction_type as required only on create
-- **it:** keeps the target and filter fields optional on create and edit
-- **it:** promises to clear name and hierarchy_depth only on edit
-- **it:** documents filter_objects with the step-restriction lead and querying filter sections
-- **it:** lists project filter field names from ProjectQuerying
-- **it:** lowercases every relational operator name for the filter item enum
 
 ### `tests/Feature/Mcp/Tools/StepAssistantToolsTest.php`
 - **it:** creates lists gets edits and soft-deletes a step assistant via MCP tools
@@ -129,24 +87,13 @@
 - **it:** treats null and blank optional arguments on create as not informed
 - **it:** publishes every relational operator and the argument shape in the filter item schema
 - **it:** excludes inactive restrictions from the active scope and stamps activity with the frame id
+- **it:** rejects null required arguments on the step restriction tools with the required message
+- **it:** rejects non-string direction restriction type and hierarchy scope on the write tools
+- **it:** keeps validated write fields and the edit success message
+- **it:** stamps activity from the loaded step funnel and keeps a missing funnel null
+- **it:** keeps step assistant tools registered on a fresh ToolProvider
+- **it:** rejects each missing or mistyped step-restriction tool argument
 - **it:** runs index and get step-restriction tools as an agent through ToolProvider
-
-### `tests/Feature/Mcp/Tools/ToolAnnotationsTest.php`
-- **describe:** mcp tool contract
-- **it:** builds every registered tool on the shared BaseTool
-- **describe:** mcp tool annotations
-- **it:** declares every behavior hint explicitly on all management server tools
-- **it:** annotates each tool consistently with its actual behavior
-- **describe:** dop-1298 tool execute validation (mutation)
-- **it:** rejects invalid typed payloads for funnel step and checklist tools
-- **describe:** funnel step and attachment tool validate rules (mutation via annotations file)
-- **it:** returns validation_errors for create funnel step tool validate rules
-- **it:** returns validation_errors for edit funnel step tool validate rules
-- **it:** returns validation_errors for delete funnel step tool validate rules
-- **it:** returns validation_errors for get and index funnel step tool validate rules
-- **it:** returns validation_errors for reorder funnel step tool validate rules
-- **it:** returns validation_errors for funnel step attachment tool validate rules
-- **it:** pins funnel step and attachment tool failureContext payloads (mutation)
 
 ### `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php`
 - **it:** saves a complete funnel configuration and keeps the screen response envelope
@@ -177,16 +124,7 @@
 - **it:** saves a step assistant inactive and reports it when the assistant plan limit is reached
 - **it:** saves an automation inactive and reports it when the automation plan limit is reached
 - **it:** links step forward and backward when the screen sends the target as an object with a name
-
-### `tests/Feature/ProjectFunnel/ProjectFunnelControllerTest.php`
-- **describe:** REST project funnel controller
-- **it:** lists the frame funnels filtered by search
-- **it:** shows the funnel with the same base representation as POST and PATCH
-- **it:** does not show a funnel from another frame
-- **it:** stores a funnel and returns it under project_funnel
-- **it:** updates a funnel and returns the same representation
-- **it:** archives and restores a funnel through the REST routes
-- **it:** returns the funnel metrics for the requested period
+- **it:** keeps active step restrictions scoped and stamps activity from the loaded funnel
 
 ### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
 - **describe:** project funnel resources
@@ -199,38 +137,34 @@
 - **it:** serializes a step checklist
 - **it:** serializes a step attachment with its uploader when loaded
 - **it:** serializes a step restriction
+- **it:** serializes saved-filter arguments only when they are loaded
+- **it:** scopes active restrictions and stamps activity from the loaded funnel
 - **it:** serializes a template project without leaking the model
 - **it:** serializes a funnel access entry from the precomputed flags
 - **it:** serializes the funnel with its loaded graph and counters
 - **it:** serializes a funnel step with its loaded relations
 - **it:** serializes a form and counts its answers only when provided
 
-### `tests/Feature/ProjectFunnel/StepAssistant/ProjectFunnelStepAssistantCrudTest.php`
-- **it:** lists creates shows patches and soft-deletes nested step assistants
-- **it:** rejects funnel_step_id in the body and incomplete create payloads
-- **it:** returns 404 for foreign frame funnel, wrong step, or assistant from another step
-- **it:** denies mutate without project_funnels.edit and index without view
-- **it:** returns 402 when the step assistant plan limit is reached without soft-failing
-- **it:** keeps the legacy steps assistants config route working
-- **it:** creates a nested assistant with result_as_dynamic_form
-- **it:** rejects create that leaves the assistant without a result destination
-- **it:** rejects ai_agent_id from another frame on create
-- **it:** rejects failure_funnel_step_id from another frame or the same step
-- **it:** clears failure_funnel_step_id on patch and covers nullable step rule branches
-- **it:** rejects patch that leaves the assistant without a result destination
-- **it:** resolves route step id when the route parameter is a scalar
-- **it:** resolves route step id from a bound FunnelStep model
-- **it:** rejects a bound step object that has no id when resolving routeStepId
-- **it:** declares nested store and update validation rules
-- **it:** fails existsStepRule with a translated missing-step message
-
-### `tests/Feature/Rules/ScalarFilterValueTest.php`
-- **it:** accepts a single scalar as a filter value
-- **it:** rejects a list or an object as a filter value
-
-### `tests/Feature/Seeder/PopulateProjectFunnelsTest.php`
-- **describe:** project funnel seeder
-- **it:** should populate project funnels correctly
+### `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationCoverageTest.php`
+- **it:** boots the configuration save classes used by the screen
+- **it:** saves the screen configuration and then edits tags, statuses, restrictions and assistants
+- **test:** id
+- **it:** keeps an existing assistant when the user cannot edit it and skips create without permission
+- **it:** keeps automations when the user cannot create, update or delete them
+- **test:** id
+- **it:** saves a restriction inactive when the restriction plan limit is reached
+- **it:** saves an inactive funnel when the funnel plan limit is reached
+- **it:** covers tag, status and blocking REST paths used by the configuration services
+- **it:** covers nested step, checklist, attachment, restriction and assistant routes
+- **it:** covers funnel field services and the remaining screen controller actions
+- **it:** assigns the first configuration order when the frame has no funnel yet
+- **it:** covers the remaining configuration save branches and the uncovered service lines
+- **test:** id
+- **it:** covers the remaining REST branches of the configuration services
+- **it:** covers the remaining uncovered branches of the configuration services
+- **it:** covers the last uncovered attachment, restriction and step-delete lines
+- **it:** scopes active restrictions and stamps activity from the loaded funnel
+- **it:** persists restriction targets and rejects missing targets on the service
 
 ### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
@@ -265,27 +199,23 @@
 - **it:** defaults hierarchy_scope when a filter restriction has none and filter_objects are missing
 - **it:** loads target relations and filters by the active scope
 - **it:** exposes saved-filter item keys on the resource and omits items when the relation is not loaded
-
-### `tests/Unit/ProjectQueryingFunnelAnswerPoolSortTest.php`
-- **it:** sorts projects by funnel form answer with raw positional arguments
-- **it:** sorts projects by funnel form answer when object args follow filter key order
-- **it:** sorts projects by funnel form answer when object argument keys are shuffled
-- **it:** rejects incomplete funnel form answer sort arguments
-- **it:** rejects legacy bare edge-then-funnel sort argument order
-- **it:** rejects funnel form answer sort when the funnel belongs to another frame
-- **it:** rejects funnel form answer sort when the edge belongs to another frame
-- **it:** declares funnel form answer sort arguments in metadata matching the filter
+- **it:** keeps route guards, request funnel scope, and loaded filter arguments observable
 
 ## Notebook titles
 
-- Caderno
+- Caderno — index
+- notebook_id: `01a26287-af84-72bc-a75f-03cfb6012984`
+- default_page_id: `12316`
+- pages: **2**
+- [Página principal](./12316-p-gina-principal.md) (`12316`)
+- [Como validar em produção](./12317-como-validar-em-produ-o.md) (`12317`)
 
 ## project.md excerpt
 
 ```markdown
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-10T20:48:36-03:00_
+_Dumped at 2026-12-11T13:23:22-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -308,7 +238,7 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
-- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): —
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Não
 - **Adicione informações sobre o que precisa ser atualizado** (`4164`): —
 
 ## Parent
