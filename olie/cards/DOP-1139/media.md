@@ -1,6 +1,118 @@
 # Media — DOP-1139
 
-_filter=default · 43 items_
+_filter=default · 54 items_
+
+## 01a26133-75bd-7081-936a-de3e34bdb5af
+
+- at: `2026-12-10T18:24:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a26121-a26c-7046-b170-a8f09b17e5bf
+
+- at: `2026-12-10T18:05:23.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2610e-1c20-737f-a82a-6f1969b9c1ca
+
+- at: `2026-12-10T17:44:04.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a2610e-1b2a-7132-8160-dcc3b1d20bcf
+
+- at: `2026-12-10T17:44:04.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a260fa-362e-73ab-b100-19ed572a47a5
+
+- at: `2026-12-10T17:22:20.000000Z`
+- by: —
+- type: `1`
+
+[[olie-fronts](https://github.com/olie-ai/olie-fronts)] [[51ec89b](https://github.com/olie-ai/olie-fronts/commit/51ec89b5aa0bd28023bc60a94e00a0febf4146c8)] (develop ⬅ feature/DOP-1139-step-restrictions) Merge pull request #837 from olie-ai/feature/DOP-1298-step-checklists
+
+DOP-1298 [Config IA] 1.8 Checklists da etapa
+
+## 01a2602e-045d-711f-a718-895fe060f833
+
+- at: `2026-12-10T13:39:18.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a26009-262a-720c-8eaa-00c3d27920d3
+
+- at: `2026-12-10T12:59:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a25c95-afbb-7042-937a-c2be970132e9
+
+- at: `2026-12-09T20:54:03.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **Validação** e voltou para **Corrigir** automaticamente, porque o PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a25c95-add2-7358-aa76-f718769c1462
+
+- at: `2026-12-09T20:54:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a25c95-6f86-7117-be97-2a31883ff0c4
+
+- at: `2026-12-09T20:53:47.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25c95-6dce-7071-b6b2-bc6e86fc9dd7
+
+- at: `2026-12-09T20:53:46.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | verificado localmente (ok) |
+| tsc | n/a (typecheck empty — nada a checar no tip) |
+| lint | ok (0 errors) |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: b19b288b..95b67d5f (sem Pint; dirty test hardening vai no tip do Finalize)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | 100% no tip (ledger skip_sha); meta 1 pp: n/a |
+| coverage | 100% no tip (ledger skip_sha); meta 1 pp: n/a |
+| all test | 14620 passed / 10 skipped (suite completa api-main) |
 
 ## 01a25b12-cc48-71df-89d7-73934a7a19fa
 

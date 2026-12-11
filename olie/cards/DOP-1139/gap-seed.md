@@ -1,8 +1,8 @@
 # Gap seed — DOP-1139
 
 - status: `ready`
-- measured_at: 2026-12-09T16:13:53
-- tip: `95b67d5f89192281c1b538be36b9b1e32895d5f8`
+- measured_at: 2026-12-10T20:54:04
+- tip: `ff4c556f611642246f72f1bbf3e0b8522ef64e8b`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1139/worktree/git/olie/cards/DOP-1139`
 
@@ -73,6 +73,16 @@
 - **it:** excludes inactive restrictions from the active scope and stamps activity with the frame id
 - **it:** runs index and get step-restriction tools as an agent through ToolProvider
 
+### `tests/Feature/ProjectFunnel/ProjectFunnelControllerTest.php`
+- **describe:** REST project funnel controller
+- **it:** lists the frame funnels filtered by search
+- **it:** shows the funnel with the same base representation as POST and PATCH
+- **it:** does not show a funnel from another frame
+- **it:** stores a funnel and returns it under project_funnel
+- **it:** updates a funnel and returns the same representation
+- **it:** archives and restores a funnel through the REST routes
+- **it:** returns the funnel metrics for the requested period
+
 ### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
 - **describe:** project funnel resources
 - **it:** serializes a funnel tag with its step blockings
@@ -142,7 +152,7 @@
 ```markdown
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-09T16:13:31-03:00_
+_Dumped at 2026-12-10T20:51:40-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
