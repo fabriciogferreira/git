@@ -1,6 +1,6 @@
 # DOP-1298 — [Config IA] 1.8 Checklists da etapa
 
-_Dumped at 2026-12-09T15:59:35-03:00_
+_Dumped at 2026-12-11T10:37:29-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
@@ -17,7 +17,7 @@ Permite consultar, criar, editar, reordenar e excluir checklists de uma etapa de
 
 ## Current funnel step
 
-- `1452` QA/CR (catalog: **QA/CR**)
+- `1454` Revisão produção (catalog: **Revisão produção**)
 
 ## Docs form (Finalize)
 

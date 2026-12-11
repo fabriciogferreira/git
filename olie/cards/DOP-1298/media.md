@@ -1,6 +1,120 @@
 # Media — DOP-1298
 
-_filter=default · 34 items_
+_filter=default · 45 items_
+
+## 01a26266-67d0-7184-9356-0e52f8f9a25a
+
+- at: `2026-12-11T00:00:08.000000Z`
+- by: —
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> o deploy do olie-fronts acabou de ser realizado https://github.com/olie-ai/olie-fronts/pull/847
+
+## 01a26266-67a2-7360-8bd9-19b55a60ff2e
+
+- at: `2026-12-11T00:00:08.000000Z`
+- by: —
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> o deploy do api-main acabou de ser realizado https://github.com/olie-ai/api-main/pull/788
+
+## 01a26266-649e-7182-a989-f1fbb71091e4
+
+- at: `2026-12-11T00:00:07.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Data do deploy</b> alterada de <s>2026-12-10T21:00:07.012-03:00</s> para <b>2026-12-10T21:00:07.072-03:00</b>. Ação de: Aplicação n8n olietech
+
+## 01a26266-645c-71f3-826d-5db051b95364
+
+- at: `2026-12-11T00:00:07.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Data do deploy</b> alterada de <s>vazio</s> para <b>2026-12-10T21:00:07.012-03:00</b>. Ação de: Aplicação n8n olietech
+
+## 01a26103-a072-71ec-a26f-7d5e7c1c7254
+
+- at: `2026-12-10T17:32:37.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [[083e054](https://github.com/olie-ai/api-main/commit/083e05473071dc3d7e5e50104b910b8f128a520a)] (develop ⬅ feature/DOP-1298-step-checklists) Merge pull request #773 from olie-ai/feature/DOP-1298-step-checklists
+
+DOP-1298 [Config IA] 1.8 Checklists da etapa
+
+## 01a26103-936f-729b-93f2-efb4d92dc36e
+
+- at: `2026-12-10T17:32:34.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Revisão produção</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a260fa-294c-729b-af61-7d17c49a981a
+
+- at: `2026-12-10T17:22:17.000000Z`
+- by: —
+- type: `1`
+
+[[olie-fronts](https://github.com/olie-ai/olie-fronts)] [[51ec89b](https://github.com/olie-ai/olie-fronts/commit/51ec89b5aa0bd28023bc60a94e00a0febf4146c8)] (develop ⬅ feature/DOP-1298-step-checklists) Merge pull request #837 from olie-ai/feature/DOP-1298-step-checklists
+
+DOP-1298 [Config IA] 1.8 Checklists da etapa
+
+## 01a25cf0-86bb-72f4-8f7f-1f9fb89dcf9e
+
+- at: `2026-12-09T22:33:16.000000Z`
+- by: —
+- type: `1`
+
+[[olie-fronts](https://github.com/olie-ai/olie-fronts)] O PR [DOP-1298 [Config IA] 1.8 Checklists da etapa](https://github.com/olie-ai/olie-fronts/pull/837) foi aprovado por [fabriciogferreira](https://github.com/fabriciogferreira): Colleague review Pass.
+
+## 01a25cf0-8083-71b0-8a77-17343fcadce1
+
+- at: `2026-12-09T22:33:15.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] O PR [DOP-1298 [Config IA] 1.8 Checklists da etapa](https://github.com/olie-ai/api-main/pull/773) foi aprovado por [fabriciogferreira](https://github.com/fabriciogferreira): Colleague review Pass.
+
+## 01a25cf0-7ae9-7239-ac44-e25220baca2d
+
+- at: `2026-12-09T22:33:13.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a25cf0-79ae-70a6-ae1f-03857f503474
+
+- at: `2026-12-09T22:33:13.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a (falhas de outros cards; gate skipped) |
+| tsc | n/a (typecheck empty) |
+| lint | ok |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: 10bf0e93..c720f4fd (sem Pint; dirty tests de mutação/cobertura vão no tip do Finalize)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | pass (in-scope; skip_sha/equivalent) |
+| coverage | pass (in-scope) |
+| all test | 15441 passed / 10 skipped (suite completa api-main) |
 
 ## 01a25bbf-a713-72fc-a62b-70b72e12f2b9
 

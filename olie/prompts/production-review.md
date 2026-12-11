@@ -1,13 +1,13 @@
 # Production Review
 
-Card `{{ code }}` in logical `production-review`. Verify acceptance on **production** (gui1) — local/staging is not evidence.
+Card `dop-1298` in logical `production-review`. Verify acceptance on **production** (gui1) — local/staging is not evidence.
 
 Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. reCAPTCHA at login = user handoff below, not tooling stop. **Do not** `@` ledgers / whole `workflow-policy/` tree.
 
 ## Before testing
 
 1. Assume host-card **open** (no re-`ensure`). Local stack ≠ production evidence. Manager **Prepare** on 'Revisão produção' starts the execution — do not start one from chat.
-2. **Card Spec** at `olie/cards/{{ code }}/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
+2. **Card Spec** at `olie/cards/dop-1298/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
 3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close (before destroy).
 4. **gui1 only:** load URL + accounts from `~/.config/environment.d/olie-gui1.conf` (`OLIE_GUI1_*` — **Production verification** in `workflow-policy/host.md`). Missing file/vars → **Blocked** (ask user to create the conf; do not invent passwords). Not esolie / `*.olie.localhost`.
 5. reCAPTCHA challenge → unlock browser, ask user to solve, continue after they confirm. Do not solve it yourself.
@@ -34,7 +34,7 @@ Confirm the card’s change is **on gui1** (merged PR tip + behavior visible, or
 
 gui1 is a **test tenant**. **You** build the bug/fix scenario before verifying — never wait for a ready-made funnel/card/automation, never ask the user to prepare data, and never Block because something was not already there.
 
-1. After the plan + deploy gate, **create** what the criteria need (minimal: funnel/steps, automations, project, form answers, second user if needed). Name resources clearly (e.g. `pr-{{ code }}-cascade`).
+1. After the plan + deploy gate, **create** what the criteria need (minimal: funnel/steps, automations, project, form answers, second user if needed). Name resources clearly (e.g. `pr-dop-1298-cascade`).
 2. Reuse an existing funnel only if it already matches the setup plan; otherwise create/configure from scratch. Fill required fields / clear blockings yourself when they block the proof.
 3. Then run the verification on **that** scenario. Missing pre-baked data is not Blocked. Blocked only when login/creds/deploy fail, or the product cannot create the needed surface (permission / feature absent). Wrong behavior after a fair setup → **Fail**.
 
@@ -50,7 +50,7 @@ Execute the plan on the scenario you set up. Payments: **Payment test cards** in
 - **Fail** → criterion, steps, expected/actual, impact; next stage is 'Corrigir' — do not fix here
 - **Blocked** → login/creds/deploy missing, or product cannot create the needed surface; **not** “scenario wasn’t already there”
 
-Do **not** move and do **not** destroy. Write `olie/cards/{{ code }}/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
+Do **not** move and do **not** destroy. Write `olie/cards/dop-1298/review-outcome.json` with `{"version":1,"result":"pass"}` or `"fail"`. For Blocked, do not write `pass` or `fail`. The user runs manager **Finalize** (`finalize.md`): Pass → 'Concluído' then destroy; Fail → 'Corrigir'; Blocked stays.
 
 ## Done
 
