@@ -88,7 +88,7 @@ Clone `~/git/olie/docs` out of scope (rule `olie-docs-hands-off`).
 
 Writable root: workspace folder `olie-e2e` if present, else in-workspace path — never outside-workspace `~/git/olie/olie-e2e` (permission prompts). Chat may mention results; **never** cite `olie-e2e` / Playwright meta on card, Caderno, company repos, or PR bodies.
 
-**Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`). The suite is project-owned; login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`.
+**Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`). The suite is project-owned; login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`. Specs that drive `/auth` themselves must stay in `AUTH_DRIVEN_SPECS` (`olie/olie-e2e/playwright.config.ts`) with `**/*suffix.spec.ts` globs so they still match after strip (CODE-prefixed-only globs → `chromium`+storageState + local `signIn` → `login-email` timeouts).
 
 ## Language / Formatting
 
