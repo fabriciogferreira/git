@@ -1,5 +1,11 @@
 # Histórico
 
+## Tests Locav: workdir `/var/www/html` no fallback `locav-backend`
+
+- **problema:** no LCV-12 o menu Tests falhou LocavApi em ~0.2s com `Could not open input file: artisan`. O runner usava `docker exec -w /var/www/html … locav-backend`.
+- **por que é um problema:** o stack de login monta LocavApi em `/srv` (`WorkDir=/srv`); `/var/www/html` fica vazio. O gate marca `needs_work` sem rodar Pest, e o agent trata como falha de teste.
+- **resolvido como:** `PEST_DOCKER["locav"]["workdir"]` em `lib/tests/run.py` passa a `/srv` (igual Televisão). Prompts Locav (`project.md`, `test-gap-analysis.md`) alinhados para `-w /srv`.
+
 ## Card Spec: slim sem etiquetas (N:N projeto↔funil)
 
 - **problema:** `slim_project` em `lib/olie_card_dump.py` descartava `tags` do get-project. Locav/TV precisam das etiquetas do funil Dev para derivar o `grupo` da branch (`feature`/`bugfix`/`refactor`); o Spec não tinha como o agente ler sem MCP de novo.

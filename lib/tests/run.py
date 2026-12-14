@@ -84,8 +84,10 @@ PEST_API_REPO = {
     "televisao": "televisao-api",
 }
 
+# Locav login stack (`locav-backend`) and Televisão mount the API at /srv;
+# /var/www/html is empty there (artisan missing → Tests fail in 0.2s).
 PEST_DOCKER = {
-    "locav": {"service": "app", "workdir": "/var/www/html", "fallback": "locav-backend"},
+    "locav": {"service": "app", "workdir": "/srv", "fallback": "locav-backend"},
     "televisao": {"service": "backend", "workdir": "/srv", "fallback": None},
 }
 
