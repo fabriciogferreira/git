@@ -1,5 +1,11 @@
 # Histórico
 
+## Tests olie-e2e: file bind de `playwright.config.ts` fica stale após git checkout
+
+- **problema:** no DOP-1142 o gate Tests falhou e2e (`login-email` / redirect) com AUTH_DRIVEN já corrigido no host (`**/*mobile-controls.spec.ts`), mas o container ainda lia globs `**/dop-1251-…`. Inodes divergiam (host ≠ container).
+- **por que é um problema:** `compose.e2e-host.yml` monta `playwright.config.ts` como *file* bind. `git checkout`/pull troca o inode no host; o container mantém o arquivo antigo até recreate. Parecia regressão AUTH_DRIVEN / flake de auth; o strip de CODE no nome do spec agravava o mismatch.
+- **resolvido como:** `ensure_olie_e2e_config_bind` em `lib/tests/run.py` — antes do Playwright, compara inode host×container e faz `compose up --force-recreate --no-deps olie-e2e` se divergir (mesmo padrão da TV). Comentário no compose + nota em `workflow-policy/host.md`. Recreate imediato no card afetado; próximo **Tests** já auto-corrige.
+
 ## Tests olie-e2e: mobile-controls stub só em `api.olie.localhost`
 
 - **problema:** depois do fix AUTH_DRIVEN, o DOP-1141 ainda falhava mobile-controls: UI em inglês (`Filters` / `More actions`) vs asserts `Filtros` / `Mais ações`. Screenshot mostrava kanban real (Vendas), não o stub.

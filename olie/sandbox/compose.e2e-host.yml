@@ -51,6 +51,10 @@ services:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
     volumes:
       - ${SB_E2E}/tests:/app/tests
+      # File bind = inode. After git checkout replaces playwright.config.ts on
+      # the host, the container keeps the old file until force-recreate.
+      # lib/tests/run.py ensure_olie_e2e_config_bind compares inodes before
+      # Playwright (AUTH_DRIVEN globs lag → chromium + login-email timeouts).
       - ${SB_E2E}/playwright.config.ts:/app/playwright.config.ts
       - ${SB_E2E}/test-results:/app/test-results
       - ${SB_E2E}/playwright-report:/app/playwright-report

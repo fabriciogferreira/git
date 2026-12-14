@@ -90,6 +90,8 @@ Writable root: workspace folder `olie-e2e` if present, else in-workspace path �
 
 **Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`). The suite is project-owned; login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`. Specs that drive `/auth` themselves must stay in `AUTH_DRIVEN_SPECS` (`olie/olie-e2e/playwright.config.ts`) with `**/*suffix.spec.ts` globs so they still match after strip (CODE-prefixed-only globs → `chromium`+storageState + local `signIn` → `login-email` timeouts).
 
+**Stale `playwright.config.ts` bind:** the host-card compose mounts that file by inode. After `git checkout`/pull on the suite, the container can keep the old config until recreate — Tests (`ensure_olie_e2e_config_bind` in `lib/tests/run.py`) force-recreates `olie-e2e` when host/container inodes diverge. Manual: `docker compose -p hc-<id> -f compose.e2e-host.yml up -d --force-recreate --no-deps olie-e2e` from the card `compose/` dir.
+
 ## Language / Formatting
 
 - UI / card notes: pt-BR. Commits / PR titles+bodies: English. `pt-br.json` only (no `en.json`).

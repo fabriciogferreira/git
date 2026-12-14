@@ -765,6 +765,87 @@ def _e2e_workers_from_container(container: str) -> str | None:
     return val if val.isdigit() and int(val) > 0 else None
 
 
+def _olie_e2e_dir(ctx: Ctx) -> Path:
+    """Suite root under the card worktree (SB_E2E / workspace folder)."""
+    for cand in (
+        ctx.wt_root / "olie-e2e",
+        ctx.wt_root / "git" / "olie" / "olie-e2e",
+    ):
+        if (cand / "playwright.config.ts").is_file():
+            return cand
+    return ctx.wt_root / "git" / "olie" / "olie-e2e"
+
+
+def ensure_olie_e2e_config_bind(ctx: Ctx) -> str | None:
+    """Force-recreate olie-e2e when the playwright.config.ts file bind is stale.
+
+    Compose mounts that path as a *file* bind (inode). After `git checkout` /
+    pull replaces the host file, the container keeps the old inode until
+    recreate — AUTH_DRIVEN globs lag → chromium runs auth specs → login-email
+    timeouts. Televisão e2e already force-recreates; olie only did this on ensure.
+    Returns an error string, or None when the bind matches / recreate succeeded.
+    """
+    container = f"hc-{ctx.card_id}-olie-e2e-1"
+    e2e_dir = _olie_e2e_dir(ctx)
+    host_cfg = e2e_dir / "playwright.config.ts"
+    if not host_cfg.is_file():
+        return None
+
+    reason: str | None = None
+    if not _container_running(container):
+        reason = "container parado"
+    else:
+        host_ino = host_cfg.stat().st_ino
+        cp = subprocess.run(
+            ["docker", "exec", container, "stat", "-c", "%i", "/app/playwright.config.ts"],
+            text=True,
+            capture_output=True,
+        )
+        cont_ino = (cp.stdout or "").strip()
+        if cp.returncode == 0 and cont_ino.isdigit() and int(cont_ino) == host_ino:
+            return None
+        reason = f"playwright.config.ts inode host={host_ino} container={cont_ino or '?'}"
+
+    compose_dir = Path(str(ctx.meta.get("compose_dir") or ""))
+    pname = str(ctx.meta.get("compose_project") or f"hc-{ctx.card_id}")
+    if not compose_dir.is_dir() or not (compose_dir / "compose.e2e-host.yml").is_file():
+        return (
+            f"olie-e2e bind stale ({reason}) e compose.e2e-host.yml ausente "
+            f"em {compose_dir or '(vazio)'}"
+        )
+
+    (e2e_dir / "test-results").mkdir(parents=True, exist_ok=True)
+    (e2e_dir / "playwright-report").mkdir(parents=True, exist_ok=True)
+
+    log(f"[olie-e2e] force-recreate ({reason})")
+    cp = subprocess.run(
+        [
+            "docker", "compose", "-p", pname, "up", "-d",
+            "--force-recreate", "--no-deps", "olie-e2e",
+        ],
+        cwd=str(compose_dir),
+        text=True,
+        capture_output=True,
+    )
+    if cp.returncode != 0:
+        tail = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+        return f"olie-e2e recreate falhou: {tail}"
+
+    want_ino = host_cfg.stat().st_ino
+    for _ in range(30):
+        if _container_running(container):
+            check = subprocess.run(
+                ["docker", "exec", container, "stat", "-c", "%i", "/app/playwright.config.ts"],
+                text=True,
+                capture_output=True,
+            )
+            got = (check.stdout or "").strip()
+            if check.returncode == 0 and got.isdigit() and int(got) == want_ino:
+                return None
+        time.sleep(1)
+    return f"olie-e2e Up mas playwright.config.ts ainda stale após recreate ({reason})"
+
+
 def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any]) -> None:
     specs = sorted(p[len(E2E_PREFIX):] for p in paths if p.endswith((".spec.ts", ".spec.js")))
     if ctx.mode == "changed":
@@ -776,10 +857,11 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
         return
 
     container = f"hc-{ctx.card_id}-olie-e2e-1"
-    state = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Running}}", container], text=True, capture_output=True
-    )
-    if state.returncode != 0 or state.stdout.strip() != "true":
+    bind_err = ensure_olie_e2e_config_bind(ctx)
+    if bind_err:
+        res.update(status="error", reason=bind_err)
+        return
+    if not _container_running(container):
         res.update(
             status="error",
             reason=f"container {container} parado: o card precisa do grupo front "
