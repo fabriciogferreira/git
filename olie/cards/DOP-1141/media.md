@@ -1,6 +1,124 @@
 # Media — DOP-1141
 
-_filter=default · 23 items_
+_filter=default · 33 items_
+
+## 01a26617-5e47-73cd-a47a-713082662177
+
+- at: `2026-12-11T17:12:17.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a26617-5b3f-72ea-9289-d48631a23bfd
+
+- at: `2026-12-11T17:12:16.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a26598-cfaf-701c-8318-f62ab0c17fd0
+
+- at: `2026-12-11T14:54:03.000000Z`
+- by: —
+- type: `1`
+
+⚠ <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>: o card saiu de **QA/CR** e voltou para **Corrigir** automaticamente, porque o PR [feat(automation): DOP-1141 catálogo de componentes de automação](https://github.com/olie-ai/api-main/pull/787) do **api-main** está com **conflito** com a `develop`. Resolva o conflito e devolva o card para QA/CR.
+
+## 01a26598-ce93-73b2-8868-44528b1cb40d
+
+- at: `2026-12-11T14:54:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: Aplicação n8n olietech
+
+## 01a26530-87dd-7162-a338-a95f90776e2e
+
+- at: `2026-12-11T13:00:09.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a261bf-9a40-7154-83a4-5b2a9c49abc4
+
+- at: `2026-12-10T20:57:56.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a2615a-e2ec-7229-b08e-db6feced02ff
+
+- at: `2026-12-10T19:07:56.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2615a-e073-72a9-8458-13ae4a30ec99
+
+- at: `2026-12-10T19:07:55.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2615a-de54-73b9-ad8c-4302d01b294f
+
+- at: `2026-12-10T19:07:54.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | falhou (192 passed, 11 failed, 3 flaky, 13 skipped) |
+| tsc | ok (vue-tsc no lint do management) |
+| lint | ok (warnings pré-existentes; exit 0) |
+| contraste | ok claro+escuro |
+| feedback | n/a (só rótulos da tool) |
+| comportamento | aceite+overlay+clicável ok |
+
+**Back**
+diff: 10bf0e93..7438f47e (sem Pint)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | needs_work (3 passed, 7 failed, 1 skipped_sha); meta 1 pp: não |
+| coverage | needs_work (4 passed, 6 failed, 51 sem teste relacionado); meta 1 pp: não |
+| all test | 14900 passed / 10 skipped (suite completa api-main); e2e falhou |
+
+## 01a2612f-2a3a-71ac-9f4b-9ab0d03bcf13
+
+- at: `2026-12-10T18:20:10.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+Revisão do catálogo de automações
+
+O catálogo (`GET /automations/catalog` e a tool de consulta) precisa informar o que cada gatilho, condição e ação exige. Em alguns componentes a lista não descreve obrigatoriedades condicionais que o salvamento recusa, então quem monta a automação a partir do catálogo envia uma configuração incompleta.
+
+1. Na ação de gerenciar canal do projeto, `audience`, `channel_name` e `new_name` aparecem como opcionais e sem `required_if`. Ao criar um canal sem `audience`, o salvamento responde que `audience` é obrigatório. Criar sem `channel_name` também falha. Renomear sem `channel_name` e `new_name` falha. `audience` e `counterpart_input` são enums na validação, mas o catálogo não lista os valores aceitos.
+
+2. Na ação de atualizar campo de data, `offset` é obrigatório quando a operação relativa é `add_days` ou `sub_days`, e `trigger_date_fallback` é obrigatório quando o tipo relativo é `funnel_forecast`. O catálogo não informa esses `required_if`. Sem `offset`, o salvamento falha.
+
+3. Na ação de controlar execução do projeto, `advanced_syntax_message` é obrigatório quando `target_user_source` é `advanced_syntax`. O catálogo marca o campo como opcional, sem `required_if`. Sem a mensagem, o salvamento falha.
+
+4. Na ação de criar projeto, o catálogo marca `name` como sempre obrigatório. O salvamento aceita `project` com nome, impacto e descrição quando `name` não vem preenchido.
+
+5. No gatilho de projeto parado na etapa e na ação de desvincular o projeto da etapa, as relações dizem que a etapa é obrigatória a menos que `config.any_step` seja verdadeiro. Essa chave não entra na configuração publicada. Enviar `any_step` no gatilho de projeto parado é recusado como opção indisponível. Sem etapas e sem essa chave, o salvamento exige as relações.
+
+6. Nas ações de criar cliente e criar contato, o catálogo descreve `customer` e `contact` só como array. O salvamento exige campos internos, como `customer.name`, `customer.customer_type` e `customer.document_type`. O exemplo do cliente ajuda, mas a obrigatoriedade desses campos não aparece na lista.
+
+O restante conferido segue o pedido: o catálogo cobre as variantes, exige a permissão de listar automações, publica variáveis por contexto, e a tool de agente aparece traduzida em português e em inglês no formulário.
 
 ## 01a26009-068a-7054-bca8-e2af082123bc
 

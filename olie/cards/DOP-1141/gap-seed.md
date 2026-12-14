@@ -1,8 +1,8 @@
 # Gap seed — DOP-1141
 
 - status: `ready`
-- measured_at: 2026-12-10T15:44:56
-- tip: `7438f47e8182c480b459837610746c3a52298bab`
+- measured_at: 2026-12-14T08:58:18
+- tip: `e5a78320d9e433ef903ea7971547ad4577b560f8`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1141/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1141/worktree/git/olie/cards/DOP-1141`
 
@@ -81,6 +81,20 @@
 - **it:** rejects unknown config keys that the catalog does not declare
 - **it:** declares configRules covering every catalog config field key for every variant
 - **it:** rejects arbitrary config when a definition exposes no config fields
+- **it:** publishes required_if and enums for project channel manage that the save path enforces
+- **it:** rejects channel manage create without audience that the catalog marks required_if
+- **it:** publishes required_if for update date field offset and trigger_date_fallback
+- **it:** rejects update date field when required_if offset or trigger_date_fallback is missing
+- **it:** publishes required_if for execution control advanced_syntax_message
+- **it:** rejects execution control advanced_syntax without advanced_syntax_message
+- **it:** publishes create project name as required_without project, not always required
+- **it:** publishes any_step for idle trigger and unlink action and accepts it on save
+- **it:** publishes nested required properties for create customer and create contact
+- **it:** rejects create customer or contact when a nested required key is omitted on save
+- **it:** rejects non-boolean any_step on idle trigger and unlink action
+- **it:** allows empty relations when any_step is true for idle trigger and unlink action
+- **it:** requires relations when any_step is false for idle trigger and unlink action
+- **it:** rejects relations when any_step is true for idle trigger and unlink action
 
 ### `tests/Feature/Automation/Catalog/AutomationCatalogEndpointTest.php`
 - **it:** returns the automation catalog with every variant and variables
@@ -159,6 +173,18 @@
 - **it:** rejects invalid graph placements
 - **it:** refuses SetupAutomation when the graph is invalid
 
+### `tests/Feature/Automation/Validations/CreateCustomerActionConfigValidationTest.php`
+- **it:** accepts a parent_id that belongs to the current frame
+- **it:** accepts advanced syntax for customer parent_id
+- **it:** rejects a parent_id from another frame
+
+### `tests/Feature/Automation/Validations/CreateProjectActionConfigValidationTest.php`
+- **it:** accepts project ids that belong to the current frame
+- **it:** accepts advanced syntax for project relation ids
+- **it:** rejects a customer_id from another frame
+- **it:** rejects a contact_id from another frame
+- **it:** rejects a parent_id from another frame
+
 ### `tests/Feature/Automation/Validations/ProjectContentAddedTriggerConfigValidationTest.php`
 - **it:** accepts an empty config, matching anything by default
 - **it:** accepts an integration_id from the current frame
@@ -209,104 +235,21 @@
 - **describe:** mcp tool annotations
 - **it:** declares every behavior hint explicitly on all management server tools
 - **it:** annotates each tool consistently with its actual behavior
+- **describe:** dop-1298 tool execute validation (mutation)
+- **it:** rejects invalid typed payloads for funnel step and checklist tools
+- **describe:** funnel step and attachment tool validate rules (mutation via annotations file)
+- **it:** returns validation_errors for create funnel step tool validate rules
+- **it:** returns validation_errors for edit funnel step tool validate rules
+- **it:** returns validation_errors for delete funnel step tool validate rules
+- **it:** returns validation_errors for get and index funnel step tool validate rules
+- **it:** returns validation_errors for reorder funnel step tool validate rules
+- **it:** returns validation_errors for funnel step attachment tool validate rules
+- **it:** pins funnel step and attachment tool failureContext payloads (mutation)
 
-### `tests/Feature/Studio/StudioAccessControlTest.php`
-- **describe:** studio access permission registry
-- **it:** registers studio.access as a global permission owned by the Property role
-- **it:** creates the permission through the migration, idempotently
-- **it:** builds a frame-qualified app permission name
-- **describe:** GET studio access
-- **it:** lists the users and frame roles that hold studio.access
-- **it:** never lists the global Property role nor holders of another frame
-- **it:** requires frame_settings.view
-- **it:** rejects application tokens
-- **describe:** PUT studio access
-- **it:** grants studio.access to the given users and roles
-- **it:** revokes whoever left the lists (sync)
-- **it:** empties the holders with empty lists but keeps the owner wildcard
-- **it:** does not touch the holders of another frame
-- **it:** rejects a user of another frame
-- **it:** rejects a role of another frame
-- **it:** rejects the global Property role
-- **it:** rejects a missing list, garbage ids and duplicates
-- **it:** requires frame_settings.edit.permissions
-- **it:** lets a member with frame_settings.edit.permissions manage it
-- **describe:** app access
-- **it:** grants the app permission, created in the current frame
-- **it:** lists the holders of the app
-- **it:** answers empty lists for an app nobody was granted
-- **it:** revokes whoever left the lists (sync)
-- **it:** deletes the app permission when both lists are empty
-- **it:** DELETE removes the app permission and every grant
-- **it:** DELETE of an app never shared is a no-op
-- **it:** keeps the same app key of another frame untouched
-- **it:** rejects a user or a role of another frame and the Property role
-- **it:** rejects an invalid app key
-- **it:** requires studio.access
-- **it:** lets a member with studio.access share an app
-- **describe:** get-auth-user access keys
-- **it:** gives the owner (wildcard) studio access and every app
-- **it:** gives nothing to a member without grants
-- **it:** reflects direct grants
-- **it:** reflects grants through a role
-- **it:** drops the app key once the access is revoked or the app deleted
-- **it:** ignores app permissions named after another frame
-- **describe:** frame scoping of each layer
-- **it:** the request rules reject users and roles outside the frame on their own
-- **it:** the sync service rejects users and roles outside the frame on its own
-- **describe:** roles screen and app permissions
-- **it:** setup-role keeps the app permissions the payload does not send
-- **it:** setup-role never attaches the app permission of another frame
-- **it:** hides the app permissions from the roles screen listing
-- **describe:** app tokens
-- **it:** keeps the tokens of generated apps out of the access endpoints
-- **it:** lets the Studio own token (app:studio) reach the access endpoints
-- **it:** still applies the permissions to the Studio token
-- **it:** never lets a generated app mint the Studio token
-- **it:** still reads get-auth-user with an app token
-- **describe:** studio signature on the app endpoints
-- **it:** passes a call signed for the authenticated user, frame, app and method
-- **it:** rejects a call without the signature header
-- **it:** rejects a malformed or wrong signature
-- **it:** rejects a signature made with another secret
-- **it:** accepts a timestamp inside the 300 s window
-- **it:** rejects an expired signature or one from beyond the window ahead
-- **it:** rejects a signature bound to another user, frame, app or method
-- **it:** rejects every call while the secret is not configured (fails closed)
-- **it:** keeps the studio access endpoint free of the signature
-- **describe:** manage all apps permission
-- **it:** registers studio.apps.manage as a global permission
-- **it:** creates the permission through the migration, idempotently
-- **it:** gives the owner (wildcard) studio_manage_apps in get-auth-user
-- **it:** denies studio_manage_apps to a member without the grant, even with studio.access
-- **it:** reflects a direct grant or a grant through a role
-- **it:** does not count a grant made in another frame
-- **describe:** app ownership transfer
-- **it:** answers the new owner of the app
-- **it:** accepts a target that holds studio.access through a role or the owner wildcard
-- **it:** lets any member with studio.access call it (the Worker checks owner or manager)
-- **it:** requires studio.access from the caller
-- **it:** rejects a call without signature or with a wrong one
-- **it:** rejects a missing or malformed user_id
-- **it:** rejects a user that does not exist
-- **it:** rejects a user of another frame only
-- **it:** rejects a member that is not active
-- **it:** rejects a member without studio.access, with a clear message
-- **it:** ignores studio.access the target holds only in another frame
-- **it:** takes the frame from the token, never from the body or the query
-- **it:** validates the new owner in the frame of the token even when the body names another
-- **it:** rejects an invalid app key
-- **it:** keeps generated app tokens out of the endpoint
-- **it:** persists nothing in the database
-- **it:** the request rules reject users outside the frame or inactive on their own
-- **it:** the service rejects users outside the frame or without studio.access on its own
-- **describe:** signed app endpoints for managers
-- **it:** accepts a caller holding studio.access or studio.apps.manage
-- **it:** refuses a caller holding neither permission
-- **it:** lets a manager share an app for real
-- **it:** still refuses a manager grant made in another frame
-- **describe:** transfer target message
-- **it:** explains in the app locale that the new owner needs studio.access
+### `tests/Unit/Automation/Catalog/ConfigFieldTest.php`
+- **it:** accepts a BackedEnum class-string and publishes its values
+- **it:** still accepts an explicit value list
+- **it:** rejects a non-BackedEnum class-string
 
 ## Notebook titles
 
@@ -317,7 +260,7 @@
 ```markdown
 # DOP-1141 — [Config IA] 2.1 Catálogo de automações: gatilhos, condições, ações e variáveis
 
-_Dumped at 2026-12-10T15:10:17-03:00_
+_Dumped at 2026-12-14T08:55:28-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 

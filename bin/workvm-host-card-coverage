@@ -155,7 +155,8 @@ if [ "$app_count" -eq 0 ] && [ "$skip_count" -eq 0 ]; then
     exit 0
 fi
 
-# Materializa batch-N.vias (+ skip log se Via vazio) e jobs.json só com lotes a medir.
+# Materializa batch-N.vias + batch-N.apps (+ skip log se Via vazio) e jobs.json.
+# .apps = app/*.php do batch para estreitar <source> no phpunit temp (A1).
 python3 - "$plan_json" "$pest_dir" <<'PY'
 import json, sys
 from pathlib import Path
@@ -164,12 +165,18 @@ pest_dir = Path(sys.argv[2])
 jobs = []
 for i, batch in enumerate(plan.get("batches") or []):
     vias = [v for v in (batch.get("via_tests") or []) if v]
+    apps = []
+    for item in batch.get("files") or []:
+        path = item.get("file") if isinstance(item, dict) else None
+        if path and path.startswith("app/") and path.endswith(".php"):
+            apps.append(path)
     base = f"batch-{i}"
     (pest_dir / f"{base}.vias").write_text("\n".join(vias) + ("\n" if vias else ""))
+    (pest_dir / f"{base}.apps").write_text("\n".join(apps) + ("\n" if apps else ""))
     if not vias:
         (pest_dir / f"{base}.log").write_text(f"skip empty via batch {base}\n")
         continue
-    jobs.append({"index": i, "base": base, "vias": vias})
+    jobs.append({"index": i, "base": base, "vias": vias, "apps": apps})
 (pest_dir / "jobs.json").write_text(json.dumps(jobs, indent=2) + "\n")
 PY
 
@@ -224,26 +231,123 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
         if [ -f "$jdir/stderr.log" ]; then cat "$jdir/stderr.log" >>"$dest"; fi
         return 0
     }
+    # Skip rsync+testing-db ensure when tip already synced and api-main is clean.
+    # Problema: warm Coverage fazia sync×2 por slot (~1s cada) mesmo com tip estável.
+    workvm_coverage_sync_if_needed() {
+        local sid="$1"
+        local tip_sha="$2"
+        local stamp="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/synced_tip"
+        local dirty="" stamped=""
+        dirty="$(git -C "$api_main" status --porcelain --untracked-files=no 2>/dev/null || true)"
+        stamped="$(cat "$stamp" 2>/dev/null || true)"
+        if [ -z "$dirty" ] && [ -n "$tip_sha" ] && [ "$stamped" = "$tip_sha" ]; then
+            workvm_host_card_log "sync skip $sid (tip=$tip_sha clean)"
+            return 0
+        fi
+        if "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo"; then
+            if [ -n "$tip_sha" ] && [ -z "$dirty" ]; then
+                printf '%s\n' "$tip_sha" >"$stamp"
+            else
+                rm -f "$stamp"
+            fi
+            return 0
+        fi
+        rm -f "$stamp"
+        return 1
+    }
     export -f workvm_coverage_copy_sb_job_log
+    export -f workvm_coverage_sync_if_needed
     export -f workvm_host_card_log
+    export api_main api_repo
 
+    # Temp phpunit: suite workvm-coverage (ParaTest = 1 path) + <source> só dos
+    # app/*.php do batch (A1). Coverage via --coverage-clover (A2), sem tabela texto.
+    # Opt-out parallel: WORKVM_COVERAGE_PROCESSES=1. Opt-out A1: WORKVM_COVERAGE_FULL_SOURCE=1.
+    # Opt-out A2 (legado texto): WORKVM_COVERAGE_TEXT=1.
+    PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/phpunit_temp.py" "$ROOT/lib/coverage/phpunit_temp.py")"
+    CLOVER_NAME=".workvm-coverage-clover.xml"
+    workvm_coverage_slot_processes() {
+        local sid="$1" cap cpus n
+        cap="${WORKVM_COVERAGE_PROCESSES:-3}"
+        case "$cap" in
+            ''|*[!0-9]*) cap=3 ;;
+        esac
+        cpus="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('cpus',''))" 2>/dev/null || true)"
+        n="$(python3 -c "import sys;print(max(1, int(float(sys.argv[1] or 0)) - 1))" "$cpus" 2>/dev/null || echo 1)"
+        if [ "$n" -gt "$cap" ]; then
+            n="$cap"
+        fi
+        if [ "$n" -lt 1 ]; then
+            n=1
+        fi
+        printf '%s\n' "$n"
+    }
+    workvm_coverage_write_temp_phpunit() {
+        local src="$1" dest="$2" apps_file="$3"
+        shift 3
+        local -a extra=()
+        if [ "${WORKVM_COVERAGE_FULL_SOURCE:-0}" = "1" ]; then
+            extra+=(--full-source)
+        fi
+        if [ -n "$apps_file" ] && [ -f "$apps_file" ]; then
+            extra+=(--apps-file "$apps_file")
+        fi
+        python3 "$PHPUNIT_TEMP_PY" --src "$src" --dest "$dest" "${extra[@]}" -- "$@"
+    }
     workvm_coverage_run_batch_on_sandbox() {
         local sid="$1" base="$2"
         local vias_file="$pest_dir/${base}.vias"
+        local apps_file="$pest_dir/${base}.apps"
         local log="$pest_dir/${base}.log"
+        local clover_dest="$pest_dir/${base}.clover.xml"
         local -a vias=()
-        local out job_id status=0
+        local out job_id status=0 procs=1 workers=0
+        local -a par_env=() pest_cmd=()
+        local repo_host="" cfg_host="" clover_host="" cfg_name=".workvm-coverage-phpunit.xml"
+        local use_text="${WORKVM_COVERAGE_TEXT:-0}"
         mapfile -t vias <"$vias_file"
         if [ "${#vias[@]}" -eq 0 ] || [ -z "${vias[0]:-}" ]; then
             printf 'skip empty via batch %s\n' "$base" >"$log"
             return 0
         fi
-        workvm_host_card_log "pest --coverage [$sid] ${vias[*]}"
-        workvm_host_card_heartbeat_start "pest --coverage [$sid] ($base)"
+        procs="$(workvm_coverage_slot_processes "$sid")"
+        repo_host="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)"
+        if [ -n "$repo_host" ] && [ -f "$repo_host/phpunit.xml" ]; then
+            cfg_host="$repo_host/$cfg_name"
+            clover_host="$repo_host/$CLOVER_NAME"
+            rm -f "$clover_host"
+            workvm_coverage_write_temp_phpunit "$repo_host/phpunit.xml" "$cfg_host" "$apps_file" "${vias[@]}"
+            pest_cmd=(vendor/bin/pest --compact)
+            if [ "$procs" -gt 1 ]; then
+                workers="$procs"
+                par_env=("OMP_NUM_THREADS=${procs}")
+                pest_cmd+=(--parallel)
+            fi
+            if [ "$use_text" = "1" ]; then
+                pest_cmd+=(--coverage)
+            else
+                pest_cmd+=(--coverage-clover="$CLOVER_NAME")
+            fi
+            pest_cmd+=(--configuration="$cfg_name" --testsuite=workvm-coverage)
+        else
+            workvm_host_card_log "pest coverage [$sid] sem phpunit.xml no sandbox — paths diretos (sem A1)"
+            procs=1
+            workers=0
+            if [ "$use_text" = "1" ]; then
+                pest_cmd=(vendor/bin/pest --coverage --compact "${vias[@]}")
+            else
+                # Clover no cwd do job (= api-main no sandbox); path fixo por slot.
+                clover_host="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)/$CLOVER_NAME"
+                pest_cmd=(vendor/bin/pest --compact --coverage-clover="$CLOVER_NAME" "${vias[@]}")
+            fi
+        fi
+        export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
+        workvm_host_card_log "pest coverage [$sid] processes=$procs ${vias[*]}"
+        workvm_host_card_heartbeat_start "pest coverage [$sid] ($base)"
         set +e
         out="$("$SB_BIN" job run "$sid" -- \
-            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
-            vendor/bin/pest --coverage --compact "${vias[@]}" 2>/dev/null)"
+            env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc "${par_env[@]}" \
+            "${pest_cmd[@]}" 2>/dev/null)"
         status=$?
         set -e
         workvm_host_card_heartbeat_stop
@@ -252,21 +356,38 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
             workvm_host_card_log "job run sem job id em $sid ($base, exit $status) — sandbox sem Pest"
         fi
         workvm_coverage_copy_sb_job_log "$sid" "$job_id" "$log"
+        if [ "$use_text" != "1" ]; then
+            if [ -z "$clover_host" ] && [ -n "$repo_host" ]; then
+                clover_host="$repo_host/$CLOVER_NAME"
+            fi
+            if [ -n "$clover_host" ] && [ -f "$clover_host" ]; then
+                cp -f "$clover_host" "$clover_dest"
+                rm -f "$clover_host"
+                printf '\n# clover=%s\n' "${base}.clover.xml" >>"$log"
+            else
+                workvm_host_card_log "pest coverage [$sid] sem arquivo Clover ($CLOVER_NAME) — scoring pode marcar medição inválida"
+            fi
+        fi
+        if [ -n "$cfg_host" ]; then
+            rm -f "$cfg_host"
+        fi
         printf '\n# exit=%s job=%s sandbox=%s\n' "$status" "$job_id" "$sid" >>"$log"
         if [ "$status" -ne 0 ]; then
             workvm_host_card_log "Via vermelha ou coverage falhou ($base exit $status) — segue scoring"
         fi
     }
+    export -f workvm_coverage_slot_processes
+    export -f workvm_coverage_write_temp_phpunit
     export -f workvm_coverage_run_batch_on_sandbox
-    export SB_BIN pest_dir
+    export SB_BIN pest_dir api_repo PHPUNIT_TEMP_PY CLOVER_NAME
 
     pool=()
     owned_pool=0
+    tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
     if [ -n "${WORKVM_COVERAGE_SANDBOX_IDS:-}" ]; then
         IFS=',' read -r -a pool <<<"$WORKVM_COVERAGE_SANDBOX_IDS"
     else
         owned_pool=1
-        tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
         create_pids=()
         for ((slot = 0; slot < jobs_n; slot++)); do
             sid="cov-${safe_code}-${slot}"
@@ -275,6 +396,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
                 state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
                 if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
                     "$SB_BIN" destroy "$sid" 2>/dev/null || true
+                    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/synced_tip"
                     if [ -n "$tip" ]; then
                         "$SB_BIN" create --name "$sid" --project "$project" --profile mutation --from-commit "$tip" \
                             || "$SB_BIN" create --name "$sid" --project "$project" --profile mutation
@@ -286,7 +408,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
                 if [ "$ready_state" != "ready" ] && [ "$ready_state" != "idle" ] && [ "$ready_state" != "running_job" ]; then
                     workvm_host_card_log "pool $sid não ficou pronto (state=${ready_state:-desconhecido}); o batch dele vai ficar sem log do Pest"
                 fi
-                "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
+                workvm_coverage_sync_if_needed "$sid" "$tip" || true
             ) &
             create_pids+=("$!")
         done
@@ -294,9 +416,12 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
             wait "$pid" || true
         done
     fi
-    for sid in "${pool[@]}"; do
-        "$SB_BIN" sync "$sid" --from "$api_main" --repo "$api_repo" || true
-    done
+    # One sync pass only (create loop above, or here for external pool ids).
+    if [ -n "${WORKVM_COVERAGE_SANDBOX_IDS:-}" ]; then
+        for sid in "${pool[@]}"; do
+            workvm_coverage_sync_if_needed "$sid" "$tip" || true
+        done
+    fi
 
     i=0
     while [ "$i" -lt "$job_count" ]; do
@@ -378,19 +503,41 @@ else
                 i=$((i + 1))
                 continue
             fi
-            workvm_host_card_log "pest --coverage ${vias[*]}"
+            workvm_host_card_log "pest coverage ${vias[*]}"
+            clover_cont="/tmp/pest-hc/${base}.clover.xml"
+            clover_dest="$pest_dir/${base}.clover.xml"
             set +e
-            docker compose --profile slim exec -T \
-                -e TMPDIR=/tmp/pest-hc \
-                -e DB_DATABASE="$testing_db" \
-                -e APP_ENV=testing \
-                ${olie_env[@]+"${olie_env[@]}"} \
-                -e PEST_TIA_LOCALLY=0 \
-                ${cov_env[@]+"${cov_env[@]}"} \
-                "$php_svc" \
-                vendor/bin/pest --coverage --compact "${vias[@]}" \
-                2>&1 | tee "$log"
-            status=${PIPESTATUS[0]}
+            if [ "${WORKVM_COVERAGE_TEXT:-0}" = "1" ]; then
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    ${olie_env[@]+"${olie_env[@]}"} \
+                    -e PEST_TIA_LOCALLY=0 \
+                    ${cov_env[@]+"${cov_env[@]}"} \
+                    "$php_svc" \
+                    vendor/bin/pest --coverage --compact "${vias[@]}" \
+                    2>&1 | tee "$log"
+                status=${PIPESTATUS[0]}
+            else
+                docker compose --profile slim exec -T \
+                    -e TMPDIR=/tmp/pest-hc \
+                    -e DB_DATABASE="$testing_db" \
+                    -e APP_ENV=testing \
+                    ${olie_env[@]+"${olie_env[@]}"} \
+                    -e PEST_TIA_LOCALLY=0 \
+                    ${cov_env[@]+"${cov_env[@]}"} \
+                    "$php_svc" \
+                    vendor/bin/pest --compact --coverage-clover="$clover_cont" "${vias[@]}" \
+                    2>&1 | tee "$log"
+                status=${PIPESTATUS[0]}
+                docker compose --profile slim cp \
+                    "$php_svc:$clover_cont" "$clover_dest" 2>/dev/null \
+                    || workvm_host_card_log "pest coverage: falha ao copiar Clover $clover_cont"
+                if [ -f "$clover_dest" ]; then
+                    printf '\n# clover=%s\n' "${base}.clover.xml" >>"$log"
+                fi
+            fi
             set -e
             printf '\n# exit=%s\n' "$status" >>"$log"
             if [ "$status" -ne 0 ]; then

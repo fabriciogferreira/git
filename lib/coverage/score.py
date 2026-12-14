@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -528,42 +529,136 @@ def coverage_key_aliases(path: str, fqcn: str = "") -> list[str]:
 
 
 PEST_TOTAL_RE = re.compile(r"^\s*Total:\s*\d+(?:\.\d+)?\s*%", re.MULTILINE)
+CLOVER_MARKER = "# clover="
+
+
+def clover_rel_app_path(name: str) -> str | None:
+    """Map Clover `file/@name` (often absolute) to repo-relative `app/....php`."""
+    norm = name.replace("\\", "/")
+    idx = norm.find("/app/")
+    if idx >= 0:
+        return norm[idx + 1 :]
+    if norm.startswith("app/") and norm.endswith(".php"):
+        return norm
+    return None
+
+
+def _store_coverage_row(
+    by_key: dict[str, dict[str, Any]], key: str, row: dict[str, Any]
+) -> None:
+    """Index a coverage row under every path/FQCN alias (shared by text + Clover)."""
+    aliases = coverage_key_aliases(key)
+    if key.startswith("App\\"):
+        aliases = coverage_key_aliases(
+            "app/" + key[len("App\\") :].replace("\\", "/") + ".php", key
+        )
+    elif "/" in key and not key.startswith("app/") and not key.endswith(".php"):
+        aliases = coverage_key_aliases(
+            "app/" + key + ".php", "App\\" + key.replace("/", "\\")
+        )
+    for alias in aliases:
+        prev = by_key.get(alias)
+        if prev is None:
+            by_key[alias] = dict(row)
+            continue
+        if (row.get("file_raw_pct") or 0) >= (prev.get("file_raw_pct") or 0):
+            merged = dict(prev)
+            merged.update({k: v for k, v in row.items() if v is not None})
+            if row.get("uncovered_lines"):
+                merged["uncovered_lines"] = row["uncovered_lines"]
+                merged["uncovered_count"] = row.get(
+                    "uncovered_count", len(row["uncovered_lines"])
+                )
+            by_key[alias] = merged
 
 
 def pest_report_measured(text: str) -> bool:
-    """True only when the batch actually ran Pest and printed its coverage report.
-
-    A batch that dies before Pest (before_job / testing-db-cache failure) prints no
-    report. Reading its missing files as 100% gave a false `pass` on DOP-1136.
-    """
+    """True when the batch printed Pest's text coverage table (`Total: N%`)."""
     return bool(PEST_TOTAL_RE.search(strip_ansi(text)))
+
+
+def clover_report_measured(clover_path: Path | None) -> bool:
+    """True when a non-empty Clover XML from Pest is present for the batch."""
+    if clover_path is None or not clover_path.is_file():
+        return False
+    try:
+        if clover_path.stat().st_size < 32:
+            return False
+        # Cheap well-formed check — full parse happens in parse_clover_coverage.
+        head = clover_path.read_text(encoding="utf-8", errors="replace")[:200]
+    except OSError:
+        return False
+    return "<coverage" in head
+
+
+def batch_coverage_measured(
+    text: str, *, clover_path: Path | None = None
+) -> bool:
+    """True when the batch produced usable coverage (Clover preferred, text fallback).
+
+    A batch that dies before Pest leaves neither artifact. Treating that as 100%
+    gave a false `pass` on DOP-1136.
+    """
+    if clover_report_measured(clover_path):
+        return True
+    return pest_report_measured(text)
+
+
+def parse_clover_coverage(clover_path: Path) -> dict[str, dict[str, Any]]:
+    """Parse PHPUnit/Pest Clover XML into path/FQCN → metrics (same shape as text)."""
+    by_key: dict[str, dict[str, Any]] = {}
+    try:
+        root = ET.parse(clover_path).getroot()
+    except ET.ParseError:
+        return by_key
+
+    for file_el in root.iter("file"):
+        name = file_el.get("name") or ""
+        rel = clover_rel_app_path(name)
+        if not rel:
+            continue
+        metrics = file_el.find("metrics")
+        statements = 0
+        covered = 0
+        if metrics is not None:
+            try:
+                statements = int(metrics.get("statements") or 0)
+                covered = int(metrics.get("coveredstatements") or 0)
+            except ValueError:
+                statements, covered = 0, 0
+        if statements > 0:
+            pct = round(100.0 * covered / statements, 1)
+        else:
+            pct = 100.0
+
+        uncovered: list[int] = []
+        for line_el in file_el.findall("line"):
+            if (line_el.get("type") or "") != "stmt":
+                continue
+            try:
+                count = int(line_el.get("count") or 0)
+                num = int(line_el.get("num") or 0)
+            except ValueError:
+                continue
+            if count == 0 and num > 0:
+                uncovered.append(num)
+
+        _store_coverage_row(
+            by_key,
+            rel,
+            {
+                "file_raw_pct": pct,
+                "uncovered_count": len(uncovered),
+                "uncovered_lines": uncovered,
+            },
+        )
+    return by_key
 
 
 def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
     """Parse Pest --coverage terminal table into path/FQCN → metrics."""
     text = strip_ansi(text)
     by_key: dict[str, dict[str, Any]] = {}
-
-    def store(key: str, row: dict[str, Any]) -> None:
-        # Index under every alias so lookup_coverage finds relative Pest paths.
-        aliases = coverage_key_aliases(key)
-        if key.startswith("App\\"):
-            aliases = coverage_key_aliases("app/" + key[len("App\\") :].replace("\\", "/") + ".php", key)
-        elif "/" in key and not key.startswith("app/") and not key.endswith(".php"):
-            aliases = coverage_key_aliases("app/" + key + ".php", "App\\" + key.replace("/", "\\"))
-        for alias in aliases:
-            prev = by_key.get(alias)
-            if prev is None:
-                by_key[alias] = dict(row)
-                continue
-            # Prefer the row with more detail / higher certainty when merging batches.
-            if (row.get("file_raw_pct") or 0) >= (prev.get("file_raw_pct") or 0):
-                merged = dict(prev)
-                merged.update({k: v for k, v in row.items() if v is not None})
-                if row.get("uncovered_lines"):
-                    merged["uncovered_lines"] = row["uncovered_lines"]
-                    merged["uncovered_count"] = row.get("uncovered_count", len(row["uncovered_lines"]))
-                by_key[alias] = merged
 
     for m in PEST_FILE_LINE_RE.finditer(text):
         key = m.group("path").strip()
@@ -572,7 +667,8 @@ def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
         pct = float(m.group("pct"))
         ulist = (m.group("ulist") or "").strip()
         uncovered_lines = parse_uncovered_list(ulist) if ulist else []
-        store(
+        _store_coverage_row(
+            by_key,
             key,
             {
                 "file_raw_pct": pct,
@@ -588,7 +684,8 @@ def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
             continue
         body = m.group("body")
         nums = parse_uncovered_list(body.replace("\n", " "))
-        store(
+        _store_coverage_row(
+            by_key,
             key,
             {
                 "file_raw_pct": None,
@@ -598,6 +695,15 @@ def parse_pest_coverage(text: str) -> dict[str, dict[str, Any]]:
         )
 
     return by_key
+
+
+def parse_batch_coverage(
+    text: str, *, clover_path: Path | None = None
+) -> dict[str, dict[str, Any]]:
+    """Prefer Clover XML when present; fall back to Pest text table (legacy runs)."""
+    if clover_report_measured(clover_path) and clover_path is not None:
+        return parse_clover_coverage(clover_path)
+    return parse_pest_coverage(text)
 
 
 def lookup_coverage(
@@ -906,11 +1012,26 @@ def write_plan(
             }
         )
 
-    # Batches by frozenset of via tests (empty via → own batch)
-    batches: dict[str, list[dict[str, Any]]] = {}
+    # Group by Via set. Empty-Via files share one batch (no Pest). Non-empty groups
+    # are packed into WORKVM_COVERAGE_VIA_PACKS denser pest --coverage jobs (default 2)
+    # so warm Coverage does fewer Pest bootstraps / waves.
+    by_via: dict[str, list[dict[str, Any]]] = {}
+    no_via: list[dict[str, Any]] = []
     for item in remaining:
-        key = ",".join(item["via_tests"]) if item["via_tests"] else f"__none__:{item['file']}"
-        batches.setdefault(key, []).append(item)
+        vias = list(item["via_tests"] or [])
+        if not vias:
+            no_via.append(item)
+            continue
+        key = ",".join(vias)
+        by_via.setdefault(key, []).append(item)
+
+    nonempty_groups: list[tuple[list[str], list[dict[str, Any]]]] = [
+        (key.split(","), files) for key, files in by_via.items()
+    ]
+    packed = pack_via_batches(nonempty_groups, via_pack_count())
+    batches_out: list[dict[str, Any]] = list(packed)
+    if no_via:
+        batches_out.append({"via_tests": [], "files": no_via})
 
     plan = {
         "api_main": str(api_main),
@@ -918,13 +1039,61 @@ def write_plan(
         "app_files": app_files,
         "change_tests": change_tests,
         "skipped_sha": skipped,
-        "batches": [
-            {"via_tests": (b[0]["via_tests"] if b else []), "files": b}
-            for b in batches.values()
-        ],
+        "batches": batches_out,
     }
     out_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
     return plan
+
+
+def via_pack_count() -> int:
+    """How many Pest --coverage packs for non-empty Via groups.
+
+    0 / unset behavior: default 2 (densify). Set WORKVM_COVERAGE_VIA_PACKS=0 to
+    keep one Pest job per distinct Via set (legacy).
+    """
+    raw = (os.environ.get("WORKVM_COVERAGE_VIA_PACKS") or "2").strip()
+    try:
+        n = int(raw)
+    except ValueError:
+        return 2
+    return max(0, n)
+
+
+def pack_via_batches(
+    groups: list[tuple[list[str], list[dict[str, Any]]]],
+    pack_count: int,
+) -> list[dict[str, Any]]:
+    """Merge Via groups into ≤ pack_count Pest jobs (greedy by Via+file weight).
+
+    pack_count≤0 → one batch per group (legacy). Each output batch lists the union
+    of Via paths; per-file via_tests on each item stay unchanged for scoring.
+    """
+    if not groups:
+        return []
+    if pack_count <= 0 or pack_count >= len(groups):
+        return [{"via_tests": list(vias), "files": files} for vias, files in groups]
+
+    pack_count = min(pack_count, len(groups))
+    ordered = sorted(
+        groups,
+        key=lambda g: (len(g[0]) + len(g[1]), len(g[0])),
+        reverse=True,
+    )
+    buckets: list[list[tuple[list[str], list[dict[str, Any]]]]] = [[] for _ in range(pack_count)]
+    weights = [0] * pack_count
+    for group in ordered:
+        i = weights.index(min(weights))
+        buckets[i].append(group)
+        weights[i] += len(group[0]) + len(group[1])
+
+    out: list[dict[str, Any]] = []
+    for bucket in buckets:
+        if not bucket:
+            continue
+        vias = sorted({v for vs, _ in bucket for v in vs})
+        files = [f for _, fs in bucket for f in fs]
+        out.append({"via_tests": vias, "files": files})
+    return out
 
 
 PEST_EXIT_MARKER = "# exit="
@@ -933,10 +1102,11 @@ PEST_EXIT_MARKER = "# exit="
 def measurement_error(plan: dict[str, Any], pest_dir: Path | None) -> str | None:
     """Return why the Pest measurement never ran, or None when every Via batch reported.
 
-    The driver appends `# exit=` to each batch log once Pest (or its sandbox job) finished.
-    A batch without that marker never reached Pest: the sandbox failed to create, the job
-    returned no id, or copying the job log died. Scoring that as "no coverage" asks the
-    agent to write tests for lines that are already covered, so it is an error instead.
+    The driver appends `# exit=` to each batch log once Pest (or its sandbox job) finished,
+    and copies `batch-N.clover.xml` when using `--coverage-clover` (A2). A batch without
+    exit marker / without Clover (and without legacy text `Total:`) never produced usable
+    coverage — scoring that as "no coverage" asks the agent to write tests for lines that
+    are already covered, so it is an error instead.
     """
     if pest_dir is None or not pest_dir.is_dir():
         return "pest_dir ausente: nenhuma medição foi gravada"
@@ -944,12 +1114,22 @@ def measurement_error(plan: dict[str, Any], pest_dir: Path | None) -> str | None
     for index, batch in enumerate(plan.get("batches") or []):
         if not [via for via in (batch.get("via_tests") or []) if via]:
             continue
-        log = pest_dir / f"batch-{index}.log"
-        if not log.is_file() or PEST_EXIT_MARKER not in log.read_text(encoding="utf-8", errors="replace"):
-            missing.append(f"batch-{index}")
+        stem = f"batch-{index}"
+        log = pest_dir / f"{stem}.log"
+        if not log.is_file():
+            missing.append(stem)
+            continue
+        text = log.read_text(encoding="utf-8", errors="replace")
+        if PEST_EXIT_MARKER not in text:
+            missing.append(stem)
+            continue
+        clover = pest_dir / f"{stem}.clover.xml"
+        if not batch_coverage_measured(text, clover_path=clover):
+            missing.append(f"{stem} (sem clover/Total)")
     if missing:
         return (
-            f"Pest não reportou {', '.join(missing)} (log sem '{PEST_EXIT_MARKER}'): "
+            f"Pest não reportou {', '.join(missing)} "
+            f"(log sem '{PEST_EXIT_MARKER}' ou sem Clover/Total): "
             "medição inválida, não é cobertura real. Verifique o pool de sandbox e rode Coverage de novo."
         )
     return None
@@ -973,10 +1153,10 @@ def write_artifact_from_runs(
     measured_at = datetime.now().astimezone().isoformat(timespec="seconds")
     ledger = load_ledger(ledger_path)
 
-    # Per-batch coverage + vias. Pest --coverage text omits 100% files; unrelated
-    # batches often list the same class at 0% (autoload without execution). Score each
-    # change-set file only from batches whose vias intersect that file's Via list;
-    # absence in a related batch means fully covered (100%).
+    # Per-batch coverage + vias. Clover (A2) preferred; Pest text omits 100% files.
+    # Unrelated batches often list the same class at 0% (autoload without execution).
+    # Score each change-set file only from batches whose vias intersect that file's Via
+    # list; absence in a related measured batch means fully covered (100%).
     vias_root = pest_dir if pest_dir is not None else out_dir / "pest"
     batch_runs: list[tuple[list[str], dict[str, dict[str, Any]], bool]] = []
     for stem, text in pest_outputs.items():
@@ -992,7 +1172,10 @@ def write_artifact_from_runs(
                 batches = plan.get("batches") or []
                 if 0 <= idx < len(batches):
                     vias = list(batches[idx].get("via_tests") or [])
-        batch_runs.append((vias, parse_pest_coverage(text), pest_report_measured(text)))
+        clover_path = vias_root / f"{stem}.clover.xml"
+        measured = batch_coverage_measured(text, clover_path=clover_path)
+        cov = parse_batch_coverage(text, clover_path=clover_path)
+        batch_runs.append((vias, cov, measured))
 
     # Global merge kept as fallback when a file has no Via intersection. Unmeasured
     # batches (no Pest report) contribute nothing, so they can never fake 100%.

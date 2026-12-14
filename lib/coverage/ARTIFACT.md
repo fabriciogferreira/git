@@ -64,6 +64,27 @@ shared-data-only, sem compose de app). Escape Olie `--jobs 1` = serial no
 host-card com `workvm_host_card_php_compose_service` + `ensure_stack_running`.
 Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
 
+`WORKVM_COVERAGE_VIA_PACKS` (default `2`): agrupa conjuntos Via distintos em
+N jobs densos de `pest --coverage` (menos ondas). `0` = legado (um job por
+conjunto Via). Arquivos sem Via ficam num batch vazio (sem Pest).
+
+No slot, cada batch gera `.workvm-coverage-phpunit.xml` via
+`lib/coverage/phpunit_temp.py` (não altera o `phpunit.xml` do repo; temp apagado
+após o job):
+
+1. Suite `workvm-coverage` com os `*Test.php` do batch — ParaTest aceita **1**
+   path; packing precisa disso para `--parallel`.
+2. `<source>` estreito aos `app/*.php` do batch (`batch-N.apps`) — evita dump de
+   todo `app/` (A1). Opt-out: `WORKVM_COVERAGE_FULL_SOURCE=1`.
+3. Coverage via `--coverage-clover=.workvm-coverage-clover.xml` (A2) — sem tabela
+   texto no stdout. O driver copia para `pest/batch-N.clover.xml`; `score.py`
+   parseia Clover (fallback: tabela Pest legada). Opt-out texto:
+   `WORKVM_COVERAGE_TEXT=1`.
+
+`--parallel` default (`WORKVM_COVERAGE_PROCESSES`, default 3; `floor(cpus)-1`
+capped). Opt-out: `WORKVM_COVERAGE_PROCESSES=1` (mesmo temp/suite/source, sem
+`--parallel`).
+
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card).

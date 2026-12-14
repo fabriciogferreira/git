@@ -130,5 +130,52 @@ class MergedTipChangeSetTest(unittest.TestCase):
             self.assertIn("tests/Feature/Billing/PayTest.php", paths)
 
 
+class CloverCoverageParseTest(unittest.TestCase):
+    def test_parse_clover_maps_paths_pct_and_uncovered_stmts(self) -> None:
+        xml = """<?xml version="1.0"?>
+<coverage generated="1">
+  <project>
+    <file name="/var/www/html/app/Services/Foo.php">
+      <metrics statements="4" coveredstatements="2" elements="4" coveredelements="2"/>
+      <line num="10" type="stmt" count="1"/>
+      <line num="11" type="stmt" count="0"/>
+      <line num="12" type="method" name="bar" count="0"/>
+      <line num="20" type="stmt" count="0"/>
+      <line num="21" type="stmt" count="1"/>
+    </file>
+  </project>
+</coverage>
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "batch-0.clover.xml"
+            path.write_text(xml, encoding="utf-8")
+            cov = score.parse_clover_coverage(path)
+            row = score.lookup_coverage(cov, "app/Services/Foo.php", "App\\Services\\Foo")
+            self.assertIsNotNone(row)
+            assert row is not None
+            self.assertEqual(row["file_raw_pct"], 50.0)
+            self.assertEqual(row["uncovered_lines"], [11, 20])
+            self.assertTrue(score.clover_report_measured(path))
+            self.assertTrue(score.batch_coverage_measured("", clover_path=path))
+
+    def test_batch_prefers_clover_over_empty_text(self) -> None:
+        xml = """<?xml version="1.0"?>
+<coverage generated="1">
+  <project>
+    <file name="/var/www/html/app/A.php">
+      <metrics statements="1" coveredstatements="1"/>
+      <line num="1" type="stmt" count="1"/>
+    </file>
+  </project>
+</coverage>
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            clover = Path(tmp) / "x.clover.xml"
+            clover.write_text(xml, encoding="utf-8")
+            cov = score.parse_batch_coverage("no Total here\n", clover_path=clover)
+            self.assertIn("app/A.php", cov)
+            self.assertEqual(cov["app/A.php"]["file_raw_pct"], 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 # DOP-1141 — [Config IA] 2.1 Catálogo de automações: gatilhos, condições, ações e variáveis
 
-_Dumped at 2026-12-10T15:10:17-03:00_
+_Dumped at 2026-12-14T08:55:28-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
 
