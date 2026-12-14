@@ -530,6 +530,8 @@ def run_locav_pest_sandbox(
     sid = f"tests-{safe}-0"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     notes: list[str] = []
+    # Drop compose "container parado" so the artifact reflects sandbox Pest.
+    res.pop("reason", None)
 
     def fail_env(reason: str, detail: str) -> None:
         log_path.write_text(detail, encoding="utf-8")

@@ -1,0 +1,25 @@
+---
+description: LocavApi já está em produção — não editar migrations antigas; respeitar dados reais em mudanças de schema/dados.
+globs: database/migrations/**/*.php
+alwaysApply: false
+---
+
+# LocavApi production migrations
+
+LocavApi **já está em produção**.
+
+## Never
+
+- Edit a migration that already ran in shared/production (or any committed create/alter already applied by the team).
+- “Fix” schema by rewriting historical files so fresh installs match — that diverges from upgraded DBs.
+- `dropColumn` / `dropMorphs` / truncate / mass `delete` without stating what happens to existing rows and why it is safe (or how users recover).
+
+## Always
+
+- Ship a **new** timestamped migration for schema changes.
+- When touching populated tables: nullable → backfill → constrain; or explicit revoke/re-issue; or chunked command — assume rows exist unless proven empty.
+- Comment the migration with the production constraint (why new file, what happens to data).
+
+## Example (LCV-12)
+
+`personal_access_tokens.tokenable_id` needed UUID morphs for `User` UUIDs. Do **not** edit `2024_09_18_125318_create_personal_access_tokens_table.php`. Use a forward migration that handles incompatible existing PAT rows (Passport tokens live in `oauth_*`).
