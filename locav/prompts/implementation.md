@@ -27,7 +27,7 @@ MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Alr
 
 ### 2. Git
 
-Per repo the card touches: preserve dirty work; update base (`project.md`); create/checkout the **exact** card branch from the form. Never implement on the base branch.
+Per repo the card touches: preserve dirty work; update base (`project.md`); **derive** the card branch from Card Spec (**Card branch** in `workflow-policy/card-context.md`) — do **not** ask the user for a name and do **not** use an Olie-style form recommendation. Create/checkout that exact branch. Never implement on the base branch (`preview`).
 
 ### 3. Plan (Plan mode)
 

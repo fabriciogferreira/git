@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
+Implement card `lcv-12`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -51,7 +51,7 @@ Checklist complete + report (files, tests, open issues).
 
 **Caderno — Como validar em produção (required):** via MCP `get-notebook-tool` + `create-notebook-page-tool` / `edit-notebook-page-tool`, ensure a page titled exactly `Como validar em produção` with **3–7** steps a production reviewer can run on **gui1** (what to prove, expected result; optional setup hints — funnel/automation shape). The reviewer creates the scenario on gui1; do not assume a ready-made path exists. No passwords, no `*.olie.localhost`, no private e2e/host jargon (`workflow-policy/card-context.md`).
 
-**Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/{{ code }}/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
+**Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/lcv-12/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |
@@ -61,7 +61,7 @@ Checklist complete + report (files, tests, open issues).
 ```json
 {
   "version": 1,
-  "code": "{{ code }}",
+  "code": "lcv-12",
   "form_id": 762,
   "funnel_step": "QA/CR",
   "answers": [
@@ -71,6 +71,6 @@ Checklist complete + report (files, tests, open issues).
 }
 ```
 
-(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`. Substitute `{{ code }}` with the real card code in the file on disk.)
+(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`. Substitute `lcv-12` with the real card code in the file on disk.)
 
 Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR at end of implementation — next is `implementation-validation.md` (`next prompt`). Evidence table is finalize’s job (`workflow-policy/evidence.md`).

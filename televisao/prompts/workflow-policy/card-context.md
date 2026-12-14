@@ -6,6 +6,22 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 Default: `televisao/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`TV-16`, never `tv-16`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
+`project.slim.json` / `project.md` include **tags** (project N:N funnel tag; each tag has `project_funnel_id`). Use them for **Card branch** below.
+
+## Card branch
+
+Televisão does **not** take the branch from a board form (unlike Olie). Derive from Card Spec:
+
+`{grupo}/{código}-{nome}`
+
+| Part | Source | Rules |
+| --- | --- | --- |
+| `grupo` | Funnel tags on the card for **Dev - Tele.Visão** only (`project_funnel_id` = Spec funnel id, usually `728`) | Case-insensitive name match: `feature` and/or `melhoria` → `feature`; `manutenção` → `refactor`; `bug` → `bugfix`. Precedence if several match: **bugfix > refactor > feature**. None of these → **stop** and ask (only ambiguity of grupo). |
+| `código` | `project.code` in Spec | Lowercase (`tv-16`) |
+| `nome` | `project.name` in Spec | Translate to English; lowercase; words separated by `-`; **only** `[a-z0-9]` (strip other characters) |
+
+Do **not** recommend alternate names or ask the user to invent the slug when Spec + tags are enough. Spec without `tags` (old dump) → `get-project-details-tool` and use `tags[]` filtered by Dev - Tele.Visão `project_funnel_id`, then ask the user to re-run **Card Spec**.
+
 ## Prompt templates
 
 Keep `{{ code }}` on disk. Substitute only in chat (`colleague review DOP-…` / `workvm-paste-prompt`). Never commit a substituted template — `git checkout -- path` if dirty. Rule: `prompt-templates-hands-off`.

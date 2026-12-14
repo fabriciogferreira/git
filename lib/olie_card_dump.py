@@ -139,6 +139,38 @@ def md_escape_fence(text: str) -> str:
     return text.replace("```", "``\u200b`")
 
 
+def slim_tags(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Project N:N FunnelTag (each tag belongs to one funnel via project_funnel_id).
+
+    Keep the API list as-is (all funnels); agents filter by FUNNEL_ID for branch grupo.
+    Soft-deleted tags are omitted.
+    """
+    out: list[dict[str, Any]] = []
+    for tag in project.get("tags") or []:
+        if not isinstance(tag, dict):
+            continue
+        if tag.get("deleted_at"):
+            continue
+        pivot = tag.get("pivot") if isinstance(tag.get("pivot"), dict) else {}
+        slim_pivot: dict[str, Any] | None = None
+        if pivot:
+            slim_pivot = {
+                "id": pivot.get("id"),
+                "funnel_tag_id": pivot.get("funnel_tag_id"),
+                "project_id": pivot.get("project_id"),
+            }
+        out.append(
+            {
+                "id": tag.get("id"),
+                "name": tag.get("name"),
+                "color": tag.get("color"),
+                "project_funnel_id": tag.get("project_funnel_id"),
+                "pivot": slim_pivot,
+            }
+        )
+    return out
+
+
 def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
     """Keep only fields the agent/pre-qa contract needs (see teste.json shape)."""
     step_ids = funnel.STEP_IDS
@@ -185,6 +217,7 @@ def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
             "description": project.get("description"),
             "parent_id": project.get("parent_id"),
             "funnel_steps": steps_out,
+            "tags": slim_tags(project),
             "all_forms_answers": docs_blocks,
         }
     }
@@ -210,7 +243,7 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: An
         "",
         "Agent source of truth for board identity: "
         f"[`{PROJECT_SLIM_FILENAME}`](./{PROJECT_SLIM_FILENAME}) "
-        "(id, code, name, description, parent_id, current step, docs form).",
+        "(id, code, name, description, parent_id, current step, tags, docs form).",
         "",
         "## Meta",
         "",
@@ -234,7 +267,57 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: An
         )
     if not (project.get("funnel_steps") or []):
         lines.append("_none linked_")
-    lines += ["", "## Docs form (Finalize)", ""]
+
+    # Tags: Project N:N FunnelTag; each tag has project_funnel_id (one funnel).
+    tags = project.get("tags") or []
+    catalog_fid = funnel.FUNNEL_ID
+    lines += ["", "## Tags", ""]
+    lines.append(
+        "_N:N project ↔ funnel tag. Branch `grupo` uses tags whose "
+        f"`project_funnel_id` is this dump's funnel (`{catalog_fid}`)._"
+    )
+    lines.append("")
+    if not tags:
+        lines.append("_none_")
+        lines.append("")
+    else:
+        catalog_tags: list[dict[str, Any]] = []
+        other_tags: list[dict[str, Any]] = []
+        for tag in tags:
+            if not isinstance(tag, dict):
+                continue
+            try:
+                pfid = int(tag.get("project_funnel_id"))
+            except (TypeError, ValueError):
+                other_tags.append(tag)
+                continue
+            if pfid == int(catalog_fid):
+                catalog_tags.append(tag)
+            else:
+                other_tags.append(tag)
+        if catalog_tags:
+            lines.append(f"### This funnel (`{catalog_fid}` {funnel.FUNNEL_NAME})")
+            lines.append("")
+            for tag in catalog_tags:
+                lines.append(
+                    f"- **{tag.get('name')}** (`id` {tag.get('id')}, "
+                    f"`project_funnel_id` {tag.get('project_funnel_id')})"
+                )
+            lines.append("")
+        if other_tags:
+            lines.append("### Other funnels")
+            lines.append("")
+            for tag in other_tags:
+                lines.append(
+                    f"- **{tag.get('name')}** (`id` {tag.get('id')}, "
+                    f"`project_funnel_id` {tag.get('project_funnel_id')})"
+                )
+            lines.append("")
+        if not catalog_tags and not other_tags:
+            lines.append("_none_")
+            lines.append("")
+
+    lines += ["## Docs form (Finalize)", ""]
     blocks = project.get("all_forms_answers") or []
     if not blocks:
         if docs_form_id is None:
@@ -898,7 +981,7 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "Agent: read these files instead of calling get-project / notebook / media MCP.",
         "",
         f"- [{PROJECT_SLIM_FILENAME}](./{PROJECT_SLIM_FILENAME}) — **slim** board identity "
-        "(id, code, name, description, parent_id, current step, docs form)",
+        "(id, code, name, description, parent_id, current step, tags N:N funnel, docs form)",
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
         "- [media.md](./media.md) — timeline (`filter=default`)",

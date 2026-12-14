@@ -1,5 +1,11 @@
 # Histórico
 
+## Card Spec: slim sem etiquetas (N:N projeto↔funil)
+
+- **problema:** `slim_project` em `lib/olie_card_dump.py` descartava `tags` do get-project. Locav/TV precisam das etiquetas do funil Dev para derivar o `grupo` da branch (`feature`/`bugfix`/`refactor`); o Spec não tinha como o agente ler sem MCP de novo.
+- **por que é um problema:** re-rodar Card Spec não bastava; o agent inventava ou pedia branch; a relação N:N (card ↔ FunnelTag com `project_funnel_id`) ficava invisível no dump.
+- **resolvido como:** `slim_tags` + `tags` no slim; seção **Tags** em `project.md` (destaque do funil do catálogo). Agent filtra por `FUNNEL_ID` do `--project`. Prompts Locav/TV: **Card branch** em `*/prompts/workflow-policy/card-context.md` (`{grupo}/{código}-{nome}` a partir de Spec + etiquetas; sem form Olie).
+
 ## Finalize: `git add -A` subia fixture/snapshot gerado no commit do card
 
 - **problema:** no DOP-1141 o Finalize (colleague Pass) commitou `automation-catalog-snapshot.json` (~73KB) porque o working tree estava dirty e o script fazia `git add -A` com só a mensagem em `finalize-commits.json`.

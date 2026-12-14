@@ -58,6 +58,48 @@ class DevFunnelCatalogTest(unittest.TestCase):
             )
         self.assertIn("Dev - Tele.Visão", str(ctx.exception))
 
+    def test_slim_keeps_funnel_tags_nn(self) -> None:
+        funnel = dev_funnel.load("locav")
+        payload = slim_project(
+            {
+                "id": "p1",
+                "code": "LCV-12",
+                "name": "t",
+                "description": "",
+                "parent_id": None,
+                "funnel_steps": [
+                    {"id": 1730, "name": "Em andamento", "project_funnel_id": 333}
+                ],
+                "tags": [
+                    {
+                        "id": 1001,
+                        "name": "Manutenção",
+                        "color": "#7d53de",
+                        "project_funnel_id": 333,
+                        "deleted_at": None,
+                        "pivot": {
+                            "id": 9,
+                            "funnel_tag_id": 1001,
+                            "project_id": "p1",
+                        },
+                    },
+                    {
+                        "id": 2,
+                        "name": "Gone",
+                        "project_funnel_id": 333,
+                        "deleted_at": "2026-01-01T00:00:00.000000Z",
+                    },
+                ],
+                "all_forms_answers": [],
+            },
+            funnel,
+        )
+        tags = payload["project"]["tags"]
+        self.assertEqual(len(tags), 1)
+        self.assertEqual(tags[0]["name"], "Manutenção")
+        self.assertEqual(tags[0]["project_funnel_id"], 333)
+        self.assertEqual(tags[0]["pivot"]["funnel_tag_id"], 1001)
+
 
 if __name__ == "__main__":
     unittest.main()
