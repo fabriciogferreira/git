@@ -1,5 +1,11 @@
 # Histórico
 
+## Tests olie-e2e: AUTH_DRIVEN_SPECS com nome pré-strip → login-email timeout
+
+- **problema:** no DOP-1141 o gate Tests passou api-main/fronts e falhou ~12 e2e (muitos `login-email` / login-submit timeout em mobile-controls, funnel-list, login-redirect). `changed_count` do e2e era 0; specs de outros cards.
+- **por que é um problema:** `host_card_e2e_strip_code` renomeia `dop-1251-mobile-controls.spec.ts` → `mobile-controls.spec.ts` (e equivalentes OS-/DOP-). `AUTH_DRIVEN_SPECS` em `playwright.config.ts` ainda listava só o nome com CODE. O `testMatch` do `chromium-auth` não pegava o arquivo; o `chromium` (com `storageState`) rodava o spec. O `signIn` local ia a `/auth` já autenticado → formulário não aparece → timeout em massa. Parecia flake de worker/proxy.
+- **resolvido como:** `AUTH_DRIVEN_SPECS` passou a globs `**/*suffix.spec.ts` (sobrevive ao strip e ao nome com CODE). Comentário no config + nota no `host_card_e2e_strip_code.py`. Re-run **Tests** no card.
+
 ## Finalize: push NFF pós-rebase sem `--force-with-lease`
 
 - **problema:** no DOP-1140 o Finalize author commitou e Formatou, mas o push saiu `needs_work` com `non-fast-forward` depois do rebase da correção em `develop`. O tip local e o remoto divergiram; o script só tentava `git push` normal.

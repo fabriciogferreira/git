@@ -39,16 +39,22 @@ const chromiumUse = {
 /**
  * Specs that must drive /auth themselves (real login, stubs, or logout).
  * Kept out of the shared storageState project.
+ *
+ * Use `*suffix.spec.ts` (not `dop-1251-…` / `os-570-…` prefixes). Finalize /
+ * host_card_e2e_strip_code rename features to the suffix; a CODE-prefixed
+ * glob stops matching → those specs run under `chromium` with storageState
+ * and then fill `[data-testid="login-email"]` on /auth while already logged
+ * in → timeout (DOP-1141 Tests).
  */
 const AUTH_DRIVEN_SPECS = [
     '**/auth.smoke.spec.ts',
-    '**/dop-1242-login-redirect.spec.ts',
-    '**/os-551-favorite-funnels.spec.ts',
-    '**/os-556-sidebar-frame-name-scroll.spec.ts',
-    '**/os-570-funnel-list-improvements.spec.ts',
-    '**/dop-1251-mobile-controls.spec.ts',
+    '**/*login-redirect.spec.ts',
+    '**/*favorite-funnels.spec.ts',
+    '**/*sidebar-frame-name-scroll.spec.ts',
+    '**/*funnel-list-improvements.spec.ts',
+    '**/*mobile-controls.spec.ts',
     // Stubs its own login + get-auth-user; shared storageState skips /auth.
-    '**/dop-1279-studio-ai-credits-billing.spec.ts',
+    '**/*studio-ai-credits-billing.spec.ts',
 ]
 
 /**

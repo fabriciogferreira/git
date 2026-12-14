@@ -4,6 +4,9 @@
 Problema: specs em tests/features/ ficavam amarrados ao CODE da branch; no
 Concluído o teste é do projeto. Finalize/purge renomeiam; este módulo é a
 regra única de match + rename.
+
+After rename, Playwright `AUTH_DRIVEN_SPECS` in olie/olie-e2e/playwright.config.ts
+must still match (use `**/*suffix.spec.ts`, never only the CODE-prefixed name).
 """
 
 from __future__ import annotations
