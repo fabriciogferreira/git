@@ -2,7 +2,7 @@
 
 O agente grava textos no Card Spec. O script só lê e aplica:
 
-- finalize-commits.json — mensagem por repositório sujo
+- finalize-commits.json — mensagem (e paths opcionais) por repositório sujo
 - pr-bodies.json — corpo do PR já preenchido (Locav e Televisão)
 - review-outcome.json — pass/fail para o script mover o funil
 - finalize-evidence.md — Evidência (author + colleague pass/fail; script posta via save-media)
@@ -391,17 +391,75 @@ def reviewers_from_config(
     return [x for x in candidates if x.lower() not in ex]
 
 
-def commit_message_for(payload: dict | None, repo: str) -> str | None:
+def commit_entry_for(
+    payload: dict | None, repo: str
+) -> tuple[str | None, list[str] | None, str | None]:
+    """Parse one finalize-commits.json repo entry.
+
+    Problema: Finalize fazia ``git add -A`` e subia lixo dirty (fixtures gerados,
+    artefatos de medida). Allowlist opcional limita o commit ao que o agente listou.
+
+    Forms:
+      "api-main": "feat(x): …"                         → message, paths=None (add -A)
+      "api-main": {"message": "feat(x): …", "paths": […]} → add só paths; dirty fora → erro
+
+    Returns (message, paths_or_None, error).
+    """
     if not isinstance(payload, dict):
-        return None
+        return None, None, None
     repos = payload.get("repos")
     if not isinstance(repos, dict):
-        return None
+        return None, None, None
     raw = repos.get(repo)
-    if not isinstance(raw, str):
+    if isinstance(raw, str):
+        text = raw.strip()
+        return (text or None), None, None
+    if isinstance(raw, dict):
+        msg_raw = raw.get("message")
+        if not isinstance(msg_raw, str) or not msg_raw.strip():
+            return None, None, "missing message in finalize-commits.json object entry"
+        paths_raw = raw.get("paths")
+        if paths_raw is None:
+            return msg_raw.strip(), None, None
+        if not isinstance(paths_raw, list) or not paths_raw:
+            return None, None, "paths must be a non-empty list when set"
+        paths: list[str] = []
+        seen: set[str] = set()
+        for item in paths_raw:
+            if not isinstance(item, str) or not item.strip():
+                return None, None, "paths entries must be non-empty strings"
+            normal = item.strip().replace("\\", "/")
+            while normal.startswith("./"):
+                normal = normal[2:]
+            if normal in seen:
+                continue
+            seen.add(normal)
+            paths.append(normal)
+        return msg_raw.strip(), paths, None
+    if raw is None:
+        return None, None, None
+    return None, None, "finalize-commits.json repo entry must be a string or object"
+
+
+def commit_message_for(payload: dict | None, repo: str) -> str | None:
+    message, _paths, error = commit_entry_for(payload, repo)
+    if error:
         return None
-    text = raw.strip()
-    return text or None
+    return message
+
+
+def commit_paths_for(payload: dict | None, repo: str) -> list[str] | None:
+    """Allowlist of paths to ``git add``, or None for legacy ``git add -A``."""
+    _message, paths, error = commit_entry_for(payload, repo)
+    if error:
+        return None
+    return paths
+
+
+def dirty_outside_allowlist(dirty: set[str], allow: list[str]) -> list[str]:
+    """Dirty paths not covered by the allowlist (block Finalize commit)."""
+    allowed = set(allow)
+    return sorted(path for path in dirty if path not in allowed)
 
 
 def commit_message_problem(message: str | None, repo: str | None = None) -> str | None:

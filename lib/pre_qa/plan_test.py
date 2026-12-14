@@ -9,8 +9,11 @@ from pre_qa.plan import (
     author_handoff_blocker,
     evidence_handoff_blocker,
     base_branch,
+    commit_entry_for,
     commit_message_for,
     commit_message_problem,
+    commit_paths_for,
+    dirty_outside_allowlist,
     funnel_form_targets,
     handoff_kind,
     pick_stage,
@@ -112,8 +115,41 @@ class PlanTest(unittest.TestCase):
         message = commit_message_for(payload, "api-main")
         self.assertIsNone(commit_message_problem(message, "api-main"))
         self.assertIsNone(commit_message_for(payload, "olie-fronts"))
+        self.assertIsNone(commit_paths_for(payload, "api-main"))
         self.assertIn("missing", commit_message_problem(None) or "")
         self.assertIn("conventional", commit_message_problem("updated stuff") or "")
+
+    def test_commit_entry_allowlist_object(self) -> None:
+        payload = {
+            "repos": {
+                "api-main": {
+                    "message": "test(automation): cover edges\n\nWhy.",
+                    "paths": [
+                        "tests/Feature/A.php",
+                        "./tests/Feature/A.php",
+                        "tests/Unit/B.php",
+                    ],
+                }
+            }
+        }
+        message, paths, err = commit_entry_for(payload, "api-main")
+        self.assertIsNone(err)
+        self.assertEqual(message, "test(automation): cover edges\n\nWhy.")
+        self.assertEqual(
+            paths,
+            ["tests/Feature/A.php", "tests/Unit/B.php"],
+        )
+        self.assertEqual(commit_paths_for(payload, "api-main"), paths)
+        self.assertEqual(
+            dirty_outside_allowlist(
+                {"tests/Feature/A.php", "tests/Unit/B.php", "fixture.json"},
+                paths or [],
+            ),
+            ["fixture.json"],
+        )
+        bad = {"repos": {"api-main": {"message": "feat(x): y", "paths": []}}}
+        _m, _p, bad_err = commit_entry_for(bad, "api-main")
+        self.assertIn("non-empty", bad_err or "")
 
     def test_api_main_scope_rejects_hyphen(self) -> None:
         bad = "feat(project-funnel): nested template projects\n\nWhy."

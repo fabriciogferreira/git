@@ -1,10 +1,6 @@
 # Colleague Card Review — coordinator
 
-<<<<<<< Updated upstream
-Review card `dop-1141` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
-=======
-Review card `dop-1142` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
->>>>>>> Stashed changes
+Review card `{{ code }}` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
 
 Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. MCP auth: no `mcp_auth`. **Do not** `@` ledgers or the whole `workflow-policy/` tree.
 
@@ -13,11 +9,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Need | Source |
 | --- | --- |
 | Host-card | Manager **Open**, then **Prepare** (starts the execution on 'QA/CR') |
-<<<<<<< Updated upstream
-| Card Spec | `olie/cards/dop-1141/` (raiz do meta-repo) — missing → **stop** |
-=======
-| Card Spec | `olie/cards/dop-1142/` (raiz do meta-repo) — missing → **stop** |
->>>>>>> Stashed changes
+| Card Spec | `olie/cards/{{ code }}/` (raiz do meta-repo) — missing → **stop** |
 | Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
@@ -35,11 +27,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
-<<<<<<< Updated upstream
-1. **Core** — run `colleague-review-core.md` for `dop-1141` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
-=======
-1. **Core** — run `colleague-review-core.md` for `dop-1142` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
->>>>>>> Stashed changes
+1. **Core** — run `colleague-review-core.md` for `{{ code }}` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
 2. **Gap** — when backend: if manager seed missing, ask the user to run manager **Gap**, then read it; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
 3. **Classify** — merge core findings + Gap into one list. Rubric (`colleague-review-core.md` §6 / `gates.md`): doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
@@ -58,13 +46,8 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 3. **Mandatory test packet** (card media and/or chat if MCP skipped) — merge product scenarios **and** gate debt:
    - Card block **Testes esperados**: each item = scenario + expected pass/fail (product + Gap titles turned into scenarios).
    - Scoreboard/chat: Gap list; Coverage / Mutation / Tests / Typecheck status + concrete gaps from artifacts (cite `needs_work` items; **do not** invent %). After the author’s fix they re-measure on the new tip.
-<<<<<<< Updated upstream
-4. Evidence — write `olie/cards/dop-1141/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
-5. Write `olie/cards/dop-1141/review-outcome.json` with `"result": "fail"`.
-=======
-4. Evidence — write `olie/cards/dop-1142/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
-5. Write `olie/cards/dop-1142/review-outcome.json` with `"result": "fail"`.
->>>>>>> Stashed changes
+4. Evidence — write `olie/cards/{{ code }}/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Do not** `save-media` for Evidência; the **Finalize script** posts it.
+5. Write `olie/cards/{{ code }}/review-outcome.json` with `"result": "fail"`.
 6. Scoreboard (§5). End with **`Pode rodar o script Finalize`** and **stop**. The script posts Evidência and moves to 'Corrigir'. Do **not** say “rode Finalize” / “rode o menu”.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
@@ -80,17 +63,13 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 ## 4. Outcome file
 
-<<<<<<< Updated upstream
-Do **not** approve PRs and do **not** move the card. Write `olie/cards/dop-1141/review-outcome.json`:
-=======
-Do **not** approve PRs and do **not** move the card. Write `olie/cards/dop-1142/review-outcome.json`:
->>>>>>> Stashed changes
+Do **not** approve PRs and do **not** move the card. Write `olie/cards/{{ code }}/review-outcome.json`:
 
 ```json
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word; prefer `{"message":"…","paths":[…]}` so Finalize does not `git add -A` leftover fixtures/snapshots). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
 
 ## 5. Scoreboard
 

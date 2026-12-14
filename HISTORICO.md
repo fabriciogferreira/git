@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize: `git add -A` subia fixture/snapshot gerado no commit do card
+
+- **problema:** no DOP-1141 o Finalize (colleague Pass) commitou `automation-catalog-snapshot.json` (~73KB) porque o working tree estava dirty e o script fazia `git add -A` com só a mensagem em `finalize-commits.json`.
+- **por que é um problema:** artefato gerado / dump de contrato entra no PR sem allowlist; o agente não consegue limitar o commit ao PHP de teste.
+- **resolvido como:** `finalize-commits.json` aceita objeto `{"message","paths"}`; `commit_entry_for` / `dirty_outside_allowlist` em `lib/pre_qa/plan.py`; `commit_dirty_repos` só dá `git add --` nos paths e aborta com `needs_work` se sobrar dirty fora da lista. String pura continua = `add -A` (compat). Docs: `ARTIFACT.md`, prompts finalize/colleague-review.
+
 ## Tests olie-e2e: file bind de `playwright.config.ts` fica stale após git checkout
 
 - **problema:** no DOP-1142 o gate Tests falhou e2e (`login-email` / redirect) com AUTH_DRIVEN já corrigido no host (`**/*mobile-controls.spec.ts`), mas o container ainda lia globs `**/dop-1251-…`. Inodes divergiam (host ≠ container).

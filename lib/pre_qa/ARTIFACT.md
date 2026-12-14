@@ -19,7 +19,7 @@ No Card Spec (`<project>/cards/<CODE>/`):
 
 | Arquivo | Quando | Forma |
 | --- | --- | --- |
-| `finalize-commits.json` | saída do autor (Em progresso / Corrigir) **e** colleague Pass com clone sujo | `{"version":1,"repos":{"api-main":"feat(funnels): subject\n\nWhy."}}` — **api-main** scope = one `[a-z]+` word (CaptainHook `scopeCase: lower`; no `project-funnel`) |
+| `finalize-commits.json` | saída do autor (Em progresso / Corrigir) **e** colleague Pass com clone sujo | string: `{"version":1,"repos":{"api-main":"feat(funnels): subject\n\nWhy."}}` **ou** objeto com allowlist: `{"message":"…","paths":["tests/…"]}` — sem `paths` = `git add -A`; com `paths` = só esses arquivos e dirty fora da lista → `needs_work`. **api-main** scope = one `[a-z]+` word (CaptainHook `scopeCase: lower`; no `project-funnel`) |
 | `pr-bodies.json` | Locav e Televisão, ao criar PR | `{"version":1,"repos":{"LocavApi":"<template preenchido>"}}` |
 | `finalize-evidence.md` | saída do autor (Implementation / Correção) **e** colleague Pass/Fail (QA/CR) | markdown da tabela Evidência (`evidence.md`); **script** posta via `save-media-tool` — agente **não** `save-media` |
 | `finalize-decisions.md` | se houve Decisões nesta rodada | markdown Decisões; **script** posta |
@@ -27,8 +27,10 @@ No Card Spec (`<project>/cards/<CODE>/`):
 | `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
 | `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
 
-A chave de `repos` é o diretório do clone. Sem mensagem convencional num
-clone sujo, o Finalize para antes do commit. Sem corpo em Locav/Televisão,
+A chave de `repos` é o diretório do clone. Prefira `paths[]` quando o working
+tree pode ter artefato gerado (fixture, snapshot, saída de medida) — senão o
+`add -A` sobe tudo. Sem mensagem convencional num clone sujo, o Finalize para
+antes do commit. Sem corpo em Locav/Televisão,
 não cria o PR. Sem `finalize-evidence.md` na saída do autor **ou** colleague
 Pass/Fail → **abort antes** de commit/Format/push/PR/forms/move (`needs_work`);
 não move o card. Colleague: o script posta a Evidência **antes** do move.

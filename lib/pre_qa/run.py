@@ -43,8 +43,9 @@ from pre_qa.plan import (  # noqa: E402
     audit_bodies_for,
     author_handoff_blocker,
     base_branch,
-    commit_message_for,
+    commit_entry_for,
     commit_message_problem,
+    dirty_outside_allowlist,
     funnel_form_targets,
     handoff_kind,
     pick_stage,
@@ -756,13 +757,50 @@ def commit_dirty_repos(
                     }
                 )
                 continue
-        message = commit_message_for(payload, name)
+        message, allow_paths, entry_error = commit_entry_for(payload, name)
+        if entry_error:
+            results.append({"repo": name, "status": "needs_work", "error": entry_error})
+            continue
         problem = commit_message_problem(message, name)
         if problem:
             results.append({"repo": name, "status": "needs_work", "error": problem})
             continue
+        # Optional allowlist: commit only listed paths; leftover dirty aborts.
+        if allow_paths is not None:
+            scope = set(product_paths) if product_paths is not None else set(dirty)
+            leftover = dirty_outside_allowlist(scope, allow_paths)
+            if leftover:
+                results.append(
+                    {
+                        "repo": name,
+                        "status": "needs_work",
+                        "error": (
+                            "dirty paths outside finalize-commits.json allowlist — "
+                            "add them to paths[] or clean the working tree"
+                        ),
+                        "paths": leftover,
+                    }
+                )
+                continue
+            product_paths = [p for p in allow_paths if p in scope]
+            if not product_paths:
+                results.append(
+                    {
+                        "repo": name,
+                        "status": "needs_work",
+                        "error": "allowlist paths are not dirty in this repo",
+                        "paths": allow_paths,
+                    }
+                )
+                continue
         if dry_run:
-            results.append({"repo": name, "status": "would_commit"})
+            results.append(
+                {
+                    "repo": name,
+                    "status": "would_commit",
+                    **({"paths": product_paths} if product_paths is not None else {}),
+                }
+            )
             continue
         if product_paths is not None:
             added = run(["git", "-C", str(path), "add", "--", *product_paths])
