@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Regression: merged-tip change-set when HEAD is still the feature tip."""
 
+# Also: WORKVM_MEASURE_ALL temporary full-tree escape hatch.
+
 from __future__ import annotations
 
 import importlib.util
@@ -175,6 +177,44 @@ class CloverCoverageParseTest(unittest.TestCase):
             cov = score.parse_batch_coverage("no Total here\n", clover_path=clover)
             self.assertIn("app/A.php", cov)
             self.assertEqual(cov["app/A.php"]["file_raw_pct"], 100.0)
+
+
+class MeasureAllTest(unittest.TestCase):
+    def test_measure_all_lists_every_app_and_test(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(repo / "app/Models/User.php", "<?php\nclass User {}\n")
+            _write(repo / "app/Http/X.php", "<?php\necho 1;\necho 2;\n")
+            _write(repo / "tests/Feature/UserTest.php", "<?php\n")
+            _write(repo / "tests/Unit/SkipMe.php", "<?php\n")  # not *Test.php
+            paths, hunks = score.change_set_paths_all(repo)
+            self.assertEqual(
+                paths,
+                [
+                    "app/Http/X.php",
+                    "app/Models/User.php",
+                    "tests/Feature/UserTest.php",
+                ],
+            )
+            self.assertEqual(hunks["app/Http/X.php"], {1, 2, 3})
+
+    def test_env_enables_measure_all(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init", "-b", "preview")
+            _git(repo, "config", "user.email", "test@example.com")
+            _git(repo, "config", "user.name", "Test")
+            _write(repo / "app/A.php", "<?php\n")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "init")
+            os.environ["WORKVM_MEASURE_ALL"] = "1"
+            try:
+                paths, _ = score.change_set_paths(repo, "LCV-12")
+            finally:
+                os.environ.pop("WORKVM_MEASURE_ALL", None)
+            self.assertIn("app/A.php", paths)
 
 
 if __name__ == "__main__":

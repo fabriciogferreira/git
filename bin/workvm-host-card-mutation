@@ -22,7 +22,12 @@ usage() {
     cat <<'EOF'
 workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao)
 
-  workvm-host-card-mutation --project <olie|locav|televisao> --code <CODE> [--jobs N|auto]
+  workvm-host-card-mutation --project <olie|locav|televisao> --code <CODE> \\
+    [--jobs N|auto] [--all]
+
+  --all / WORKVM_MEASURE_ALL=1: muta a partir de todo *Test.php (não só change-set).
+  Escape hatch temporário para baseline quando tip==base → empty. LocavApi tem
+  ~100+ testes — wall-clock alto. Não use no gate normal do card.
 
   Default: warm pool de sandboxes, N = min(restantes, WORKVM_MUTATION_JOBS|default)
   (olie default 4; locav/televisao default 2 = sandbox project_max). Pool
@@ -44,12 +49,14 @@ EOF
 project=""
 code=""
 jobs_n="auto"
+measure_all=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --project) project="${2:-}"; shift 2 ;;
         --code) code="${2:-}"; shift 2 ;;
         --jobs) jobs_n="${2:-auto}"; shift 2 ;;
+        --all) measure_all=1; shift ;;
         *)
             workvm_host_card_log "arg desconhecido: $1"
             usage >&2
@@ -59,8 +66,12 @@ while [ $# -gt 0 ]; do
 done
 
 if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto]"
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto] [--all]"
     exit 1
+fi
+if [ "$measure_all" -eq 1 ]; then
+    export WORKVM_MEASURE_ALL=1
+    workvm_host_card_log "WORKVM_MEASURE_ALL=1 — mutando a partir de todo *Test.php (temporário; wall-clock alto)"
 fi
 if [ "$jobs_n" != "auto" ]; then
     case "$jobs_n" in

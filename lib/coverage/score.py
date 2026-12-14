@@ -296,8 +296,43 @@ def _merges_for_code(api_main: Path, code: str, base: str | None) -> list[str]:
     return seen
 
 
+def measure_all_enabled() -> bool:
+    """Opt-in: treat every app/*.php + *Test.php as the change-set.
+
+    Problema: tip = base → Coverage/Mutation `empty` em segundos; baseline pré-TDD
+    precisa de um escape hatch. WORKVM_MEASURE_ALL=1 ou bin `--all` — temporário;
+    não é o gate normal do card.
+    """
+    raw = (os.environ.get("WORKVM_MEASURE_ALL") or "").strip().lower()
+    return raw in {"1", "true", "yes", "all"}
+
+
+def change_set_paths_all(api_main: Path) -> tuple[list[str], dict[str, set[int]]]:
+    """All tracked app PHP + Feature/Unit *Test.php; hunks = every line in file."""
+    app_files: list[str] = []
+    app_root = api_main / "app"
+    if app_root.is_dir():
+        for p in sorted(app_root.rglob("*.php")):
+            if p.is_file():
+                app_files.append(str(p.relative_to(api_main)))
+    tests: list[str] = []
+    tests_root = api_main / "tests"
+    if tests_root.is_dir():
+        for p in sorted(tests_root.rglob("*Test.php")):
+            if p.is_file():
+                tests.append(str(p.relative_to(api_main)))
+    hunks: dict[str, set[int]] = {}
+    for path in app_files:
+        text = (api_main / path).read_text(encoding="utf-8", errors="replace")
+        n = len(text.splitlines())
+        hunks[path] = set(range(1, n + 1)) if n else set()
+    return app_files + tests, hunks
+
+
 def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, set[int]]]:
     """Return sorted production+test paths and in-scope added lines per app file."""
+    if measure_all_enabled():
+        return change_set_paths_all(api_main)
     base = git_merge_base_ref(api_main)
     three_dot = f"{base}...HEAD" if base else None
     merge_base = None
