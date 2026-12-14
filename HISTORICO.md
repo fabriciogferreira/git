@@ -1,10 +1,22 @@
 # Histórico
 
-## Tests Locav: workdir `/var/www/html` no fallback `locav-backend`
+## Tests Locav: workdir `/var/www/html` e fallback `locav-backend` no gate
 
-- **problema:** no LCV-12 o menu Tests falhou LocavApi em ~0.2s com `Could not open input file: artisan`. O runner usava `docker exec -w /var/www/html … locav-backend`.
-- **por que é um problema:** o stack de login monta LocavApi em `/srv` (`WorkDir=/srv`); `/var/www/html` fica vazio. O gate marca `needs_work` sem rodar Pest, e o agent trata como falha de teste.
-- **resolvido como:** `PEST_DOCKER["locav"]["workdir"]` em `lib/tests/run.py` passa a `/srv` (igual Televisão). Prompts Locav (`project.md`, `test-gap-analysis.md`) alinhados para `-w /srv`.
+- **problema:** no LCV-12 o menu Tests falhou LocavApi em ~0.2s com `Could not open input file: artisan` (`-w /var/www/html` no `locav-backend`). Depois do workdir `/srv`, o Pest rodou no stack de login e ~40 testes falharam com `duplicate key … pg_database_datname_index` / `db__test` (race do `CREATE DATABASE` no `TestCase` sob `--parallel`).
+- **por que é um problema:** o host-card Locav é shared-data-only; o login `locav-backend` (Cypress/dev) não é o runner do gate. Workdir errado = falso vermelho imediato; fallback = flaky paralelo na DB compartilhada.
+- **resolvido como:** `PEST_DOCKER["locav"]["fallback"]=None` — sem container `hc-*-app-1`, o runner cai no sandbox `tests-<code>-0` (já existente desde LCV-31). `workdir` `/srv` mantido por se um dia houver app no card. Prompts Locav (`project.md`, `test-gap-analysis.md`) usam `-w /srv` para exec manual no login stack.
+
+## LocavApi: migration antiga editada (produção) — uuidMorphs em personal_access_tokens
+
+- **problema:** no LCV-12 (Passport→Sanctum) o agent alterou `2024_09_18_125318_create_personal_access_tokens_table.php` (`morphs` → `uuidMorphs`) em vez de só a migration nova. LocavApi **já está em produção**; installs antigos não re-rodam o create.
+- **por que é um problema:** fresh vs prod divergem; risco de “corrigir” histórico já aplicado; `dropMorphs` sem olhar dados apaga/invalida linhas. User é UUID — bigint `tokenable_id` quebra `createToken`, mas o fix tem de ser **forward-only**.
+- **resolvido como:** reverter o create antigo; só `2026_12_14_205057_use_uuid_morphs_on_personal_access_tokens_table` (delete dos PATs incompatíveis + uuidMorphs; Passport fica em `oauth_*`). Regra em `locav/prompts/implementation.md` (Quality): produção → não editar migration já rodada; considerar dados reais. Overlay rule `locav/overlay/LocavApi/cursor/rules/production-migrations.mdc`.
+
+## Coverage/Mutation: tip==base → empty em segundos (baseline cego)
+
+- **problema:** com HEAD = `preview` e worktree limpo, Coverage/Mutation saem `status=empty` sem Pest (change-set vazio). Parecia “não mediu”.
+- **por que é um problema:** baseline pré-TDD (ex. LCV-12 Passport→Sanctum) não tem % para comparar.
+- **resolvido como:** escape hatch `WORKVM_MEASURE_ALL=1` / `--all` em `workvm-host-card-coverage` e `-mutation` (`change_set_paths_all` em `lib/coverage/score.py`). Temporário — não é o gate normal. Mutation `--all` em Locav (~100+ testes) tem wall-clock alto.
 
 ## Card Spec: slim sem etiquetas (N:N projeto↔funil)
 

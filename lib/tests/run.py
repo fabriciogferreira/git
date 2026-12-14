@@ -84,10 +84,11 @@ PEST_API_REPO = {
     "televisao": "televisao-api",
 }
 
-# Locav login stack (`locav-backend`) and Televisão mount the API at /srv;
-# /var/www/html is empty there (artisan missing → Tests fail in 0.2s).
+# Televisão host-card backend mounts at /srv. Locav host-card is
+# shared-data-only (no `hc-*-app-1`); Pest goes to sandbox — do not fall
+# back to login `locav-backend` (parallel CREATE DATABASE races on db__test).
 PEST_DOCKER = {
-    "locav": {"service": "app", "workdir": "/srv", "fallback": "locav-backend"},
+    "locav": {"service": "app", "workdir": "/srv", "fallback": None},
     "televisao": {"service": "backend", "workdir": "/srv", "fallback": None},
 }
 
@@ -520,8 +521,9 @@ def run_locav_pest_sandbox(
 ) -> None:
     """Pest da Locav no sandbox quando o host-card não tem container de app.
 
-    O host-card Locav é shared-data-only: `hc-<id>-app-1` e `locav-backend`
-    não existem. Coverage e Mutation já medem no pool de sandboxes.
+    O host-card Locav é shared-data-only: sem `hc-<id>-app-1`. O login
+    `locav-backend` não é usado no gate (race de CREATE DATABASE). Coverage
+    e Mutation já medem no pool de sandboxes.
     """
     sb_bin = str(ROOT / "bin" / "workvm-sandbox")
     safe = re.sub(r"[^a-z0-9._-]+", "_", ctx.code.lower())
