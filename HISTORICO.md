@@ -1,5 +1,11 @@
 # Histórico
 
+## Tests olie-e2e: mobile-controls stub só em `api.olie.localhost`
+
+- **problema:** depois do fix AUTH_DRIVEN, o DOP-1141 ainda falhava mobile-controls: UI em inglês (`Filters` / `More actions`) vs asserts `Filtros` / `Mais ações`. Screenshot mostrava kanban real (Vendas), não o stub.
+- **por que é um problema:** `stubSession` usava `page.route(/api\.olie\.localhost/)`. No host-card a API é `api.{slug}.olie.localhost` → stub nunca interceptava; login/API reais + locale EN.
+- **resolvido como:** `routeOlieApi` + `lang: 'pt_br'` no stub de get-auth-user; locators bilíngues (`Filtros|Filters`, etc.).
+
 ## Tests olie-e2e: AUTH_DRIVEN_SPECS com nome pré-strip → login-email timeout
 
 - **problema:** no DOP-1141 o gate Tests passou api-main/fronts e falhou ~12 e2e (muitos `login-email` / login-submit timeout em mobile-controls, funnel-list, login-redirect). `changed_count` do e2e era 0; specs de outros cards.

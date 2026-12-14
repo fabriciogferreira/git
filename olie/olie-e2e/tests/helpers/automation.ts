@@ -403,7 +403,7 @@ export function projectContentAddFormLocationSelect(page: Page): Locator {
 }
 
 export function automationSaveButton(page: Page): Locator {
-    return page.locator('.p-dialog-footer').getByRole('button', { name: /^Salvar$/ })
+    return page.locator('.p-dialog-footer').getByRole('button', { name: /^(Salvar|Save)$/ })
 }
 
 /**

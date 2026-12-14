@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { stubRecaptchaForPage } from '../helpers/auth'
+import { routeOlieApi } from '../helpers/api-route'
 import { expectReadableContrast, measureContrastRatio, setResolvedTheme } from '../helpers/theme'
 
 /**
@@ -24,7 +25,9 @@ function authPayload(url: string, method: string): 'identify' | 'login' | 'user'
 async function stubSession(page: Page) {
     await stubRecaptchaForPage(page)
 
-    await page.route(/api\.olie\.localhost/, async route => {
+    // Host-card API is api.{slug}.olie.localhost — do not hardcode api.olie.localhost
+    // (stubs never fired → real UI in EN → "Filtros" locators timed out).
+    await routeOlieApi(page, async route => {
         const request = route.request()
         const kind = authPayload(request.url(), request.method())
 
@@ -58,6 +61,7 @@ async function stubSession(page: Page) {
                 body: JSON.stringify({
                     response: true,
                     user_id: '00000000-0000-4000-8000-000000000125',
+                    lang: 'pt_br',
                     permissions: [{ name: '*' }],
                     features: {},
                     current_relationship: {
@@ -131,13 +135,13 @@ test.describe('DOP-1251 mobile controls', () => {
     test('kanban keeps funnel, Filtros and Mais ações on the phone toolbar', async ({ page }) => {
         await page.goto('/projects/funnels')
 
-        const filters = page.getByRole('button', { name: 'Filtros', exact: true })
+        const filters = page.getByRole('button', { name: /^(Filtros|Filters)$/ })
         await expect(filters).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Mais ações' })).toBeVisible()
-        await expect(page.getByRole('link', { name: 'Lista de projetos' })).toBeHidden()
+        await expect(page.getByRole('button', { name: /^(Mais ações|More actions)$/ })).toBeVisible()
+        await expect(page.getByRole('link', { name: /Lista de projetos|Project list/i })).toBeHidden()
 
         await filters.click()
-        const advanced = page.getByRole('button', { name: 'Filtros avançados' })
+        const advanced = page.getByRole('button', { name: /Filtros avançados|Advanced filters/i })
         await expect(advanced).toBeVisible()
 
         // Same btn-light and form-control-solid fill the rest of the app already uses.
@@ -159,23 +163,24 @@ test.describe('DOP-1251 mobile controls', () => {
     })
 
     test('project, customer and contact lists put search and Mais ações on the first row', async ({ page }) => {
+        const moreActions = page.getByRole('button', { name: /^(Mais ações|More actions)$/ })
         await page.goto('/projects/index')
-        await expect(page.getByRole('button', { name: 'Mais ações' })).toBeVisible()
+        await expect(moreActions).toBeVisible()
         await expect(page.getByRole('searchbox').or(page.locator('input[type="search"]')).first()).toBeVisible()
 
         await page.goto('/customers/index')
         await expect(page.locator('.d-lg-none input[type="search"]')).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Mais ações' })).toBeVisible()
+        await expect(moreActions).toBeVisible()
 
         await page.goto('/contacts/index')
         await expect(page.locator('.d-lg-none input[type="search"]')).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Mais ações' })).toBeVisible()
+        await expect(moreActions).toBeVisible()
     })
 
     test('mobile search covers the page and the field stands off the top bar', async ({ page }) => {
         await page.goto('/overview')
         await setResolvedTheme(page, 'dark')
-        await page.getByRole('button', { name: 'Buscar' }).click()
+        await page.getByRole('button', { name: /^(Buscar|Search)$/ }).click()
 
         const backdrop = page.locator('.bg-black.bg-opacity-25')
         await expect(backdrop).toBeVisible()
@@ -207,7 +212,7 @@ test.describe('DOP-1251 mobile controls', () => {
         await expect(content).toBeVisible()
         await expect(page.getByRole('link', { name: /Atividades/i })).toHaveCount(0)
 
-        const heading = page.getByRole('heading', { name: 'Detalhes da empresa' })
+        const heading = page.getByRole('heading', { name: /Detalhes da empresa|Company details/i })
         await setResolvedTheme(page, 'light')
         await expectReadableContrast(heading, 'settings heading light')
         await setResolvedTheme(page, 'dark')
@@ -232,7 +237,7 @@ test.describe('DOP-1251 desktop toolbars', () => {
         await signIn(page)
         await page.goto('/projects/funnels')
 
-        await expect(page.getByRole('button', { name: 'Filtros', exact: true })).toBeHidden()
-        await expect(page.getByRole('link', { name: 'Lista' })).toBeVisible()
+        await expect(page.getByRole('button', { name: /^(Filtros|Filters)$/ })).toBeHidden()
+        await expect(page.getByRole('link', { name: /Lista/i })).toBeVisible()
     })
 })

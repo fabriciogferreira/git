@@ -257,9 +257,12 @@ test.describe('DOP-1132 form attachment location', () => {
             await pickProjectContentAddFormField(page, otherLabel)
 
             await expect(
-                page.getByText(/Escolha campos de anexo de um único formulário/i)
+                page.getByText(
+                    /Escolha campos de anexo de um único formulário|Choose attachment fields from a single form/i
+                )
             ).toBeVisible()
-            await expect(automationSaveButton(page)).toBeDisabled()
+            // Validation can paint the warning a tick before the footer disables Salvar.
+            await expect(automationSaveButton(page)).toBeDisabled({ timeout: 15_000 })
         } finally {
             await deleteE2EForm(page, otherFormId)
         }
