@@ -80,10 +80,11 @@ workvm_host_card_apply_compose_limits() {
     done
 }
 
-# Isolamento Olie por card: clone de cada CLONE_REPOS + meta-repo ~/git,
+# Isolamento Olie por card: clone seletivo (repos.json) + meta-repo ~/git,
 # reflink/copy de vendor e node_modules a partir da base instalada.
-# Problema: só api-main isolado + clones shared no workspace era frágil (SCM
-# (shared), edição no path errado). Contrato: host-cards-no-vm.md §4.
+# Problema: clonar todos os CLONE_REPOS no workspace injetava CLAUDE.md de
+# backoffice/docs/landing/… em todo chat (~28K tokens só de Rules).
+# Contrato: sempre api-main + git; demais via infer (PRs/branch) ou expand-repos.
 # Uso: prepare no ensure; remove no destroy (antes do rm -rf do state dir).
 # Código do card (ex. DOP-1273) → checkout da branch no clone (não na base).
 # Clones (não `git worktree`): ver workvm_host_card_clone_repo.
@@ -700,11 +701,202 @@ workvm_host_card_olie_repo_bases() {
     done
 }
 
+# cards/<CODE> no meta clone do card (fallback: ~/git/olie/cards).
+workvm_host_card_olie_cards_root() {
+    local dir="${1:-}"
+    if [ -n "$dir" ] && [ -d "${dir}/worktree/git" ]; then
+        printf '%s\n' "${dir}/worktree/git/olie/cards"
+    else
+        printf '%s\n' "$(workvm_host_card_git_root)/olie/cards"
+    fi
+}
+
+# Resolve/escreve repos.json (api-main + PRs/branch/file/extras). Stdout: nomes.
+# force_front=1 → inclui olie-fronts (stack front).
+workvm_host_card_olie_resolve_repos() {
+    local dir="$1"
+    local code="$2"
+    local force_front="${3:-0}"
+    local extras="${4:-}"
+    local cards_root git_root meta_repo py_args=() extra
+
+    cards_root="$(workvm_host_card_olie_cards_root "$dir")"
+    git_root="$(workvm_host_card_git_root)"
+    meta_repo="$(workvm_host_card_meta_repo)"
+    py_args=(
+        "${meta_repo}/lib/host_card_repos.py"
+        --cards-dir "$cards_root"
+        --code "$code"
+        --git-root "$git_root"
+        --print names
+    )
+    [ "$force_front" = "1" ] && py_args+=(--force-front)
+    for extra in $extras; do
+        [ -n "$extra" ] || continue
+        py_args+=(--extra "$extra")
+    done
+    python3 "${py_args[@]}"
+}
+
+# Lê repos.json (ou só api-main). Stdout: nomes separados por espaço.
+workvm_host_card_olie_read_repos() {
+    local dir="$1"
+    local code="$2"
+    local cards_root code_u path
+
+    cards_root="$(workvm_host_card_olie_cards_root "$dir")"
+    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
+    path="${cards_root}/${code_u}/repos.json"
+    if [ -f "$path" ]; then
+        python3 - "$path" <<'PY'
+import json, sys
+raw = json.load(open(sys.argv[1], encoding="utf-8"))
+repos = raw.get("repos") or []
+names = [r for r in repos if isinstance(r, str) and r.strip()]
+if "api-main" not in names:
+    names.insert(0, "api-main")
+print(" ".join(names))
+PY
+        return 0
+    fi
+    printf 'api-main\n'
+}
+
+# Binário do agent headless (Grok Build / cursor-cli unificado).
+workvm_host_card_olie_agent_bin() {
+    if [ -n "${WORKVM_HOST_CARD_AGENT_BIN:-}" ] && [ -x "${WORKVM_HOST_CARD_AGENT_BIN}" ]; then
+        printf '%s\n' "$WORKVM_HOST_CARD_AGENT_BIN"
+        return 0
+    fi
+    if command -v agent >/dev/null 2>&1; then
+        command -v agent
+        return 0
+    fi
+    return 1
+}
+
+# Spec + infer (+ LLM se ambíguo) → repos.json. Não clona produto nem sobe compose.
+# force_front=1 inclui olie-fronts. Stdout: nomes finais.
+# Env: WORKVM_HOST_CARD_LLM_REPOS=auto|force|off (default auto).
+workvm_host_card_olie_discover_repos() {
+    local dir="$1"
+    local code="$2"
+    local force_front="${3:-0}"
+    local selected="" cards_root code_u meta_repo repos_py git_root
+    local llm_mode decision reason agent_bin prompt_file out_file rc=0
+    local llm_repos="" meta_cwd
+
+    meta_repo="$(workvm_host_card_meta_repo)"
+    repos_py="${meta_repo}/lib/host_card_repos.py"
+    git_root="$(workvm_host_card_git_root)"
+
+    workvm_host_card_ensure_meta_clone "$dir" || return 1
+    workvm_host_card_refresh_card_spec olie "$code" "$dir" || true
+
+    selected="$(workvm_host_card_olie_resolve_repos "$dir" "$code" "$force_front")" \
+        || selected="api-main"
+    [ -n "$selected" ] || selected="api-main"
+    workvm_host_card_log "discover infer → $selected"
+
+    cards_root="$(workvm_host_card_olie_cards_root "$dir")"
+    code_u="$(printf '%s' "$code" | tr '[:lower:]' '[:upper:]')"
+    llm_mode="${WORKVM_HOST_CARD_LLM_REPOS:-auto}"
+    meta_cwd="${dir}/worktree/git"
+
+    decision="$(
+        python3 "$repos_py" \
+            --cards-dir "$cards_root" \
+            --code "$code_u" \
+            --git-root "$git_root" \
+            --dry-run \
+            --llm-mode "$llm_mode" \
+            --print ambiguous
+    )" || decision='{"run":false,"reason":"ambiguous_check_failed"}'
+    reason="$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('reason') or '')" "$decision" 2>/dev/null || true)"
+    if python3 -c "import json,sys;raise SystemExit(0 if json.loads(sys.argv[1]).get('run') else 1)" "$decision" 2>/dev/null; then
+        workvm_host_card_log "discover LLM ($reason)"
+        if ! agent_bin="$(workvm_host_card_olie_agent_bin)"; then
+            workvm_host_card_log "aviso: agent CLI ausente — mantendo infer ($selected)"
+            printf '%s\n' "$selected"
+            return 0
+        fi
+        prompt_file="$(mktemp)"
+        out_file="$(mktemp)"
+        python3 "$repos_py" \
+            --cards-dir "$cards_root" \
+            --code "$code_u" \
+            --git-root "$git_root" \
+            --dry-run \
+            --print prompt >"$prompt_file"
+        set +e
+        "$agent_bin" -p \
+            --cwd "$meta_cwd" \
+            --always-approve \
+            --no-subagents \
+            --disable-web-search \
+            --max-turns "${WORKVM_HOST_CARD_LLM_MAX_TURNS:-6}" \
+            --prompt-file "$prompt_file" \
+            >"$out_file" 2>"${out_file}.err"
+        rc=$?
+        set -e
+        if [ "$rc" -ne 0 ]; then
+            workvm_host_card_log "aviso: agent LLM falhou (exit $rc) — mantendo infer"
+            tail -n 20 "${out_file}.err" >&2 2>/dev/null || true
+        else
+            llm_repos="$(
+                python3 - "$repos_py" "$out_file" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("host_card_repos", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+text = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
+print(" ".join(mod.extract_repos_from_llm_text(text)))
+PY
+            )"
+            if [ -n "$llm_repos" ]; then
+                workvm_host_card_log "discover LLM repos → $llm_repos"
+                selected="$(
+                    WORKVM_HC_CARDS="$cards_root" WORKVM_HC_CODE="$code_u" \
+                        WORKVM_HC_GIT_ROOT="$git_root" WORKVM_HC_FORCE_FRONT="$force_front" \
+                        WORKVM_HC_LLM_REPOS="$llm_repos" WORKVM_HC_REPOS_PY="$repos_py" \
+                        python3 <<'PY'
+import importlib.util, os
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("host_card_repos", os.environ["WORKVM_HC_REPOS_PY"])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+extras = os.environ.get("WORKVM_HC_LLM_REPOS", "").split()
+payload = mod.apply_llm_repos(
+    cards_dir=Path(os.environ["WORKVM_HC_CARDS"]),
+    code=os.environ["WORKVM_HC_CODE"],
+    git_root=Path(os.environ["WORKVM_HC_GIT_ROOT"]),
+    llm_repos=extras,
+    force_front=os.environ.get("WORKVM_HC_FORCE_FRONT") == "1",
+    write=True,
+)
+print(" ".join(payload.get("repos") or ["api-main"]))
+PY
+                )"
+            else
+                workvm_host_card_log "aviso: agent sem JSON de repos — mantendo infer"
+            fi
+        fi
+        rm -f "$prompt_file" "$out_file" "${out_file}.err"
+    else
+        workvm_host_card_log "discover skip LLM ($reason)"
+    fi
+
+    [ -n "$selected" ] || selected="api-main"
+    printf '%s\n' "$selected"
+}
+
 workvm_host_card_prepare_olie_isolation() {
     local dir="$1"
     local code="${2:-}"
     local wt_root wt_api vendor_dst src_api fronts_base fronts_wt line name src
     local nm_src nm_dst pkg
+    local selected="" want=""
 
     wt_root="${dir}/worktree"
     wt_api="${wt_root}/api-main"
@@ -717,10 +909,23 @@ workvm_host_card_prepare_olie_isolation() {
 
     workvm_host_card_ensure_meta_clone "$dir" || return 1
 
+    # Allowlist: env (ensure hook) ou repos.json; fallback api-main.
+    selected="${WORKVM_HC_OLIE_REPOS:-}"
+    if [ -z "$selected" ] && [ -n "$code" ]; then
+        selected="$(workvm_host_card_olie_read_repos "$dir" "$code")"
+    fi
+    [ -n "$selected" ] || selected="api-main"
+    workvm_host_card_log "olie clones: $selected"
+
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         name="${line%% *}"
         src="${line#* }"
+        want=0
+        case " $selected " in
+            *" $name "*) want=1 ;;
+        esac
+        [ "$want" = "1" ] || continue
         if [ ! -d "$src" ]; then
             workvm_host_card_log "clone ausente na base, skip: $src"
             continue
@@ -1409,7 +1614,7 @@ EOF
 }
 
 # .code-workspace do card: meta worktree `git` = worktree/git do card.
-# Olie: só worktrees do card (CLONE_REPOS + meta + e2e).
+# Olie: só repos do repos.json (allowlist) + meta + e2e se olie-fronts no allowlist.
 # Outros: clones shared em GIT_ROOT/<project> (não no meta_repo do script —
 # prefer_meta/BASH_SOURCE pode ser o clone de outro card); e2e privado
 # prefere worktree/git/<project>/*-e2e do card quando existir.
@@ -1417,7 +1622,7 @@ workvm_host_card_bind_workspace_worktree() {
     local project="$1"
     local workspace="$2"
     local dir="$3"
-    local wt_root project_dir git_root
+    local wt_root project_dir git_root code_for_repos="" olie_repos=""
 
     [ -f "$workspace" ] || return 0
     wt_root="${dir}/worktree"
@@ -1427,8 +1632,17 @@ workvm_host_card_bind_workspace_worktree() {
     # Before Cursor reloads folders: drop duplicate alwaysApply on shared-clone cards.
     workvm_host_card_silence_meta_clone_always_apply "$dir" "$project" || true
 
+    if [ "$project" = "olie" ]; then
+        code_for_repos="$(python3 -c "import json;print(json.load(open('${dir}/meta.json')).get('code') or '')" 2>/dev/null || true)"
+        if [ -n "$code_for_repos" ]; then
+            olie_repos="$(workvm_host_card_olie_read_repos "$dir" "$code_for_repos")"
+        fi
+        [ -n "$olie_repos" ] || olie_repos="api-main"
+    fi
+
     WORKVM_HC_WS="$workspace" WORKVM_HC_WT_ROOT="$wt_root" \
         WORKVM_HC_PROJECT="$project" WORKVM_HC_PROJECT_DIR="$project_dir" \
+        WORKVM_HC_OLIE_REPOS="$olie_repos" \
         python3 <<'PY'
 import json, os
 from pathlib import Path
@@ -1442,7 +1656,7 @@ folders = []
 seen = set()
 
 if project == "olie":
-    # Ordem estável: produto primeiro; meta-repo por último (não roubar o foco).
+    # Allowlist from repos.json — do not auto-add leftover clones under worktree/.
     order = [
         "api-main",
         "olie-fronts",
@@ -1452,21 +1666,25 @@ if project == "olie":
         "websocket",
         "docs",
     ]
+    allow = {
+        n for n in (os.environ.get("WORKVM_HC_OLIE_REPOS") or "api-main").split()
+        if n.strip()
+    }
+    if "api-main" not in allow:
+        allow.add("api-main")
     for name in order:
+        if name not in allow:
+            continue
         p = root / name
         if p.is_dir() and ((p / ".git").exists()):
             folders.append({"name": name, "path": str(p)})
             seen.add(name)
-    e2e = meta / "olie" / "olie-e2e"
-    if e2e.is_dir():
-        folders.append({"name": "olie-e2e", "path": str(e2e)})
-        seen.add("olie-e2e")
-    for p in sorted(root.iterdir()):
-        if not p.is_dir() or p.name in seen or p.name == "git":
-            continue
-        if (p / ".git").exists():
-            folders.append({"name": p.name, "path": str(p)})
-            seen.add(p.name)
+    # Private e2e only when front is in scope (otherwise Rules/skills noise).
+    if "olie-fronts" in allow:
+        e2e = meta / "olie" / "olie-e2e"
+        if e2e.is_dir():
+            folders.append({"name": "olie-e2e", "path": str(e2e)})
+            seen.add("olie-e2e")
 else:
     # Clones shared sob GIT_ROOT/<project>; e2e → meta do card se houver.
     # prompts já estão em git/<project>/prompts — sem root extra.
@@ -2211,7 +2429,72 @@ workvm_host_card_ensure_clones() {
     fi
 }
 
-# open PROJECT CODE: ensure + foca/abre o .code-workspace do card (não o clone ~/git/olie/api-main).
+# Expande clones/workspace do card Olie a partir de repos.json (+ --repo extras).
+# Uso após o agente descobrir repos a mais; idempotente. Não sobe stack front
+# sozinho — para UI use `add --group front` (inclui olie-fronts via force_front).
+workvm_host_card_expand_repos() {
+    local project="" code="" extras="" repo
+    local -a extra_args=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --project) project="$2"; shift 2 ;;
+            --code) code="$2"; shift 2 ;;
+            --repo) extra_args+=("$2"); shift 2 ;;
+            *)
+                workvm_host_card_log "uso: expand-repos --project olie --code <CODE> [--repo name]…"
+                return 2
+                ;;
+        esac
+    done
+    if [ "$project" != "olie" ] || [ -z "$code" ]; then
+        workvm_host_card_log "uso: expand-repos --project olie --code <CODE> [--repo name]…"
+        return 2
+    fi
+
+    local id dir workspace selected want_front=0 meta_groups
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    if [ ! -f "$(workvm_host_card_meta_path "$project" "$id")" ]; then
+        workvm_host_card_log "card sem meta — rode open/ensure antes: $id"
+        return 1
+    fi
+    workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
+
+    workvm_host_card_ensure_meta_clone "$dir" || return 1
+    workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
+
+    meta_groups="$(python3 -c "import json;print(' '.join(json.load(open('${dir}/meta.json')).get('stack_groups') or []))" 2>/dev/null || true)"
+    case " $meta_groups " in
+        *" front "*) want_front=1 ;;
+    esac
+    for repo in "${extra_args[@]}"; do
+        [ -n "$repo" ] || continue
+        extras="${extras} ${repo}"
+        [ "$repo" = "olie-fronts" ] && want_front=1
+    done
+
+    selected="$(workvm_host_card_olie_resolve_repos "$dir" "$code" "$want_front" "$extras")" \
+        || selected="api-main"
+    [ -n "$selected" ] || selected="api-main"
+    export WORKVM_HC_OLIE_REPOS="$selected"
+    workvm_host_card_log "expand-repos → $selected"
+
+    workvm_host_card_prepare_olie_isolation "$dir" "$code" || return 1
+    workvm_host_card_apply_clone_git_excludes "$project" "$dir" || true
+    workvm_host_card_apply_overlay_worktrees "$project" "$dir" || true
+    if [ -n "$workspace" ] && [ -f "$workspace" ]; then
+        workvm_host_card_bind_workspace_worktree "$project" "$workspace" "$dir" || return 1
+        workvm_host_card_log "workspace atualizado: $workspace"
+        workvm_host_card_log "se o Cursor já estiver aberto, recarregue a janela para ver as pastas novas"
+    else
+        workvm_host_card_log "aviso: workspace ausente — clones ok; rode open para bind"
+    fi
+    return 0
+}
+
+# open PROJECT CODE: discover → ensure (clone/compose) → abre Cursor.
+# Olie: Card Spec + infer (+ LLM ambíguo) rodam no ensure hook ANTES de clonar
+# produto; a janela só abre com o workspace já filtrado (repos.json).
 workvm_host_card_open() {
     local project="" code="" groups=""
     while [ $# -gt 0 ]; do
@@ -2229,17 +2512,24 @@ workvm_host_card_open() {
         workvm_host_card_log "uso: open --project <…> --code <CODE> [--groups back|front|back,front]"
         return 2
     }
-    # ensure sem Cursor: fecha → conserta SCM visible → abre uma vez (evita 2× --new-window).
+    # ensure sem Cursor: discover→clone→compose; Cursor só no fim (evita 2× --new-window).
     local -a ensure_args=(--project "$project" --code "$code")
     [ -n "$groups" ] && ensure_args+=(--groups "$groups")
+    if [ "$project" = "olie" ]; then
+        workvm_host_card_log "open: fase ensure (Spec→infer→LLM?→clones→compose) sem Cursor"
+    fi
     WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure "${ensure_args[@]}" || return $?
     local id workspace wt_api dir
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
     # Belt: ensure/olie já synca via ensure_meta_clone; open em qualquer projeto com worktree/git.
     workvm_host_card_sync_meta_clone "$dir" || true
-    # Card Spec antes da janela abrir: o agente já encontra a spec atualizada.
+    # Card Spec fresco + expand sticky (PRs novos após o ensure).
     workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
+    if [ "$project" = "olie" ]; then
+        # Sem LLM de novo (já rodou no ensure); só merge script + clone faltante.
+        WORKVM_HOST_CARD_LLM_REPOS=off workvm_host_card_expand_repos --project olie --code "$code" || true
+    fi
     workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
     wt_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
@@ -2259,6 +2549,7 @@ workvm_host_card_open() {
         if [ "$project" = "olie" ]; then
             workvm_host_card_set_boost_container "$id"
             workvm_host_card_set_e2e_container "$id" 2>/dev/null || true
+            workvm_host_card_log "open: abrindo Cursor (repos=$(workvm_host_card_olie_read_repos "$dir" "$code"))"
         fi
         workvm_open_cursor "$workspace" --new-window || true
         # Startup do Cursor esconde workbench.scm.repositories; reaplicar ao vivo.

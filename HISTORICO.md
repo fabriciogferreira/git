@@ -1,5 +1,18 @@
 # Histórico
 
+## Olie host-card: discover antes do Cursor (infer + LLM opcional)
+
+- **problema:** mesmo com workspace seletivo, o Open ainda clonava/bindava `api-main` antes de saber o escopo; o chat de descoberta pagava ~10K do `CLAUDE.md` e o paste do prompt vinha depois.
+- **por que é um problema:** Spec já existe via dump sem janela; LLM no multi-root com api-main é pedágio inútil.
+- **resolvido como:** `workvm_host_card_olie_discover_repos` no ensure hook **antes** do prepare — Card Spec → infer script → se ambíguo, `agent -p --cwd worktree/git` (só meta) grava extras em `repos.json` → aí clones/compose → Open abre Cursor. `WORKVM_HOST_CARD_LLM_REPOS=auto|force|off`. CLI `discover-repos`. Heurística/parse em `lib/host_card_repos.py`. Testes unitários de ambiguous/LLM parse.
+
+## Olie host-card: clone/workspace seletivo (tokens / CLAUDE.md)
+
+- **problema:** Open clonava todos os `CLONE_REPOS` e o `.code-workspace` montava backoffice/docs/landing/… — cada chat pagava ~28K tokens de Rules (`CLAUDE.md` / mintlify) só no “oi”.
+- **por que é um problema:** multi-root injeta `CLAUDE.md` da raiz de cada pasta sempre; a maior parte dos cards só mexe em api-main (+ às vezes fronts).
+- **resolvido como:** `olie/cards/<CODE>/repos.json` (sempre `api-main`; infer PRs/`prs.md` + branch na base; sticky). `prepare_olie_isolation` / `bind_workspace_worktree` só allowlist; meta `git` sempre. Open/ensure resolvem cedo; CLI/menu **Expand Repos** (`workvm-host-card expand-repos`) para o agente completar depois. Stack front continua via `add --group front` / infer. Testes: `lib/host_card_repos_test.py`, `lib/host_card_repos_bind_test.sh`. Notas em `olie/prompts/workflow-policy/host.md` + `implementation.md`.
+
+
 ## Caderno «Como validar em produção»: agente só texto; Finalize posta
 
 - **problema:** no LCV-39 o `implementation.md` mandava o agente chamar `create-notebook-page-tool` / `edit-notebook-page-tool` para gravar «Como validar em produção». A chamada MCP pedia Auto-review Ask e o usuário pulou — a página não ia para o Caderno.

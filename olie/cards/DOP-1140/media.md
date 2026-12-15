@@ -1,6 +1,102 @@
 # Media — DOP-1140
 
-_filter=default · 31 items_
+_filter=default · 40 items_
+
+## 01a27aa8-fb54-713f-a9cd-33508c62db9c
+
+- at: `2026-12-15T17:03:44.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a279ac-cf10-7184-aead-18bbc69914b1
+
+- at: `2026-12-15T12:28:18.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1140: api-main handoff](https://github.com/olie-ai/api-main/pull/789) recebeu uma revisão 
+
+Segue a revisão bloqueante sobre o que conversamos: O refactor ficou bem testado, mas a tela ainda não passa pelo execute() da API. Os persistConfiguration* repetem as regras do controller antigo, então tela e API continuam divergindo (etiqueta em uso, sort_config, etiqueta duplicada, restrição de outro funil). O objetivo do card é uma regra só. Ajusta para a tela chamar os mesmos execute(). Onde o comportamento precisar ser diferente, deixa explícito e testado.
+
+O mesmo serve para as lógicas que for necessário alterar o comportamento ja escrito nas service, se precisar alterar minimamente o front para seguir o mesmo comportamento, ok. Lembre-se que vamos mexer mais nessa questão do front no próximo card que vc assumiu, então, aqui no front é o mínimo operacional.
+
+## 01a279aa-c19d-72ea-b16c-fc03e7b189d2
+
+- at: `2026-12-15T12:26:03.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a279aa-b068-713e-85ea-e7973dbbc670
+
+- at: `2026-12-15T12:25:59.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+O mesmo serve para as lógicas que for necessário alterar o comportamento ja escrito nas service, se precisar alterar minimamente o front para seguir o mesmo comportamento, ok. Lembre-se que vamos mexer mais nessa questão do front no próximo card que vc assumiu, então, aqui no front é o mínimo operacional.
+
+## 01a279a9-dd3c-700f-ac90-3169e0004840
+
+- at: `2026-12-15T12:25:05.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+Segue a revisão bloqueante sobre o que conversamos: O refactor ficou bem testado, mas a tela ainda não passa pelo execute() da API. Os persistConfiguration* repetem as regras do controller antigo, então tela e API continuam divergindo (etiqueta em uso, sort_config, etiqueta duplicada, restrição de outro funil). O objetivo do card é uma regra só. Ajusta para a tela chamar os mesmos execute(). Onde o comportamento precisar ser diferente, deixa explícito e testado.
+
+## 01a2764d-3a26-72d5-95d2-8daedfe68328
+
+- at: `2026-12-14T20:45:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a26662-f79f-73d2-a87b-2f64afe7d53d
+
+- at: `2026-12-11T18:34:51.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a26662-f60a-73e2-bf52-fbe3cedde59b
+
+- at: `2026-12-11T18:34:51.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: 5affcf3c..435b305b (+ teste de cobertura ainda sujo; o commit e o envio da ponta rebased ficam para o Finalize)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | empty (binário ausente) |
+| gap | ready — nenhum teste a adicionar |
+| coverage | 100% no diff (FunnelController e Via do save) |
+| mutation | 100% no diff |
+| all test | 15947 passed / 10 skipped (suite completa api-main) |
+
+Conflito do PR #789 com a `develop` resolvido por rebase local; testes novos de develop mantidos.
+
+## 01a26662-f54c-7334-87e8-171055324161
+
+- at: `2026-12-11T18:34:51.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Decisões — Implementation
+
+| decisão | opções | escolha | motivo |
+| --- | --- | --- | --- |
+| Exclusão por omissão no save da tela | Manter a exclusão por omissão no orquestrador; o front passa a enviar exclusões explícitas | Manter a omissão no orquestrador, com exclusões explícitas nos serviços | A tela atual omite itens para excluí-los, e o contrato HTTP precisa permanecer o mesmo. |
+| Semântica de exclusão da tela | Preservar forceDelete de etiquetas e status omitidos e o soft delete de etapas omitidas; adotar o soft delete dos serviços novos | Preservar a semântica atual da tela | A refatoração não deve mudar o que a tela já grava. |
+| Base da branch do card | Partir só do develop; partir do develop atualizado e incorporar as pontas de DOP-1139 e DOP-1306 | Criar a branch a partir do develop atualizado e incorporar as pontas atuais de feature/DOP-1139-step-restrictions e feature/DOP-1306-manage-step-assistants | O save unificado depende das restrições de etapa e dos assistentes dessas entregas. |
 
 ## 01a265ea-8f90-718f-95e5-92aedf35cf51
 

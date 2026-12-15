@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-11T13:23:22-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-15T14:49:05-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -14,43 +14,25 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 
 - title: DOP-1140: api-main handoff
 - state: `OPEN`
-- reviewDecision: `—`
+- reviewDecision: `CHANGES_REQUESTED`
 - branch: `feature/DOP-1140-funnel-config-unified-api`
 - url: https://github.com/olie-ai/api-main/pull/789
-- mergeable: `CONFLICTING`
-- mergeStateStatus: `DIRTY`
-- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
-- local: `resolvido`
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `CLEAN`
 
 ### Checks
 
-- **lint-commits** · workflow `Conventional Commits` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964176/job/149672809924
-
-- **tests (shard 1/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149672811057
-
-- **tests (shard 2/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149672810976
-
-- **tests (shard 3/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149672810956
-
-- **tests (shard 4/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149672811012
-
-- **run-phpstan** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149672810618
-
-- **complete-tests** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/48692964326/job/149676489156
-
 - **security/snyk (guilherme22001)** · workflow `—` · status `SUCCESS` · conclusion `SUCCESS`
-  - url: https://app.snyk.io/org/guilherme22001/pr-checks/b2f1c4d9-6ab0-40c8-bdd6-14cd3e1b4ebb
+  - url: https://app.snyk.io/org/guilherme22001/pr-checks/b2c58712-9c8e-4538-81b0-cf041f15aa98
 
 ### Reviews
 
-_nenhuma review_
+- **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-15T12:28:13Z · review `6351019880`
+- local: `aberto`
+
+Segue a revisão bloqueante sobre o que conversamos: O refactor ficou bem testado, mas a tela ainda não passa pelo execute() da API. Os persistConfiguration* repetem as regras do controller antigo, então tela e API continuam divergindo (etiqueta em uso, sort_config, etiqueta duplicada, restrição de outro funil). O objetivo do card é uma regra só. Ajusta para a tela chamar os mesmos execute(). Onde o comportamento precisar ser diferente, deixa explícito e testado.
+
+O mesmo serve para as lógicas que for necessário alterar o comportamento ja escrito nas service, se precisar alterar minimamente o front para seguir o mesmo comportamento, ok. Lembre-se que vamos mexer mais nessa questão do front no próximo card que vc assumiu, então, aqui no front é o mínimo operacional.
 
 ### Threads inline
 

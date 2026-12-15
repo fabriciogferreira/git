@@ -26,6 +26,7 @@ terminal_init
 # Ordem: Prepare primeiro (etapa/timer + Card Spec), depois o fluxo até Finalize.
 # Format saiu do menu — Finalize roda o style commit (actions/format.sh) sozinho.
 # Card Spec: manual ainda; Prepare e Open já rodam workvm_host_card_refresh_card_spec.
+# Expand Repos (Olie): clona/rebind a partir de repos.json quando o Spec/prompt pede mais repos.
 cat > "$MAIN_MENU" <<'EOF'
 Prepare
 Gap
@@ -38,6 +39,7 @@ Finalize
 Close
 Stop
 Open
+Expand Repos
 Card Spec
 Exit
 EOF
@@ -54,6 +56,10 @@ while true; do
         Open)
             # Open serve para abrir outro card: sem contexto, escolhe na lista.
             MANAGER_CONTEXT_PROJECT= MANAGER_CONTEXT_CODE= "$ACTION_ROOT/actions/open.sh"
+            terminal_raw
+            ;;
+        "Expand Repos")
+            "$ACTION_ROOT/actions/expand-repos.sh"
             terminal_raw
             ;;
         Close)

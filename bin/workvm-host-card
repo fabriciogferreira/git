@@ -14,6 +14,8 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
 
   ensure  --project <olie|locav|televisao|opbed|boilerplate-laravel|boilerplate-next|use-url-query|fabriciogferreira> --code <CODE> [--groups back|front|back,front]
   open    --project <…> --code <CODE> [--groups …]
+  expand-repos --project olie --code <CODE> [--repo name]…  # clona + rebind (repos.json)
+  discover-repos --project olie --code <CODE>  # Spec+infer(+LLM) sem Cursor/compose
   add     --project olie --code <CODE> --group front|back
   status  --project <…> --code <CODE>
   stop    --project <…> --code <CODE>
@@ -29,6 +31,9 @@ workvm-host-card — unidade card/projeto no host (sem WorkVM)
 ensure é idempotente: cria ou retoma (multi-dia). open = ensure + Card Spec
 (olie|locav|televisao: dump + espelho no clone meta) + foca/abre o .code-workspace
 do card (api-main = clone do host-card, não a base).
+Olie Open: Spec→infer→LLM(se ambíguo, cwd=só meta git)→clones allowlist→compose→Cursor.
+repos.json (sempre api-main); WORKVM_HOST_CARD_LLM_REPOS=auto|force|off.
+expand-repos / --repo para o resto. Meta `git` sempre.
 Olie stack_groups: back=app; front=http+front-management+olie-e2e (front→back).
 Primeira abertura infere (branch no olie-fronts → front; senão back) e grava
 meta.json; reopen reusa. Override: --groups ou WORKVM_HOST_CARD_GROUPS.
@@ -93,6 +98,28 @@ shift || true
 case "$cmd" in
     ensure) workvm_host_card_ensure "$@" ;;
     open) workvm_host_card_open "$@" ;;
+    expand-repos) workvm_host_card_expand_repos "$@" ;;
+    discover-repos)
+        project="" code=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --project) project="$2"; shift 2 ;;
+                --code) code="$2"; shift 2 ;;
+                *) workvm_host_card_log "uso: discover-repos --project olie --code <CODE>"; exit 2 ;;
+            esac
+        done
+        if [ "$project" != "olie" ] || [ -z "$code" ]; then
+            workvm_host_card_log "uso: discover-repos --project olie --code <CODE>"
+            exit 2
+        fi
+        id="$(workvm_host_card_id "$project" "$code")"
+        dir="$(workvm_host_card_dir "$project" "$id")"
+        if [ ! -f "$(workvm_host_card_meta_path "$project" "$id")" ]; then
+            workvm_host_card_log "card sem meta — rode ensure/open antes: $id"
+            exit 1
+        fi
+        workvm_host_card_olie_discover_repos "$dir" "$code" 0
+        ;;
     add) workvm_host_card_add "$@" ;;
     status) workvm_host_card_status "$@" ;;
     stop) workvm_host_card_stop "$@" ;;

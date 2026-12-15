@@ -1,8 +1,8 @@
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-11T13:23:22-03:00_
+_Dumped at 2026-12-15T14:49:05-03:00_
 
-Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
 ## Meta
 
@@ -18,6 +18,14 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 ## Current funnel step
 
 - `1450` Em progresso (catalog: **Em progresso**)
+
+## Tags
+
+_N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` is this dump's funnel (`286`)._
+
+### This funnel (`286` Dev - Olie Principal)
+
+- **Ref** (`id` 749, `project_funnel_id` 286)
 
 ## Docs form (Finalize)
 

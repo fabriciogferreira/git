@@ -11,9 +11,12 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 ```bash
 ~/git/bin/workvm-host-card ensure --project olie --code '{{ code }}'
 ~/git/bin/workvm-host-card open --project olie --code '{{ code }}'   # ensure + focus workspace
+~/git/bin/workvm-host-card expand-repos --project olie --code '{{ code }}' [--repo backoffice]
 ```
 
 **Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days.
+
+**Selective product repos (Olie, tokens):** Open order — (1) meta `git` + Card Spec, (2) script infer → `repos.json` (PRs/`prs.md` + branches, **0** LLM tokens), (3) if ambiguous → headless `agent -p` with `--cwd` = only `worktree/git` (no `api-main` Rules), (4) clone allowlist + compose, (5) open Cursor. Always **api-main** + meta **`git`**. Sticky `repos.json` (never auto-shrinks). Env: `WORKVM_HOST_CARD_LLM_REPOS=auto|force|off` (default `auto`). After Open, more repos: manager **Expand Repos** / `expand-repos --repo <name>`. Stack UI: `add --group front`. CLI only: `discover-repos` (Spec+infer+LLM, no Cursor).
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 

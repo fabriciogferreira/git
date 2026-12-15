@@ -115,7 +115,7 @@ workvm_host_card_ensure_hook() {
     local dir="$2"
     local meta_repo git_root compose_dir port_base wt api_vendor
     local code dns_slug front_env fronts
-    local stack_groups want_front=0
+    local stack_groups want_front=0 selected_repos=""
 
     meta_repo="$(workvm_host_card_meta_repo)"
     git_root="$(workvm_host_card_git_root)"
@@ -145,18 +145,30 @@ workvm_host_card_ensure_hook() {
         workvm_host_card_log "clone ausente: ${clone_root}/api-main (rode project-setup olie no host)"
         return 1
     fi
-    if [ ! -d "$fronts_base" ]; then
-        workvm_host_card_log "clone ausente: ${fronts_base}"
+    if [ "$want_front" = 1 ] && [ ! -d "$fronts_base" ]; then
+        workvm_host_card_log "clone ausente: ${fronts_base} (stack front)"
         return 1
     fi
 
-    # Worktrees de todos os CLONE_REPOS + meta; vendor/nm a partir da base.
+    # Discover: meta + Card Spec + infer (+ LLM se ambíguo) → repos.json
+    # antes de clonar produto / subir compose (cwd do LLM = só worktree/git).
+    selected_repos="$(workvm_host_card_olie_discover_repos "$dir" "$code" "$want_front")" \
+        || selected_repos="api-main"
+    [ -n "$selected_repos" ] || selected_repos="api-main"
+    export WORKVM_HC_OLIE_REPOS="$selected_repos"
+    workvm_host_card_log "repos.json → $selected_repos"
+
+    # Worktrees allowlist + meta; vendor/nm a partir da base.
     workvm_host_card_prepare_olie_isolation "$dir" "$code" || return 1
     wt="$card_wt"
     fronts="${card_wt}/olie-fronts"
-    api_vendor="${dir}/vendor"
+    # Back-only sem clone de fronts: env/template e SB_FRONTS usam a base.
     if [ ! -d "$fronts" ]; then
-        workvm_host_card_log "olie-fronts worktree ausente: $fronts"
+        fronts="$fronts_base"
+    fi
+    api_vendor="${dir}/vendor"
+    if [ "$want_front" = 1 ] && [ ! -d "${card_wt}/olie-fronts" ]; then
+        workvm_host_card_log "olie-fronts worktree ausente (stack front): ${card_wt}/olie-fronts"
         return 1
     fi
     if [ ! -f "${api_vendor}/autoload.php" ]; then
@@ -170,7 +182,7 @@ workvm_host_card_ensure_hook() {
 
     # Per-card Vite env (urls DNS); template from worktree (tracked) or base.
     front_env="${dir}/front.env.development.local"
-    WORKVM_HC_SRC="${fronts}/packages/management/.env.development" \
+    WORKVM_HC_SRC="${card_wt}/olie-fronts/packages/management/.env.development" \
         WORKVM_HC_SRC_FALLBACK="${fronts_base}/packages/management/.env.development" \
         WORKVM_HC_DEST="$front_env" WORKVM_HC_SLUG="$dns_slug" python3 <<'PY'
 import os

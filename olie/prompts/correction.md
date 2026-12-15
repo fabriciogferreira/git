@@ -6,7 +6,7 @@ If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanen
 
 ### 0. Card Spec
 
-Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`DOP-1180`, not lowercase); resolve case-insensitive before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild.
+Assume host-card already **open** (no re-`ensure` / no destroy). Spec at `olie/cards/<CODE>/` required — **`<CODE>` UPPERCASE** (`DOP-1180`, not lowercase); resolve case-insensitive before stopping. Missing → stop; user runs **Card Spec**. Do not MCP-rebuild. If a finding needs a product repo not in `repos.json` / workspace yet → **Expand Repos** (`workflow-policy/host.md`) before editing it.
 
 Read `project.md`, `media.md`, `notebook/`, and `prs.md` (reviews, threads, comentários **e** `mergeable`/`mergeStateStatus` — já vem no dump, não buscar no GitHub). Findings + requirements + Caderno are source of truth (inspect code; list is not exhaustive). Every actionable point in `prs.md` with `local: aberto` is a finding. `local: resolvido` is already closed. **Also mandatory findings (in-scope):** any OPEN PR with `mergeable: CONFLICTING` or `mergeStateStatus: DIRTY` (do **not** wait for chat comments); media/chat asking to fix merge/rebase/conflito. **Deferred decisions** → stop/ask/recommend (`workflow-policy/card-context.md`). Media: reuse or skill-write under `olie/cards/{CODE}/` (**UPPER** `{CODE}`); never post to card content; no commit in this pass.
 
