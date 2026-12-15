@@ -50,7 +50,7 @@ Every finding addressed or documented (non-issue / out-of-scope); **Testes esper
 
 For each finding from `prs.md` closed this pass (fixed, non-issue, or out-of-scope): set its `- local:` line to `` `resolvido` `` and write the same id in `prs-status.json` (`status: resolvido`, one-line `note`). One mark per review, thread, or comment id — shape is in the header of `prs.md`. A review body with several points stays `aberto` until every point in it is closed; record partial progress in `note`. Do not call GitHub here — Resolve stays in finalize Phase B. The next Card Spec keeps `resolvido`.
 
-If the fix changed how to prove acceptance on gui1, refresh the Caderno page **Como validar em produção** (same contract as `implementation.md` §5). Missing page after a behavior fix → create it before handoff.
+If the fix changed how to prove acceptance on gui1, refresh **`finalize-notebook-como-validar.json`** (same contract as `implementation.md` §5 — text only; Finalize posts). Missing file after a behavior fix → write it before handoff.
 
 Refresh `olie/cards/dop-1140/pre-qa-docs.json` if the docs/Postman answer changed (same schema as `implementation.md` §5). **Do not** `set-form-answers-tool` here.
 

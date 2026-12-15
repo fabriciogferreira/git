@@ -3,6 +3,7 @@ import unittest
 
 from pre_qa.plan import (
     EVIDENCE_FILENAME,
+    NOTEBOOK_COMO_VALIDAR_PAGE_NAME,
     allow_force_with_lease,
     assignee_github_hints,
     audit_bodies_for,
@@ -14,8 +15,10 @@ from pre_qa.plan import (
     commit_message_problem,
     commit_paths_for,
     dirty_outside_allowlist,
+    find_notebook_page_id,
     funnel_form_targets,
     handoff_kind,
+    parse_notebook_como_validar,
     pick_stage,
     porcelain_secrets,
     pr_approve_outcome,
@@ -376,6 +379,37 @@ class PlanTest(unittest.TestCase):
         self.assertFalse(allow_force_with_lease("preview"))
         self.assertFalse(allow_force_with_lease("main"))
         self.assertFalse(allow_force_with_lease(""))
+
+    def test_parse_notebook_como_validar(self) -> None:
+        raw = (
+            '{"version":1,"name":"Como validar em produção",'
+            '"markdown":"## Como validar\\n\\n1. Clique em Clientes."}'
+        )
+        parsed = parse_notebook_como_validar(raw)
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["name"], NOTEBOOK_COMO_VALIDAR_PAGE_NAME)
+        self.assertIn("Clique em Clientes", parsed["markdown"])
+        self.assertIsNone(parse_notebook_como_validar(None))
+        self.assertIsNone(parse_notebook_como_validar("{}"))
+        self.assertIsNone(
+            parse_notebook_como_validar(
+                '{"name":"Outra página","markdown":"x"}'
+            )
+        )
+
+    def test_find_notebook_page_id(self) -> None:
+        pages = [
+            {
+                "id": 1,
+                "name": "Página principal",
+                "children": [
+                    {"id": 2, "name": NOTEBOOK_COMO_VALIDAR_PAGE_NAME, "children": []},
+                ],
+            }
+        ]
+        self.assertEqual(find_notebook_page_id(pages, NOTEBOOK_COMO_VALIDAR_PAGE_NAME), 2)
+        self.assertIsNone(find_notebook_page_id(pages, "Ausente"))
 
 
 if __name__ == "__main__":

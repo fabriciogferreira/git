@@ -23,6 +23,7 @@ No Card Spec (`<project>/cards/<CODE>/`):
 | `pr-bodies.json` | Locav e Televisão, ao criar PR | `{"version":1,"repos":{"LocavApi":"<template preenchido>"}}` |
 | `finalize-evidence.md` | saída do autor (Implementation / Correção) **e** colleague Pass/Fail (QA/CR) | markdown da tabela Evidência (`evidence.md`); **script** posta via `save-media-tool` — agente **não** `save-media` |
 | `finalize-decisions.md` | se houve Decisões nesta rodada | markdown Decisões; **script** posta |
+| `finalize-notebook-como-validar.json` | saída do autor (Implementation / Correção) | `{"version":1,"name":"Como validar em produção","markdown":"…"}` — **3–7** passos pt-BR; **script** cria/atualiza a página no Caderno (`create-notebook-page-tool` / `edit-notebook-page-tool`) — agente **não** chama notebook MCP |
 | `finalize-audit.json` | retorno de Corrigir (opcional mas recomendado) | `{"version":1,"repos":{"televisao-api":"## Auditoria…"}}` — **script** `gh pr comment` |
 | `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
 | `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
@@ -38,14 +39,15 @@ Se um run antigo já moveu e só faltava a Evidência, o re-run em QA/CR posta
 só a mídia (repair) quando o `latest.json` anterior era esse gap author.
 `reviewer-fix` e `blocked` não movem.
 
-O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
-`save-media` no handoff — só grava esses arquivos. Phase B = confirmar o artefato.
+O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers`,
+`save-media` nem `create-notebook-page-tool` / `edit-notebook-page-tool` no
+handoff — só grava esses arquivos. Phase B = confirmar o artefato.
 
 ## O que o script faz
 
 | Etapa atual | Ação |
 | --- | --- |
-| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip (NFF pós-rebase → `--force-with-lease` só se HEAD e `origin/<branch>` divergiram; nunca em develop/preview/main/master); PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
+| Em progresso / Em andamento (L/T) ou Corrigir (`implementation` / `correction`) | Typecheck `pass`/`empty`/`skipped`; commit dirty (**Televisão:** sem paths Scribe); Format (commit próprio); **Televisão:** Scribe generate + commit próprio (`docs: regenerate Scribe`); push tip (NFF pós-rebase → `--force-with-lease` só se HEAD e `origin/<branch>` divergiram; nunca em develop/preview/main/master); PR se não houver um aberto (ou edita o aberto); preenche **assignees/reviewers** do GitHub (`@me` + `~/.config/workvm/pr-defaults.json`); checklist **Pull Request criado** só no Olie e só se criou PR; forms de PR (funil `forms_from_project_funnel`); posta Decisões/Evidência/Caderno «Como validar em produção»/audit se os arquivos existirem; saindo de **Corrigir**, Resolve threads nos PRs do head; garante **assignee** no card; move para QA/CR |
 | QA/CR | exige `finalize-evidence.md`; posta Evidência antes do move; `pass` → commit dirty + Format (+ Scribe no Televisão) + push tip (mesmo NFF/`--force-with-lease`) + `gh pr review --approve` nos PRs abertos da branch; garante **Revisor** (form 254 / filtros 8665·8664, usuário autenticado) → Validação; `fail` → garante Revisor + move-only Corrigir (sem commit, sem approve); card já em Validação com `review-outcome` pass → só aprova (não move de novo) |
 | Revisão produção / Revisão de produção (L/T) | `pass` → Concluído (o host-card permanece); `fail` → Corrigir (move-only). Login `purge-done` limpa Concluído ≥10d. Agente não roda destroy. |
 
@@ -63,7 +65,7 @@ O agente **não** chama `gh` Resolve, `gh pr comment`, `set-form-answers` nem
 | `repos[]` | commitlint e PR (`created`, `exists`, `skipped`, `needs_work`) — saída do autor |
 | `checklist` | toggle, ou `skipped` quando não criou PR |
 | `forms` | docs (Olie) e URLs de PR |
-| `media` | Decisões / Evidência postados (ou `needs_work` se faltar evidence) |
+| `media` | Decisões / Evidência / Caderno «Como validar» postados (ou `needs_work` se faltar evidence ou falhar notebook) |
 | `audit` | `gh pr comment` por repo |
 | `resolve` | Resolve de threads (Corrigir) |
 | `move` | etapa de destino e `verified` |

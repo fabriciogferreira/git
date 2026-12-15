@@ -26,10 +26,11 @@ You judge Phase A (UX/code + **text files only**). Phase B only **confirms** the
 
 **Auto-entry:** after Typecheck `i run` with Tests + Typecheck green, `typecheck.md` already continues here into Phase A — do not ask for another paste.
 
-1. Phase A — Card Spec when present. Report UX/code **in chat**. Private Playwright results stay in chat only. Annotate Scribe sources with the feature; **do not** run `scribe:generate` (Finalize owns that commit — **Scribe** in `host.md`). Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run Pest, PHPStan, Biome, or PHP CS Fixer. Do not commit product clones. **Do not** `gh` Resolve / `gh pr comment` / `set-form-answers` / `save-media`. Write under `televisao/cards/{{ code }}/`:
+1. Phase A — Card Spec when present. Report UX/code **in chat**. Private Playwright results stay in chat only. Annotate Scribe sources with the feature; **do not** run `scribe:generate` (Finalize owns that commit — **Scribe** in `host.md`). Smoke: Tests and Typecheck artifacts are `pass` or `empty`. Do not re-run Pest, PHPStan, Biome, or PHP CS Fixer. Do not commit product clones. **Do not** `gh` Resolve / `gh pr comment` / `set-form-answers` / `save-media` / notebook create-edit MCP. Write under `televisao/cards/{{ code }}/`:
    - `finalize-commits.json` — one conventional message per dirty clone (`televisao-api`, `televisao-front`, meet keys if dirty)
    - `pr-bodies.json` — filled `.github/pull_request_template.md` when a **new** PR is needed
    - `finalize-evidence.md` — Evidência markdown (`evidence.md`)
+   - `finalize-notebook-como-validar.json` — Caderno «Como validar em produção» (text only; Finalize upserts)
    - `finalize-decisions.md` — only if Decisões this round
    - `finalize-audit.json` — when leaving Corrigir: `{"version":1,"repos":{"televisao-api":"…","televisao-front":"…"}}` (audit bodies)
 2. **Close Phase A with an explicit line**:

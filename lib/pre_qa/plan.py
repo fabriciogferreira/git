@@ -7,6 +7,8 @@ O agente grava textos no Card Spec. O script só lê e aplica:
 - review-outcome.json — pass/fail para o script mover o funil
 - finalize-evidence.md — Evidência (author + colleague pass/fail; script posta via save-media)
 - finalize-decisions.md — Decisões opcional (script posta via save-media)
+- finalize-notebook-como-validar.json — Caderno «Como validar em produção»
+  (author; script cria/atualiza a página — agente **não** chama notebook MCP)
 - finalize-audit.json — comentário de auditoria por repo (script `gh pr comment`)
 
 Approve de PR no colleague Pass é I/O do script (`gh pr review --approve`),
@@ -29,6 +31,8 @@ PR_BODY_FILENAME = "pr-bodies.json"
 REVIEW_OUTCOME_FILENAME = "review-outcome.json"
 EVIDENCE_FILENAME = "finalize-evidence.md"
 DECISIONS_FILENAME = "finalize-decisions.md"
+NOTEBOOK_COMO_VALIDAR_FILENAME = "finalize-notebook-como-validar.json"
+NOTEBOOK_COMO_VALIDAR_PAGE_NAME = "Como validar em produção"
 AUDIT_FILENAME = "finalize-audit.json"
 
 _REPOS = {
@@ -169,6 +173,46 @@ def evidence_handoff_blocker(*, evidence: str | None) -> str | None:
     """
     if not (evidence or "").strip():
         return f"missing {EVIDENCE_FILENAME} (agent writes text; script posts)"
+    return None
+
+
+def parse_notebook_como_validar(raw: str | None) -> dict[str, str] | None:
+    """Parse finalize-notebook-como-validar.json → {name, markdown} or None.
+
+    Agent writes text only; Finalize posts via create/edit notebook MCP.
+    Accepts optional model_type/model_id (ignored — script uses the card code).
+    """
+    if not (raw or "").strip():
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    name = str(data.get("name") or "").strip() or NOTEBOOK_COMO_VALIDAR_PAGE_NAME
+    markdown = data.get("markdown")
+    if not isinstance(markdown, str) or not markdown.strip():
+        return None
+    if name != NOTEBOOK_COMO_VALIDAR_PAGE_NAME:
+        return None
+    return {"name": name, "markdown": markdown.strip()}
+
+
+def find_notebook_page_id(pages: Any, name: str) -> int | None:
+    """First page id in a notebook tree whose name matches exactly."""
+    if not isinstance(pages, list):
+        return None
+    stack = list(pages)
+    while stack:
+        node = stack.pop(0)
+        if not isinstance(node, dict):
+            continue
+        if str(node.get("name") or "") == name:
+            page_id = node.get("id")
+            if page_id is not None:
+                return int(page_id)
+        stack.extend(node.get("children") or [])
     return None
 
 

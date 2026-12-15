@@ -6,6 +6,10 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 Default: `televisao/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`TV-16`, never `tv-16`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Dump also writes the **parent** (`parent_id`) and **direct children** (`children[]` from get-project) as sibling folders under `cards/` (one hop; `--no-with-parent` / `--no-with-children` to skip). Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
+### Como validar em produção
+
+Author (`implementation.md` / `correction.md` when acceptance changes) writes **only** `finalize-notebook-como-validar.json` under `televisao/cards/<CODE>/` with `name` exactly **`Como validar em produção`** and markdown of 3–7 hosted-preview steps (no secrets/localhost). **Do not** call notebook create/edit MCP — **Manager Finalize** upserts the Caderno page (`ARTIFACT.md`).
+
 `project.slim.json` / `project.md` include **tags** (project N:N funnel tag; each tag has `project_funnel_id`). Use them for **Card branch** below.
 
 ## Card branch

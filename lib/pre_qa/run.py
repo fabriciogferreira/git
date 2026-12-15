@@ -36,6 +36,8 @@ from pre_qa.plan import (  # noqa: E402
     COMMIT_FILENAME,
     DECISIONS_FILENAME,
     EVIDENCE_FILENAME,
+    NOTEBOOK_COMO_VALIDAR_FILENAME,
+    NOTEBOOK_COMO_VALIDAR_PAGE_NAME,
     PR_BODY_FILENAME,
     REVIEW_OUTCOME_FILENAME,
     allow_force_with_lease,
@@ -46,8 +48,10 @@ from pre_qa.plan import (  # noqa: E402
     commit_entry_for,
     commit_message_problem,
     dirty_outside_allowlist,
+    find_notebook_page_id,
     funnel_form_targets,
     handoff_kind,
+    parse_notebook_como_validar,
     pick_stage,
     porcelain_secrets,
     pr_body,
@@ -1271,6 +1275,114 @@ def post_project_media(mcp_token: str, code: str, text: str, *, dry_run: bool) -
     }
 
 
+def post_notebook_como_validar(
+    mcp_token: str,
+    project: str,
+    code: str,
+    *,
+    cards_root: Path | None,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Upsert Caderno page «Como validar em produção» from agent JSON (no agent MCP)."""
+    raw = read_card_text_file(project, code, NOTEBOOK_COMO_VALIDAR_FILENAME, cards_root)
+    parsed = parse_notebook_como_validar(raw)
+    if parsed is None:
+        return {
+            "status": "skipped",
+            "reason": f"no/invalid {NOTEBOOK_COMO_VALIDAR_FILENAME}",
+        }
+    if dry_run:
+        return {
+            "status": "would_post",
+            "name": parsed["name"],
+            "chars": len(parsed["markdown"]),
+        }
+    try:
+        notebook_payload = mcp_call(
+            mcp_token,
+            "get-notebook-tool",
+            {"model_type": "project", "model_id": code},
+        )
+    except RuntimeError as exc:
+        return {"status": "needs_work", "error": f"get-notebook-tool: {exc}"}
+
+    pages = notebook_payload.get("pages") if isinstance(notebook_payload, dict) else None
+    page_id = find_notebook_page_id(pages, parsed["name"])
+
+    if page_id is None:
+        try:
+            created = mcp_call(
+                mcp_token,
+                "create-notebook-page-tool",
+                {
+                    "model_type": "project",
+                    "model_id": code,
+                    "name": parsed["name"],
+                    "markdown": parsed["markdown"],
+                },
+            )
+        except RuntimeError as exc:
+            return {"status": "needs_work", "error": f"create-notebook-page-tool: {exc}"}
+        created_id = None
+        if isinstance(created, dict):
+            created_id = created.get("id") or (created.get("page") or {}).get("id")
+        return {
+            "status": "created",
+            "page_id": created_id,
+            "name": parsed["name"],
+        }
+
+    try:
+        current = mcp_call(
+            mcp_token,
+            "read-notebook-page-tool",
+            {"page_id": int(page_id)},
+        )
+    except RuntimeError as exc:
+        return {"status": "needs_work", "error": f"read-notebook-page-tool: {exc}"}
+
+    if not isinstance(current, dict):
+        return {"status": "needs_work", "error": "read-notebook-page-tool: bad payload"}
+
+    revision = current.get("revision")
+    blocks = current.get("blocks") or []
+    if revision is None:
+        return {"status": "needs_work", "error": "read-notebook-page-tool: missing revision"}
+
+    refs = [
+        str(block.get("ref"))
+        for block in blocks
+        if isinstance(block, dict) and block.get("ref")
+    ]
+    operations: list[dict[str, Any]] = []
+    if refs:
+        operations.append({"type": "delete_blocks", "refs": refs})
+    operations.append(
+        {
+            "type": "insert_blocks",
+            "position": "start",
+            "markdown": parsed["markdown"],
+        }
+    )
+    try:
+        mcp_call(
+            mcp_token,
+            "edit-notebook-page-tool",
+            {
+                "page_id": int(page_id),
+                "base_revision": int(revision),
+                "operations": operations,
+            },
+        )
+    except RuntimeError as exc:
+        return {"status": "needs_work", "error": f"edit-notebook-page-tool: {exc}"}
+    return {
+        "status": "updated",
+        "page_id": int(page_id),
+        "name": parsed["name"],
+    }
+
+
 def post_finalize_card_texts(
     mcp_token: str,
     project: str,
@@ -1279,9 +1391,10 @@ def post_finalize_card_texts(
     cards_root: Path | None,
     dry_run: bool,
     require_evidence: bool,
+    post_notebook: bool = False,
 ) -> dict[str, Any]:
-    """Post Decisões then Evidência from agent text files (agent does not MCP-post)."""
-    out: dict[str, Any] = {"decisions": {}, "evidence": {}}
+    """Post Decisões, Evidência, optional Caderno from agent text files (no agent MCP)."""
+    out: dict[str, Any] = {"decisions": {}, "evidence": {}, "notebook": {}}
     decisions = read_card_text_file(project, code, DECISIONS_FILENAME, cards_root)
     evidence = read_card_text_file(project, code, EVIDENCE_FILENAME, cards_root)
     if decisions:
@@ -1297,6 +1410,19 @@ def post_finalize_card_texts(
         }
     else:
         out["evidence"] = {"status": "skipped", "reason": f"no {EVIDENCE_FILENAME}"}
+    if post_notebook:
+        out["notebook"] = post_notebook_como_validar(
+            mcp_token,
+            project,
+            code,
+            cards_root=cards_root,
+            dry_run=dry_run,
+        )
+    else:
+        out["notebook"] = {
+            "status": "skipped",
+            "reason": "notebook page only on author handoff",
+        }
     return out
 
 
@@ -1882,12 +2008,20 @@ def main(argv: list[str] | None = None) -> int:
                     cards_root=args.cards_root,
                     dry_run=args.dry_run,
                     require_evidence=True,
+                    post_notebook=True,
                 )
                 evidence_status = (artifact["media"].get("evidence") or {}).get("status")
                 if evidence_status == "needs_work":
                     artifact["status"] = "needs_work"
                     agent_actions.append(
                         f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
+                    )
+                notebook_status = (artifact["media"].get("notebook") or {}).get("status")
+                if notebook_status == "needs_work":
+                    artifact["status"] = "needs_work"
+                    agent_actions.append(
+                        f"Fix {NOTEBOOK_COMO_VALIDAR_FILENAME} in cards/{code}/ "
+                        f"(Caderno «{NOTEBOOK_COMO_VALIDAR_PAGE_NAME}»), then re-run Finalize."
                     )
                 else:
                     artifact["status"] = "pass"
@@ -2356,7 +2490,7 @@ def main(argv: list[str] | None = None) -> int:
                 "PR form fields were not written (funnel form target). Re-run Finalize after meta update."
             )
 
-    # Agent texts → board/GitHub (Corrigir return: Resolve + audit + Evidência).
+    # Agent texts → board/GitHub (Corrigir return: Resolve + audit + Evidência + Caderno).
     from_corrigir = (stage or "").strip().lower() == "corrigir"
     artifact["media"] = post_finalize_card_texts(
         mcp_token,
@@ -2365,11 +2499,18 @@ def main(argv: list[str] | None = None) -> int:
         cards_root=args.cards_root,
         dry_run=args.dry_run,
         require_evidence=True,
+        post_notebook=True,
     )
     media_bad = (artifact["media"].get("evidence") or {}).get("status") == "needs_work"
     if media_bad:
         agent_actions.append(
             f"Write {EVIDENCE_FILENAME} in cards/{code}/ (markdown Evidência), then re-run Finalize."
+        )
+    notebook_bad = (artifact["media"].get("notebook") or {}).get("status") == "needs_work"
+    if notebook_bad:
+        agent_actions.append(
+            f"Fix {NOTEBOOK_COMO_VALIDAR_FILENAME} in cards/{code}/ "
+            f"(Caderno «{NOTEBOOK_COMO_VALIDAR_PAGE_NAME}»), then re-run Finalize."
         )
     artifact["audit"] = post_finalize_audits(
         args.project,
@@ -2392,7 +2533,7 @@ def main(argv: list[str] | None = None) -> int:
 
     resolve_bad = (artifact.get("resolve") or {}).get("status") == "needs_work"
     audit_bad = (artifact.get("audit") or {}).get("status") == "needs_work"
-    block_move = media_bad or resolve_bad or audit_bad
+    block_move = media_bad or notebook_bad or resolve_bad or audit_bad
 
     created_new = any(
         (row.get("pr") or {}).get("status") in ("created", "would_create") for row in artifact["repos"]

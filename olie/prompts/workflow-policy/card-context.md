@@ -8,7 +8,7 @@ Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. 
 
 ### Como validar em produção
 
-Author (`implementation.md` / `correction.md` when acceptance changes) writes a Caderno page titled exactly **`Como validar em produção`**: 3–7 gui1 steps, expected results, no secrets/local URLs. Prefer what to **prove** and any setup hints (funnel shape, automation triggers); the production reviewer **builds** that scenario on gui1 if it is not already there (`production-review.md` **Setup**).
+Author (`implementation.md` / `correction.md` when acceptance changes) writes **only** `finalize-notebook-como-validar.json` under `olie/cards/<CODE>/` with `name` exactly **`Como validar em produção`** and markdown of 3–7 gui1 steps (expected results, no secrets/local URLs). Prefer what to **prove** and any setup hints (funnel shape, automation triggers). **Do not** call `create-notebook-page-tool` / `edit-notebook-page-tool` — **Manager Finalize** upserts the Caderno page. The production reviewer **builds** that scenario on gui1 if it is not already there (`production-review.md` **Setup**).
 
 ## Prompt templates
 

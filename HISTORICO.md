@@ -1,5 +1,11 @@
 # Histórico
 
+## Caderno «Como validar em produção»: agente só texto; Finalize posta
+
+- **problema:** no LCV-39 o `implementation.md` mandava o agente chamar `create-notebook-page-tool` / `edit-notebook-page-tool` para gravar «Como validar em produção». A chamada MCP pedia Auto-review Ask e o usuário pulou — a página não ia para o Caderno.
+- **por que é um problema:** mesmo contrato da Evidência/Decisões (agente gera texto; script executa) quebrava no Caderno; atrito de aprovação MCP no paste de implementação.
+- **resolvido como:** agente grava só `finalize-notebook-como-validar.json` sob `*/cards/<CODE>/`. `lib/pre_qa/run.py` (`post_notebook_como_validar`) no Finalize author faz upsert (create ou replace blocks). Prompts olie/locav/televisão (`implementation`, `finalize`, `card-context`), `ARTIFACT.md`, rule `finalize-script-owns-card-writes.mdc`.
+
 ## GitHub só via `gh` (sem plugin MCP)
 
 - **problema:** o plugin GitHub do Cursor entrava em todo chat (schema das tools) e a policy ainda preferia GitHub MCP para leituras/approve, enquanto Finalize/`gh` já cobriam o fluxo.

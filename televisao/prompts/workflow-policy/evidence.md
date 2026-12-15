@@ -6,7 +6,7 @@ Index: `~/git/televisao/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Author handoff, correction, **and** colleague Pass/Fail: write the markdown into `televisao/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). The agent only generates that text. **Do not** call `save-media-tool` for Evidência or Decisões in implementation, correction, review, or finalize Phase A/B. **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno, or PR. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
+Author handoff, correction, **and** colleague Pass/Fail: write the markdown into `televisao/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). The agent only generates that text. **Do not** call `save-media-tool` for Evidência or Decisões in implementation, correction, review, or finalize Phase A/B. **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno (via notebook MCP), or PR. Caderno «Como validar em produção» is `finalize-notebook-como-validar.json` that Finalize upserts — see `card-context.md` / `ARTIFACT.md`. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
 
 | Trigger | Heading |
 | --- | --- |
