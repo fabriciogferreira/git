@@ -60,6 +60,7 @@ Workers never move the funnel. The coordinator records the outcome; `finalize.md
 | `next prompt` | Run the next recommended prompt. Refuse if Coverage/Mutation/Tests `latest.json` is `needs_work` while backend changed. |
 | `next mutation` / `correct mutations` | User runs manager Mutation; agent reads artifact / implements gaps. |
 | `next coverage` / `correct coverages` | User runs manager Coverage; agent reads artifact / implements gaps. |
+| Front / e2e layers | See `workflow-policy/frontend-testing.md` (Pest vs unit vs `@essential` / `@ux`). |
 | `try again` | Resume current prompt after unblock. |
 | `add` | Implement gap **Tests to add** only. Durante colleague review, o revisor (não autor) só commita `tests_only` (e `simple_fix` no branch elegível) — nunca `product_change` (`colleague-review.md`). |
 | `to correct` | Fix validation / Tests failures list only. |

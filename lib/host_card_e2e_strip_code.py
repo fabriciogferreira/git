@@ -5,8 +5,9 @@ Problema: specs em tests/features/ ficavam amarrados ao CODE da branch; no
 Concluído o teste é do projeto. Finalize/purge renomeiam; este módulo é a
 regra única de match + rename.
 
-After rename, Playwright `AUTH_DRIVEN_SPECS` in olie/olie-e2e/playwright.config.ts
-must still match (use `**/*suffix.spec.ts`, never only the CODE-prefixed name).
+After rename, Playwright `AUTH_DRIVEN_SPECS` in
+olie/olie-front-tests/playwright.config.ts must still match (use
+`**/*suffix.spec.ts`, never only the CODE-prefixed name).
 """
 
 from __future__ import annotations
@@ -26,8 +27,16 @@ _CODE_FILE = re.compile(
     re.IGNORECASE,
 )
 
+
+def _olie_features_dir() -> Path:
+    modern = META / "olie" / "olie-front-tests" / "tests" / "features"
+    if modern.is_dir():
+        return modern
+    return META / "olie" / "olie-e2e" / "tests" / "features"
+
+
 E2E_FEATURES: dict[str, Path] = {
-    "olie": META / "olie" / "olie-e2e" / "tests" / "features",
+    "olie": _olie_features_dir(),
     "locav": META / "locav" / "locav-e2e" / "tests" / "features",
     "televisao": META / "televisao" / "televisao-front-e2e" / "tests" / "features",
 }

@@ -1,5 +1,11 @@
 # Histórico
 
+## Olie host-card: `add --group front` rebinda via Expand Repos
+
+- **problema:** `add --group front` só re-rodava ensure; com meta do card atrasado do bind seletivo, o workspace montava backoffice/landing/docs/… mesmo com `repos.json` só em `api-main`.
+- **por que é um problema:** multi-root voltava a injetar Rules de repos fora do card; Expand Repos existia mas o `add` não chamava.
+- **resolvido como:** após o ensure, `workvm_host_card_add` chama `expand-repos` (`--repo olie-fronts` quando o grupo é front). Allowlist + workspace ficam coerentes com `repos.json`.
+
 ## Olie host-card: Revisão produção → workspace só `git`
 
 - **problema:** Open seletivo ainda montava `api-main` (+ fronts do sticky `repos.json`) quando o card já estava em **Revisão produção**; a revisão é só gui1 e o chat pagava Rules/CLAUDE dos product repos à toa.

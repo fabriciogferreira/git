@@ -53,10 +53,10 @@ lib/**/*.pyc
 # Local compose secrets / machine-specific overrides
 projects/**/.env
 # Marker do stub MCP (servidores em ~/.cursor/mcp.json); local da VM
-# olie/** re-ignore fica depois de !olie/olie-e2e/** (senão o unignore ganha).
+# olie/** re-ignore fica depois de !olie/olie-front-tests/** (senão o unignore ganha).
 projects/**/.cursor/mcp.workvm-user
 
-# Clones em olie/<repo>/ ficam de fora. Definição do projeto + e2e + overlay versionados.
+# Clones em olie/<repo>/ ficam de fora. Definição do projeto + front-tests + overlay versionados.
 !olie/
 olie/*
 !olie/README.md
@@ -70,8 +70,8 @@ olie/*
 !olie/docker/**
 !olie/overlay/
 !olie/overlay/**
-!olie/olie-e2e/
-!olie/olie-e2e/**
+!olie/olie-front-tests/
+!olie/olie-front-tests/**
 !olie/cards/
 !olie/cards/*/
 !olie/cards/*/*.md

@@ -354,7 +354,7 @@ services:
 
   e2e:
     build:
-      context: ${GIT_ROOT}/olie/olie-e2e
+      context: ${GIT_ROOT}/olie/olie-front-tests
       dockerfile: Dockerfile
     image: olie/e2e
     container_name: olie-e2e
@@ -362,7 +362,7 @@ services:
     user: "0:0"
     restart: unless-stopped
     env_file:
-      - path: ${GIT_ROOT}/olie/olie-e2e/.env
+      - path: ${GIT_ROOT}/olie/olie-front-tests/.env
         required: false
     environment:
       E2E_BASE_URL: ${E2E_BASE_URL:-http://devframe.olie.localhost}
@@ -370,10 +370,10 @@ services:
       E2E_USER: ${E2E_USER:-tester@olie.ai}
       E2E_PASSWORD: ${E2E_PASSWORD:-password}
     volumes:
-      - ${GIT_ROOT}/olie/olie-e2e/tests:/app/tests
-      - ${GIT_ROOT}/olie/olie-e2e/playwright.config.ts:/app/playwright.config.ts
-      - ${GIT_ROOT}/olie/olie-e2e/test-results:/app/test-results
-      - ${GIT_ROOT}/olie/olie-e2e/playwright-report:/app/playwright-report
+      - ${GIT_ROOT}/olie/olie-front-tests/tests:/app/tests
+      - ${GIT_ROOT}/olie/olie-front-tests/playwright.config.ts:/app/playwright.config.ts
+      - ${GIT_ROOT}/olie/olie-front-tests/test-results:/app/test-results
+      - ${GIT_ROOT}/olie/olie-front-tests/playwright-report:/app/playwright-report
     networks:
       - olie-network
     depends_on:

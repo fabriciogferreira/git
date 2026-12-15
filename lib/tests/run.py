@@ -33,17 +33,21 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = 2
 CACHE_ROOT = Path(os.environ.get("WORKVM_TESTS_CACHE", str(Path.home() / ".cache" / "workvm-tests")))
 LINT_EXT = (".js", ".mjs", ".cjs", ".ts", ".mts", ".vue", ".tsx", ".jsx")
-E2E_PREFIX = "olie/olie-e2e/"
+E2E_PREFIX = "olie/olie-front-tests/"
+# Legacy path prefix (pre-rename olie-e2e → olie-front-tests)
+E2E_PREFIX_LEGACY = "olie/olie-e2e/"
 TV_FRONT_E2E_PREFIX = "televisao/televisao-front-e2e/"
 TV_MEET_E2E_PREFIX = "televisao/televisao-meet-front-e2e/"
 
-# Smoke pack — opt-in via E2E_SUITE=smoke. Manager Tests default is full suite.
+# Smoke pack — opt-in via E2E_SUITE=smoke (fixed file list). Prefer
+# E2E_SUITE=essential (--grep @essential) as the blocking critical-path pack.
+# Manager Tests default remains full suite.
 E2E_SMOKE_SPECS = [
     "tests/auth.smoke.spec.ts",
-    "tests/features/dop-1242-login-redirect.spec.ts",
+    "tests/features/login-redirect.spec.ts",
     "tests/content-widget.default-filter.spec.ts",
-    "tests/features/dop-1121-update-dynamic-form.spec.ts",
-    "tests/features/dop-1233-project-executions-filters.spec.ts",
+    "tests/features/update-dynamic-form.spec.ts",
+    "tests/features/project-executions-filters.spec.ts",
 ]
 
 # (repo, branch base do `base...HEAD`, runner).
@@ -54,7 +58,7 @@ OLIE_REPOS: list[tuple[str, str, str]] = [
     ("backoffice", "master", "pnpm"),
     ("landing", "develop", "pnpm"),
     ("websocket", "develop", "npm"),
-    ("olie-e2e", "main", "e2e"),
+    ("olie-front-tests", "main", "e2e"),
 ]
 
 LOCAV_REPOS: list[tuple[str, str, str]] = [
@@ -772,14 +776,87 @@ def _e2e_workers_from_container(container: str) -> str | None:
 
 
 def _olie_e2e_dir(ctx: Ctx) -> Path:
-    """Suite root under the card worktree (SB_E2E / workspace folder)."""
+    """Private front-tests suite root (olie-front-tests; legacy olie-e2e)."""
     for cand in (
+        ctx.wt_root / "olie-front-tests",
         ctx.wt_root / "olie-e2e",
+        ctx.wt_root / "git" / "olie" / "olie-front-tests",
         ctx.wt_root / "git" / "olie" / "olie-e2e",
     ):
         if (cand / "playwright.config.ts").is_file():
             return cand
-    return ctx.wt_root / "git" / "olie" / "olie-e2e"
+    return ctx.wt_root / "git" / "olie" / "olie-front-tests"
+
+
+def _strip_e2e_prefix(path: str) -> str:
+    for pref in (E2E_PREFIX, E2E_PREFIX_LEGACY):
+        if path.startswith(pref):
+            return path[len(pref) :]
+    return path
+
+
+def _is_e2e_suite_path(path: str) -> bool:
+    return path.startswith(E2E_PREFIX) or path.startswith(E2E_PREFIX_LEGACY)
+
+
+def _paths_touch_front_unit(paths: list[str]) -> bool:
+    """True when meta paths touch private Vitest (unit/) or suite package manifests."""
+    for p in paths:
+        if not _is_e2e_suite_path(p):
+            continue
+        rel = _strip_e2e_prefix(p)
+        if rel.startswith("unit/") or rel in ("package.json", "package-lock.json"):
+            return True
+    return False
+
+
+def run_olie_front_unit(ctx: Ctx, log_path: Path) -> int:
+    """Vitest unit/component against olie-fronts sources (private suite)."""
+    suite = _olie_e2e_dir(ctx)
+    fronts = ctx.wt_root / "olie-fronts"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    if not (suite / "package.json").is_file():
+        log_path.write_text("olie-front-tests package.json ausente\n", encoding="utf-8")
+        return 2
+    if not (fronts / "packages" / "management").is_dir():
+        log_path.write_text(
+            f"olie-fronts ausente em {fronts} (OLIE_FRONTS_ROOT para Vitest)\n",
+            encoding="utf-8",
+        )
+        return 2
+
+    caches = {str(CACHE_ROOT / "npm"): "/cache/npm"}
+    install = (
+        "if [ -f package-lock.json ]; then "
+        "npm ci --cache /cache/npm --no-audit --no-fund; "
+        "else npm install --cache /cache/npm --no-audit --no-fund; fi"
+    )
+    script = _node_script("", install, [("unit/component (vitest)", "npm run test:unit")])
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--user",
+        f"{os.getuid()}:{os.getgid()}",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "CI=true",
+        "-e",
+        "OLIE_FRONTS_ROOT=/fronts",
+        "-v",
+        f"{suite}:/app",
+        "-v",
+        f"{fronts}:/fronts:ro",
+        "-w",
+        "/app",
+    ]
+    for host, dest in caches.items():
+        Path(host).mkdir(parents=True, exist_ok=True)
+        cmd += ["-v", f"{host}:{dest}"]
+    cmd += ["node:22", "sh", "-c", script]
+    log(f"[olie-front-tests] vitest unit → {log_path.name}")
+    return run_logged(cmd, log_path)
 
 
 def ensure_olie_e2e_config_bind(ctx: Ctx) -> str | None:
@@ -853,65 +930,116 @@ def ensure_olie_e2e_config_bind(ctx: Ctx) -> str | None:
 
 
 def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any]) -> None:
-    specs = sorted(p[len(E2E_PREFIX):] for p in paths if p.endswith((".spec.ts", ".spec.js")))
+    specs = sorted(
+        _strip_e2e_prefix(p)
+        for p in paths
+        if p.endswith((".spec.ts", ".spec.js")) and _is_e2e_suite_path(p)
+    )
+    unit_hit = _paths_touch_front_unit(paths)
+    # Vitest when fronts change (sources under test) or private unit/ suite changes.
+    run_unit = fronts_changed or unit_hit
+    run_pw = False
     if ctx.mode == "changed":
-        if not specs:
-            res.update(status="skipped", reason="nenhum spec e2e alterado")
+        run_pw = bool(specs)
+        if not run_unit and not run_pw:
+            res.update(status="skipped", reason="nenhum spec e2e nem unit/ alterado")
             return
-    elif not (fronts_changed or specs):
-        res.update(status="skipped", reason="sem front alterado nem spec e2e alterado")
-        return
-
-    container = f"hc-{ctx.card_id}-olie-e2e-1"
-    bind_err = ensure_olie_e2e_config_bind(ctx)
-    if bind_err:
-        res.update(status="error", reason=bind_err)
-        return
-    if not _container_running(container):
-        res.update(
-            status="error",
-            reason=f"container {container} parado: o card precisa do grupo front "
-                   "(workvm-host-card add --group front)",
-        )
-        return
-
-    # Pass --workers explicitly (compose sets E2E_WORKERS; CLI makes it visible
-    # in the log and wins over a stale playwright.config default).
-    workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
-    # chromium (+ setup dep) covers shared-seed storageState; chromium-auth is
-    # real/stub login specs without storageState.
-    projects = ["--project=chromium", "--project=chromium-auth"]
-    argv = [
-        "docker",
-        "exec",
-        "-w",
-        "/app",
-        container,
-        "npx",
-        "playwright",
-        "test",
-        *projects,
-    ]
-    if workers:
-        argv += ["--workers", str(workers)]
-    suite = (os.environ.get("E2E_SUITE") or "full").strip().lower()
-    if ctx.mode == "changed":
-        argv += specs
-        res["files"] = specs
-    elif suite == "smoke":
-        argv += E2E_SMOKE_SPECS
-        res["files"] = list(E2E_SMOKE_SPECS)
-        res["suite"] = "smoke"
-        log(f"[olie-e2e] suite=smoke ({len(E2E_SMOKE_SPECS)} files); omita E2E_SUITE ou use full para a suite inteira")
     else:
-        res["suite"] = "full"
-    log_path = ctx.run_dir / "olie-e2e.log"
-    res["log"] = str(log_path)
-    res["runner"] = "playwright"
-    res["workers"] = workers
-    code = run_logged(argv, log_path)
-    res["exit_code"] = code
-    res["status"] = "pass" if code == 0 else "fail"
+        if not (fronts_changed or specs or unit_hit):
+            res.update(status="skipped", reason="sem front alterado nem suite front-tests")
+            return
+        run_pw = True
+        run_unit = True
+
+    codes: list[int] = []
+    logs: list[str] = []
+    steps_run: list[str] = []
+
+    if run_unit:
+        unit_log = ctx.run_dir / "olie-front-tests-unit.log"
+        unit_code = run_olie_front_unit(ctx, unit_log)
+        codes.append(unit_code)
+        logs.append(str(unit_log))
+        steps_run.append("vitest")
+        res["unit_exit_code"] = unit_code
+        if unit_code != 0:
+            log(f"[olie-front-tests] vitest exit={unit_code}")
+
+    if run_pw:
+        container = f"hc-{ctx.card_id}-olie-e2e-1"
+        bind_err = ensure_olie_e2e_config_bind(ctx)
+        if bind_err:
+            res.update(status="error", reason=bind_err, log=logs[-1] if logs else None)
+            if logs:
+                res["log"] = logs[-1]
+            return
+        if not _container_running(container):
+            res.update(
+                status="error",
+                reason=f"container {container} parado: o card precisa do grupo front "
+                "(workvm-host-card add --group front)",
+                log=logs[-1] if logs else None,
+            )
+            if logs:
+                res["log"] = logs[-1]
+            return
+
+        workers = os.environ.get("E2E_WORKERS") or _e2e_workers_from_container(container)
+        projects = ["--project=chromium", "--project=chromium-auth"]
+        argv = [
+            "docker",
+            "exec",
+            "-w",
+            "/app",
+            container,
+            "npx",
+            "playwright",
+            "test",
+            *projects,
+        ]
+        if workers:
+            argv += ["--workers", str(workers)]
+        suite = (os.environ.get("E2E_SUITE") or "full").strip().lower()
+        if ctx.mode == "changed":
+            argv += specs
+            res["files"] = specs
+        elif suite == "essential":
+            argv += ["--grep", "@essential"]
+            res["suite"] = "essential"
+            log("[olie-front-tests] playwright suite=essential (--grep @essential)")
+        elif suite == "ux":
+            argv += ["--grep", "@ux"]
+            res["suite"] = "ux"
+            log("[olie-front-tests] playwright suite=ux (--grep @ux)")
+        elif suite == "smoke":
+            argv += E2E_SMOKE_SPECS
+            res["files"] = list(E2E_SMOKE_SPECS)
+            res["suite"] = "smoke"
+            log(
+                f"[olie-front-tests] playwright suite=smoke ({len(E2E_SMOKE_SPECS)} files); "
+                "prefer E2E_SUITE=essential for tagged critical path"
+            )
+        else:
+            res["suite"] = "full"
+        pw_log = ctx.run_dir / "olie-e2e.log"
+        res["workers"] = workers
+        log(f"[olie-front-tests] playwright → {pw_log.name}")
+        pw_code = run_logged(argv, pw_log)
+        codes.append(pw_code)
+        logs.append(str(pw_log))
+        steps_run.append("playwright")
+        res["playwright_exit_code"] = pw_code
+
+    res["log"] = logs[-1] if logs else str(ctx.run_dir / "olie-front-tests.log")
+    res["logs"] = logs
+    res["runner"] = "+".join(steps_run) if steps_run else "front-tests"
+    res["exit_code"] = next((c for c in codes if c != 0), 0)
+    if any(c == 2 for c in codes):
+        res["status"] = "error"
+    elif any(c != 0 for c in codes):
+        res["status"] = "fail"
+    else:
+        res["status"] = "pass"
 
 
 def _tv_e2e_urls(meta: dict[str, Any], name: str) -> tuple[str, str]:
@@ -1276,7 +1404,7 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
             res.update(status="error", reason=err)
             continue
         if kind == "e2e":
-            paths = [p for p in paths if p.startswith(E2E_PREFIX)]
+            paths = [p for p in paths if _is_e2e_suite_path(p)]
         elif kind == "e2e_tv_front":
             # When scanning the package root, keep all; when scanning git/, filter prefix.
             if git_dir.name == "git":

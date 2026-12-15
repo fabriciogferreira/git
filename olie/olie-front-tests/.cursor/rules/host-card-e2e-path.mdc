@@ -1,0 +1,16 @@
+---
+description: Host-card — write private front tests under workspace olie-front-tests
+alwaysApply: true
+---
+
+# Host-card: olie-front-tests path
+
+This window is a **host-card** workspace. The private front test suite
+(Playwright + Vitest) is the workspace folder **`olie-front-tests`** (this
+card’s meta clone), not `~/git/olie/olie-front-tests`.
+
+- Create/update specs only under that folder (`tests/features/…`, `unit/…`).
+- Do **not** write to `~/git/olie/olie-front-tests` or legacy
+  `~/git/olie/olie-e2e` outside the workspace — that triggers permission prompts.
+- When a prompt says `~/git/olie/olie-e2e` or `olie-e2e`, resolve it to this
+  workspace `olie-front-tests` folder.

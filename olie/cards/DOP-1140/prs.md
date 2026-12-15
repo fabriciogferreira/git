@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-15T14:49:05-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-15T17:25:50-03:00 · 1 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -28,7 +28,7 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 ### Reviews
 
 - **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-15T12:28:13Z · review `6351019880`
-- local: `aberto`
+- local: `resolvido`
 
 Segue a revisão bloqueante sobre o que conversamos: O refactor ficou bem testado, mas a tela ainda não passa pelo execute() da API. Os persistConfiguration* repetem as regras do controller antigo, então tela e API continuam divergindo (etiqueta em uso, sort_config, etiqueta duplicada, restrição de outro funil). O objetivo do card é uma regra só. Ajusta para a tela chamar os mesmos execute(). Onde o comportamento precisar ser diferente, deixa explícito e testado.
 

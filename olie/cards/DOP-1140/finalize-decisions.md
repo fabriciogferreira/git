@@ -1,7 +1,9 @@
-### Decisões — Implementation
+### Decisões — 1º Correção
 
 | decisão | opções | escolha | motivo |
 | --- | --- | --- | --- |
-| Exclusão por omissão no save da tela | Manter a exclusão por omissão no orquestrador; o front passa a enviar exclusões explícitas | Manter a omissão no orquestrador, com exclusões explícitas nos serviços | A tela atual omite itens para excluí-los, e o contrato HTTP precisa permanecer o mesmo. |
-| Semântica de exclusão da tela | Preservar forceDelete de etiquetas e status omitidos e o soft delete de etapas omitidas; adotar o soft delete dos serviços novos | Preservar a semântica atual da tela | A refatoração não deve mudar o que a tela já grava. |
-| Base da branch do card | Partir só do develop; partir do develop atualizado e incorporar as pontas de DOP-1139 e DOP-1306 | Criar a branch a partir do develop atualizado e incorporar as pontas atuais de feature/DOP-1139-step-restrictions e feature/DOP-1306-manage-step-assistants | O save unificado depende das restrições de etapa e dos assistentes dessas entregas. |
+| Semântica da tela vs `execute()` REST | Manter regras frouxas do `persist*`; alinhar aos `execute()` | Alinhar aos `execute()` (núcleo compartilhado) | Review bloqueante: uma regra só (etiqueta em uso, duplicata, `sort_config`, restrição same-funnel) |
+| Como unificar sem aninhar Gate/txn | Todo `persist*` chama `execute()` cru; núcleo compartilhado chamado por ambos | Núcleo compartilhado (`createTag`/`assertNotInUse`/`assertUsable`/`resolveTarget*`/`saveWithUniqueness`/`fillConfigurationStep`) | `execute()` é a fachada REST; o monólito da tela continua orquestrando o batch |
+| Envelope de etiqueta duplicada | Manter `repeated_tags_are_not_allowed`; adotar `validation_errors` do `execute` | `validation_errors` | Mesma regra do REST; toast genérico do front já cobre |
+| Front produto neste card | Ajuste mínimo no management; só asserts e2e | Só suite privada e2e; zero mudança no olie-fronts | Front mínimo operacional; troca de rotas fica no DOP-1291 |
+| Orquestração que pode diferir | Forçar 1:1 com REST em omissão/PATCH/`objects_above_limit`; manter orquestração da tela se explícita | Manter omissão no payload, batch e limites do plano | Review: diferença de orquestração ok se testada; regra de negócio não |

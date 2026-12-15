@@ -1,0 +1,15 @@
+---
+description: Front-test tiers @essential vs @ux and Vitest unit location
+globs: "{tests,unit}/**/*.{ts,vue}"
+alwaysApply: false
+---
+
+# olie-front-tests tiers
+
+Policy: `~/git/olie/prompts/workflow-policy/frontend-testing.md`
+
+- Never commit personal Vitest/Playwright suites into company `olie-fronts`.
+- `@essential` — user cannot finish the task; assert API/`message`/toast/route.
+- `@ux` — layout/contrast/scroll; soft (`E2E_SUITE=ux`).
+- Unit/component → `unit/` with Vitest (imports fronts sources via `OLIE_FRONTS_ROOT`).
+- Prefer Pest for domain rules.

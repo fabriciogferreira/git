@@ -29,7 +29,7 @@ Só repos que o card **alterou** (commits vs base + staged + unstaged + untracke
 | `backoffice` | `pnpm typecheck` + `pnpm lint` | typecheck + eslint nos arquivos alterados |
 | `landing` | `pnpm typecheck` + `lint` + `test:unit` (vitest unit+nuxt) | typecheck + eslint + `vitest related` |
 | `websocket` | `npm run lint` | eslint nos arquivos alterados |
-| `olie-e2e` | Playwright suite completa (default; `E2E_SUITE=smoke` = pack curto) | só os specs alterados |
+| `olie-front-tests` (ex-`olie-e2e`) | **Vitest** (`unit/`) + **Playwright** (default full; `E2E_SUITE=essential`/`ux`/`smoke`). Vitest roda no host via `node:22` com `OLIE_FRONTS_ROOT` → worktree `olie-fronts` | Vitest se `unit/` (ou fronts) mudou; Playwright se `*.spec.ts` mudou |
 
 ### Locav
 

@@ -230,10 +230,13 @@ PY
         app_key="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     fi
 
-    # e2e no worktree do meta-repo do card (não o ~/git ao vivo).
-    local e2e_dir="${card_wt}/git/olie/olie-e2e"
+    # Front-tests no worktree do meta-repo do card (não o ~/git ao vivo).
+    local e2e_dir="${card_wt}/git/olie/olie-front-tests"
     if [ ! -d "$e2e_dir" ]; then
-        workvm_host_card_log "olie-e2e ausente no meta worktree: $e2e_dir"
+        e2e_dir="${card_wt}/git/olie/olie-e2e"
+    fi
+    if [ ! -d "$e2e_dir" ]; then
+        workvm_host_card_log "olie-front-tests ausente no meta worktree: ${card_wt}/git/olie/olie-front-tests"
         return 1
     fi
     # O container grava relatório com outro uid (igual project-start e2e).

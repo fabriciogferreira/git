@@ -1,17 +1,17 @@
 ---
-description: Host-card — write private Playwright under workspace olie-e2e, not ~/git/olie/olie-e2e
+description: Host-card — write private front tests under workspace olie-front-tests
 alwaysApply: true
 ---
 
-# Host-card: olie-e2e path
+# Host-card: olie-front-tests path
 
-This window is a **host-card** workspace. The private Playwright suite is the
-workspace folder named **`olie-e2e`** (this card’s meta clone), not
-`~/git/olie/olie-e2e`.
+This window is a **host-card** workspace. The private front test suite
+(Playwright + Vitest) is the workspace folder **`olie-front-tests`** (this
+card’s meta clone), not `~/git/olie/olie-front-tests`.
 
-- Create/update specs only under that `olie-e2e` folder (e.g. `tests/features/…`).
-- Do **not** write to `~/git/olie/olie-e2e` or `/home/**/git/olie/olie-e2e` —
-  those paths are outside this workspace and trigger permission prompts.
-- When a prompt says `~/git/olie/olie-e2e`, resolve it to this workspace
-  `olie-e2e` folder instead (**Private E2E suites** / path resolution in
-  `workflow-policy.md`).
+- Create/update specs only under that folder (`tests/features/…`, `unit/…`).
+- Do **not** write to `~/git/olie/olie-front-tests` or legacy
+  `~/git/olie/olie-e2e` outside the workspace — that triggers permission prompts.
+- When a prompt says `~/git/olie/olie-e2e` or `olie-e2e`, resolve it to this
+  workspace `olie-front-tests` folder (**Private E2E suites** /
+  `workflow-policy/frontend-testing.md`).

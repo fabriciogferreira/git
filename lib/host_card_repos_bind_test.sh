@@ -20,7 +20,7 @@ mkdir -p "$WT/git/.git" \
     "$WT/backoffice/.git" \
     "$WT/docs/.git" \
     "$WT/git/olie/cards/DOP-9999" \
-    "$WT/git/olie/olie-e2e"
+    "$WT/git/olie/olie-front-tests"
 
 printf '%s\n' '{"code":"DOP-9999","workspace":""}' >"$CARD_DIR/meta.json"
 
@@ -63,10 +63,11 @@ assert by["git"] == str((wt / "git").resolve())
 assert "backoffice" not in by
 assert "docs" not in by
 assert "olie-fronts" not in by
+assert "olie-front-tests" not in by
 assert "olie-e2e" not in by
 PY
 
-# Front in allowlist → e2e folder appears.
+# Front in allowlist → front-tests folder appears.
 cat >"$WT/git/olie/cards/DOP-9999/repos.json" <<'EOF'
 {
   "version": 1,
@@ -79,7 +80,7 @@ workvm_host_card_bind_workspace_worktree olie "$WS" "$CARD_DIR"
 python3 - "$WS" <<'PY'
 import json, sys
 by = {f["name"] for f in json.load(open(sys.argv[1]))["folders"]}
-assert by == {"api-main", "olie-fronts", "olie-e2e", "git"}, by
+assert by == {"api-main", "olie-fronts", "olie-front-tests", "git"}, by
 PY
 
 # Revisão produção: sticky repos.json still has product repos, workspace is git only.

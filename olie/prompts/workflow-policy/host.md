@@ -37,7 +37,7 @@ Olie host-card PHP service is compose **`app`** (`hc-olie-<code>-app-1`). Do **n
 
 **Manager Tests (Cursor):** `actions/tests.sh` runs the suite in a **user systemd unit** (`workvm-pcm-tests-…`) so it is **outside** `app-cursor-*.scope` — if Cursor dies under RAM pressure, Pest/e2e keep going (`manager-run.log` + `latest.json`). Menu defaults when unset: `E2E_WORKERS=6`, `WORKVM_HOST_CARD_PEST_PROCESSES=12`. Override freely; `WORKVM_TESTS_FOREGROUND=1` = old in-terminal run. See `HISTORICO.md` (Manager Tests: Cursor fecha…).
 
-**e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS` default **12** in compose (manager menu caps to **6** unless you export otherwise; http ok sob w8; w16 apertou FPM sem ganho de wall); `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; pack curto com `E2E_SUITE=smoke`. RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main); env **10000 só no serviço `http`** (Pest no `app` mantém 8/10 — senão testes de 429 ficam verdes falsos). Ensure também bumpa `frames.rate_limit_per_minute`. Medição 2026-12-08: sob e2e w8 o `http` **não** satura (FPM ≪ 32, auth p95 ~0,25s) — **não** multiplique containers API. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
+**e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS` default **12** in compose (manager menu caps to **6** unless you export otherwise; http ok sob w8; w16 apertou FPM sem ganho de wall); `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; packs opt-in `E2E_SUITE=essential` (`@essential`), `ux` (`@ux`), ou `smoke` (lista curta de arquivos). RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main); env **10000 só no serviço `http`** (Pest no `app` mantém 8/10 — senão testes de 429 ficam verdes falsos). Ensure também bumpa `frames.rate_limit_per_minute`. Medição 2026-12-08: sob e2e w8 o `http` **não** satura (FPM ≪ 32, auth p95 ~0,25s) — **não** multiplique containers API. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
 
 **Teardown (automatic):** Finalize production Pass→Concluído leaves the host-card in place. Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-olie-data` while other cards need it.
 
@@ -89,11 +89,21 @@ Clone `~/git/olie/docs` out of scope (rule `olie-docs-hands-off`).
 
 ## Private E2E suites
 
-Writable root: workspace folder `olie-e2e` if present, else in-workspace path — never outside-workspace `~/git/olie/olie-e2e` (permission prompts). Chat may mention results; **never** cite `olie-e2e` / Playwright meta on card, Caderno, company repos, or PR bodies.
+Layers / `@essential` vs `@ux` / Pest vs unit: `workflow-policy/frontend-testing.md`.
+Suite folder: **`olie-front-tests`** (ex-`olie-e2e`). Docker service may still be `olie-e2e`.
 
-**Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`). The suite is project-owned; login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`. Specs that drive `/auth` themselves must stay in `AUTH_DRIVEN_SPECS` (`olie/olie-e2e/playwright.config.ts`) with `**/*suffix.spec.ts` globs so they still match after strip (CODE-prefixed-only globs → `chromium`+storageState + local `signIn` → `login-email` timeouts).
+Writable root: workspace folder `olie-front-tests` if present — never outside-workspace
+`~/git/olie/olie-front-tests` (permission prompts). Chat may mention results; **never**
+cite the private suite / Playwright meta on card, Caderno, company repos, or PR bodies.
 
-**Stale `playwright.config.ts` bind:** the host-card compose mounts that file by inode. After `git checkout`/pull on the suite, the container can keep the old config until recreate — Tests (`ensure_olie_e2e_config_bind` in `lib/tests/run.py`) force-recreates `olie-e2e` when host/container inodes diverge. Manual: `docker compose -p hc-<id> -f compose.e2e-host.yml up -d --force-recreate --no-deps olie-e2e` from the card `compose/` dir.
+**Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`).
+Login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`. Specs that
+drive `/auth` must stay in `AUTH_DRIVEN_SPECS` (`olie/olie-front-tests/playwright.config.ts`)
+with `**/*suffix.spec.ts` globs.
+
+**Stale `playwright.config.ts` bind:** Tests (`ensure_olie_e2e_config_bind`) force-recreates
+service `olie-e2e` when host/container inodes diverge. Manual: `docker compose -p hc-<id> -f
+compose.e2e-host.yml up -d --force-recreate --no-deps olie-e2e` from the card `compose/` dir.
 
 ## Language / Formatting
 

@@ -1594,33 +1594,36 @@ PY
     printf '%s\n' "$dest"
 }
 
-# Rule alwaysApply no meta/e2e do card: specs vão no clone do card, não em ~/git/olie/olie-e2e
-# (fora do workspace → pedido de permissão). Arquivo local + exclude; sem commit.
+# Rule alwaysApply no meta front-tests do card: specs vão no clone do card, não
+# em ~/git/olie/olie-front-tests (fora do workspace → pedido de permissão).
 workvm_host_card_write_olie_e2e_path_rule() {
     local dir="$1"
     local meta_wt e2e_wt rule_rel rule_body dest parent exclude
 
     meta_wt="${dir}/worktree/git"
-    e2e_wt="${meta_wt}/olie/olie-e2e"
+    e2e_wt="${meta_wt}/olie/olie-front-tests"
+    if [ ! -d "$e2e_wt" ]; then
+        e2e_wt="${meta_wt}/olie/olie-e2e"
+    fi
     rule_rel=".cursor/rules/host-card-e2e-path.mdc"
     rule_body="$(cat <<'EOF'
 ---
-description: Host-card — write private Playwright under workspace olie-e2e, not ~/git/olie/olie-e2e
+description: Host-card — write private front tests under workspace olie-front-tests
 alwaysApply: true
 ---
 
-# Host-card: olie-e2e path
+# Host-card: olie-front-tests path
 
-This window is a **host-card** workspace. The private Playwright suite is the
-workspace folder named **`olie-e2e`** (this card’s meta clone), not
-`~/git/olie/olie-e2e`.
+This window is a **host-card** workspace. The private front test suite
+(Playwright + Vitest) is the workspace folder **`olie-front-tests`** (this
+card’s meta clone), not `~/git/olie/olie-front-tests`.
 
-- Create/update specs only under that `olie-e2e` folder (e.g. `tests/features/…`).
-- Do **not** write to `~/git/olie/olie-e2e` or `/home/**/git/olie/olie-e2e` —
-  those paths are outside this workspace and trigger permission prompts.
-- When a prompt says `~/git/olie/olie-e2e`, resolve it to this workspace
-  `olie-e2e` folder instead (**Private E2E suites** / path resolution in
-  `workflow-policy.md`).
+- Create/update specs only under that folder (`tests/features/…`, `unit/…`).
+- Do **not** write to `~/git/olie/olie-front-tests` or legacy
+  `~/git/olie/olie-e2e` outside the workspace — that triggers permission prompts.
+- When a prompt says `~/git/olie/olie-e2e` or `olie-e2e`, resolve it to this
+  workspace `olie-front-tests` folder (**Private E2E suites** /
+  `workflow-policy/frontend-testing.md`).
 EOF
 )"
 
@@ -1644,7 +1647,7 @@ EOF
             fi
         fi
     done
-    workvm_host_card_log "rule host-card-e2e-path → clone olie-e2e/meta"
+    workvm_host_card_log "rule host-card-e2e-path → clone olie-front-tests/meta"
 }
 
 # .code-workspace do card: meta worktree `git` = worktree/git do card.
@@ -1722,12 +1725,14 @@ if project == "olie":
         if p.is_dir() and ((p / ".git").exists()):
             folders.append({"name": name, "path": str(p)})
             seen.add(name)
-    # Private e2e only when front is in scope (otherwise Rules/skills noise).
+    # Private front-tests only when front is in scope (otherwise Rules/skills noise).
     if "olie-fronts" in allow:
-        e2e = meta / "olie" / "olie-e2e"
+        e2e = meta / "olie" / "olie-front-tests"
+        if not e2e.is_dir():
+            e2e = meta / "olie" / "olie-e2e"
         if e2e.is_dir():
-            folders.append({"name": "olie-e2e", "path": str(e2e)})
-            seen.add("olie-e2e")
+            folders.append({"name": "olie-front-tests", "path": str(e2e)})
+            seen.add("olie-front-tests")
 else:
     # Clones shared sob GIT_ROOT/<project>; e2e → meta do card se houver.
     # prompts já estão em git/<project>/prompts — sem root extra.
@@ -2881,7 +2886,16 @@ workvm_host_card_add() {
     # shellcheck disable=SC2086
     merged="$(workvm_host_card_olie_normalize_stack_groups $existing $group)"
     workvm_host_card_log "add group=$group → stack_groups=$merged"
-    WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" --groups "$merged"
+    WORKVM_HOST_CARD_OPEN_CURSOR=0 workvm_host_card_ensure --project "$project" --code "$code" --groups "$merged" || return $?
+    # ensure may have used a stale card-meta hook; rebind via live allowlist.
+    # front → force olie-fronts into repos.json + workspace (not the full CLONE_REPOS set).
+    if [ "$group" = "front" ] || [ "$group" = "frontend" ]; then
+        WORKVM_HOST_CARD_LLM_REPOS=off \
+            workvm_host_card_expand_repos --project olie --code "$code" --repo olie-fronts || return $?
+    else
+        WORKVM_HOST_CARD_LLM_REPOS=off \
+            workvm_host_card_expand_repos --project olie --code "$code" || true
+    fi
 }
 
 workvm_host_card_status() {

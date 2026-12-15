@@ -1,8 +1,8 @@
 # Gap seed — DOP-1140
 
 - status: `ready`
-- measured_at: 2026-12-11T13:37:42
-- tip: `435b305be1ceaf889994289fe72ec2f83691a1c7`
+- measured_at: 2026-12-15T19:16:26
+- tip: `ebd241b7da0fb133d8f6cb72d948cf0c7afb6535`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/git/olie/cards/DOP-1140`
 
@@ -95,6 +95,14 @@
 - **it:** rejects each missing or mistyped step-restriction tool argument
 - **it:** runs index and get step-restriction tools as an agent through ToolProvider
 
+### `tests/Feature/ProjectFunnel/CreateProjectFunnelCharacterizationTest.php`
+- **describe:** create project funnel characterization (monolith POST /project-funnel)
+- **it:** creates an active funnel in the current frame with the standard envelope
+- **it:** creates an inactive funnel and reports objects_above_limit when the usage limit is reached
+- **it:** rejects create when the user lacks project_funnels.create
+- **it:** requires authentication
+- **it:** fails validation when name or steps are missing
+
 ### `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php`
 - **it:** saves a complete funnel configuration and keeps the screen response envelope
 - **it:** edits funnel fields, steps, checklists, attachments, tags, statuses, restrictions, assistants and access
@@ -157,6 +165,7 @@
 - **it:** covers tag, status and blocking REST paths used by the configuration services
 - **it:** covers nested step, checklist, attachment, restriction and assistant routes
 - **it:** covers funnel field services and the remaining screen controller actions
+- **it:** lists funnels by id, filters them without view all, unlinks a project and archives an empty funnel
 - **it:** assigns the first configuration order when the frame has no funnel yet
 - **it:** covers the remaining configuration save branches and the uncovered service lines
 - **test:** id
@@ -165,6 +174,14 @@
 - **it:** covers the last uncovered attachment, restriction and step-delete lines
 - **it:** scopes active restrictions and stamps activity from the loaded funnel
 - **it:** persists restriction targets and rejects missing targets on the service
+- **it:** persists the configuration fields the screen save writes and removes
+
+### `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationExecuteAlignTest.php`
+- **it:** rejects duplicate tag name and color on save with execute validation envelope
+- **it:** rejects omitting an in-use tag on save with funnel_tag_in_use
+- **it:** rejects omitting an in-use status on save with funnel_status_in_use
+- **it:** rejects unusable sort_config on save like StoreFunnelStep execute
+- **it:** rejects a tag restriction whose target belongs to another funnel on the same frame
 
 ### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
@@ -215,9 +232,9 @@
 ```markdown
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-11T13:23:22-03:00_
+_Dumped at 2026-12-15T17:25:50-03:00_
 
-Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
 ## Meta
 
@@ -233,6 +250,14 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 ## Current funnel step
 
 - `1450` Em progresso (catalog: **Em progresso**)
+
+## Tags
+
+_N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` is this dump's funnel (`286`)._
+
+### This funnel (`286` Dev - Olie Principal)
+
+- **Ref** (`id` 749, `project_funnel_id` 286)
 
 ## Docs form (Finalize)
 

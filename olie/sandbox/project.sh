@@ -360,8 +360,11 @@ workvm_sandbox_project_prepare_worktrees() {
         fi
     done < <(workvm_sandbox_project_repos)
 
-    # olie-e2e vive no meta-repo (não é clone separado).
-    local e2e_src="${project_root}/olie-e2e"
+    # olie-front-tests (ex-olie-e2e) vive no meta-repo (não é clone separado).
+    local e2e_src="${project_root}/olie-front-tests"
+    if [ ! -d "$e2e_src" ]; then
+        e2e_src="${project_root}/olie-e2e"
+    fi
     if [ -d "$e2e_src" ] && [ ! -e "${wt}/e2e/package.json" ]; then
         # Cópia leve de specs — evita e2e paralelo no mesmo tree do meta-repo.
         # Guard: wt vazio faria dest=/e2e/ com --delete.
