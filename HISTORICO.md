@@ -1,5 +1,11 @@
 # Histórico
 
+## Olie host-card: Revisão produção → workspace só `git`
+
+- **problema:** Open seletivo ainda montava `api-main` (+ fronts do sticky `repos.json`) quando o card já estava em **Revisão produção**; a revisão é só gui1 e o chat pagava Rules/CLAUDE dos product repos à toa.
+- **por que é um problema:** tokens sem ganho; produção não edita código local.
+- **resolvido como:** Card Spec (`project.slim.json`) marca `workspace-mode=meta-only`; `bind_workspace_worktree` monta só meta `git`; discover pula LLM e **não** encolhe `repos.json` (sticky para Corrigir/Expand). Testes em `host_card_repos_test.py` / `host_card_repos_bind_test.sh`. Notas em `olie/prompts/workflow-policy/host.md` + `production-review.md`.
+
 ## Olie host-card: discover antes do Cursor (infer + LLM opcional)
 
 - **problema:** mesmo com workspace seletivo, o Open ainda clonava/bindava `api-main` antes de saber o escopo; o chat de descoberta pagava ~10K do `CLAUDE.md` e o paste do prompt vinha depois.

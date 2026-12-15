@@ -6,7 +6,7 @@ Tooling fail → stop + `resolva` / `documente` / `resolva permanentemente` (`wo
 
 ## Before testing
 
-1. Assume host-card **open** (no re-`ensure`). Local stack ≠ production evidence. Manager **Prepare** on 'Revisão produção' starts the execution — do not start one from chat.
+1. Assume host-card **open** (no re-`ensure`). Open on this stage mounts **only** meta `git` (no `api-main` / fronts in the Cursor window). Local stack ≠ production evidence. Manager **Prepare** on 'Revisão produção' starts the execution — do not start one from chat.
 2. **Card Spec** at `olie/cards/dop-1298/` required. Missing → **stop**. Read `project.md` + `notebook/`; PRs/release from dump (MCP only to refresh live funnel).
 3. Media: prefer `media.md` + `olie/cards/{CODE}/{MEDIA_ID}.md`; analyze missing via skills. Stale vs production → MCP `get-project-media-tool` `filter: "default"` only if needed. Never post analysis to card; commit media analyses at close.
 4. **gui1 only:** load URL + accounts from `~/.config/environment.d/olie-gui1.conf` (`OLIE_GUI1_*` — **Production verification** in `workflow-policy/host.md`). Missing file/vars → **Blocked** (ask user to create the conf; do not invent passwords). Not esolie / `*.olie.localhost`.

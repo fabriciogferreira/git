@@ -1,6 +1,94 @@
 # Media — DOP-1139
 
-_filter=default · 54 items_
+_filter=default · 62 items_
+
+## 01a266a8-97bb-7239-942d-4a55a6a1b3ab
+
+- at: `2026-12-11T19:50:54.000000Z`
+- by: —
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> o deploy do api-main acabou de ser realizado https://github.com/olie-ai/api-main/pull/792
+
+## 01a266a8-93f4-7148-ad63-1ad0b1bc30c8
+
+- at: `2026-12-11T19:50:53.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Data do deploy</b> alterada de <s>vazio</s> para <b>2026-12-11T16:50:53.528-03:00</b>. Ação de: Aplicação n8n olietech
+
+## 01a26578-c2c2-732b-afa8-c03433835d0b
+
+- at: `2026-12-11T14:19:02.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [[a285231](https://github.com/olie-ai/api-main/commit/a28523159cb159d23731d0cd7e7e668eca572eb1)] (develop ⬅ feature/DOP-1139-step-restrictions) Merge pull request #762 from olie-ai/feature/DOP-1139-step-restrictions
+
+DOP-1139 [Config IA] 1.5 Restrições de etapa
+
+## 01a26574-63b2-731b-adac-c2303cc1c1d8
+
+- at: `2026-12-11T14:14:16.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Revisão produção</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a26574-554f-7142-a0e3-85c5cf3b5151
+
+- at: `2026-12-11T14:14:12.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] O PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) foi aprovado por [GuiHSilva](https://github.com/GuiHSilva): Re-validação: os dois bloqueantes foram resolvidos. O PATCH com `hierarchy_depth: null` volta para todos os níveis, e o schema de `filter_objects` na tool MCP descreve os campos e os operadores. CI verde. Aprovado.
+
+## 01a26283-9f9f-704a-8c62-d0dfe4a02840
+
+- at: `2026-12-11T00:32:02.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] O PR [DOP-1139 [Config IA] 1.5 Restrições de etapa](https://github.com/olie-ai/api-main/pull/762) foi aprovado por [fabriciogferreira](https://github.com/fabriciogferreira): Colleague review Pass.
+
+## 01a26283-9846-71c7-b9f2-cef64ebc53b1
+
+- at: `2026-12-11T00:32:01.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a26283-9606-722d-bc10-570b4dc21d8b
+
+- at: `2026-12-11T00:32:00.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 3º QA/CR pelo Fabrício G. Ferreira
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | n/a (typecheck empty — nada a checar no tip) |
+| lint | n/a (fronts sem alteração pendente nesta revisão) |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: 083e0547..ff4c556f (sem Pint; asserts do revisor ainda no working tree)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente; typecheck empty) |
+| mutation | pass no tip (ledger skip_sha; equivalentes registrados); meta 1 pp: n/a |
+| coverage | 100% no diff; meta 1 pp: n/a |
+| all test | 15857 passed / 15867 total |
 
 ## 01a26133-75bd-7081-936a-de3e34bdb5af
 

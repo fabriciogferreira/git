@@ -21,7 +21,7 @@ Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at
 
 Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
-**Repos / workspace:** Open already ran Spec→infer→(LLM if ambiguous)→clones before the Cursor window (`repos.json`; always `api-main` + `git`). If plan needs another product repo not cloned yet: merge into `repos.json` and ask the user for manager **Expand Repos** / `expand-repos --repo <name>` (**Selective product repos** in `workflow-policy/host.md`). Do not re-`ensure` only for that.
+**Repos / workspace:** Open already ran Spec→infer→(LLM if ambiguous)→clones before the Cursor window (`repos.json`; author/QA: `api-main` + `git`; **Revisão produção** is meta-only `git`). If plan needs another product repo not cloned yet: merge into `repos.json` and ask the user for manager **Expand Repos** / `expand-repos --repo <name>` (**Selective product repos** in `workflow-policy/host.md`). Do not re-`ensure` only for that.
 
 ### 1. Stage
 

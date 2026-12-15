@@ -1,8 +1,8 @@
 # DOP-1139 — [Config IA] 1.5 Restrições de etapa
 
-_Dumped at 2026-12-10T20:51:40-03:00_
+_Dumped at 2026-12-15T17:15:34-03:00_
 
-Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
 ## Meta
 
@@ -17,7 +17,15 @@ Permite configurar as regras de entrada e saída de cada etapa, uma de cada vez.
 
 ## Current funnel step
 
-- `1452` QA/CR (catalog: **QA/CR**)
+- `1454` Revisão produção (catalog: **Revisão produção**)
+
+## Tags
+
+_N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` is this dump's funnel (`286`)._
+
+### This funnel (`286` Dev - Olie Principal)
+
+- **História** (`id` 584, `project_funnel_id` 286)
 
 ## Docs form (Finalize)
 

@@ -82,4 +82,31 @@ by = {f["name"] for f in json.load(open(sys.argv[1]))["folders"]}
 assert by == {"api-main", "olie-fronts", "olie-e2e", "git"}, by
 PY
 
+# Revisão produção: sticky repos.json still has product repos, workspace is git only.
+cat >"$WT/git/olie/cards/DOP-9999/project.slim.json" <<'EOF'
+{
+  "project": {
+    "funnel_steps": [
+      {
+        "id": 1454,
+        "name": "Revisão produção",
+        "catalog_name": "Revisão produção"
+      }
+    ]
+  }
+}
+EOF
+workvm_host_card_bind_workspace_worktree olie "$WS" "$CARD_DIR"
+python3 - "$WS" <<'PY'
+import json, sys
+by = {f["name"] for f in json.load(open(sys.argv[1]))["folders"]}
+assert by == {"git"}, by
+PY
+# Sticky file must not shrink when production bind runs.
+python3 - "$WT/git/olie/cards/DOP-9999/repos.json" <<'PY'
+import json, sys
+repos = json.load(open(sys.argv[1]))["repos"]
+assert repos == ["api-main", "olie-fronts"], repos
+PY
+
 printf 'host_card_repos_bind_test: ok\n'

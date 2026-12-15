@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Selective Olie host-card product repos (workspace + card clones).
 
-Open/ensure always keep api-main (+ meta `git` outside this list). Extra product
-repos are inferred from Card Spec PRs, card branches on base clones, an existing
-`repos.json`, and explicit adds — then written to
+Open/ensure keep api-main (+ meta `git` outside this list) for author/QA work.
+Extra product repos are inferred from Card Spec PRs, card branches on base
+clones, an existing `repos.json`, and explicit adds — then written to
 `olie/cards/<CODE>/repos.json` so prepare/bind only mount what the card needs.
+
+Exception: when the Card Spec says the card is in production review
+('Revisão produção' / variants), the Cursor workspace is **meta-only** (`git`)
+so gui1 review does not pay product-repo Rules tokens. `repos.json` stays sticky
+for later Corrigir / Expand Repos.
 """
 
 from __future__ import annotations
@@ -28,6 +33,18 @@ OLIE_PRODUCT_REPOS: tuple[str, ...] = (
 )
 
 ALWAYS_REPOS: tuple[str, ...] = ("api-main",)
+
+# Sentinel for bind/workspace: no product folders (meta `git` only).
+META_ONLY_SENTINEL = "__meta_only__"
+
+# Logical production-review stages (Olie / Locav / Televisão labels).
+PRODUCTION_REVIEW_STAGES: frozenset[str] = frozenset(
+    {
+        "Revisão produção",
+        "Revisão de produção",
+        "Revisão em Produção",
+    }
+)
 
 # GitHub slug → workspace folder name under worktree/
 _GITHUB_SLUG_TO_REPO: dict[str, str] = {
@@ -64,6 +81,51 @@ BranchDetector = Callable[[Path, str], bool]
 
 def known_repo(name: str) -> bool:
     return name in OLIE_PRODUCT_REPOS
+
+
+def is_production_review_stage(name: str | None) -> bool:
+    return (name or "").strip() in PRODUCTION_REVIEW_STAGES
+
+
+def funnel_step_names_from_slim(cards_dir: Path, code: str) -> list[str]:
+    """Current funnel step labels from Card Spec `project.slim.json`."""
+    code_u = (code or "").strip().upper()
+    if not code_u:
+        return []
+    path = Path(cards_dir) / code_u / "project.slim.json"
+    if not path.is_file():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    project = raw.get("project") if isinstance(raw, dict) else None
+    if not isinstance(project, dict):
+        return []
+    names: list[str] = []
+    for step in project.get("funnel_steps") or []:
+        if not isinstance(step, dict):
+            continue
+        for key in ("catalog_name", "name"):
+            label = step.get(key)
+            if isinstance(label, str) and label.strip():
+                text = label.strip()
+                if text not in names:
+                    names.append(text)
+                break
+    return names
+
+
+def is_production_review_card(cards_dir: Path, code: str) -> bool:
+    """True when Card Spec current step is production review (gui1-only open)."""
+    return any(is_production_review_stage(n) for n in funnel_step_names_from_slim(cards_dir, code))
+
+
+def workspace_mode_for_card(cards_dir: Path, code: str) -> str:
+    """Return `meta-only` (production review) or `product` (author/QA)."""
+    if is_production_review_card(cards_dir, code):
+        return "meta-only"
+    return "product"
 
 
 def normalize_repo_list(names: Iterable[str]) -> list[str]:
@@ -428,9 +490,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--extra", action="append", default=[])
     parser.add_argument("--force-front", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--print", choices=("json", "names", "ambiguous", "prompt"), default="names")
+    parser.add_argument(
+        "--print",
+        choices=("json", "names", "ambiguous", "prompt", "workspace-mode"),
+        default="names",
+    )
     parser.add_argument("--llm-mode", default=None, help="auto|force|off (default env/auto)")
     args = parser.parse_args(argv)
+
+    if args.print == "workspace-mode":
+        print(workspace_mode_for_card(args.cards_dir, args.code))
+        return 0
 
     payload = resolve_olie_repos(
         cards_dir=args.cards_dir,

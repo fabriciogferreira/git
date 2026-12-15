@@ -80,11 +80,12 @@ workvm_host_card_apply_compose_limits() {
     done
 }
 
-# Isolamento Olie por card: clone seletivo (repos.json) + meta-repo ~/git,
+# Isolamento Olie por card: clone seletivo (repos.json) + meta-repo ~/git.
+# Revisão produção: workspace só meta `git` (gui1); repos.json sticky.
 # reflink/copy de vendor e node_modules a partir da base instalada.
 # Problema: clonar todos os CLONE_REPOS no workspace injetava CLAUDE.md de
 # backoffice/docs/landing/… em todo chat (~28K tokens só de Rules).
-# Contrato: sempre api-main + git; demais via infer (PRs/branch) ou expand-repos.
+# Contrato: api-main + git (author/QA); produção → só git; demais via infer/expand.
 # Uso: prepare no ensure; remove no destroy (antes do rm -rf do state dir).
 # Código do card (ex. DOP-1273) → checkout da branch no clone (não na base).
 # Clones (não `git worktree`): ver workvm_host_card_clone_repo.
@@ -711,6 +712,29 @@ workvm_host_card_olie_cards_root() {
     fi
 }
 
+# Card Spec em Revisão produção? Stdout: meta-only | product.
+workvm_host_card_olie_workspace_mode() {
+    local dir="$1"
+    local code="$2"
+    local cards_root git_root meta_repo mode
+
+    cards_root="$(workvm_host_card_olie_cards_root "$dir")"
+    git_root="$(workvm_host_card_git_root)"
+    meta_repo="$(workvm_host_card_meta_repo)"
+    mode="$(
+        python3 "${meta_repo}/lib/host_card_repos.py" \
+            --cards-dir "$cards_root" \
+            --code "$code" \
+            --git-root "$git_root" \
+            --dry-run \
+            --print workspace-mode 2>/dev/null || true
+    )"
+    case "$mode" in
+        meta-only) printf 'meta-only\n' ;;
+        *) printf 'product\n' ;;
+    esac
+}
+
 # Resolve/escreve repos.json (api-main + PRs/branch/file/extras). Stdout: nomes.
 # force_front=1 → inclui olie-fronts (stack front).
 workvm_host_card_olie_resolve_repos() {
@@ -778,13 +802,14 @@ workvm_host_card_olie_agent_bin() {
 # Spec + infer (+ LLM se ambíguo) → repos.json. Não clona produto nem sobe compose.
 # force_front=1 inclui olie-fronts. Stdout: nomes finais.
 # Env: WORKVM_HOST_CARD_LLM_REPOS=auto|force|off (default auto).
+# Revisão produção: não roda LLM; mantém repos.json sticky (workspace é meta-only no bind).
 workvm_host_card_olie_discover_repos() {
     local dir="$1"
     local code="$2"
     local force_front="${3:-0}"
     local selected="" cards_root code_u meta_repo repos_py git_root
     local llm_mode decision reason agent_bin prompt_file out_file rc=0
-    local llm_repos="" meta_cwd
+    local llm_repos="" meta_cwd ws_mode
 
     meta_repo="$(workvm_host_card_meta_repo)"
     repos_py="${meta_repo}/lib/host_card_repos.py"
@@ -792,6 +817,15 @@ workvm_host_card_olie_discover_repos() {
 
     workvm_host_card_ensure_meta_clone "$dir" || return 1
     workvm_host_card_refresh_card_spec olie "$code" "$dir" || true
+
+    ws_mode="$(workvm_host_card_olie_workspace_mode "$dir" "$code")"
+    if [ "$ws_mode" = "meta-only" ]; then
+        selected="$(workvm_host_card_olie_read_repos "$dir" "$code" 2>/dev/null || true)"
+        [ -n "$selected" ] || selected="api-main"
+        workvm_host_card_log "discover skip LLM (Revisão produção) — sticky repos=$selected; workspace=meta-only"
+        printf '%s\n' "$selected"
+        return 0
+    fi
 
     selected="$(workvm_host_card_olie_resolve_repos "$dir" "$code" "$force_front")" \
         || selected="api-main"
@@ -1615,6 +1649,7 @@ EOF
 
 # .code-workspace do card: meta worktree `git` = worktree/git do card.
 # Olie: só repos do repos.json (allowlist) + meta + e2e se olie-fronts no allowlist.
+# Revisão produção: só meta `git` (sem product clones no Cursor).
 # Outros: clones shared em GIT_ROOT/<project> (não no meta_repo do script —
 # prefer_meta/BASH_SOURCE pode ser o clone de outro card); e2e privado
 # prefere worktree/git/<project>/*-e2e do card quando existir.
@@ -1622,7 +1657,7 @@ workvm_host_card_bind_workspace_worktree() {
     local project="$1"
     local workspace="$2"
     local dir="$3"
-    local wt_root project_dir git_root code_for_repos="" olie_repos=""
+    local wt_root project_dir git_root code_for_repos="" olie_repos="" ws_mode=""
 
     [ -f "$workspace" ] || return 0
     wt_root="${dir}/worktree"
@@ -1635,7 +1670,13 @@ workvm_host_card_bind_workspace_worktree() {
     if [ "$project" = "olie" ]; then
         code_for_repos="$(python3 -c "import json;print(json.load(open('${dir}/meta.json')).get('code') or '')" 2>/dev/null || true)"
         if [ -n "$code_for_repos" ]; then
-            olie_repos="$(workvm_host_card_olie_read_repos "$dir" "$code_for_repos")"
+            ws_mode="$(workvm_host_card_olie_workspace_mode "$dir" "$code_for_repos")"
+            if [ "$ws_mode" = "meta-only" ]; then
+                olie_repos="__meta_only__"
+                workvm_host_card_log "workspace meta-only (Revisão produção) — só git"
+            else
+                olie_repos="$(workvm_host_card_olie_read_repos "$dir" "$code_for_repos")"
+            fi
         fi
         [ -n "$olie_repos" ] || olie_repos="api-main"
     fi
@@ -1657,6 +1698,7 @@ seen = set()
 
 if project == "olie":
     # Allowlist from repos.json — do not auto-add leftover clones under worktree/.
+    # __meta_only__: production review — Cursor mounts only meta `git`.
     order = [
         "api-main",
         "olie-fronts",
@@ -1666,11 +1708,12 @@ if project == "olie":
         "websocket",
         "docs",
     ]
-    allow = {
-        n for n in (os.environ.get("WORKVM_HC_OLIE_REPOS") or "api-main").split()
-        if n.strip()
-    }
-    if "api-main" not in allow:
+    raw_allow = (os.environ.get("WORKVM_HC_OLIE_REPOS") or "api-main").split()
+    meta_only = any(n.strip() == "__meta_only__" for n in raw_allow)
+    allow = {n.strip() for n in raw_allow if n.strip() and n.strip() != "__meta_only__"}
+    if meta_only:
+        allow = set()
+    elif "api-main" not in allow:
         allow.add("api-main")
     for name in order:
         if name not in allow:
@@ -2532,6 +2575,15 @@ workvm_host_card_open() {
     fi
     workspace="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('workspace') or '')" 2>/dev/null || true)"
     wt_api="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('api_worktree') or '')" 2>/dev/null || true)"
+    local scm_api="" ws_mode="product"
+    if [ "$project" = "olie" ]; then
+        ws_mode="$(workvm_host_card_olie_workspace_mode "$dir" "$code")"
+        if [ "$ws_mode" != "meta-only" ] && [ -n "$wt_api" ]; then
+            scm_api="${wt_api}/api-main"
+        fi
+    elif [ -n "$wt_api" ]; then
+        scm_api="${wt_api}/api-main"
+    fi
     if [ -n "$workspace" ] && [ -f "$workspace" ]; then
         # shellcheck source=session.sh
         source "$(workvm_host_card_meta_repo)/lib/session.sh"
@@ -2545,17 +2597,22 @@ workvm_host_card_open() {
             workvm_close_cursor_workspace "$workspace" || true
             sleep 0.3
         done
-        workvm_host_card_ensure_scm_repos_visible "$workspace" "${wt_api:+$wt_api/api-main}"
+        workvm_host_card_ensure_scm_repos_visible "$workspace" "$scm_api"
         if [ "$project" = "olie" ]; then
             workvm_host_card_set_boost_container "$id"
             workvm_host_card_set_e2e_container "$id" 2>/dev/null || true
-            workvm_host_card_log "open: abrindo Cursor (repos=$(workvm_host_card_olie_read_repos "$dir" "$code"))"
+            if [ "$ws_mode" = "meta-only" ]; then
+                workvm_host_card_log "open: abrindo Cursor (workspace=meta-only git; sticky repos=$(workvm_host_card_olie_read_repos "$dir" "$code"))"
+            else
+                workvm_host_card_log "open: abrindo Cursor (repos=$(workvm_host_card_olie_read_repos "$dir" "$code"))"
+            fi
         fi
         workvm_open_cursor "$workspace" --new-window || true
         # Startup do Cursor esconde workbench.scm.repositories; reaplicar ao vivo.
-        workvm_host_card_reapply_scm_repos_visible "$workspace" "${wt_api:+$wt_api/api-main}"
+        workvm_host_card_reapply_scm_repos_visible "$workspace" "$scm_api"
         printf 'workspace=%s\n' "$workspace"
         printf 'api_worktree=%s\n' "${wt_api}"
+        printf 'workspace_mode=%s\n' "$ws_mode"
     fi
     # Prewarm: disparado no fim do ensure (open sempre chama ensure).
 }
@@ -2724,16 +2781,24 @@ workvm_host_card_ensure() {
         # Explorer/SCM ficam vazios até o próximo `open`.
         local _folders_n=0
         _folders_n="$(python3 -c "import json;print(len(json.load(open('$workspace')).get('folders') or []))" 2>/dev/null || echo 0)"
+        local scm_api_ensure=""
+        if [ "$project" = "olie" ]; then
+            if [ "$(workvm_host_card_olie_workspace_mode "$dir" "$code")" != "meta-only" ]; then
+                scm_api_ensure="${dir}/worktree/api-main"
+            fi
+        else
+            scm_api_ensure="${dir}/worktree/api-main"
+        fi
         if workvm_cursor_workspace_open "$workspace" && [ "${_folders_n:-0}" -gt 0 ]; then
             workvm_focus_cursor_workspace "$workspace" || true
             workvm_host_card_log "Cursor já aberto para $(basename "$workspace") — focus (sem close)"
         else
             workvm_close_cursor_workspace "$workspace" || true
-            workvm_host_card_ensure_scm_repos_visible "$workspace" "${dir}/worktree/api-main"
+            workvm_host_card_ensure_scm_repos_visible "$workspace" "$scm_api_ensure"
             # --new-window: two cards share front clones; without -n Cursor reuses one window.
             workvm_open_cursor "$workspace" --new-window \
                 || workvm_host_card_log "Cursor não abriu (sem sessão gráfica?); workspace=$workspace"
-            workvm_host_card_reapply_scm_repos_visible "$workspace" "${dir}/worktree/api-main"
+            workvm_host_card_reapply_scm_repos_visible "$workspace" "$scm_api_ensure"
         fi
     fi
 

@@ -12,10 +12,13 @@ from host_card_repos import (
     build_repos_payload,
     extract_repos_from_llm_text,
     is_ambiguous,
+    is_production_review_card,
+    is_production_review_stage,
     normalize_repo_list,
     parse_prs_md,
     resolve_olie_repos,
     should_run_llm,
+    workspace_mode_for_card,
 )
 
 
@@ -178,6 +181,52 @@ hello
             extract_repos_from_llm_text('{"repos":["docs","nope"]}'),
             ["api-main", "docs"],
         )
+
+    def test_production_review_stage_and_workspace_mode(self) -> None:
+        self.assertTrue(is_production_review_stage("Revisão produção"))
+        self.assertTrue(is_production_review_stage("Revisão de produção"))
+        self.assertFalse(is_production_review_stage("QA/CR"))
+        self.assertFalse(is_production_review_stage(None))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cards = Path(tmp) / "cards"
+            code_dir = cards / "DOP-9"
+            code_dir.mkdir(parents=True)
+            self.assertEqual(workspace_mode_for_card(cards, "DOP-9"), "product")
+            self.assertFalse(is_production_review_card(cards, "DOP-9"))
+
+            (code_dir / "project.slim.json").write_text(
+                json.dumps(
+                    {
+                        "project": {
+                            "funnel_steps": [
+                                {
+                                    "id": 1454,
+                                    "name": "Revisão produção",
+                                    "catalog_name": "Revisão produção",
+                                }
+                            ]
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertTrue(is_production_review_card(cards, "dop-9"))
+            self.assertEqual(workspace_mode_for_card(cards, "DOP-9"), "meta-only")
+
+            (code_dir / "project.slim.json").write_text(
+                json.dumps(
+                    {
+                        "project": {
+                            "funnel_steps": [
+                                {"id": 1452, "name": "QA/CR", "catalog_name": "QA/CR"}
+                            ]
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(workspace_mode_for_card(cards, "DOP-9"), "product")
 
 
 if __name__ == "__main__":
