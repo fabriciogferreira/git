@@ -12,3 +12,5 @@ Compose no clone: `docker-compose.yaml` (Node + `npm run dev` na `:3000`). Setup
 Host-card: `workvm-host-card open --project fabriciogferreira --code fabriciogferreira`.
 
 Produção: Vercel (`fabriciogferreira.vercel.app`). Mutation N/A.
+
+MCP: `MCP=vercel` → `mcps/vercel.json` no login/`host-card open` (não use o plugin Vercel global do Cursor).

@@ -1,5 +1,11 @@
 # Histórico
 
+## MCP Vercel só no fabriciogferreira (sem plugin global)
+
+- **problema:** o plugin Vercel do Cursor entrava em todos os projetos e gastava ~2k tokens só com o schema das tools, mesmo sem uso.
+- **por que é um problema:** chat Locav/Olie/TV pagava Vercel sem necessidade; o merge MCP do host-card só tratava `MCP=olie`.
+- **resolvido como:** `mcps/vercel.json` + `MCP=vercel` em `fabriciogferreira/project.conf`; `workvm_host_card_ensure_olie_mcp` faz merge genérico quando `MCP≠olie`. Tirar o plugin Vercel no Cursor; no open/login do fabriciogferreira o server vai para `~/.cursor/mcp.json`.
+
 ## Host-card Locav/TV: rules `.cursor` em dobro (token)
 
 - **problema:** no host-card Locav/Televisão o `.code-workspace` tem clones sob `~/git/<project>/…` **e** a pasta `git` (meta clone). O Cursor carrega `alwaysApply` de `~/git/.cursor/rules` (parent-walk a partir do clone) **e** de `worktree/git/.cursor/rules` — a mesma rule duas vezes (~22KiB×2 só nos alwaysApply).

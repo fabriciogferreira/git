@@ -1960,22 +1960,20 @@ workvm_host_card_apply_overlay_worktrees() {
     fi
 }
 
-# MCP no jarvis (igual ao project-start do login): olie-flow-ai + Boost + playwright.
+# MCP no jarvis (igual ao project-start do login): olie-flow-ai + Boost +
+# playwright, ou MCP=vercel (fabriciogferreira), etc.
 # Problema: host-card não roda project-start — sem overlay/`mcp.json` + proxy
-# o colleague review para e o Laravel Boost não aparece.
+# o colleague review para e o Laravel Boost não aparece; sem merge genérico
+# o Vercel só existia como plugin global (~2k tokens em todo chat).
 workvm_host_card_ensure_olie_mcp() {
     local project="$1"
     local id="${2:-}"
-    local meta_repo conf project_dir dest stack_groups want_e2e
+    local meta_repo conf project_dir dest stack_groups want_e2e mcp_name
     meta_repo="$(workvm_host_card_meta_repo)"
     conf="${meta_repo}/${project}/project.conf"
     project_dir="${meta_repo}/${project}"
     dest="${HOME}/.cursor/mcp.json"
 
-    case "$project" in
-        olie|locav|televisao) ;;
-        *) return 0 ;;
-    esac
     if [ ! -f "$conf" ]; then
         return 0
     fi
@@ -1984,25 +1982,19 @@ workvm_host_card_ensure_olie_mcp() {
     source "${meta_repo}/lib/common.sh"
     # shellcheck source=/dev/null
     source "$conf"
-    if [ "${MCP:-}" != "olie" ]; then
+    mcp_name="${MCP:-}"
+    if [ -z "$mcp_name" ]; then
         return 0
     fi
 
     export GIT_ROOT="$(workvm_host_card_git_root)"
-    # Overlay traz api-main/.cursor/mcp.json (laravel-boost → olie-api-main).
-    workvm_host_card_log "overlay → clones (MCP Boost/Playwright)"
-    workvm_apply_files "$project_dir" "$project" || true
 
-    # PrimeVue MCP: npx via mise — repara install lazy quebrado antes do merge.
-    if [ -x "${meta_repo}/bin/workvm-ensure-mise-node.sh" ]; then
-        "${meta_repo}/bin/workvm-ensure-mise-node.sh" || true
-    fi
-
-    workvm_host_card_log "MCP → ~/.cursor/mcp.json + proxy :47331"
-    workvm_apply_cursor_permissions "$meta_repo" || true
-    # Resume + agent sandbox: MCP merge may fail writing ~/.cursor while olie-flow-ai
-    # already works in the chat. Soft-fail when dest already has servers.
-    if ! workvm_apply_mcp "$meta_repo" "olie" "$project_dir"; then
+    # Soft-fail helper: sandbox may block ~/.cursor while servers already work.
+    _workvm_hc_mcp_merge_or_keep() {
+        local name="$1"
+        if workvm_apply_mcp "$meta_repo" "$name" "$project_dir"; then
+            return 0
+        fi
         if [ -f "$dest" ] && python3 - "$dest" <<'PY'
 import json, sys
 try:
@@ -2014,10 +2006,36 @@ raise SystemExit(0 if servers else 1)
 PY
         then
             workvm_host_card_log "aviso: MCP merge falhou (sandbox?); mantendo $dest existente"
-        else
-            return 1
+            return 0
         fi
+        return 1
+    }
+
+    # MCP ≠ olie (ex. vercel): só merge + permissions, sem overlay/proxy Olie.
+    if [ "$mcp_name" != "olie" ]; then
+        workvm_host_card_log "MCP → ~/.cursor/mcp.json ($mcp_name)"
+        workvm_apply_cursor_permissions "$meta_repo" || true
+        _workvm_hc_mcp_merge_or_keep "$mcp_name" || return 1
+        return 0
     fi
+
+    case "$project" in
+        olie|locav|televisao) ;;
+        *) return 0 ;;
+    esac
+
+    # Overlay traz api-main/.cursor/mcp.json (laravel-boost → olie-api-main).
+    workvm_host_card_log "overlay → clones (MCP Boost/Playwright)"
+    workvm_apply_files "$project_dir" "$project" || true
+
+    # PrimeVue MCP: npx via mise — repara install lazy quebrado antes do merge.
+    if [ -x "${meta_repo}/bin/workvm-ensure-mise-node.sh" ]; then
+        "${meta_repo}/bin/workvm-ensure-mise-node.sh" || true
+    fi
+
+    workvm_host_card_log "MCP → ~/.cursor/mcp.json + proxy :47331"
+    workvm_apply_cursor_permissions "$meta_repo" || true
+    _workvm_hc_mcp_merge_or_keep "olie" || return 1
     if ! workvm_sync_olie_mcp_proxy "$meta_repo"; then
         if ss -ltn 2>/dev/null | grep -q ':47331'; then
             workvm_host_card_log "aviso: proxy MCP sync falhou; :47331 já escuta — seguindo"
