@@ -41,7 +41,7 @@ For each colleague card in 'QA/CR', paste **once** `~/git/televisao/prompts/coll
 
 - Move to 'Corrigir' only after all applicable gates finished **and** colleague core failed (or any failure outside test-gap / mutation / coverage).
 - Reviewer-fix path: core Pass but gap/mutation/coverage reported work → stay 'QA/CR'; reviewing user may fix in chat.
-- Full pass (colleague passed; gap/mutation/coverage skipped or clean): mark approved PRs (GitHub MCP `APPROVE`), merge when all approved, set status 'Revisado'.
+- Full pass (colleague passed; gap/mutation/coverage skipped or clean): mark approved PRs (`gh pr review --approve`), merge when all approved, set status 'Revisado'.
 
 Do not paste gap or mutation separately after the dispatcher unless a gate was blocked and the user asks to retry that gate.
 

@@ -37,7 +37,7 @@ Write under `televisao/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media p
 | Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
-**Timing:** `correction.md` = fix + draft audit **in chat** + `local: resolvido` em `prs.md` / `prs-status.json` (o próximo Card Spec não apaga). Na Phase A do `finalize.md`, gravar `finalize-audit.json` + `finalize-evidence.md` (textos). **Manager Finalize** faz Resolve no GitHub + `gh pr comment` + posta Evidência — o agente **não** re-drive isso na Phase B. Feedback de PR para correção vem de `prs.md` do dump. Não chamar GitHub MCP nem `gh` na correção para Resolve/audit.
+**Timing:** `correction.md` = fix + draft audit **in chat** + `local: resolvido` em `prs.md` / `prs-status.json` (o próximo Card Spec não apaga). Na Phase A do `finalize.md`, gravar `finalize-audit.json` + `finalize-evidence.md` (textos). **Manager Finalize** faz Resolve no GitHub + `gh pr comment` + posta Evidência — o agente **não** re-drive isso na Phase B. Feedback de PR para correção vem de `prs.md` do dump. Não chamar `gh` na correção para Resolve/audit (Finalize/script).
 
 **Merge conflicts:** Card Spec also dumps each PR’s GitHub `mergeable` / `mergeStateStatus` into `prs.md`. `CONFLICTING` or `DIRTY` → `**merge conflict: yes**` — mandatory correction finding even with zero review/chat comments (`correction.md` §0–§2).
 

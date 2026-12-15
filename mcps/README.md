@@ -10,4 +10,4 @@ No `project-start` (login / setup), o merge vai para `~/.cursor/mcp.json` (user-
 
 Servers que usam `docker exec` (Boost, Playwright) são reescritos no merge para `bin/workvm-docker-mcp.sh` (espera silenciosa do container) ou `bin/workvm-playwright-mcp.sh` (Chromium de `/ms-playwright` + `--no-sandbox`).
 
-PRs (pre-QA) usam **GitHub CLI** (`gh` / pacote `github-cli` no `vm-setup`), não um MCP GitHub nesta pasta. Auth: `gh auth login`.
+GitHub: só **GitHub CLI** (`gh` / pacote `github-cli` no `vm-setup`) — sem MCP/plugin GitHub do Cursor (nem nesta pasta). Auth: `gh auth login`.

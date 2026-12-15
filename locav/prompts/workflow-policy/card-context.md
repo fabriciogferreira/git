@@ -39,7 +39,7 @@ Write under `locav/cards/{CODE}/` with **UPPERCASE** `{CODE}` during media pass 
 | Inline thread | After fix **and** validation stack (`implementation-validation` + gap→coverage→mutation when API changed, then Tests): **Resolve** |
 | Review body (no threads) | Same stack → one public audit comment (`✅`/`⬜` + SHAs). Do not dismiss the review |
 
-**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar GitHub MCP nem `gh` na correção para isso.
+**Timing:** `correction.md` = fix + draft audit in chat (no Resolve / no audit post). Ao fechar o ponto, gravar `local: resolvido` em `prs.md` e `prs-status.json` (o próximo Card Spec não apaga). Public close = `finalize.md` Phase B after manager **Finalize**: Resolve no GitHub e, se ainda estiver `aberto`, o mesmo `resolvido` local. Feedback de PR para correção / retorno ao QA/CR vem de `prs.md` do dump (Card Spec, via `gh` no host). Não chamar `gh` na correção para Resolve/audit (Finalize/script).
 
 **Merge conflicts:** Card Spec also dumps each PR’s GitHub `mergeable` / `mergeStateStatus` into `prs.md`. `CONFLICTING` or `DIRTY` → `**merge conflict: yes**` — mandatory correction finding even with zero review/chat comments (`correction.md` §0–§2).
 

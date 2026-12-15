@@ -8,15 +8,15 @@ Index: `~/git/olie/prompts/workflow-policy.md`
 
 When more than one tool can do the same job, use this order (do not skip ahead to avoid a prompt):
 
-1. **MCP** — `olie-flow-ai` for card/board/forms; GitHub MCP for PR approve/merge/read when the prompt uses those tools.
-2. **`gh`** — GitHub CLI when MCP is the wrong tool or unavailable. **Exception:** manager **Finalize** (`bin/workvm-host-card-pre-qa`) **creates** PRs with `gh` first (GitHub MCP App form deferral / weak assignee-label support); agent does not drive create in chat — see `finalize.md`.
+1. **MCP** — `olie-flow-ai` for card/board/forms only (not GitHub).
+2. **`gh`** — all GitHub (read and write): PRs, checks, approve/merge, assignees, labels. Prefer Card Spec / `prs.md` on disk when the prompt already dumped them. Manager **Finalize** owns `gh pr create` / `edit` / push / `gh pr review --approve` for author → 'QA/CR' and colleague Pass — agent does not drive those in the normal paste; see `finalize.md`.
 3. **curl / management HTTP** — last resort when MCP itself is `needsAuth` / 401, or inside **scripts** (Finalize author handoff, card dump). Never prefer HTTP over working MCP. Never invent move/checklist/Caderno curl in chat.
 
-### GitHub reads vs writes (Auto-review)
+### GitHub (`gh` only)
 
-- **MCP (read):** login, PRs, labels, checks, collaborator lookups.
-- **`gh` (write):** manager **Finalize** owns `gh pr create` / `edit` / push for the author → 'QA/CR' handoff. Agent does not drive create in the normal paste.
-- Do **not** shell `gh pr list` / `gh api user` / `gh auth status` only to discover data MCP can read.
+- Do **not** use the Cursor GitHub plugin / GitHub MCP — disable it; `gh` covers reads and writes.
+- Shell `gh` needs `required_permissions: ["all"]` (OS keyring). See **Host card environment** in `workflow-policy/host.md`.
+- Prefer artifacts already on disk (`prs.md`, Card Spec) over re-querying GitHub in correction when the dump is enough.
 
 Never paste a Bearer token. Never silently swap tools to hide a failure (except `olie-flow-ai` `needsAuth` → **MCP auth** below).
 

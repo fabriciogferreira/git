@@ -37,7 +37,7 @@ Skip entirely when the change set has no `televisao-api` paths.
 
 1. **Card Spec** at `~/git/televisao/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild Caderno/media.
 2. Read `project.md`, `notebook/`, and `media.md` for requirements and behavior.
-3. List repositories/branches and open PRs (from `project.md` / GitHub MCP).
+3. List repositories/branches and open PRs (from `project.md` / `prs.md`; `gh` if needed).
 
 Do not judge from the title alone.
 

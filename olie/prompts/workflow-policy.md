@@ -4,7 +4,7 @@ Shared Olie rules split so agents **open only the module the current prompt need
 
 | Module | When to open |
 | --- | --- |
-| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference, GitHub MCP vs `gh`, MCP auth, tokens, tooling failures / `resolva` |
+| [`workflow-policy/tools.md`](./workflow-policy/tools.md) | Tool preference (`gh` only for GitHub), MCP auth, tokens, tooling failures / `resolva` |
 | [`workflow-policy/gates.md`](./workflow-policy/gates.md) | Re-run budget, Pest TIA, backend change-set, colleague review outcome, chat commands |
 | [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, moves that `finalize.md` owns, bans on hand checklist/curl (author → QA/CR = manager Finalize) |
 | [`workflow-policy/funnel-dev-olie-principal.md`](./workflow-policy/funnel-dev-olie-principal.md) | Ids estáveis das etapas do funil **Dev - Olie Principal** (286) — move por nome → `funnel_step_id` |

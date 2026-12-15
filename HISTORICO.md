@@ -1,5 +1,11 @@
 # Histórico
 
+## GitHub só via `gh` (sem plugin MCP)
+
+- **problema:** o plugin GitHub do Cursor entrava em todo chat (schema das tools) e a policy ainda preferia GitHub MCP para leituras/approve, enquanto Finalize/`gh` já cobriam o fluxo.
+- **por que é um problema:** tokens extras sem ganho; dois caminhos (MCP vs `gh`) para a mesma API.
+- **resolvido como:** policy `*/prompts/workflow-policy/tools.md` + `meta-repo.mdc` + `permissions.json` — GitHub só com `gh` (`all` por keyring). Desligar o plugin GitHub no Cursor. Olie MCP permanece para board/card.
+
 ## Agent sandbox: `gh` “token invalid” / Forbidden (keyring)
 
 - **problema:** no Shell do agent sem `required_permissions: ["all"]`, `gh auth status` / `gh api` reportavam token invalid / Forbidden; no terminal do usuário o `gh` (keyring) estava ok. O agente pedia `gh auth login` de novo.
