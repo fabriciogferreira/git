@@ -8,9 +8,9 @@
 
 ## Meta-rules: silence é local — não versionar stubs
 
-- **problema:** o commit que deduplicava rules no host-card commitou `.cursor/rules.hostcard-hidden/*.mdc` como stubs e **apagou** o texto real de `.cursor/rules/` no git. Um `pull` no `~/git` live destruiria o `alwaysApply`.
-- **por que é um problema:** as rules do meta deixam de existir na discovery (`~/git/.cursor/rules`); só restam stubs.
-- **resolvido como:** restaurar o conteúdo completo em `.cursor/rules/` (fonte versionada); `workvm_host_card_silence_meta_clone_always_apply` continua **só no working tree** do card (`mv` + `skip-worktree` + exclude de `rules.hostcard-hidden/`). Não commitar stubs no lugar das rules.
+- **problema:** o commit que deduplicava rules no host-card commitou `.cursor/rules.hostcard-hidden/*.mdc` como stubs e **apagou** o texto real de `.cursor/rules/` no git. Um `pull` no `~/git` live destruiria o `alwaysApply`. Restaurar as rules no working tree do card **sem** re-rodar o silence fazia o Cursor descobrir de novo `~/git` + `worktree/git` (Rules ~2×).
+- **por que é um problema:** as rules do meta deixam de existir na discovery (`~/git/.cursor/rules`); só restam stubs — ou, no restore, voltam duplicadas até o silence.
+- **resolvido como:** restaurar o conteúdo completo em `.cursor/rules/` (fonte versionada); `workvm_host_card_silence_meta_clone_always_apply` continua **só no working tree** do card (`mv` + `skip-worktree`). `.gitignore`: `.cursor/rules.hostcard-hidden/` **depois** de `!.cursor/**` (senão o negate reabre a pasta). Não commitar stubs no lugar das rules. Após restore/edit em `.cursor/rules/` no card Locav/TV, re-silence ou ensure.
 
 ## MCP Vercel só no fabriciogferreira (sem plugin global)
 

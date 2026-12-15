@@ -32,6 +32,9 @@ lib/**/*.pyc
 !.config/**
 !.cursor/
 !.cursor/**
+# Host-card Locav/TV: silence move local (evita 2× alwaysApply). !.cursor/** reabre;
+# esta linha precisa vir depois. Não versionar — fonte fica em .cursor/rules/.
+.cursor/rules.hostcard-hidden/
 !mcps/
 !mcps/**
 !life.md
