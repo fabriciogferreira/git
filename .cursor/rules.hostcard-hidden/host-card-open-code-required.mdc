@@ -1,0 +1,7 @@
+---
+description: chat "open PROJECT CODE" → workvm-host-card open; CODE obrigatório só em funil; single-unit usa o nome do projeto
+alwaysApply: false
+---
+
+<!-- HOSTCARD_META_RULE_STUB -->
+Host-card shared-clone: full rule text is loaded from `~/git/.cursor/rules` (parent-walk). This meta-clone copy is a local stub to avoid 2× tokens.

@@ -4,7 +4,7 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 ## Caderno / media (Card Spec)
 
-Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`DOP-1180`, never `dop-1180`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
+Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`DOP-1180`, never `dop-1180`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Dump also writes the **parent** (`parent_id`) and **direct children** (`children[]` from get-project) as sibling folders under `cards/` (one hop; `--no-with-parent` / `--no-with-children` to skip). Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
 ### Como validar em produção
 

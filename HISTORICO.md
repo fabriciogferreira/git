@@ -1,5 +1,17 @@
 # Histórico
 
+## Host-card Locav/TV: rules `.cursor` em dobro (token)
+
+- **problema:** no host-card Locav/Televisão o `.code-workspace` tem clones sob `~/git/<project>/…` **e** a pasta `git` (meta clone). O Cursor carrega `alwaysApply` de `~/git/.cursor/rules` (parent-walk a partir do clone) **e** de `worktree/git/.cursor/rules` — a mesma rule duas vezes (~22KiB×2 só nos alwaysApply).
+- **por que é um problema:** todo chat do card paga meta-rules duplicadas; Olie não sofre (clones só no worktree do card).
+- **resolvido como:** `workvm_host_card_silence_meta_clone_always_apply` após sync/bind — nos projetos ≠ olie, move `.cursor/rules/*.mdc` → `.cursor/rules.hostcard-hidden/` (local, `skip-worktree` nos paths indexados). Stub/frontmatter não bastam: o Cursor ainda lista/injeta as duas pastas. Discovery só em `~/git/.cursor/rules`. Teste: `lib/host_card_meta_rules_dedupe_test.sh`.
+
+## Card Spec: dump dos filhos (`children[]`)
+
+- **problema:** `workvm-olie-card-dump` só seguia `parent_id` (`--with-parent`). Filhos diretos do get-project (`children[]`, até 3) não ganhavam pasta em `cards/`; deferred decisions / parent-child no prompt pediam dumps que o menu Card Spec não criava.
+- **por que é um problema:** agente lia só o Spec do CODE aberto; contexto do filho (Caderno/AC) ficava fora do disco sem um segundo Card Spec manual.
+- **resolvido como:** default `--with-children` (e `--no-with-children`); `slim_children` + dump recursivo one-hop (`with_parent=False`/`with_children=False` nos related); README/manifest listam `child_codes`. Teste: `lib/olie_card_dump_children_test.py`.
+
 ## Tests Locav: workdir `/var/www/html` e fallback `locav-backend` no gate
 
 - **problema:** no LCV-12 o menu Tests falhou LocavApi em ~0.2s com `Could not open input file: artisan` (`-w /var/www/html` no `locav-backend`). Depois do workdir `/srv`, o Pest rodou no stack de login e ~40 testes falharam com `duplicate key … pg_database_datname_index` / `db__test` (race do `CREATE DATABASE` no `TestCase` sob `--parallel`).

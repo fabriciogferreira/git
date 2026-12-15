@@ -13,9 +13,11 @@ usage() {
 workvm-olie-card-dump — salva spec do card em markdown
 
   workvm-olie-card-dump --code <CODE> [--project olie|locav|televisao] \\
-    [--cards-root DIR] [--with-parent|--no-with-parent]
+    [--cards-root DIR] [--with-parent|--no-with-parent] \\
+    [--with-children|--no-with-children]
 
-Default: --project olie → ~/git/olie/cards ; parent_id também é dumpado.
+Default: --project olie → ~/git/olie/cards ; parent_id e children[] também
+são dumpados (um hop; sem avô/netos).
 Saída: <cards-root>/<CODE>/{project.slim.json,README,project,media}.md + notebook/
 EOF
 }
@@ -23,7 +25,7 @@ EOF
 code=""
 project="olie"
 cards_root=""
-parent_flag=()
+related_flags=()
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -31,8 +33,10 @@ while [ $# -gt 0 ]; do
         --code) code="${2:-}"; shift 2 ;;
         --project) project="${2:-}"; shift 2 ;;
         --cards-root) cards_root="${2:-}"; shift 2 ;;
-        --with-parent) parent_flag=(--with-parent); shift ;;
-        --no-with-parent) parent_flag=(--no-with-parent); shift ;;
+        --with-parent|--no-with-parent|--with-children|--no-with-children)
+            related_flags+=("$1")
+            shift
+            ;;
         *)
             echo "arg desconhecido: $1" >&2
             usage >&2
@@ -67,4 +71,4 @@ for conf in "${HOME}/.config/environment.d/"*.conf; do
 done
 set +a
 
-exec python3 "$PY" --code "$code" --project "$project" --cards-root "$cards_root" "${parent_flag[@]}"
+exec python3 "$PY" --code "$code" --project "$project" --cards-root "$cards_root" "${related_flags[@]}"

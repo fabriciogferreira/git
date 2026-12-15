@@ -432,9 +432,70 @@ workvm_host_card_clone_repo() {
 # Alinha o clone meta do card à branch main do ~/git ao vivo, sempre em `main`.
 # Problema: open/ensure em card já criado deixava prompts/sandbox velhos no
 # worktree/git (pasta do clone); updates no meta-repo não apareciam na janela do card.
+# Shared-clone host-cards (locav/televisão/…): product folders live under
+# ~/git/<project>/… so Cursor parent-walks to ~/git/.cursor/rules AND also
+# loads worktree/git/.cursor/rules → 2× alwaysApply (token burn every chat).
+# Silence alwaysApply on the card meta copy only (local skip-worktree).
+# Olie keeps card meta alwaysApply — product clones sit under worktree/, no
+# ~/git parent walk.
+workvm_host_card_silence_meta_clone_always_apply() {
+    local dir="$1"
+    local project="${2:-}"
+    local wt rules_dir f meta_repo n=0
+
+    wt="${dir}/worktree/git"
+    [ -d "${wt}/.cursor/rules" ] || return 0
+    if [ -z "$project" ] && [ -f "${dir}/meta.json" ]; then
+        project="$(python3 -c "import json;print(json.load(open('${dir}/meta.json')).get('project') or '')" 2>/dev/null || true)"
+    fi
+    case "$project" in
+        olie | "")
+            return 0
+            ;;
+    esac
+
+    if ! declare -F workvm_git_skip_worktree >/dev/null; then
+        meta_repo="$(workvm_host_card_meta_repo)"
+        if [ -f "${meta_repo}/lib/common.sh" ]; then
+            # shellcheck source=common.sh
+            source "${meta_repo}/lib/common.sh"
+        elif [ -f "$(workvm_host_card_git_root)/lib/common.sh" ]; then
+            # shellcheck source=/dev/null
+            source "$(workvm_host_card_git_root)/lib/common.sh"
+        else
+            workvm_host_card_log "aviso: sem common.sh — não silenciar rules do meta clone"
+            return 0
+        fi
+    fi
+
+    # Cursor discovers every .mdc under each workspace root's .cursor/rules —
+    # alwaysApply false / stubs still show as duplicate entries and often still
+    # cost tokens. Move meta-clone .mdc out of .cursor/rules (local only) so
+    # only ~/git/.cursor/rules is discovered (parent-walk from shared clones).
+    rules_dir="${wt}/.cursor/rules"
+    hide_dir="${wt}/.cursor/rules.hostcard-hidden"
+    mkdir -p "$hide_dir"
+    if declare -F workvm_git_exclude_add >/dev/null; then
+        workvm_git_exclude_add "$wt" ".cursor/rules.hostcard-hidden/" 2>/dev/null || true
+    fi
+    shopt -s nullglob
+    for f in "${rules_dir}"/*.mdc; do
+        base="$(basename "$f")"
+        workvm_git_unskip_worktree "$wt" "$f" 2>/dev/null || true
+        mv -f "$f" "${hide_dir}/${base}"
+        # Index still has the path; skip-worktree keeps status clean with file absent.
+        workvm_git_skip_worktree "$wt" ".cursor/rules/${base}" 2>/dev/null || true
+        n=$((n + 1))
+    done
+    shopt -u nullglob
+    if [ "$n" -gt 0 ]; then
+        workvm_host_card_log "meta clone rules: ${n} .mdc movido(s) p/ .cursor/rules.hostcard-hidden (evita 2× discovery)"
+    fi
+}
+
 workvm_host_card_sync_meta_clone() {
     local dir="$1"
-    local src wt live short card branch
+    local src wt live short card branch project
     src="$(workvm_host_card_meta_repo)"
     wt="${dir}/worktree/git"
 
@@ -452,6 +513,7 @@ workvm_host_card_sync_meta_clone() {
     branch="$(git -C "$wt" symbolic-ref --short -q HEAD 2>/dev/null || true)"
     if [ "$card" = "$live" ] && [ "$branch" = "main" ]; then
         workvm_host_card_log "meta clone já em main $short"
+        workvm_host_card_silence_meta_clone_always_apply "$dir" || true
         return 0
     fi
     workvm_host_card_log "meta clone → main $short (sync do meta ao vivo)"
@@ -461,6 +523,7 @@ workvm_host_card_sync_meta_clone() {
     # (checkout roda post-checkout).
     git -C "$wt" fetch --quiet "$src" main || return 1
     git -C "$wt" -c core.hooksPath=/dev/null checkout --quiet -f -B main FETCH_HEAD || return 1
+    workvm_host_card_silence_meta_clone_always_apply "$dir" || true
 }
 
 # Meta-repo: sempre na branch main (não detached). O clone do card espelha a main
@@ -1361,6 +1424,8 @@ workvm_host_card_bind_workspace_worktree() {
     [ -d "${wt_root}/git" ] || return 0
     git_root="$(workvm_host_card_git_root)"
     project_dir="${git_root}/${project}"
+    # Before Cursor reloads folders: drop duplicate alwaysApply on shared-clone cards.
+    workvm_host_card_silence_meta_clone_always_apply "$dir" "$project" || true
 
     WORKVM_HC_WS="$workspace" WORKVM_HC_WT_ROOT="$wt_root" \
         WORKVM_HC_PROJECT="$project" WORKVM_HC_PROJECT_DIR="$project_dir" \

@@ -1,0 +1,7 @@
+---
+description: Evita “Card Spec incompleto” quando o dump está em UPPER (TV-16) e skills/prompts olham o sibling minúsculo (tv-16).
+alwaysApply: false
+---
+
+<!-- HOSTCARD_META_RULE_STUB -->
+Host-card shared-clone: full rule text is loaded from `~/git/.cursor/rules` (parent-walk). This meta-clone copy is a local stub to avoid 2× tokens.

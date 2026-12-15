@@ -216,11 +216,36 @@ def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
             "name": project.get("name"),
             "description": project.get("description"),
             "parent_id": project.get("parent_id"),
+            "children": slim_children(project),
             "funnel_steps": steps_out,
             "tags": slim_tags(project),
             "all_forms_answers": docs_blocks,
         }
     }
+
+
+def slim_children(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Direct kids from get-project `children` (id/code/name only)."""
+    out: list[dict[str, Any]] = []
+    for child in project.get("children") or []:
+        if not isinstance(child, dict):
+            continue
+        code = str(child.get("code") or "").strip().upper() or None
+        cid = child.get("id")
+        if not code and not cid:
+            continue
+        out.append({"id": cid, "code": code, "name": child.get("name")})
+    return out
+
+
+def child_dump_targets(project: dict[str, Any]) -> list[str]:
+    """Prefer CODE, else id — targets for recursive Card Spec dumps."""
+    targets: list[str] = []
+    for child in slim_children(project):
+        target = child.get("code") or child.get("id")
+        if target:
+            targets.append(str(target))
+    return targets
 
 
 def write_project_slim(out: Path, project: dict[str, Any], funnel: Any) -> dict[str, Any]:
@@ -243,7 +268,7 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: An
         "",
         "Agent source of truth for board identity: "
         f"[`{PROJECT_SLIM_FILENAME}`](./{PROJECT_SLIM_FILENAME}) "
-        "(id, code, name, description, parent_id, current step, tags, docs form).",
+        "(id, code, name, description, parent_id, children, current step, tags, docs form).",
         "",
         "## Meta",
         "",
@@ -354,6 +379,23 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: An
             "- Card Spec also dumps the parent folder when `--with-parent` (default).",
             "",
         ]
+    children = project.get("children") or []
+    if children:
+        lines += [
+            "## Children",
+            "",
+            "- Card Spec also dumps each direct child when `--with-children` (default).",
+            "",
+        ]
+        for child in children:
+            if not isinstance(child, dict):
+                continue
+            c_code = child.get("code") or "?"
+            lines.append(
+                f"- `{c_code}` — {child.get('name') or '_(no name)_'} "
+                f"(id `{child.get('id')}`)"
+            )
+        lines.append("")
     (out / "project.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -972,7 +1014,14 @@ def write_prs(out: Path, card_texts: list[str], dumped_at: str) -> list[str]:
     return [f"{owner}/{repo}#{number}" for owner, repo, number in refs]
 
 
-def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None) -> None:
+def write_index(
+    out: Path,
+    code: str,
+    dumped_at: str,
+    *,
+    parent_code: str | None,
+    child_codes: list[str] | None = None,
+) -> None:
     lines = [
         f"# Card dump — {code}",
         "",
@@ -981,7 +1030,7 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
         "Agent: read these files instead of calling get-project / notebook / media MCP.",
         "",
         f"- [{PROJECT_SLIM_FILENAME}](./{PROJECT_SLIM_FILENAME}) — **slim** board identity "
-        "(id, code, name, description, parent_id, current step, tags N:N funnel, docs form)",
+        "(id, code, name, description, parent_id, children, current step, tags N:N funnel, docs form)",
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
         "- [media.md](./media.md) — timeline (`filter=default`)",
@@ -994,6 +1043,9 @@ def write_index(out: Path, code: str, dumped_at: str, *, parent_code: str | None
     ]
     if parent_code:
         lines.append(f"- Parent dump: [`../{parent_code}/`](../{parent_code}/)")
+    for child_code in child_codes or []:
+        lines.append(f"- Child dump: [`../{child_code}/`](../{child_code}/)")
+    if parent_code or child_codes:
         lines.append("")
     (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -1004,6 +1056,7 @@ def dump_card(
     *,
     host_project: str = "olie",
     with_parent: bool = True,
+    with_children: bool = True,
     _seen: set[str] | None = None,
 ) -> Path:
     funnel = dev_funnel.load(host_project)
@@ -1046,6 +1099,14 @@ def dump_card(
     pr_refs = write_prs(out, card_texts, dumped_at)
     print(f"prs: {len(pr_refs)} linkado(s) {pr_refs}", file=sys.stderr)
 
+    # Related dumps are one hop only (no grandparent / grandchildren fan-out).
+    related_kwargs = {
+        "host_project": host_project,
+        "with_parent": False,
+        "with_children": False,
+        "_seen": seen,
+    }
+
     parent_code: str | None = None
     parent_id = project.get("parent_id")
     if with_parent and parent_id:
@@ -1058,15 +1119,22 @@ def dump_card(
         parent_proj = parent_details.get("project") or parent_details
         parent_code = str(parent_proj.get("code") or "").strip().upper() or None
         if parent_code:
-            dump_card(
-                parent_code,
-                cards_root,
-                host_project=host_project,
-                with_parent=False,
-                _seen=seen,
-            )
+            dump_card(parent_code, cards_root, **related_kwargs)
 
-    write_index(out, code, dumped_at, parent_code=parent_code)
+    child_codes: list[str] = []
+    if with_children:
+        for child in slim_children(project):
+            target = child.get("code") or child.get("id")
+            if not target:
+                continue
+            dump_card(str(target), cards_root, **related_kwargs)
+            listed = str(child.get("code") or "").strip().upper()
+            if listed and listed not in child_codes:
+                child_codes.append(listed)
+
+    write_index(
+        out, code, dumped_at, parent_code=parent_code, child_codes=child_codes
+    )
 
     (out / "manifest.json").write_text(
         json.dumps(
@@ -1075,6 +1143,7 @@ def dump_card(
                 "project_id": project.get("id"),
                 "parent_id": parent_id,
                 "parent_code": parent_code,
+                "child_codes": child_codes,
                 "dumped_at": dumped_at,
                 "paths": [
                     "README.md",
@@ -1114,12 +1183,19 @@ def main(argv: list[str] | None = None) -> int:
         default=True,
         help="Also dump parent_id with the same script (default: true)",
     )
+    p.add_argument(
+        "--with-children",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Also dump get-project children[] (direct kids only; default: true)",
+    )
     args = p.parse_args(argv)
     dump_card(
         args.code,
         Path(args.cards_root),
         host_project=str(args.project),
         with_parent=bool(args.with_parent),
+        with_children=bool(args.with_children),
     )
     return 0
 

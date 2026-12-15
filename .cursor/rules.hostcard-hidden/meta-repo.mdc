@@ -1,0 +1,7 @@
+---
+description: Como o host opera — projeto ativo, workspace, patch de clones, MCP merge — abrir ao editar bootstrap/MCP/cursor patch
+alwaysApply: false
+---
+
+<!-- HOSTCARD_META_RULE_STUB -->
+Host-card shared-clone: full rule text is loaded from `~/git/.cursor/rules` (parent-walk). This meta-clone copy is a local stub to avoid 2× tokens.
