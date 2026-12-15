@@ -1,0 +1,24 @@
+---
+description: >-
+  Mover card DOP por nome de etapa (QA/CR, Em progresso, …) — funnel_step_id
+  do Dev - Olie Principal; detalhe em olie/prompts/workflow-policy/funnel-dev-olie-principal.md
+globs: "{olie/prompts/workflow-policy/board.md,olie/prompts/workflow-policy/funnel-dev-olie-principal.md,olie/cards/**/*,lib/olie_dev_funnel.py,lib/pre_qa/**/*}"
+alwaysApply: false
+---
+
+# Funil Dev - Olie Principal — etapas
+
+Quando o usuário pedir para **mover** um card DOP e citar a etapa por nome, use `move-project-to-funnel-step-tool` com o id abaixo (funil **286**). Detalhe / aliases: `olie/prompts/workflow-policy/funnel-dev-olie-principal.md`.
+
+| Nome | `funnel_step_id` |
+| --- | ---: |
+| Backlog | 1448 |
+| Não iniciado | 1449 |
+| Em progresso | 1450 |
+| Corrigir | 1451 |
+| QA/CR | 1452 |
+| Validação | 1453 |
+| Revisão produção | 1454 |
+| Concluído | 1455 |
+
+Não use estes ids em outros funis. Confirme o **nome** na UI de Auto-review.

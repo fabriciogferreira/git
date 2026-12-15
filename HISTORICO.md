@@ -1,5 +1,17 @@
 # Histórico
 
+## Agent sandbox: `gh` “token invalid” / Forbidden (keyring)
+
+- **problema:** no Shell do agent sem `required_permissions: ["all"]`, `gh auth status` / `gh api` reportavam token invalid / Forbidden; no terminal do usuário o `gh` (keyring) estava ok. O agente pedia `gh auth login` de novo.
+- **por que é um problema:** atrito recorrente e falso diagnóstico; o token nunca quebrou — o sandbox não lê o keyring.
+- **resolvido como:** allow em `.cursor/permissions.json` elevando `gh` com `all`; `stop-on-broken-tooling` + `*/prompts/workflow-policy/host.md` tratam esse sintoma como cluster de sandbox (não pedir `gh auth login`). `workvm_apply_cursor_permissions` promove o JSON para `~/.cursor/permissions.json`.
+
+## Meta-rules: silence é local — não versionar stubs
+
+- **problema:** o commit que deduplicava rules no host-card commitou `.cursor/rules.hostcard-hidden/*.mdc` como stubs e **apagou** o texto real de `.cursor/rules/` no git. Um `pull` no `~/git` live destruiria o `alwaysApply`.
+- **por que é um problema:** as rules do meta deixam de existir na discovery (`~/git/.cursor/rules`); só restam stubs.
+- **resolvido como:** restaurar o conteúdo completo em `.cursor/rules/` (fonte versionada); `workvm_host_card_silence_meta_clone_always_apply` continua **só no working tree** do card (`mv` + `skip-worktree` + exclude de `rules.hostcard-hidden/`). Não commitar stubs no lugar das rules.
+
 ## MCP Vercel só no fabriciogferreira (sem plugin global)
 
 - **problema:** o plugin Vercel do Cursor entrava em todos os projetos e gastava ~2k tokens só com o schema das tools, mesmo sem uso.

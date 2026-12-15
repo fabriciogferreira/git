@@ -19,7 +19,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
-**Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert`). Not “host broken”. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).
+**Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (incl. **`gh` token invalid / Forbidden while the user terminal’s `gh` works** — sandbox cannot read the OS keyring) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert`). Not “host broken”; do **not** ask `gh auth login` for that keyring false negative. Real host missing `docker` group → `usermod` + re-login (`host-setup.md`).
 
 **Pest / artisan on the card:** PHP service is compose **`backend`** (`hc-televisao-<slug>-backend-1`), workdir **`/srv`**. Prefer:
 

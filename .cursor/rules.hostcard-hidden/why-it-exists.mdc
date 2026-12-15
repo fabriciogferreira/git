@@ -1,7 +1,0 @@
----
-description: Registrar o problema que texto ou código novo resolve
-alwaysApply: false
----
-
-<!-- HOSTCARD_META_RULE_STUB -->
-Host-card shared-clone: full rule text is loaded from `~/git/.cursor/rules` (parent-walk). This meta-clone copy is a local stub to avoid 2× tokens.
