@@ -1,25 +1,29 @@
-### Evidência — 2º Correção
+### Evidência — 3º Correção
 
 **Front**
 | check | resultado |
 | --- | --- |
-| deploy | n/a (sem mudança no olie-fronts) |
-| e2e | verificado localmente (ok) — suite privada + baseline da tela de configuração |
+| deploy | n/a (worktree sujo até Finalize; branch `feature/DOP-1140-funnel-config-unified-api`) |
+| e2e | n/a (só mapa de slug + i18n; sem fluxo novo) |
 | tsc | n/a |
-| lint | n/a |
+| lint | n/a (Format no Finalize) |
 | contraste | n/a |
-| feedback | n/a (toast `validation_errors` já existente) |
-| comportamento | n/a (produto management inalterado; asserts alinhados ao contrato REST) |
+| feedback | toast warning para `funnel_tag_in_use` / `funnel_status_in_use` via `FireErrorMessage` |
+| comportamento | formulário já encaminhava ao handler; slugs passam a ter cópia em pt-BR |
+
+Arquivos mexidos mas não convertidos para TypeScript | motivo
+| --- | --- |
+| `packages/ui/src/utils/utilities.js` | utilitário compartilhado já em JS; mudança mínima no mapa `expectedWarning` |
 
 **Back**
-diff: 5affcf3c..ebd241b7 (+ worktree sujo até o Finalize; sem Pint nesta passada)
+diff: fe328c63..worktree (sujo até o Finalize; sem Pint nesta passada)
 
 | check | resultado |
 | --- | --- |
 | pint | n/a (Format no Finalize) |
 | phpstan | n/a (tooling ausente → Typecheck empty) |
-| mutation | 100% no recorte ExecuteAlign; meta 1 pp: n/a |
-| coverage | pass no change-set (in-scope coberto); meta 1 pp: n/a |
-| all test | 15954 passed / 10 skipped (api-main); e2e 205 passed + unit 6 passed |
+| mutation | n/a nesta passada (recorte ExecuteAlign + Characterization; gates no validation) |
+| coverage | n/a nesta passada (asserts novos + assertShape cobertos pelos Pest filtrados) |
+| all test | filtrados: duplicate-tag 2 passed; sort_config shape 3 passed |
 
-Review `6351019880` (GuiHSilva): `persist*` compartilha núcleos com `execute()` (em uso, unicidade/`validation_errors`, `assertUsable`, same-funnel); Feature + suite privada atualizados; Gap ready / Coverage pass / Mutation pass / Tests pass / Typecheck empty.
+Bloqueantes Vinicius: (A) tags preservadas após edição pré-duplicata; (B) `assertShape` compartilhado no persist da tela; (C) front mapeia slugs in-use. Review `6351019880` e comentário `7753617714` marcados `local: resolvido` (Resolve/audit públicos no Finalize Phase B).

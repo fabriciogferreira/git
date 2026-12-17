@@ -413,7 +413,13 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
             pool+=("$sid")
             (
                 state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
-                if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                if [ "$state" = "running_job" ]; then
+                    if "$SB_BIN" reclaim-orphan --force "$sid" 2>/dev/null; then
+                        state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                        workvm_host_card_log "pool $sid: orphan running_job reclaimed → ${state:-?}"
+                    fi
+                fi
+                if [ "$state" != "ready" ] && [ "$state" != "idle" ]; then
                     "$SB_BIN" destroy "$sid" 2>/dev/null || true
                     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/synced_tip"
                     if [ -n "$tip" ]; then
@@ -424,7 +430,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
                     fi
                 fi
                 ready_state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
-                if [ "$ready_state" != "ready" ] && [ "$ready_state" != "idle" ] && [ "$ready_state" != "running_job" ]; then
+                if [ "$ready_state" != "ready" ] && [ "$ready_state" != "idle" ]; then
                     workvm_host_card_log "pool $sid não ficou pronto (state=${ready_state:-desconhecido}); o batch dele vai ficar sem log do Pest"
                 fi
                 workvm_coverage_sync_if_needed "$sid" "$tip" || true
@@ -438,6 +444,10 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
     # One sync pass only (create loop above, or here for external pool ids).
     if [ -n "${WORKVM_COVERAGE_SANDBOX_IDS:-}" ]; then
         for sid in "${pool[@]}"; do
+            state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+            if [ "$state" = "running_job" ]; then
+                "$SB_BIN" reclaim-orphan "$sid" 2>/dev/null || true
+            fi
             workvm_coverage_sync_if_needed "$sid" "$tip" || true
         done
     fi

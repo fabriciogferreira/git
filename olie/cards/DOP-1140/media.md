@@ -1,6 +1,90 @@
 # Media — DOP-1140
 
-_filter=default · 40 items_
+_filter=default · 46 items_
+
+## 01a28586-a035-7341-90ff-36273f16ab4b
+
+- at: `2026-12-17T19:42:02.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a27edb-3de0-71f6-a35a-1d97efb30f88
+
+- at: `2026-12-16T12:37:07.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a27edb-30fe-7120-af57-efb8ecc391a5
+
+- at: `2026-12-16T12:37:03.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+## Bloqueantes
+
+- Maturidade—`SaveProjectFunnelConfigurationExecuteAlignTest.php:30`e`CreateProjectFunnelSaveCharacterizationTest.php:791`verificam o erro de duplicidade, mas não que as etiquetas anteriores permanecem, exigência explícita do caderno. Teste uma edição anterior à duplicata e afirme que o estado persistido foi preservado.
+- Requisitos—`StoreFunnelStep.php:136-140`chama apenas`assertUsable`; esse helper retorna sem erro para`[]`. Já`FunnelStepSortConfigRules.php:17-24`exige as chaves no`execute()`. Compartilhe também a validação da forma e cubra payload vazio e malformado.
+- Coerência front/back— o save agora pode retornar`funnel_tag_in_use`ou`funnel_status_in_use`.`packages/ui/src/utils/utilities.js:83,86-135,253-264`não mapeia esses slugs nem usa o campo humano`error`; o formulário encaminha a falha ao handler em`ProjectFunnelForm.vue:1106-1110`. Mapeie os slugs ou mostre o erro humano.
+
+## 01a27c15-effc-705f-981b-bdeefe62ed04
+
+- at: `2026-12-15T23:42:22.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a27c15-e718-73f9-a2fc-6252c6e31e8a
+
+- at: `2026-12-15T23:42:19.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 2º Correção
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a (sem mudança no olie-fronts) |
+| e2e | verificado localmente (ok) — suite privada + baseline da tela de configuração |
+| tsc | n/a |
+| lint | n/a |
+| contraste | n/a |
+| feedback | n/a (toast `validation_errors` já existente) |
+| comportamento | n/a (produto management inalterado; asserts alinhados ao contrato REST) |
+
+**Back**
+diff: 5affcf3c..ebd241b7 (+ worktree sujo até o Finalize; sem Pint nesta passada)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (tooling ausente → Typecheck empty) |
+| mutation | 100% no recorte ExecuteAlign; meta 1 pp: n/a |
+| coverage | pass no change-set (in-scope coberto); meta 1 pp: n/a |
+| all test | 15954 passed / 10 skipped (api-main); e2e 205 passed + unit 6 passed |
+
+Review `6351019880` (GuiHSilva): `persist*` compartilha núcleos com `execute()` (em uso, unicidade/`validation_errors`, `assertUsable`, same-funnel); Feature + suite privada atualizados; Gap ready / Coverage pass / Mutation pass / Tests pass / Typecheck empty.
+
+## 01a27c15-e657-7102-9609-d74b93cca1c6
+
+- at: `2026-12-15T23:42:19.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Decisões — 1º Correção
+
+| decisão | opções | escolha | motivo |
+| --- | --- | --- | --- |
+| Semântica da tela vs `execute()` REST | Manter regras frouxas do `persist*`; alinhar aos `execute()` | Alinhar aos `execute()` (núcleo compartilhado) | Review bloqueante: uma regra só (etiqueta em uso, duplicata, `sort_config`, restrição same-funnel) |
+| Como unificar sem aninhar Gate/txn | Todo `persist*` chama `execute()` cru; núcleo compartilhado chamado por ambos | Núcleo compartilhado (`createTag`/`assertNotInUse`/`assertUsable`/`resolveTarget*`/`saveWithUniqueness`/`fillConfigurationStep`) | `execute()` é a fachada REST; o monólito da tela continua orquestrando o batch |
+| Envelope de etiqueta duplicada | Manter `repeated_tags_are_not_allowed`; adotar `validation_errors` do `execute` | `validation_errors` | Mesma regra do REST; toast genérico do front já cobre |
+| Front produto neste card | Ajuste mínimo no management; só asserts e2e | Só suite privada e2e; zero mudança no olie-fronts | Front mínimo operacional; troca de rotas fica no DOP-1291 |
+| Orquestração que pode diferir | Forçar 1:1 com REST em omissão/PATCH/`objects_above_limit`; manter orquestração da tela se explícita | Manter omissão no payload, batch e limites do plano | Review: diferença de orquestração ok se testada; regra de negócio não |
 
 ## 01a27aa8-fb54-713f-a9cd-33508c62db9c
 

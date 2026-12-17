@@ -23,6 +23,8 @@ workvm-sandbox — gerencia sandboxes isolados na WorkVM do Card
   path <id> [--repo api-main]
   sync <id> --from <src-dir> [--repo api-main]
   destroy <id>
+  reclaim-orphan [--force] <id>
+         # running_job órfão (abort mid-job) → idle; --force também fecha job metas running
 
   job run <id> [--service app|backend] -- <comando…>
   job status <id> <job-id>
@@ -53,6 +55,7 @@ case "$cmd" in
     path) workvm_sandbox_path "$@" ;;
     sync) workvm_sandbox_sync "$@" ;;
     destroy) workvm_sandbox_destroy "$@" ;;
+    reclaim-orphan) workvm_sandbox_reclaim_orphan_running_job "$@" ;;
     job)
         sub="${1:-}"
         shift || true

@@ -1,6 +1,6 @@
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-15T17:25:50-03:00_
+_Dumped at 2026-12-17T16:48:05-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

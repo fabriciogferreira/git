@@ -24,6 +24,8 @@ After the user says they ran Mutation (`i run` / pasted path): **confirm a new r
 
 Infra baselines (`notes` / `agent_action` with **job run / ensure_running / subnet pool**, or baseline text `job run sem id` / `fully subnetted`): **do not edit tests**. Ask the user to re-run **Mutation** — create/ensure reclaim foreign `mut-*`/`cov-*` warm pools when the Docker address pool is exhausted. Same for “no Pest summary” when the log is only infra.
 
+Orphan `running_job` (manager/Cursor abort mid-job; sync ok then `pool: drop … running_job`): **do not edit tests**. The bin reclaims via `workvm-sandbox reclaim-orphan --force` on owned `mut-<code>-*` before baseline. If a stale slot still blocks: `workvm-sandbox reclaim-orphan --force mut-<code>-0` then remesure.
+
 ## What you do
 
 1. Open `latest.json` (only after confirming it is the new measure).

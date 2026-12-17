@@ -1,8 +1,8 @@
 # Gap seed — DOP-1140
 
 - status: `ready`
-- measured_at: 2026-12-15T19:16:26
-- tip: `ebd241b7da0fb133d8f6cb72d948cf0c7afb6535`
+- measured_at: 2026-12-17T16:52:34
+- tip: `fe328c6312c5a6ba3c6b27d5690e714e5a7d7ed7`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/git/olie/cards/DOP-1140`
 
@@ -33,6 +33,7 @@
 - `app/Services/ProjectFunnel/StepRestriction/UpdateStepRestriction.php`
 - `app/Services/ProjectFunnel/Steps/DeleteFunnelStep.php`
 - `app/Services/ProjectFunnel/Steps/DeleteStepChecklist.php`
+- `app/Services/ProjectFunnel/Steps/FunnelStepSortConfigRules.php`
 - `app/Services/ProjectFunnel/Steps/LinkFunnelStepAttachments.php`
 - `app/Services/ProjectFunnel/Steps/ReorderFunnelSteps.php`
 - `app/Services/ProjectFunnel/Steps/StoreFunnelStep.php`
@@ -134,6 +135,59 @@
 - **it:** links step forward and backward when the screen sends the target as an object with a name
 - **it:** keeps active step restrictions scoped and stamps activity from the loaded funnel
 
+### `tests/Feature/ProjectFunnel/FunnelControllerTest.php`
+- **describe:** legacy project funnel routes handled by FunnelController
+- **it:** keeps POST delete-funnel archiving an empty funnel and returning it
+- **it:** keeps GET get-project-funnels listing funnels matching the search term
+- **it:** keeps GET get-project-funnels returning only the funnel requested by id
+- **it:** keeps POST project-funnel-link-toggle linking a project to a funnel with steps
+- **it:** keeps POST update-project-funnel-status assigning the status to the project funnel
+- **it:** keeps POST restore-funnel restoring an archived funnel
+- **it:** keeps POST project-funnels/reorder assigning positions from the listed keys
+- **it:** keeps POST clone-funnel returning a new funnel copy with the requested name
+- **it:** keeps POST update-required-step-attachment toggling the watch flag of a step attachment
+- **it:** rejects update-required-step-attachment without a valid id or watch flag
+- **it:** keeps POST toggle-funnel-tag attaching and then detaching a tag from a project
+- **describe:** legacy project funnel save branches
+- **it:** keeps PATCH project-funnel merging omitted fields from the stored funnel
+- **it:** regenerates the prefix when a stored funnel receives a different caller prefix
+- **it:** keeps the template projects linked to the funnel when saving
+- **it:** links an unattached funnel attachment to the saved funnel
+- **it:** associates the business area sent on save and dissociates it when the payload omits it
+- **it:** saves the sensation amount and the allow_execution flag of a step
+
+### `tests/Feature/ProjectFunnel/FunnelLabelColorTest.php`
+- **it:** creates a tag without color
+- **it:** creates a status without color nor is_conclusive
+- **it:** keeps the color and is_conclusive of an existing status sent without them
+- **it:** keeps the color of an existing tag sent without it
+- **it:** still clears the color of a status sent with color null
+
+### `tests/Feature/ProjectFunnel/PatchProjectFunnelTest.php`
+- **describe:** PATCH /project-funnel keeps what is omitted
+- **it:** renames the funnel and keeps everything else
+- **it:** renames a step sent with only id and name and keeps its configuration
+- **it:** updates a tag without funnel_step_blockings and keeps its blockings
+- **it:** updates a status without color or blockings and keeps them
+- **it:** keeps archived tags and statuses
+- **it:** restores an archived tag sent with only its id and action
+- **it:** accepts an empty patch as a no-op
+- **describe:** PATCH /project-funnel still clears what is sent explicitly
+- **it:** clears funnel fields sent as null or false
+- **it:** clears step fields sent as null, false or empty
+- **it:** treats a sent steps list as the full list and removes the steps left out
+- **it:** removes tag blockings sent as an empty list
+- **it:** replaces the access list when it is sent
+- **it:** adds a new step sent without id
+- **describe:** PATCH /project-funnel guards
+- **it:** requires the funnel id
+- **it:** answers 404 for a funnel of another frame and leaves it untouched
+- **it:** answers 404 for a funnel id that does not exist
+- **it:** forbids users without the funnel edit permission
+- **it:** ignores a step id from another funnel and creates it as a new step
+- **describe:** POST /project-funnel keeps the full-replace contract
+- **it:** still clears the funnel form, step sort config and blockings when they are omitted
+
 ### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
 - **describe:** project funnel resources
 - **it:** serializes a funnel tag with its step blockings
@@ -181,7 +235,61 @@
 - **it:** rejects omitting an in-use tag on save with funnel_tag_in_use
 - **it:** rejects omitting an in-use status on save with funnel_status_in_use
 - **it:** rejects unusable sort_config on save like StoreFunnelStep execute
+- **it:** rejects empty sort_config array on screen save like StoreFunnelStep execute
+- **it:** rejects malformed sort_config missing arguments on screen save like StoreFunnelStep execute
 - **it:** rejects a tag restriction whose target belongs to another funnel on the same frame
+- **it:** persists configuration step defaults and rejects duplicate step names like execute
+
+### `tests/Feature/ProjectFunnel/UpdateProjectFunnelTest.php`
+- **describe:** PUT /api/management/project-funnels/{id} (UpdateProjectFunnel)
+- **it:** should update funnel_config_template_id
+- **it:** returns the updated funnel through the resource shape
+- **it:** should unset funnel_config_template_id
+- **it:** accepts PATCH with the same template_id contract
+- **it:** no-ops successfully when funnel_config_template_id is omitted
+- **it:** should fail when funnel_config_template_id does not belong to project_funnel
+- **it:** fails validation for a non-integer funnel_config_template_id
+- **it:** fails validation for an unknown funnel_config_template_id
+- **it:** fails validation when funnel_config_template_id is 0
+- **it:** prevents unauthorized users from updating project funnel
+- **it:** rejects update when the user only has edit on a neighboring funnel
+- **it:** returns 404 for a funnel from another frame
+- **it:** returns 404 for an unknown project funnel id
+- **it:** requires authentication
+- **it:** updates scalar name and boolean flags without touching omitted fields
+- **it:** updates prefix via GenerateFunnelAcronym when provided
+- **it:** passes frame context and exclude id into GenerateFunnelAcronym when setting prefix
+- **it:** updates project_term, show_cost_info, and allow_execution
+- **it:** rejects an invalid prefix and keeps the previous value
+- **it:** rejects malformed project_term payloads and keeps the previous value
+- **it:** ignores hostile steps and tags and only applies scalar changes
+- **it:** accepts frame-scoped business_area_id and form_id
+- **it:** rejects foreign-frame business_area_id and form_id
+- **it:** returns 402 when activating a funnel would exceed the usage limit
+- **it:** deactivates even when the frame is already at its funnel limit
+- **describe:** step
+- **describe:** sort_config
+- **it:** should update from x to y
+- **it:** should call the service 
+- **it:** shouldn't call the service 
+- **it:** fails because validations
+- **describe:** ProjectFunnelRequest funnel_config_template_id closure
+- **it:** returns early when the custom rule receives null
+- **describe:** UpdateProjectFunnel service contract
+- **it:** leaves the funnel untouched when only the identifiers are sent
+- **it:** treats null on NOT NULL fields as an omitted value
+- **it:** accepts an empty prefix as a no-op
+- **it:** clears nullable references and project_term when null is sent
+- **it:** rejects invalid input for every service rule and keeps the funnel unchanged
+- **it:** requires the frame and funnel identifiers
+- **it:** rejects business areas, forms and templates that do not belong to the frame or funnel
+- **it:** rejects numeric-looking business area, form and template ids
+- **describe:** ProjectFunnelRequest rules over HTTP
+- **it:** keeps optional fields nullable and partial updates valid
+- **it:** rejects invalid values for each request rule with a validation error on that field
+- **describe:** UpdateProjectFunnel / ProjectFunnelRequest rule pins (mutation)
+- **it:** pins UpdateProjectFunnel validation rule lists
+- **it:** pins ProjectFunnelRequest validation rule lists
 
 ### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
 - **it:** keeps mutation scoped production classes imported
@@ -190,6 +298,7 @@
 - **it:** throws when step-restriction services are called without required keys
 - **it:** validates identifier types at the delete service boundary
 - **it:** creates lists shows updates and hard-deletes a step-type restriction
+- **it:** rejects execute targets outside the funnel with the same domain messages as the screen save
 - **it:** creates tag and status restrictions with targets in the same funnel
 - **it:** creates a filter restriction with a saved filter and hard-deletes both
 - **it:** hard-deletes the owned saved filter when the restriction type leaves filter
@@ -232,7 +341,7 @@
 ```markdown
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-15T17:25:50-03:00_
+_Dumped at 2026-12-17T16:48:05-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

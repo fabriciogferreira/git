@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation/Coverage: reclaim `running_job` órfão (não dropar slot)
+
+- **problema:** abort do manager/Cursor no meio do baseline deixava `mut-<code>-0` em `state=running_job`; o próximo Mutation syncava ok e depois `pool: drop … running_job — sem baseline vazio` / `sem slots ready/idle` (exit 1), sem gravar `latest.json`.
+- **por que é um problema:** medição impossível até destroy manual; mensagem do manager apontava JSON inexistente; agente não tinha artefato.
+- **resolvido como:** `lib/sandbox/job.sh` (`reclaim-orphan` + soft reclaim no `job run` se `running_job`); `workvm-sandbox reclaim-orphan [--force]`; `workvm-host-card-mutation` (owned `--force`, external soft) e Coverage create/external. Prompt `mutation-testing.md`. Sessão DOP-1140.
+
 ## Mutation: pack suite + `mutates()` + `--parallel` (default)
 
 - **problema:** cada `--class` no warm pool reexecutava baseline da suíte cheia (~1833 tests) × N FQCNs; multi-`--class` / multi-path + ParaTest falhavam; wall da Mutation dominava o card.

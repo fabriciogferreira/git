@@ -11,6 +11,91 @@ workvm_sandbox_job_new_id() {
     date +%Y%m%dT%H%M%S-$$
 }
 
+# Reclaim sandbox stuck in running_job after abort/kill (no live job).
+# Without this, Mutation/Coverage drop the slot (ready|idle only) and exit 1
+# even though sync succeeded — classic orphan from Cursor/manager crash mid-job.
+#
+# Default: reclaim when no job meta has state=running.
+# --force: also finish any leftover state=running metas (owned warm-pool restart).
+# Returns 0 if sandbox is usable (ready/idle), 1 otherwise.
+workvm_sandbox_reclaim_orphan_running_job() {
+    local force=0
+    local sandbox_id=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --force) force=1; shift ;;
+            -*)
+                workvm_sandbox_log "flag desconhecida em reclaim-orphan: $1"
+                return 2
+                ;;
+            *)
+                sandbox_id="$1"
+                shift
+                break
+                ;;
+        esac
+    done
+    if [ -z "$sandbox_id" ]; then
+        workvm_sandbox_log "uso: reclaim-orphan [--force] <sandbox-id>"
+        return 2
+    fi
+    if ! workvm_sandbox_meta_exists "$sandbox_id"; then
+        workvm_sandbox_log "sandbox ausente: $sandbox_id"
+        return 1
+    fi
+
+    local state
+    state="$(workvm_sandbox_meta_get "$sandbox_id" state 2>/dev/null || true)"
+    case "$state" in
+        ready|idle)
+            return 0
+            ;;
+        running_job) ;;
+        *)
+            workvm_sandbox_log "sandbox $sandbox_id state=$state — não é orphan running_job"
+            return 1
+            ;;
+    esac
+
+    local jobs_dir
+    jobs_dir="$(workvm_sandbox_jobs_dir "$sandbox_id")"
+    local running_metas=0
+    if [ -d "$jobs_dir" ]; then
+        while IFS= read -r -d '' meta; do
+            jstate="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('state',''))" "$meta" 2>/dev/null || true)"
+            if [ "$jstate" = "running" ]; then
+                if [ "$force" -eq 1 ]; then
+                    WORKVM_SB_META="$meta" python3 - <<'PY'
+import json, os
+from datetime import datetime, timezone
+path = os.environ["WORKVM_SB_META"]
+meta = json.load(open(path))
+meta["state"] = "finished"
+if meta.get("exit_code") is None:
+    meta["exit_code"] = -1
+meta["finished_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+meta["error"] = "reclaimed_orphan_running_job"
+open(path, "w").write(json.dumps(meta, indent=2) + "\n")
+PY
+                    workvm_sandbox_log "job meta $(basename "$(dirname "$meta")"): running → finished (orphan reclaim --force)"
+                else
+                    running_metas=1
+                fi
+            fi
+        done < <(find "$jobs_dir" -mindepth 2 -maxdepth 2 -name meta.json -print0 2>/dev/null)
+    fi
+
+    if [ "$running_metas" -eq 1 ]; then
+        workvm_sandbox_log "sandbox $sandbox_id ainda tem job state=running (use --force se for warm-pool órfão)"
+        return 1
+    fi
+
+    workvm_sandbox_meta_set "$sandbox_id" state "idle"
+    workvm_sandbox_meta_set "$sandbox_id" updated_at "$(workvm_sandbox_now_iso)"
+    workvm_sandbox_log "sandbox $sandbox_id: orphan running_job → idle"
+    return 0
+}
+
 workvm_sandbox_job_dir() {
     local sandbox_id="$1"
     local job_id="$2"
@@ -51,6 +136,12 @@ workvm_sandbox_job_run() {
 
     local state
     state="$(workvm_sandbox_meta_get "$sandbox_id" state)"
+    # Abort mid-job leaves state=running_job + stale meta. Soft reclaim first so
+    # Mutation/Coverage/callers don't need a destroy cycle for a usable slot.
+    if [ "$state" = "running_job" ]; then
+        workvm_sandbox_reclaim_orphan_running_job "$sandbox_id" 2>/dev/null || true
+        state="$(workvm_sandbox_meta_get "$sandbox_id" state)"
+    fi
     case "$state" in
         ready|idle|running_job) ;;
         *)

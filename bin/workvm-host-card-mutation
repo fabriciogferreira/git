@@ -564,10 +564,17 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
             sid="mut-${safe_code}-${slot}"
             pool+=("$sid")
             (
-                # Reusa ready/idle. failed/creating/ausente → destroy+create
-                # (senão job run recusa e baseline fica 0 bytes).
+                # Reusa ready/idle. Orphan running_job (abort mid-job) → reclaim.
+                # failed/creating/ausente → destroy+create (senão job run recusa).
                 state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
-                if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+                if [ "$state" = "running_job" ]; then
+                    # Owned warm pool: previous measure was aborted — force reclaim.
+                    if "$SB_BIN" reclaim-orphan --force "$sid" 2>/dev/null; then
+                        state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+                        workvm_host_card_log "pool slot $sid: orphan running_job reclaimed → ${state:-?}"
+                    fi
+                fi
+                if [ "$state" != "ready" ] && [ "$state" != "idle" ]; then
                     workvm_host_card_log "pool slot $sid state=${state:-missing} — recreate"
                     "$SB_BIN" destroy "$sid" 2>/dev/null || true
                     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/synced_tip"
@@ -589,23 +596,36 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
     # One sync pass only (create loop above, or here for external pool ids).
     if [ -n "${WORKVM_MUTATION_SANDBOX_IDS:-}" ]; then
         for sid in "${pool[@]}"; do
+            # External pool: reclaim orphan without --force (don't kill a live peer job).
+            state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+            if [ "$state" = "running_job" ]; then
+                "$SB_BIN" reclaim-orphan "$sid" 2>/dev/null || true
+            fi
             workvm_mutation_sync_if_needed "$sid" "$tip" || true
         done
     fi
     usable_pool=()
     for sid in "${pool[@]}"; do
         state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+        if [ "$state" = "running_job" ]; then
+            if [ "$owned_pool" -eq 1 ]; then
+                "$SB_BIN" reclaim-orphan --force "$sid" 2>/dev/null || true
+            else
+                "$SB_BIN" reclaim-orphan "$sid" 2>/dev/null || true
+            fi
+            state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+        fi
         case "$state" in
             ready|idle)
                 usable_pool+=("$sid")
                 ;;
             *)
-                workvm_host_card_log "pool: drop $sid (state=${state:-missing}) — sem baseline vazio"
+                workvm_host_card_log "pool: drop $sid (state=${state:-missing}) — sem slot usable após reclaim"
                 ;;
         esac
     done
     if [ "${#usable_pool[@]}" -eq 0 ]; then
-        workvm_host_card_log "pool mut-${safe_code}-* sem slots ready/idle após create/sync"
+        workvm_host_card_log "pool mut-${safe_code}-* sem slots ready/idle após create/sync/reclaim"
         exit 1
     fi
     pool=("${usable_pool[@]}")
