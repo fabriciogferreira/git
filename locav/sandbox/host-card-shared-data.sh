@@ -49,10 +49,18 @@ workvm_host_card_locav_ensure_shared_data() {
     ) 9>"$data_dir/.ensure.lock" || return 1
 
     local i
-    for i in $(seq 1 60); do
+    # First boot: official postgres image briefly accepts connections during
+    # initdb, then restarts — require consecutive ready checks (see televisao).
+    local ready=0
+    for i in $(seq 1 90); do
         if docker exec locav-hc-pgsql pg_isready -q -d locav -U root 2>/dev/null \
             && docker exec locav-hc-redis redis-cli ping 2>/dev/null | grep -q PONG; then
-            return 0
+            ready=$((ready + 1))
+            if [ "$ready" -ge 3 ]; then
+                return 0
+            fi
+        else
+            ready=0
         fi
         sleep 2
     done

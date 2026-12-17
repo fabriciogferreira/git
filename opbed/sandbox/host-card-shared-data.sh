@@ -42,11 +42,18 @@ workvm_host_card_opbed_ensure_shared_data() {
         docker compose up -d --remove-orphans
     ) || return 1
 
-    local i
-    for i in $(seq 1 60); do
+    # First boot: official postgres image briefly accepts connections during
+    # initdb, then restarts — require consecutive ready checks (see televisao).
+    local i ready=0
+    for i in $(seq 1 90); do
         if docker exec opbed-hc-pgsql pg_isready -q -d opbed -U root 2>/dev/null \
             && docker exec opbed-hc-redis redis-cli ping 2>/dev/null | grep -q PONG; then
-            return 0
+            ready=$((ready + 1))
+            if [ "$ready" -ge 3 ]; then
+                return 0
+            fi
+        else
+            ready=0
         fi
         sleep 2
     done

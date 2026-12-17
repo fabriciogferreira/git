@@ -1,5 +1,12 @@
 # Histórico
 
+## Host-card Postgres shared-data: wait estável pós-initdb
+
+- **problema:** no first boot de `televisao-hc-pgsql` (e pares Locav/opbed/boilerplate), `pg_isready` passava no servidor temporário do `initdb`; o provision (`CREATE DATABASE`) caía no shutdown com `FATAL: the database system is shutting down` e o Open falhava.
+- **por que é um problema:** primeira abertura de TV/Locav/… no jarvis quebrava mesmo com containers “Started”; retry manual só funcionava depois do Postgres real subir.
+- **resolvido como:** `host-card-shared-data.sh` (televisao/locav/opbed/boilerplate-laravel) exige 3 checks consecutivos de ready (loop até 90×2s) antes de retornar ok.
+
+
 ## Host-card: reforço `host-card-meta-repo-path` (nunca `~/git`)
 
 - **problema:** o agente ainda escrevia em bare `~/git` (ex.: `olie/sandbox/compose.slim.yml`) e pedia permissão fora do workspace; a rule versionada tinha sido removida no refactor local.

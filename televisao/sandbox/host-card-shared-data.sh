@@ -42,11 +42,20 @@ workvm_host_card_televisao_ensure_shared_data() {
         docker compose up -d --remove-orphans
     ) || return 1
 
-    local i
-    for i in $(seq 1 60); do
+    # First boot: the official image briefly accepts connections during initdb,
+    # then shuts down before the real server starts. One pg_isready success is
+    # not enough — require consecutive ready checks so provision does not race
+    # that restart ("FATAL: the database system is shutting down").
+    local i ready=0
+    for i in $(seq 1 90); do
         if docker exec televisao-hc-pgsql pg_isready -q -d db_televisao -U root 2>/dev/null \
             && docker exec televisao-hc-redis redis-cli ping 2>/dev/null | grep -q PONG; then
-            return 0
+            ready=$((ready + 1))
+            if [ "$ready" -ge 3 ]; then
+                return 0
+            fi
+        else
+            ready=0
         fi
         sleep 2
     done
