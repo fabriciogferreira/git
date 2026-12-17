@@ -1,10 +1,10 @@
 # Histórico
 
-## Mutation: teto default 20 processos (`nproc-1`)
+## Mutation: teto default 19 processos (`nproc-1`)
 
 - **problema:** packed mutate com `nproc-1` uncapped (23–24) estourava RAM+swap >90% e o oomd matava Cursor/Chrome no meio da medição (DOP-1140).
 - **por que é um problema:** gate sem `latest.json` novo; sessão do agente/browser cai.
-- **resolvido como:** `workvm_mutation_slot_processes` capa o default em 20; `WORKVM_MUTATION_PROCESSES` continua override explícito. Sessão DOP-1140.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em 19; `WORKVM_MUTATION_PROCESSES` continua override explícito. Sessão DOP-1140.
 
 ## Mutation/Coverage: reclaim `running_job` órfão (não dropar slot)
 
