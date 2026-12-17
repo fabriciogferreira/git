@@ -36,6 +36,11 @@ workvm_project_after_compose() {
         workvm_locav_api_exec "$uid" "$gid" \
             composer install --no-interaction --prefer-dist
 
+        # Stamp p/ host-card: reusa vendor entre cards enquanto composer.lock for o mesmo.
+        if [ -f "${api}/composer.lock" ] && [ -f "${api}/vendor/autoload.php" ]; then
+            sha256sum "${api}/composer.lock" | awk '{print $1}' >"${api}/vendor/.workvm-lock-sha"
+        fi
+
         if ! grep -q '^APP_KEY=base64:' "${api}/.env" 2>/dev/null; then
             workvm_project_log "LocavApi: php artisan key:generate"
             workvm_locav_api_exec "$uid" "$gid" php artisan key:generate --force
@@ -64,6 +69,11 @@ workvm_project_after_compose() {
         # Dá tempo do php voltar antes do WAIT_URL.
         sleep 3
     else
+        # Vendor já existe (ex.: host-card ensure) — alinhar stamp se faltar.
+        if [ -f "${api}/composer.lock" ] && [ -f "${api}/vendor/autoload.php" ] \
+            && [ ! -f "${api}/vendor/.workvm-lock-sha" ]; then
+            sha256sum "${api}/composer.lock" | awk '{print $1}' >"${api}/vendor/.workvm-lock-sha"
+        fi
         workvm_project_log "LocavApi: vendor ok; migrate --force"
         workvm_locav_api_exec "$uid" "$gid" php artisan migrate --force || \
             workvm_project_log "LocavApi: migrate falhou; continuando"

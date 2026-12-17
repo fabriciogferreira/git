@@ -53,6 +53,10 @@ echo "→ api-main: composer install + .env"
         -w /var/www/html \
         laravelsail/php84-composer:latest \
         bash -c "composer install --ignore-platform-reqs --no-plugins --no-scripts && composer dump-autoload --optimize --no-plugins --ignore-platform-reqs && composer pest:dump-plugins --no-interaction && cp -n .env.example .env"
+    # Stamp p/ host-card: reusa vendor entre cards enquanto composer.lock for o mesmo.
+    if [ -f composer.lock ] && [ -f vendor/autoload.php ]; then
+        sha256sum composer.lock | awk '{print $1}' >vendor/.workvm-lock-sha
+    fi
 )
 
 echo "→ olie-fronts: yarn install (vite/workspaces)"

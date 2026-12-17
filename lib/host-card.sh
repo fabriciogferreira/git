@@ -119,6 +119,121 @@ workvm_host_card_copy_heavy() {
     rsync -a "${src}/" "${dst}/" || return 1
 }
 
+# sha256 do composer.lock (determinístico p/ cache de vendor).
+workvm_host_card_composer_lock_sha() {
+    local api="$1"
+    local lock="${api}/composer.lock"
+
+    [ -f "$lock" ] || return 1
+    sha256sum "$lock" | awk '{print $1}'
+}
+
+# Clone compartilhado da API Laravel por projeto de card (olie/locav/televisao).
+workvm_host_card_project_api_base() {
+    local project="$1"
+    local git_root
+
+    git_root="$(workvm_host_card_git_root)"
+    case "$project" in
+        olie) printf '%s/olie/api-main\n' "$git_root" ;;
+        locav) printf '%s/locav/LocavApi\n' "$git_root" ;;
+        televisao) printf '%s/televisao/televisao-api\n' "$git_root" ;;
+        *)
+            workvm_host_card_log "project_api_base: projeto sem API Laravel de card: $project"
+            return 1
+            ;;
+    esac
+}
+
+# Vendor no clone base: reusa se stamp == sha do lock; senão composer install
+# (mesmo núcleo do olie/post-clone.sh) e grava stamp. Olie copia para o card;
+# locav/televisão usam o clone compartilhado.
+workvm_host_card_ensure_base_vendor() {
+    local api="$1"
+    local lock_sha stamp vendor install_cmd
+
+    [ -d "$api" ] || {
+        workvm_host_card_log "API base ausente: $api"
+        return 1
+    }
+    [ -f "${api}/composer.lock" ] || {
+        workvm_host_card_log "composer.lock ausente em $api"
+        return 1
+    }
+
+    lock_sha="$(workvm_host_card_composer_lock_sha "$api")" || return 1
+    vendor="${api}/vendor"
+    stamp="${vendor}/.workvm-lock-sha"
+
+    if [ -f "${vendor}/autoload.php" ] && [ -f "$stamp" ] \
+        && [ "$(cat "$stamp" 2>/dev/null || true)" = "$lock_sha" ]; then
+        workvm_host_card_log "vendor base ok (lock $lock_sha)"
+        return 0
+    fi
+
+    if [ -f "${vendor}/autoload.php" ] && [ -f "$stamp" ]; then
+        workvm_host_card_log "vendor base stale (lock mudou) — composer install"
+    elif [ -f "${vendor}/autoload.php" ]; then
+        workvm_host_card_log "vendor base sem stamp — composer install"
+    else
+        workvm_host_card_log "vendor ausente na base — composer install"
+    fi
+
+    install_cmd='composer install --ignore-platform-reqs --no-plugins --no-scripts --no-interaction && composer dump-autoload --optimize --no-plugins --ignore-platform-reqs'
+    # Pest: dump de plugins só quando o projeto declara pestphp/pest.
+    if grep -q 'pestphp/pest' "${api}/composer.lock" 2>/dev/null \
+        || grep -q 'pestphp/pest' "${api}/composer.json" 2>/dev/null; then
+        install_cmd="${install_cmd} && composer pest:dump-plugins --no-interaction"
+    fi
+
+    (
+        cd "$api" || exit 1
+        docker run --rm \
+            -u "1000:1000" \
+            -v "$(pwd):/var/www/html" \
+            -w /var/www/html \
+            laravelsail/php84-composer:latest \
+            bash -c "$install_cmd"
+    ) || {
+        workvm_host_card_log "composer install falhou em $api"
+        return 1
+    }
+
+    [ -f "${vendor}/autoload.php" ] || {
+        workvm_host_card_log "vendor/autoload.php ausente após composer install"
+        return 1
+    }
+    printf '%s\n' "$lock_sha" >"$stamp" || return 1
+    workvm_host_card_log "vendor base instalado (lock $lock_sha)"
+}
+
+# Copia vendor da base → card (Olie); re-copia se stamp ≠ sha do lock da base.
+workvm_host_card_sync_card_vendor() {
+    local src_vendor="$1"
+    local dst_vendor="$2"
+    local lock_sha="$3"
+    local stamp
+
+    stamp="${dst_vendor}/.workvm-lock-sha"
+    if [ -f "${dst_vendor}/autoload.php" ] && [ -f "$stamp" ] \
+        && [ "$(cat "$stamp" 2>/dev/null || true)" = "$lock_sha" ]; then
+        workvm_host_card_log "vendor do card ok (lock $lock_sha)"
+        return 0
+    fi
+
+    if [ -d "$dst_vendor" ] && [ -n "$(ls -A "$dst_vendor" 2>/dev/null || true)" ]; then
+        workvm_host_card_log "vendor do card stale/ausente stamp — re-copiando"
+        workvm_assert_safe_destructive_path "$dst_vendor" || return 1
+        rm -rf "$dst_vendor"
+    fi
+    workvm_host_card_copy_heavy "$src_vendor" "$dst_vendor" || return 1
+    # Garantir stamp mesmo se a base antiga não tinha (copy já traz se existir).
+    if [ ! -f "${dst_vendor}/.workvm-lock-sha" ] \
+        || [ "$(cat "${dst_vendor}/.workvm-lock-sha" 2>/dev/null || true)" != "$lock_sha" ]; then
+        printf '%s\n' "$lock_sha" >"${dst_vendor}/.workvm-lock-sha" || return 1
+    fi
+}
+
 # Resolve branch cujo nome contém $code (local, senão origin). Exit 1 se não achar.
 workvm_host_card_resolve_card_branch() {
     local src="$1"
@@ -929,7 +1044,7 @@ workvm_host_card_prepare_olie_isolation() {
     local dir="$1"
     local code="${2:-}"
     local wt_root wt_api vendor_dst src_api fronts_base fronts_wt line name src
-    local nm_src nm_dst pkg
+    local nm_src nm_dst pkg lock_sha
     local selected="" want=""
 
     wt_root="${dir}/worktree"
@@ -972,10 +1087,8 @@ workvm_host_card_prepare_olie_isolation() {
         workvm_host_card_log "api-main (clone do card) obrigatório ausente: $wt_api"
         return 1
     fi
-    if [ ! -f "${src_api}/vendor/autoload.php" ]; then
-        workvm_host_card_log "vendor ausente na base: ${src_api}/vendor (composer install)"
-        return 1
-    fi
+    workvm_host_card_ensure_base_vendor "$src_api" || return 1
+    lock_sha="$(workvm_host_card_composer_lock_sha "$src_api")" || return 1
 
     mkdir -p \
         "${wt_api}/storage/logs" \
@@ -990,12 +1103,9 @@ workvm_host_card_prepare_olie_isolation() {
             >"${wt_api}/vendor/README.host-card.md"
     fi
 
-    # vendor do card (compose bind); resume não re-copia se já populado.
-    if [ -f "${vendor_dst}/autoload.php" ]; then
-        workvm_host_card_log "vendor do card já existe: $vendor_dst"
-    else
-        workvm_host_card_copy_heavy "${src_api}/vendor" "$vendor_dst" || return 1
-    fi
+    # vendor do card (compose bind); re-copia se lock da base mudou.
+    workvm_host_card_sync_card_vendor "${src_api}/vendor" "$vendor_dst" "$lock_sha" \
+        || return 1
 
     # .env do card (não o da base)
     if [ ! -f "${wt_api}/.env" ]; then
@@ -2676,7 +2786,7 @@ workvm_host_card_ensure() {
         return 2
     fi
 
-    local id dir port_base workspace compose_project resumed=0
+    local id dir port_base workspace compose_project resumed=0 api_base=""
     id="$(workvm_host_card_id "$project" "$code")"
     dir="$(workvm_host_card_dir "$project" "$id")"
     compose_project="hc-${id}"
@@ -2737,6 +2847,13 @@ workvm_host_card_ensure() {
         workvm_host_card_log "sem acesso a /var/run/docker.sock (fora do grupo docker?). sudo usermod -aG docker \"\$USER\" e re-login"
         return 1
     fi
+    # Vendor base por composer.lock (olie/locav/televisão): install uma vez, reuso nos cards.
+    case "$project" in
+        olie|locav|televisao)
+            api_base="$(workvm_host_card_project_api_base "$project")" || return 1
+            workvm_host_card_ensure_base_vendor "$api_base" || return 1
+            ;;
+    esac
     if ! workvm_host_card_run_hook "$project" ensure "$id" "$dir"; then
         if [ ! -S /var/run/docker.sock ] && pgrep -x dockerd >/dev/null 2>&1; then
             workvm_host_card_log "WORKVM_AGENT_SANDBOX=1 docker.sock oculto (dockerd vivo) — use required_permissions all ou workvm-host-card-agent-ensure"
