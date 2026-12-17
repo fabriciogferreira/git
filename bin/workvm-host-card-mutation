@@ -31,7 +31,7 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
 
   Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Baselines por
   *Test.php; mutate empacotado (suite workvm-mutation + mutates() no sandbox
-  + pest --mutate --parallel, nproc-1 teto 22). Opt-out pack:
+  + pest --mutate --parallel, nproc-1 teto 21). Opt-out pack:
   WORKVM_MUTATION_PACK=0 (volta a 1 --class por run). Override processos:
   WORKVM_MUTATION_PROCESSES. Pool vivo (KEEP_POOL=1). Escape serial no
   host-card: WORKVM_MUTATION_HOST_SERIAL=1 (sempre --class; sem inject).
@@ -272,7 +272,7 @@ export -f workvm_mutation_recreate_slot
 export -f workvm_host_card_log
 export api_main api_repo
 
-# Processos do `pest --mutate --parallel`: nproc-1, teto 22 (cabeça p/
+# Processos do `pest --mutate --parallel`: nproc-1, teto 21 (cabeça p/
 # Cursor/Chrome — packed uncapped estourou oomd no DOP-1140). Override:
 # WORKVM_MUTATION_PROCESSES=N (=1 → serial). Sandbox Olie uncapped não tem
 # meta cpus útil — host nproc é a fonte da verdade.
@@ -299,8 +299,8 @@ workvm_mutation_slot_processes() {
     else
         n=1
     fi
-    if [ "$n" -gt 22 ]; then
-        n=22
+    if [ "$n" -gt 21 ]; then
+        n=21
     fi
     printf '%s\n' "$n"
 }
