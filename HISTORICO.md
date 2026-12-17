@@ -1,5 +1,17 @@
 # Histórico
 
+## Host-card: reforço `host-card-meta-repo-path` (nunca `~/git`)
+
+- **problema:** o agente ainda escrevia em bare `~/git` (ex.: `olie/sandbox/compose.slim.yml`) e pedia permissão fora do workspace; a rule versionada tinha sido removida no refactor local.
+- **por que é um problema:** atrito de approve, estado duplicado, clone do card fica sem a alteração.
+- **resolvido como:** recriada `.cursor/rules/host-card-meta-repo-path.mdc` (`alwaysApply`) no `git/` do card — writes só em roots do workspace; dentro do workspace não pedir permissão; `~/git` só se o usuário pedir explícito.
+
+## Sandbox uncapped global + Coverage/Mutation 1 slot (todos os projetos)
+
+- **problema:** 1 sandbox / nproc-1 / sem cpus-mem tinha ficado só no Olie; Locav/TV/opbed/… ainda devolviam 1g/1.5 e o manager forçava caps.
+- **por que é um problema:** mesma medição em outro projeto voltava ao pool largo e CPU limitada.
+- **resolvido como:** manager default `mem/cpus=0` para **qualquer** project (`--mem/--cpus` ou `WORKVM_SANDBOX_MEM/CPUS` / `USE_PROJECT_LIMITS=1` para teto); strip central pós-`render_compose`; plugins `project_*` → `0`; Coverage/Mutation bins já eram globais (`JOBS|1`, `nproc-1`); prewarm cov/mut = 1.
+
 ## Olie host-card: `add --group front` rebinda via Expand Repos
 
 - **problema:** `add --group front` só re-rodava ensure; com meta do card atrasado do bind seletivo, o workspace montava backoffice/landing/docs/… mesmo com `repos.json` só em `api-main`.

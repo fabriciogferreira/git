@@ -217,5 +217,31 @@ class MeasureAllTest(unittest.TestCase):
             self.assertIn("app/A.php", paths)
 
 
+class ViaPackCountTest(unittest.TestCase):
+    def test_default_is_one(self) -> None:
+        import os
+
+        os.environ.pop("WORKVM_COVERAGE_VIA_PACKS", None)
+        self.assertEqual(score.via_pack_count(), 1)
+
+    def test_zero_keeps_legacy_per_via_set(self) -> None:
+        import os
+
+        os.environ["WORKVM_COVERAGE_VIA_PACKS"] = "0"
+        try:
+            self.assertEqual(score.via_pack_count(), 0)
+        finally:
+            os.environ.pop("WORKVM_COVERAGE_VIA_PACKS", None)
+
+    def test_explicit_two(self) -> None:
+        import os
+
+        os.environ["WORKVM_COVERAGE_VIA_PACKS"] = "2"
+        try:
+            self.assertEqual(score.via_pack_count(), 2)
+        finally:
+            os.environ.pop("WORKVM_COVERAGE_VIA_PACKS", None)
+
+
 if __name__ == "__main__":
     unittest.main()

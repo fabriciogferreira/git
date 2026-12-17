@@ -87,7 +87,11 @@ services:
       - ${SB_API_GIT}:${SB_API_GIT}:ro
       - sb_artifacts:/artifacts
     environment:
-      APP_ENV: local
+      # Não fixar APP_ENV aqui. O compose costumava exportar APP_ENV=local; o
+      # PHPUnit/Pest (phpunit.xml → testing) não sobrescreve env já definida, e
+      # IdentifyLogin/IssueMagicLink/etc. só pulam reCAPTCHA em `testing` —
+      # baseline full suite virava required_token. Sem APP_ENV no processo,
+      # phpunit.xml aplica testing. O serviço `http` (e2e/slim) mantém local.
       # FrameSeeder / getTestFrame: sem isto FastRefresh re-seed → subdomain "".
       DEVELOPMENT_FRAME: devframe
       DB_CONNECTION: mysql

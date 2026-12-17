@@ -18,7 +18,8 @@ workvm-host-card-sandbox-prewarm — aquecer pools cov-<code>-i e mut-<code>-i (
       [--foreground]            # default: adequado a nohup
       [--dry-run]               # só decide/log; não create
 
-  N default = 2 (override WORKVM_HOST_CARD_PREWARM_JOBS) → 2 cov + 2 mut.
+  Coverage: WORKVM_HOST_CARD_PREWARM_COV_JOBS (default 1) → cov-<code>-0..
+  Mutation: WORKVM_HOST_CARD_PREWARM_MUT_JOBS ou PREWARM_JOBS (default 1).
   Opt-out: WORKVM_HOST_CARD_PREWARM=0.
   Lock: <card_dir>/sandbox-prewarm.lock  Pid: sandbox-prewarm.pid
   Log:  <card_dir>/sandbox-prewarm.log
@@ -103,23 +104,39 @@ if [ -z "$api_main" ] || [ ! -f "${api_main}/artisan" ]; then
     exit 0
 fi
 
-# N: prewarm conservador (2). Gate Coverage/Mutation ainda pode abrir até 4.
-n="${WORKVM_HOST_CARD_PREWARM_JOBS:-2}"
-case "$n" in
-    ''|*[!0-9]*) n=2 ;;
+# Coverage + Mutation: 1 slot cada (Pest --parallel / --mutate --parallel no slot).
+cov_n="${WORKVM_HOST_CARD_PREWARM_COV_JOBS:-1}"
+mut_n="${WORKVM_HOST_CARD_PREWARM_MUT_JOBS:-${WORKVM_HOST_CARD_PREWARM_JOBS:-1}}"
+case "$cov_n" in
+    ''|*[!0-9]*) cov_n=1 ;;
 esac
-if [ "$n" -lt 1 ]; then
-    n=2
+case "$mut_n" in
+    ''|*[!0-9]*) mut_n=1 ;;
+esac
+if [ "$cov_n" -lt 1 ]; then
+    cov_n=1
 fi
-if [ "$n" -gt 4 ]; then
-    n=4
+if [ "$mut_n" -lt 1 ]; then
+    mut_n=1
 fi
-# RAM apertada: força 2
+if [ "$cov_n" -gt 4 ]; then
+    cov_n=4
+fi
+if [ "$mut_n" -gt 4 ]; then
+    mut_n=4
+fi
+# RAM apertada: no máx. 2 slots por prefixo se alguém subiu N via env
 if [ -r /proc/meminfo ]; then
     avail_kb="$(awk '/MemAvailable:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)"
-    if [ "${avail_kb:-0}" -gt 0 ] && [ "$avail_kb" -lt 8388608 ] && [ "$n" -gt 2 ]; then
-        workvm_prewarm_log "RAM MemAvailable=${avail_kb}kB < 8GiB → n=2"
-        n=2
+    if [ "${avail_kb:-0}" -gt 0 ] && [ "$avail_kb" -lt 8388608 ]; then
+        if [ "$mut_n" -gt 2 ]; then
+            workvm_prewarm_log "RAM MemAvailable=${avail_kb}kB < 8GiB → mut_n=2"
+            mut_n=2
+        fi
+        if [ "$cov_n" -gt 2 ]; then
+            workvm_prewarm_log "RAM MemAvailable=${avail_kb}kB < 8GiB → cov_n=2"
+            cov_n=2
+        fi
     fi
 fi
 
@@ -145,24 +162,33 @@ workvm_prewarm_slot_warm() {
     esac
 }
 
-# Já todos ready (cov + mut)?
+# Já todos ready (cov_n + mut_n)?
 all_ready=1
-for ((slot = 0; slot < n; slot++)); do
-    if ! workvm_prewarm_slot_warm "cov-${safe_code}-${slot}" \
-        || ! workvm_prewarm_slot_warm "mut-${safe_code}-${slot}"; then
+for ((slot = 0; slot < cov_n; slot++)); do
+    if ! workvm_prewarm_slot_warm "cov-${safe_code}-${slot}"; then
         all_ready=0
         break
     fi
 done
 if [ "$all_ready" -eq 1 ]; then
-    workvm_prewarm_log "skip already-ready n=$n prefixes=cov,mut tip=${tip:-}"
-    printf 'prewarm=skip reason=already-ready n=%s log=%s\n' "$n" "$log_file"
+    for ((slot = 0; slot < mut_n; slot++)); do
+        if ! workvm_prewarm_slot_warm "mut-${safe_code}-${slot}"; then
+            all_ready=0
+            break
+        fi
+    done
+fi
+if [ "$all_ready" -eq 1 ]; then
+    workvm_prewarm_log "skip already-ready cov_n=$cov_n mut_n=$mut_n tip=${tip:-}"
+    printf 'prewarm=skip reason=already-ready n=%s cov_n=%s mut_n=%s log=%s\n' \
+        "$cov_n" "$cov_n" "$mut_n" "$log_file"
     exit 0
 fi
 
 if [ "$dry_run" -eq 1 ]; then
-    workvm_prewarm_log "dry-run would create cov|mut-${safe_code}-0..$((n - 1)) tip=${tip:-} api=$api_repo"
-    printf 'prewarm=dry-run n=%s prefixes=cov,mut tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
+    workvm_prewarm_log "dry-run would create cov-${safe_code}-0..$((cov_n - 1)) mut-0..$((mut_n - 1)) tip=${tip:-} api=$api_repo"
+    printf 'prewarm=dry-run n=%s cov_n=%s mut_n=%s tip=%s log=%s\n' \
+        "$cov_n" "$cov_n" "$mut_n" "${tip:-}" "$log_file"
     exit 0
 fi
 
@@ -176,9 +202,10 @@ if ! flock -n 9; then
 fi
 
 printf '%s\n' "$$" >"$pid_file"
-workvm_prewarm_log "start n=$n prefixes=cov,mut tip=${tip:-} api=$api_main bin=$SB_BIN"
+workvm_prewarm_log "start cov_n=$cov_n mut_n=$mut_n tip=${tip:-} api=$api_main bin=$SB_BIN"
 if [ "$worker" -eq 0 ]; then
-    printf 'prewarm=started n=%s tip=%s log=%s\n' "$n" "${tip:-}" "$log_file"
+    printf 'prewarm=started n=%s cov_n=%s mut_n=%s tip=%s log=%s\n' \
+        "$cov_n" "$cov_n" "$mut_n" "${tip:-}" "$log_file"
 fi
 
 create_one() {
@@ -204,19 +231,22 @@ create_one() {
 }
 
 pids=()
-for ((slot = 0; slot < n; slot++)); do
-    for prefix in cov mut; do
-        sid="${prefix}-${safe_code}-${slot}"
-        (create_one "$sid") &
-        pids+=("$!")
-    done
+for ((slot = 0; slot < cov_n; slot++)); do
+    sid="cov-${safe_code}-${slot}"
+    (create_one "$sid") &
+    pids+=("$!")
+done
+for ((slot = 0; slot < mut_n; slot++)); do
+    sid="mut-${safe_code}-${slot}"
+    (create_one "$sid") &
+    pids+=("$!")
 done
 rc=0
 for pid in "${pids[@]}"; do
     wait "$pid" || rc=1
 done
 
-workvm_prewarm_log "done rc=$rc n=$n prefixes=cov,mut"
+workvm_prewarm_log "done rc=$rc cov_n=$cov_n mut_n=$mut_n"
 rm -f "$pid_file" 2>/dev/null || true
 # flock liberado ao sair (fd 9)
 exit "$rc"

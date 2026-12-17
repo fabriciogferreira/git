@@ -10,20 +10,15 @@ workvm_sandbox_project_max() {
     printf '%s\n' "${WORKVM_SANDBOX_MAX:-0}"
 }
 
+# Uncapped by default (manager); keep hooks for WORKVM_SANDBOX_USE_PROJECT_LIMITS=1.
 workvm_sandbox_project_mem_limit() {
-    local profile="$1"
-    case "$profile" in
-        e2e) printf '1536m\n' ;;
-        *) printf '1g\n' ;;
-    esac
+    : "$1"
+    printf '0\n'
 }
 
 workvm_sandbox_project_cpus() {
-    local profile="$1"
-    case "$profile" in
-        e2e) printf '1.5\n' ;;
-        *) printf '1.0\n' ;;
-    esac
+    : "$1"
+    printf '0\n'
 }
 
 workvm_sandbox_project_repos() {

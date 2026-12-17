@@ -1336,13 +1336,10 @@ workvm_host_card_mutation_coverage_project_ok() {
     esac
 }
 
-# Default warm-pool width: Olie 4; Locav/Televisão 2 (project_max sandbox).
+# Legacy helper; Coverage/Mutation bins default to 1 sandbox (nproc-1 inside).
 workvm_host_card_mutation_coverage_default_jobs() {
-    local project="$1"
-    case "$project" in
-        olie) printf '%s\n' 4 ;;
-        *) printf '%s\n' 2 ;;
-    esac
+    : "$1"
+    printf '%s\n' 1
 }
 
 # Dispara prewarm cov-<code>-i + mut-<code>-i em background (create only; gate synca depois).
@@ -1383,8 +1380,9 @@ workvm_host_card_sandbox_prewarm_kick() {
         prewarm=dry-run*)
             # Extrai n= do dry-run se presente
             local n_echo
-            n_echo="$(printf '%s' "$line" | sed -n 's/.*n=\([0-9][0-9]*\).*/\1/p')"
-            [ -n "$n_echo" ] || n_echo="${WORKVM_HOST_CARD_PREWARM_JOBS:-2}"
+            n_echo="$(printf '%s' "$line" | sed -n 's/.*cov_n=\([0-9][0-9]*\).*/\1/p')"
+            [ -n "$n_echo" ] || n_echo="$(printf '%s' "$line" | sed -n 's/.*n=\([0-9][0-9]*\).*/\1/p')"
+            [ -n "$n_echo" ] || n_echo="${WORKVM_HOST_CARD_PREWARM_COV_JOBS:-1}"
             printf 'prewarm=started n=%s log=%s\n' "$n_echo" "$log_file"
             (
                 # shellcheck disable=SC2086

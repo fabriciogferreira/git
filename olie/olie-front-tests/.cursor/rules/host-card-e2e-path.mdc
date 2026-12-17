@@ -13,4 +13,5 @@ card’s meta clone), not `~/git/olie/olie-front-tests`.
 - Do **not** write to `~/git/olie/olie-front-tests` or legacy
   `~/git/olie/olie-e2e` outside the workspace — that triggers permission prompts.
 - When a prompt says `~/git/olie/olie-e2e` or `olie-e2e`, resolve it to this
-  workspace `olie-front-tests` folder.
+  workspace `olie-front-tests` folder (**Private E2E suites** /
+  `workflow-policy/frontend-testing.md`).

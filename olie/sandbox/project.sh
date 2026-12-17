@@ -11,24 +11,16 @@ workvm_sandbox_project_max() {
     printf '%s\n' "${WORKVM_SANDBOX_MAX:-0}"
 }
 
+# Sem teto: containers do sandbox disputam o host (mesmo padrão do host-card).
+# Override explícito: workvm-sandbox create --mem / --cpus.
 workvm_sandbox_project_mem_limit() {
-    local profile="$1"
-    case "$profile" in
-        e2e) printf '1536m\n' ;;
-        mutation) printf '1536m\n' ;;
-        *) printf '1g\n' ;;
-    esac
+    : "$1"
+    printf '0\n'
 }
 
 workvm_sandbox_project_cpus() {
-    local profile="$1"
-    case "$profile" in
-        e2e) printf '1.5\n' ;;
-        # 4 vCPU: `pest --mutate --parallel` com 3 processos por slot (ver
-        # workvm-host-card-mutation). Com 1.5 o paralelo não ganha e gera timeout.
-        mutation) printf '%s\n' "${WORKVM_SANDBOX_MUTATION_CPUS:-4}" ;;
-        *) printf '1.0\n' ;;
-    esac
+    : "$1"
+    printf '0\n'
 }
 
 workvm_sandbox_project_repos() {
@@ -421,11 +413,12 @@ workvm_sandbox_project_render_compose() {
     local wt="$3"
     local profile="$4"
     local port_base="$5"
-    local mem="${6:-1g}"
-    local cpus="${7:-1.0}"
+    local mem="${6:-0}"
+    local cpus="${7:-0}"
     local gui="${WORKVM_SANDBOX_GUI:-0}"
     local meta_repo tmpl
     local db_slug api_db testing_db redis_prefix shared=0
+    local uncapped=0
 
     meta_repo="$(workvm_sandbox_meta_repo)"
     tmpl="${meta_repo}/olie/sandbox/compose.slim.yml"
@@ -433,6 +426,16 @@ workvm_sandbox_project_render_compose() {
     api_db="api_${db_slug}"
     testing_db="testing_${db_slug}"
     redis_prefix="${db_slug}_"
+
+    case "$mem" in
+        ''|0|0g|0m|0M) mem=0 ;;
+    esac
+    case "$cpus" in
+        ''|0|0.0) cpus=0 ;;
+    esac
+    if [ "$mem" = "0" ] && [ "$cpus" = "0" ]; then
+        uncapped=1
+    fi
 
     workvm_sandbox_olie_ensure_sandbox_image || return 1
 
@@ -493,6 +496,16 @@ workvm_sandbox_project_render_compose() {
             printf 'COMPOSE_FILE=compose.yaml\n'
         fi
     } >"$compose_dir/.env"
+
+    # Sem cpus/mem_limit no YAML — CFS do host rateia (igual host-card).
+    if [ "$uncapped" -eq 1 ]; then
+        local f
+        for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.*.yml; do
+            [ -f "$f" ] || continue
+            sed -i -E '/^[[:space:]]*(mem_limit|cpus):/d' "$f"
+        done
+        workvm_sandbox_log "sandbox $id sem cpus/mem_limit (uncapped)"
+    fi
 
     if declare -F workvm_sandbox_meta_set >/dev/null; then
         if [ "$shared" = "1" ]; then

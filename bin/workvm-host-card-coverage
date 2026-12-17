@@ -4,8 +4,8 @@
 # e consumia tokens em orquestração. Manager roda isto; o agente só lê latest.json
 # e implementa gaps (lib/coverage/ARTIFACT.md).
 #
-# Default: warm pool de sandboxes, um lote Via por slot (ORCHESTRATION).
-# --jobs 1 = serial no container do host-card (forma antiga).
+# Default: um sandbox (cov-<code>-0), um lote Via packed, Pest --parallel.
+# Escape host-card serial: WORKVM_COVERAGE_HOST_SERIAL=1.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,13 +32,13 @@ workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao
   Escape hatch temporário para baseline quando tip==base → empty. Não use no
   gate normal do card.
 
-  Default: warm pool de sandboxes, N = min(lotes Via, WORKVM_COVERAGE_JOBS|default)
-  (olie default 4; locav/televisao default 2). Pool cov-<code>-i fica vivo
-  entre medições (WORKVM_COVERAGE_KEEP_POOL=1); destroy só com
-  WORKVM_COVERAGE_KEEP_POOL=0. --jobs 1 = serial no host-card (Olie; Locav
-  sem compose → use auto). WORKVM_COVERAGE_SANDBOX_IDS=… reusa pool externo.
-  PEST_TIA_LOCALLY=0. Profile sandbox = mutation (PCOV). Sync --repo =
-  api-main|LocavApi|televisao-api. Pool separado do mut-<code>-i.
+  Default: um sandbox cov-<code>-0 (WORKVM_COVERAGE_JOBS|1), Via packs = 1
+  (WORKVM_COVERAGE_VIA_PACKS). Pest --parallel usa nproc-1 (sem teto 3;
+  override: WORKVM_COVERAGE_PROCESSES). Pool fica vivo (KEEP_POOL=1).
+  Escape serial no host-card: WORKVM_COVERAGE_HOST_SERIAL=1.
+  WORKVM_COVERAGE_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
+  Profile sandbox = mutation (PCOV). Sync --repo = api-main|LocavApi|
+  televisao-api. Pool separado do mut-<code>-i.
 
 Saída:
   ~/.local/share/project-card-manager/coverage/<project>/<CODE>/latest.json
@@ -197,11 +197,11 @@ SB_BIN="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
 [ -x "$SB_BIN" ] || SB_BIN="$(command -v workvm-sandbox || true)"
 [ -x "${SB_BIN:-}" ] || SB_BIN="$HOME/git/bin/workvm-sandbox"
 
-# Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
+# Default = 1 sandbox. Multi-slot só com WORKVM_COVERAGE_JOBS / --jobs N>1.
 if [ "$jobs_n" = "auto" ]; then
-    jobs_n="${WORKVM_COVERAGE_JOBS:-$(workvm_host_card_mutation_coverage_default_jobs "$project")}"
+    jobs_n="${WORKVM_COVERAGE_JOBS:-1}"
     case "$jobs_n" in
-        ''|*[!0-9]*) jobs_n="$(workvm_host_card_mutation_coverage_default_jobs "$project")" ;;
+        ''|*[!0-9]*) jobs_n=1 ;;
     esac
     if [ "$job_count" -lt "$jobs_n" ]; then
         jobs_n="$job_count"
@@ -211,25 +211,22 @@ if [ "$jobs_n" = "auto" ]; then
     fi
 fi
 
-# Televisão host-card = serviço `backend` sem PCOV. Com 1 lote Via, auto virava
-# jobs=1 serial e `compose exec app` → `service "app" is not running` / sem coverage.
-# Locav host-card é shared-data-only: com 1 lote o serial sai em
-# `jobs=1 precisa de compose no host-card (locav)`.
-# Force sandbox pool mesmo com N=1 (imagem :sandbox tem PCOV).
+# Sandbox pool sempre que há lotes Via (PCOV na imagem :sandbox). Escape
+# host-card serial só com WORKVM_COVERAGE_HOST_SERIAL=1.
 use_sandbox_pool=0
 if [ "$job_count" -eq 0 ]; then
     :
-elif [ "$jobs_n" -gt 1 ]; then
-    use_sandbox_pool=1
-elif [ "$project" = "televisao" ] || [ "$project" = "locav" ]; then
-    use_sandbox_pool=1
+elif [ "${WORKVM_COVERAGE_HOST_SERIAL:-0}" = "1" ]; then
+    use_sandbox_pool=0
     jobs_n=1
+else
+    use_sandbox_pool=1
 fi
 
 if [ "$job_count" -eq 0 ]; then
     workvm_host_card_log "nenhum lote Via a medir — scoring só ledger/skip"
 elif [ "$use_sandbox_pool" -eq 1 ]; then
-    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox Via-batch parallel)"
+    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox; Pest --parallel no slot)"
 
     workvm_coverage_copy_sb_job_log() {
         local sid="$1" job_id="$2" dest="$3"
@@ -273,22 +270,33 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
 
     # Temp phpunit: suite workvm-coverage (ParaTest = 1 path) + <source> só dos
     # app/*.php do batch (A1). Coverage via --coverage-clover (A2), sem tabela texto.
-    # Opt-out parallel: WORKVM_COVERAGE_PROCESSES=1. Opt-out A1: WORKVM_COVERAGE_FULL_SOURCE=1.
-    # Opt-out A2 (legado texto): WORKVM_COVERAGE_TEXT=1.
+    # Processos: nproc-1 (sem teto). Override: WORKVM_COVERAGE_PROCESSES=N (=1 opt-out parallel).
+    # Opt-out A1: WORKVM_COVERAGE_FULL_SOURCE=1. Opt-out A2 (texto): WORKVM_COVERAGE_TEXT=1.
     PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/phpunit_temp.py" "$ROOT/lib/coverage/phpunit_temp.py")"
     CLOVER_NAME=".workvm-coverage-clover.xml"
     workvm_coverage_slot_processes() {
-        local sid="$1" cap cpus n
-        cap="${WORKVM_COVERAGE_PROCESSES:-3}"
-        case "$cap" in
-            ''|*[!0-9]*) cap=3 ;;
-        esac
-        cpus="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('cpus',''))" 2>/dev/null || true)"
-        n="$(python3 -c "import sys;print(max(1, int(float(sys.argv[1] or 0)) - 1))" "$cpus" 2>/dev/null || echo 1)"
-        if [ "$n" -gt "$cap" ]; then
-            n="$cap"
+        local sid="$1" n host_n
+        # sid reserved for future per-slot hints; host nproc is the source of truth
+        # when the sandbox has no cpus/mem caps.
+        : "$sid"
+        if [ -n "${WORKVM_COVERAGE_PROCESSES:-}" ]; then
+            n="${WORKVM_COVERAGE_PROCESSES}"
+            case "$n" in
+                ''|*[!0-9]*) n=1 ;;
+            esac
+            if [ "$n" -lt 1 ]; then
+                n=1
+            fi
+            printf '%s\n' "$n"
+            return 0
         fi
-        if [ "$n" -lt 1 ]; then
+        host_n="$(nproc 2>/dev/null || echo 2)"
+        case "$host_n" in
+            ''|*[!0-9]*) host_n=2 ;;
+        esac
+        if [ "$host_n" -gt 1 ]; then
+            n=$((host_n - 1))
+        else
             n=1
         fi
         printf '%s\n' "$n"
@@ -459,13 +467,13 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
         done
     fi
 else
-    # --- serial no host-card (Olie escape --jobs 1; TV vai pelo pool acima) ---
+    # --- serial no host-card (WORKVM_COVERAGE_HOST_SERIAL=1) ---
     php_svc="$(workvm_host_card_php_compose_service "$project")"
-    workvm_host_card_log "jobs=1 (serial host-card, service=$php_svc)"
+    workvm_host_card_log "jobs=1 (serial host-card HOST_SERIAL=1, service=$php_svc)"
     if [ ! -d "$compose_dir" ] \
         || { [ ! -f "$compose_dir/compose.yaml" ] && [ ! -f "$compose_dir/compose.yml" ] \
             && [ ! -f "$compose_dir/docker-compose.yml" ] && [ ! -f "$compose_dir/compose.slim.yml" ]; }; then
-        workvm_host_card_log "jobs=1 precisa de compose no host-card ($project). Use --jobs auto (sandbox)."
+        workvm_host_card_log "HOST_SERIAL precisa de compose no host-card ($project). Use --jobs auto (sandbox)."
         exit 1
     fi
     # Após reboot do Docker o PHP fica Exited (restart=no).

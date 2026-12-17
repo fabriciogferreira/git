@@ -81,14 +81,35 @@ workvm_sandbox_create() {
         return 1
     fi
 
-    if [ -z "$mem_limit" ] && declare -F workvm_sandbox_project_mem_limit >/dev/null; then
-        mem_limit="$(workvm_sandbox_project_mem_limit "$profile")"
+    # Default uncapped for every project (Coverage/Mutation: nproc-1 no host).
+    # Caps só via --mem/--cpus, WORKVM_SANDBOX_MEM/CPUS, ou
+    # WORKVM_SANDBOX_USE_PROJECT_LIMITS=1 (legado por plugin).
+    if [ -z "$mem_limit" ]; then
+        if [ -n "${WORKVM_SANDBOX_MEM:-}" ]; then
+            mem_limit="$WORKVM_SANDBOX_MEM"
+        elif [ "${WORKVM_SANDBOX_USE_PROJECT_LIMITS:-0}" = "1" ] \
+            && declare -F workvm_sandbox_project_mem_limit >/dev/null; then
+            mem_limit="$(workvm_sandbox_project_mem_limit "$profile")"
+        else
+            mem_limit=0
+        fi
     fi
-    mem_limit="${mem_limit:-1g}"
-    if [ -z "$cpus" ] && declare -F workvm_sandbox_project_cpus >/dev/null; then
-        cpus="$(workvm_sandbox_project_cpus "$profile")"
+    if [ -z "$cpus" ]; then
+        if [ -n "${WORKVM_SANDBOX_CPUS:-}" ]; then
+            cpus="$WORKVM_SANDBOX_CPUS"
+        elif [ "${WORKVM_SANDBOX_USE_PROJECT_LIMITS:-0}" = "1" ] \
+            && declare -F workvm_sandbox_project_cpus >/dev/null; then
+            cpus="$(workvm_sandbox_project_cpus "$profile")"
+        else
+            cpus=0
+        fi
     fi
-    cpus="${cpus:-1.0}"
+    case "$mem_limit" in
+        ''|0|0g|0m|0M) mem_limit=0 ;;
+    esac
+    case "$cpus" in
+        ''|0|0.0) cpus=0 ;;
+    esac
 
     local created
     created="$(workvm_sandbox_now_iso)"

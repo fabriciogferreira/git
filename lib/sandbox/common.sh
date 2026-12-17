@@ -23,6 +23,17 @@ workvm_sandbox_log() {
     printf 'workvm-sandbox: %s\n' "$*" >&2
 }
 
+# Remove hard cpus/mem_limit do compose do sandbox (host CFS rateia).
+# Uso após render_compose quando mem/cpus do create são 0 / uncapped.
+workvm_sandbox_strip_compose_resource_limits() {
+    local compose_dir="$1"
+    local f
+    for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.yml "$compose_dir"/compose.*.yml; do
+        [ -f "$f" ] || continue
+        sed -i -E '/^[[:space:]]*(mem_limit|cpus):/d' "$f"
+    done
+}
+
 # Pré-voo Docker: distingue sock oculto (sandbox do agent), EACCES (fora do
 # grupo docker) e daemon parado — para não virar "imagem ausente" falso.
 workvm_sandbox_docker_ok() {

@@ -114,10 +114,11 @@ coverage/testes correm (paralelo em sandboxes), não a regra de outcome.
 O manager (`workvm-host-card-mutation` / `workvm-host-card-coverage`, default
 `--jobs auto`) espelha o padrão Olie no projeto `televisao`:
 
-- Mutation: pool `mut-<code>-i`, um `*Test.php` por slot, `KEEP_POOL=1`,
-  `N = min(restantes, WORKVM_MUTATION_JOBS|2)` (teto sandbox TV = 2).
-- Coverage: pool `cov-<code>-i` (profile `mutation`/PCOV), um lote Via por
-  slot, `N = min(lotes, WORKVM_COVERAGE_JOBS|2)`.
+- Mutation: um sandbox `mut-<code>-0`, fila de `*Test.php`, `KEEP_POOL=1`,
+  `N = min(restantes, WORKVM_MUTATION_JOBS|1)`, Pest `--mutate --parallel` =
+  nproc-1.
+- Coverage: um sandbox `cov-<code>-0` (profile `mutation`/PCOV), Via packs=1,
+  `N = min(lotes, WORKVM_COVERAGE_JOBS|1)`, Pest `--parallel` = nproc-1.
 - Sync: `--project televisao --repo televisao-api` a partir do clone/card API.
 - Escape: `--jobs 1` = serial no compose do host-card (quando existir).
 

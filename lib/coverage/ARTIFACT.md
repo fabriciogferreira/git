@@ -57,16 +57,16 @@ Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo
 
 `bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto]`.
 
-Default `--jobs auto`: warm pool `cov-<code>-i` (profile `mutation`), um lote
-Via por slot, `WORKVM_COVERAGE_KEEP_POOL=1`. Televisão e Locav com 1 lote Via
-também usam o pool (Televisão: serviço `backend` sem PCOV; Locav: host-card
-shared-data-only, sem compose de app). Escape Olie `--jobs 1` = serial no
-host-card com `workvm_host_card_php_compose_service` + `ensure_stack_running`.
-Contrato de logs (`pest/batch-N.log` + `.vias`) não muda — só o wall clock.
+Default `--jobs auto`: um sandbox `cov-<code>-0` (profile `mutation`),
+`WORKVM_COVERAGE_JOBS|1`, `WORKVM_COVERAGE_KEEP_POOL=1`. Locav/Televisão
+também usam o pool (PCOV na imagem `:sandbox`). Escape serial no host-card:
+`WORKVM_COVERAGE_HOST_SERIAL=1`. Contrato de logs (`pest/batch-N.log` +
+`.vias`) não muda — só o wall clock.
 
-`WORKVM_COVERAGE_VIA_PACKS` (default `2`): agrupa conjuntos Via distintos em
-N jobs densos de `pest --coverage` (menos ondas). `0` = legado (um job por
-conjunto Via). Arquivos sem Via ficam num batch vazio (sem Pest).
+`WORKVM_COVERAGE_VIA_PACKS` (default `1`): um job denso de `pest --coverage`
+(paralelismo = Pest `--parallel`). `0` = legado (um job por conjunto Via).
+`N>1` = até N packs (ondas multi-sandbox). Arquivos sem Via ficam num batch
+vazio (sem Pest).
 
 No slot, cada batch gera `.workvm-coverage-phpunit.xml` via
 `lib/coverage/phpunit_temp.py` (não altera o `phpunit.xml` do repo; temp apagado
@@ -81,9 +81,8 @@ após o job):
    parseia Clover (fallback: tabela Pest legada). Opt-out texto:
    `WORKVM_COVERAGE_TEXT=1`.
 
-`--parallel` default (`WORKVM_COVERAGE_PROCESSES`, default 3; `floor(cpus)-1`
-capped). Opt-out: `WORKVM_COVERAGE_PROCESSES=1` (mesmo temp/suite/source, sem
-`--parallel`).
+`--parallel` default: `nproc-1` (sem teto). Override explícito:
+`WORKVM_COVERAGE_PROCESSES=N`. Opt-out parallel: `=1` (mesmo temp/suite/source).
 
 ## Fluxo
 

@@ -1048,8 +1048,8 @@ def write_plan(
         )
 
     # Group by Via set. Empty-Via files share one batch (no Pest). Non-empty groups
-    # are packed into WORKVM_COVERAGE_VIA_PACKS denser pest --coverage jobs (default 2)
-    # so warm Coverage does fewer Pest bootstraps / waves.
+    # are packed into WORKVM_COVERAGE_VIA_PACKS denser pest --coverage jobs (default 1)
+    # so one sandbox can run a single Pest --parallel job over the change-set.
     by_via: dict[str, list[dict[str, Any]]] = {}
     no_via: list[dict[str, Any]] = []
     for item in remaining:
@@ -1083,14 +1083,15 @@ def write_plan(
 def via_pack_count() -> int:
     """How many Pest --coverage packs for non-empty Via groups.
 
-    0 / unset behavior: default 2 (densify). Set WORKVM_COVERAGE_VIA_PACKS=0 to
-    keep one Pest job per distinct Via set (legacy).
+    Unset → default 1 (one dense Pest --parallel job). Set
+    WORKVM_COVERAGE_VIA_PACKS=0 to keep one Pest job per distinct Via set
+    (legacy). N>1 packs into that many jobs (multi-sandbox waves).
     """
-    raw = (os.environ.get("WORKVM_COVERAGE_VIA_PACKS") or "2").strip()
+    raw = (os.environ.get("WORKVM_COVERAGE_VIA_PACKS") or "1").strip()
     try:
         n = int(raw)
     except ValueError:
-        return 2
+        return 1
     return max(0, n)
 
 

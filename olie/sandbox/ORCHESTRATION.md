@@ -138,11 +138,11 @@ mesmo SHA pode falhar em `olie-fronts` (ref inexistente); para mutation/
 coverage o que importa é o `api-main` no tip.
 
 **Prewarm no open/ensure (host-card):** depois do ensure com API no worktree,
-`workvm-host-card-sandbox-prewarm` sobe em background `cov-<code>-0..N-1`
-**e** `mut-<code>-0..N-1` (`N=2` default → 4 sandboxes;
-`WORKVM_HOST_CARD_PREWARM_JOBS` override) com `--from-commit` — **só create**,
-sem sync. Pools continuam separados. Coverage/Mutation reusam `ready`/`idle`
-e syncam dirty no gate (TIMINGS: ~90% do wall frio era bootstrap). Skip:
+`workvm-host-card-sandbox-prewarm` sobe em background `cov-<code>-0..cov_n-1`
+**e** `mut-<code>-0..mut_n-1` (`cov_n=1` / `mut_n=1` default → 2 sandboxes;
+`WORKVM_HOST_CARD_PREWARM_COV_JOBS` / `…_MUT_JOBS` ou `PREWARM_JOBS` para mut)
+com `--from-commit` — **só create**, sem sync. Pools continuam separados.
+Coverage/Mutation reusam `ready`/`idle` e syncam dirty no gate. Skip:
 front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`. Singleflight:
 `sandbox-prewarm.lock`; destroy cancela `sandbox-prewarm.pid` e derruba
 `cov-*` **e** `mut-*`. Eco no ensure: `prewarm=started|skip …`.
@@ -163,15 +163,19 @@ FastRefresh — não use storage/app como fonte da verdade do skip (DOP-1302).
 
 ---
 
-## Coverage: warm pool + fila por lote Via
+## Coverage: um sandbox + Pest `--parallel`
 
-O manager (`workvm-host-card-coverage`, default `--jobs auto`) espelha o
-mutation: pool `cov-<code>-i` (profile `mutation` / PCOV), um **lote Via**
-(`plan.json` batches) por slot, `KEEP_POOL=1` entre medições, `PEST_TIA_LOCALLY=0`.
-`N = min(lotes_com_via, WORKVM_COVERAGE_JOBS|4)`. `--jobs 1` = serial no
-host-card. Pool **separado** de `mut-<code>-i` (não misturar coverage∥mutation
-no mesmo sandbox). Escape: `WORKVM_COVERAGE_KEEP_POOL=0` destroy ao fim;
+O manager (`workvm-host-card-coverage`, default `--jobs auto`) usa **um**
+sandbox `cov-<code>-0` (profile `mutation` / PCOV), Via packs default **1**
+(`WORKVM_COVERAGE_VIA_PACKS`), `KEEP_POOL=1`, `PEST_TIA_LOCALLY=0`.
+`N = min(lotes_com_via, WORKVM_COVERAGE_JOBS|1)`. Dentro do slot: Pest
+`--parallel` com `nproc-1` (sem teto; override `WORKVM_COVERAGE_PROCESSES`).
+Sandbox Olie **sem** `cpus`/`mem_limit` (disputa o host). Pool **separado**
+de `mut-<code>-i`. Escape serial no host-card:
+`WORKVM_COVERAGE_HOST_SERIAL=1`. Escape destroy: `WORKVM_COVERAGE_KEEP_POOL=0`;
 `WORKVM_COVERAGE_SANDBOX_IDS=…` reusa pool externo.
+
+Pools antigos com 4 vCPU/1536m: destroy + recreate para herdar uncapped.
 
 ```bash
 # tip = git -C "$api_worktree/api-main" rev-parse HEAD
@@ -184,26 +188,27 @@ no mesmo sandbox). Escape: `WORKVM_COVERAGE_KEEP_POOL=0` destroy ao fim;
 
 ---
 
-## Mutation: warm pool + fila por arquivo
+## Mutation: um sandbox + Pest `--mutate --parallel`
 
-O manager (`workvm-host-card-mutation`, default `--jobs auto`) já faz este
-dreno: pool `mut-<code>-i`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1 entre
-medições (bench DOP-1136: warm ~3.3× vs serial no host-card; frio sem patch
-de `phpunit` era pior). `--jobs 1` = serial no host-card.
+O manager (`workvm-host-card-mutation`, default `--jobs auto`) usa **um**
+sandbox `mut-<code>-0`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1.
+`N = min(arquivos, WORKVM_MUTATION_JOBS|1)`. Vários `*Test.php` entram em
+**fila** no mesmo slot (um arquivo por vez). Escape host-card:
+`WORKVM_MUTATION_HOST_SERIAL=1`.
 
-Dentro de cada slot o `--mutate` roda com `--parallel` e
-`OMP_NUM_THREADS=floor(cpus)-1` (teto `WORKVM_MUTATION_PROCESSES`, default 3;
-perfil `mutation` = 4 vCPU, `WORKVM_SANDBOX_MUTATION_CPUS`). Nunca
-`--processes=N` (vaza para os filhos do plugin → exit 2 → tudo "tested").
-O job exporta `WORKVM_SANDBOX_PARALLEL_WORKERS=N` e o `before_job` importa o
-dump em `testing_sb_*_test_1..N` + carimba FastRefresh; sem isso os workers
-frios estouram o timeout por mutante e o score infla. Slot com <2 vCPU (pool
-antigo) fica serial — destrua o pool para recriar com 4 vCPU.
+Dentro do slot o `--mutate` roda com `--parallel` e
+`OMP_NUM_THREADS=nproc-1` (sem teto; override `WORKVM_MUTATION_PROCESSES`).
+Nunca `--processes=N` (vaza para os filhos do plugin → exit 2 → tudo
+"tested"). O job exporta `WORKVM_SANDBOX_PARALLEL_WORKERS=N` e o `before_job`
+importa o dump em `testing_sb_*_test_1..N` + carimba FastRefresh. Sandbox
+Olie **sem** `cpus`/`mem_limit`. Pools antigos com 4 vCPU: destroy+recreate.
 
 1. Lista os `*Test.php` do change-set (mesma regra do prompt).
-2. Monta pool de **N** slots (`N = min(restantes, 4)`, ou `2` se RAM apertada): own-card **adota** sandboxes ready do coverage e só `create --from-commit <tip>` o shortfall; dispatcher ∥ coverage → pool novo. Opcional: `WORKVM_MUTATION_JOBS=N` / `WORKVM_SANDBOX_MAX=N`.
-3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina, **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty; sem destroy entre arquivos do dreno). `after_sync` / `before_job` re-patcham `phpunit` `testing_sb_*`+`force` (sync senão apaga o patch → migrate frio no `api_sb_*`).
-4. Em cada job: **um** `--class` por run (FQCN do pool que aquele teste exercita — não o pool inteiro; bench DOP-1281 ~1.6×). Multi-`--class` no mesmo `pest --mutate` é não confiável (R7: 0 files / só 1 file).
+2. Monta pool de **N** slots (`N = min(restantes, WORKVM_MUTATION_JOBS|1)`).
+3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina,
+   **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty).
+4. Em cada job: **um** `--class` por run (FQCN do pool que aquele teste
+   exercita). Multi-`--class` no mesmo `pest --mutate` é não confiável.
 
 ```bash
 # tip = git -C "$api_worktree/api-main" rev-parse HEAD  (host-card meta.json)

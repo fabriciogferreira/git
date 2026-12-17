@@ -29,14 +29,13 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
   Escape hatch temporário para baseline quando tip==base → empty. LocavApi tem
   ~100+ testes — wall-clock alto. Não use no gate normal do card.
 
-  Default: warm pool de sandboxes, N = min(restantes, WORKVM_MUTATION_JOBS|default)
-  (olie default 4; locav/televisao default 2 = sandbox project_max). Pool
-  mut-<code>-i fica vivo entre medições (WORKVM_MUTATION_KEEP_POOL=1); destroy
-  só com WORKVM_MUTATION_KEEP_POOL=0. --jobs 1 = serial no container do host-card
-  (Olie; Locav sem compose namespaced → use auto). WORKVM_MUTATION_SANDBOX_IDS=
-  id1,id2,… reusa pool externo. PEST_TIA_LOCALLY=0. Sync --repo = api-main|
-  LocavApi|televisao-api. Sync skip quando tip já stamped e api-main clean
-  (mesmo padrão do Coverage).
+  Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Dentro do slot:
+  pest --mutate --parallel com nproc-1 (sem teto; override
+  WORKVM_MUTATION_PROCESSES). Pool vivo (KEEP_POOL=1). Escape serial no
+  host-card: WORKVM_MUTATION_HOST_SERIAL=1. WORKVM_MUTATION_SANDBOX_IDS=…
+  reusa pool externo. PEST_TIA_LOCALLY=0. Sync --repo = api-main|LocavApi|
+  televisao-api. Sync skip quando tip já stamped e api-main clean
+  (mesmo padrão do Coverage). Sandbox Olie sem cpus/mem_limit.
 
 Saída:
   ~/.local/share/project-card-manager/mutation/<project>/<CODE>/latest.json
@@ -186,11 +185,11 @@ mkdir -p "$run_dir/mutate/_by_class"
 jobs_json="$run_dir/jobs.json"
 job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
 
-# Default = warm pool (ORCHESTRATION). --jobs 1 força serial host-card.
+# Default = 1 sandbox. Multi-slot só com WORKVM_MUTATION_JOBS / --jobs N>1.
 if [ "$jobs_n" = "auto" ]; then
-    jobs_n="${WORKVM_MUTATION_JOBS:-$(workvm_host_card_mutation_coverage_default_jobs "$project")}"
+    jobs_n="${WORKVM_MUTATION_JOBS:-1}"
     case "$jobs_n" in
-        ''|*[!0-9]*) jobs_n="$(workvm_host_card_mutation_coverage_default_jobs "$project")" ;;
+        ''|*[!0-9]*) jobs_n=1 ;;
     esac
     if [ "$job_count" -lt "$jobs_n" ]; then
         jobs_n="$job_count"
@@ -267,22 +266,30 @@ export -f workvm_mutation_recreate_slot
 export -f workvm_host_card_log
 export api_main api_repo
 
-# Processos do `pest --mutate --parallel` no slot: floor(cpus)-1, teto
-# WORKVM_MUTATION_PROCESSES (default 3). Slot com <2 vCPU (pool antigo de 1.5)
-# fica serial: processo disputando CPU estoura o timeout por mutante, e
-# timeout conta como morto.
+# Processos do `pest --mutate --parallel`: nproc-1 (sem teto). Override
+# explícito: WORKVM_MUTATION_PROCESSES=N (=1 → serial). Sandbox Olie uncapped
+# não tem meta cpus útil — host nproc é a fonte da verdade.
 workvm_mutation_slot_processes() {
-    local sid="$1" cap cpus n
-    cap="${WORKVM_MUTATION_PROCESSES:-3}"
-    case "$cap" in
-        ''|*[!0-9]*) cap=3 ;;
-    esac
-    cpus="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('cpus',''))" 2>/dev/null || true)"
-    n="$(python3 -c "import sys;print(max(1, int(float(sys.argv[1] or 0)) - 1))" "$cpus" 2>/dev/null || echo 1)"
-    if [ "$n" -gt "$cap" ]; then
-        n="$cap"
+    local sid="$1" n host_n
+    : "$sid"
+    if [ -n "${WORKVM_MUTATION_PROCESSES:-}" ]; then
+        n="${WORKVM_MUTATION_PROCESSES}"
+        case "$n" in
+            ''|*[!0-9]*) n=1 ;;
+        esac
+        if [ "$n" -lt 1 ]; then
+            n=1
+        fi
+        printf '%s\n' "$n"
+        return 0
     fi
-    if [ "$n" -lt 1 ]; then
+    host_n="$(nproc 2>/dev/null || echo 2)"
+    case "$host_n" in
+        ''|*[!0-9]*) host_n=2 ;;
+    esac
+    if [ "$host_n" -gt 1 ]; then
+        n=$((host_n - 1))
+    else
         n=1
     fi
     printf '%s\n' "$n"
@@ -407,11 +414,18 @@ workvm_mutation_run_file_on_sandbox() {
 export -f workvm_mutation_run_file_on_sandbox
 export SB_BIN run_dir project api_main api_repo
 
-# Locav host-card é shared-data-only. Com um arquivo, auto reduz jobs para 1 e
-# o serial sai em `jobs=1 precisa de compose app no host-card (locav)`.
-if [ "$jobs_n" -gt 1 ] || [ "$project" = "locav" ]; then
-    # --- warm pool: um *Test.php por sandbox, reusa slots entre ondas ---
-    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox file-parallel)"
+# Sandbox pool sempre (PCOV / Locav sem compose app). Escape host-card:
+# WORKVM_MUTATION_HOST_SERIAL=1. Com N=1, vários *Test.php entram em fila no
+# mesmo mut-<code>-0 (um arquivo por vez; Pest --parallel dentro do mutate).
+use_sandbox_pool=1
+if [ "${WORKVM_MUTATION_HOST_SERIAL:-0}" = "1" ]; then
+    use_sandbox_pool=0
+    jobs_n=1
+fi
+
+if [ "$use_sandbox_pool" -eq 1 ]; then
+    # --- warm pool: um *Test.php por sandbox slot; N=1 → fila no mesmo slot ---
+    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox; Pest --mutate --parallel no slot)"
     pool=()
     owned_pool=0
     tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
@@ -518,7 +532,8 @@ if [ "$jobs_n" -gt 1 ] || [ "$project" = "locav" ]; then
         done
     fi
 else
-    # --- serial no host-card (Olie; TV se compose app existir) ---
+    # --- serial no host-card (WORKVM_MUTATION_HOST_SERIAL=1) ---
+    workvm_host_card_log "jobs=1 (serial host-card HOST_SERIAL=1)"
     if [ ! -d "$compose_dir" ] \
         || { [ ! -f "$compose_dir/compose.yaml" ] && [ ! -f "$compose_dir/compose.yml" ] \
             && [ ! -f "$compose_dir/docker-compose.yml" ] && [ ! -f "$compose_dir/compose.slim.yml" ]; }; then

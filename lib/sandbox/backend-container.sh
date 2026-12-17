@@ -84,6 +84,17 @@ workvm_sandbox_container_create() {
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${backend_mem}" "${backend_cpus}" || return 1
 
+    case "${backend_mem:-0}" in
+        ''|0|0g|0m|0M)
+            case "${backend_cpus:-0}" in
+                ''|0|0.0)
+                    workvm_sandbox_strip_compose_resource_limits "$compose_dir"
+                    workvm_sandbox_log "sandbox $id sem cpus/mem_limit (uncapped)"
+                    ;;
+            esac
+            ;;
+    esac
+
     workvm_sandbox_log "compose up ($project_name profile=$profile)"
     workvm_sandbox_container_compose_up_with_subnet_retry "$id" "$project" "$project_name" "$profile" || return 1
 
@@ -378,6 +389,16 @@ workvm_sandbox_container_publish_gui() {
         workvm_sandbox_project_render_compose \
         "$id" "$compose_dir" "$wt" "$profile" "$port_base" \
         "${mem}" "${cpus}" || return 1
+
+    case "${mem:-0}" in
+        ''|0|0g|0m|0M)
+            case "${cpus:-0}" in
+                ''|0|0.0)
+                    workvm_sandbox_strip_compose_resource_limits "$compose_dir"
+                    ;;
+            esac
+            ;;
+    esac
 
     workvm_sandbox_container_compose "$id" --profile "$profile" up -d --remove-orphans
 }
