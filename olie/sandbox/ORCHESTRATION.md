@@ -188,39 +188,37 @@ Pools antigos com 4 vCPU/1536m: destroy + recreate para herdar uncapped.
 
 ---
 
-## Mutation: um sandbox + Pest `--mutate --parallel`
+## Mutation: um sandbox + mutate **packed** + Pest `--parallel`
 
 O manager (`workvm-host-card-mutation`, default `--jobs auto`) usa **um**
 sandbox `mut-<code>-0`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1.
-`N = min(arquivos, WORKVM_MUTATION_JOBS|1)`. Vários `*Test.php` entram em
-**fila** no mesmo slot (um arquivo por vez). Escape host-card:
-`WORKVM_MUTATION_HOST_SERIAL=1`.
+`N = min(arquivos, WORKVM_MUTATION_JOBS|1)` para **baselines** em onda.
+Escape host-card: `WORKVM_MUTATION_HOST_SERIAL=1` (sempre 1 `--class`/run).
 
-Dentro do slot o `--mutate` roda com `--parallel` e
-`OMP_NUM_THREADS=nproc-1` (sem teto; override `WORKVM_MUTATION_PROCESSES`).
-Nunca `--processes=N` (vaza para os filhos do plugin → exit 2 → tudo
-"tested"). O job exporta `WORKVM_SANDBOX_PARALLEL_WORKERS=N` e o `before_job`
-importa o dump em `testing_sb_*_test_1..N` + carimba FastRefresh. Sandbox
-Olie **sem** `cpus`/`mem_limit`. Pools antigos com 4 vCPU: destroy+recreate.
+**Default (PACK=1):** após baselines OK, um único `pest --mutate`:
 
-1. Lista os `*Test.php` do change-set (mesma regra do prompt).
-2. Monta pool de **N** slots (`N = min(restantes, WORKVM_MUTATION_JOBS|1)`).
-3. Atribui no máximo **um arquivo por sandbox** em voo; quando um termina,
-   **reusa** o mesmo sandbox para o próximo (`workvm-sandbox sync` dirty).
-4. Em cada job: **um** `--class` por run (FQCN do pool que aquele teste
-   exercita). Multi-`--class` no mesmo `pest --mutate` é não confiável.
+1. Suite efêmera `workvm-mutation` (`lib/mutation/phpunit_temp.py`) — ParaTest
+   aceita 1 path.
+2. `mutates(FQCN)` injetado **só no sandbox** (`lib/mutation/mutates_inject.py`);
+   strip ao fim. **Não** commit no produto.
+3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` (nunca
+   `--processes=N`). Fan-out do log → `mutate/<via>/<FQCN>.log` para o score.
+4. Opt-out: `WORKVM_MUTATION_PACK=0` → legado 1 `--class` por run + dedupe
+   `_by_class`. Multi-`--class` no mesmo pest continua **não** confiável.
+
+Bench TV-281: 10 FQCNs **222s → 41s** (~5.4×) vs fila de `--class` (baseline
+cheia × N). Spike: `lib/mutation/spikes/tv-281/` +
+`lib/mutation/mutation-parallel-experiments.md`.
 
 ```bash
 # tip = git -C "$api_worktree/api-main" rev-parse HEAD  (host-card meta.json)
-# adopt coverage leftovers, create shortfall, then for each file on a free slot:
 ~/git/bin/workvm-sandbox create --name "$id" --project olie --profile mutation --from-commit "$tip"
 ~/git/bin/workvm-sandbox sync "$id" --from "$api_worktree/api-main"
-# path (nunca inventar dest): ~/git/bin/workvm-sandbox path "$id"   # …/.sandboxes/<id>/api-main
-~/git/bin/workvm-sandbox job run "$id" -- php artisan test --compact "$file"
-# --class: single-quote with ONE backslash (not App\\… inside quotes → 0 Mutations)
+~/git/bin/workvm-sandbox job run "$id" -- php artisan test --compact "$file"   # baseline / Via
+# packed (manager): --configuration=.workvm-mutation-phpunit.xml --testsuite=workvm-mutation
+# legado PACK=0 — quoting canônico de --class:
 ~/git/bin/workvm-sandbox job run "$id" -- vendor/bin/pest --mutate --covered-only --min=100 \
   --ignore-min-score-on-zero-mutations '--class=App\Services\Example' "$file"
-# destroy the pool after the *mutation* drain (own-card kept coverage pool until here)
 ```
 
 5. Agrega findings / XDG mutation ledger; o dispatcher só então libera o outcome.

@@ -2,7 +2,7 @@
 
 Personal WorkVM stack for **in-scope mutation** on `api-main`. Skip when there is no backend.
 
-**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, Pest `--mutate --parallel` = nproc-1). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = nproc-1). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
 **Do not** `@` / Read ledger stubs or the XDG ledger for planning — Agent source: `latest.json` only. Manager upserts **pass** rows; for true `equivalent`s the agent upserts via bridge (below), never a sandboxed Path write to XDG.  
@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `olie` → card.
-2. Script: change-set `*Test.php` → baseline → `pest --mutate --covered-only` (one `--class` per run; **FQCN deduped** via `mutate/_by_class` so the same class is not remutated for every dirty Via) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
+2. Script: change-set `*Test.php` → baseline → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run with `_by_class` dedupe) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:

@@ -2,8 +2,12 @@
 """Mutation change-set scoring + artifact writer for the project-card manager.
 
 Problema: medir pest --mutate no chat gasta tokens. Este módulo planeja
-(*Test.php → --class), parseia UNTESTED in-scope e grava latest.json para o
+(*Test.php → FQCNs), parseia UNTESTED in-scope e grava latest.json para o
 agente só apertar asserts (lib/mutation/ARTIFACT.md).
+
+O medidor default empacota mutates num único pest (suite workvm-mutation);
+os logs ainda chegam em mutate/<via>/<FQCN>.log via fan-out — este score
+não muda.
 """
 
 from __future__ import annotations

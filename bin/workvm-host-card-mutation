@@ -29,13 +29,15 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
   Escape hatch temporário para baseline quando tip==base → empty. LocavApi tem
   ~100+ testes — wall-clock alto. Não use no gate normal do card.
 
-  Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Dentro do slot:
-  pest --mutate --parallel com nproc-1 (sem teto; override
-  WORKVM_MUTATION_PROCESSES). Pool vivo (KEEP_POOL=1). Escape serial no
-  host-card: WORKVM_MUTATION_HOST_SERIAL=1. WORKVM_MUTATION_SANDBOX_IDS=…
-  reusa pool externo. PEST_TIA_LOCALLY=0. Sync --repo = api-main|LocavApi|
-  televisao-api. Sync skip quando tip já stamped e api-main clean
-  (mesmo padrão do Coverage). Sandbox Olie sem cpus/mem_limit.
+  Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Baselines por
+  *Test.php; mutate empacotado (suite workvm-mutation + mutates() no sandbox
+  + pest --mutate --parallel, nproc-1). Opt-out pack:
+  WORKVM_MUTATION_PACK=0 (volta a 1 --class por run). Override processos:
+  WORKVM_MUTATION_PROCESSES. Pool vivo (KEEP_POOL=1). Escape serial no
+  host-card: WORKVM_MUTATION_HOST_SERIAL=1 (sempre --class; sem inject).
+  WORKVM_MUTATION_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
+  Sync --repo = api-main|LocavApi|televisao-api. Sync skip quando tip já
+  stamped e api-main clean. Sandbox Olie sem cpus/mem_limit.
 
 Saída:
   ~/.local/share/project-card-manager/mutation/<project>/<CODE>/latest.json
@@ -96,10 +98,14 @@ SCORE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/sco
 SHA_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-ledger-sha.sh" "$SHA_BIN")"
 SB_BIN_DEFAULT="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
 SB_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-sandbox" "$SB_BIN_DEFAULT")"
+PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/phpunit_temp.py" "$ROOT/lib/mutation/phpunit_temp.py")"
+MUTATES_INJECT_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/mutates_inject.py" "$ROOT/lib/mutation/mutates_inject.py")"
 workvm_host_card_log "mutation score ← $SCORE_PY"
 workvm_host_card_log "mutation sandbox ← $SB_BIN"
 [ -f "$SCORE_PY" ] || { workvm_host_card_log "score ausente: $SCORE_PY"; exit 1; }
 [ -x "$SB_BIN" ] || { workvm_host_card_log "workvm-sandbox ausente: $SB_BIN"; exit 1; }
+[ -f "$PHPUNIT_TEMP_PY" ] || { workvm_host_card_log "phpunit_temp ausente: $PHPUNIT_TEMP_PY"; exit 1; }
+[ -f "$MUTATES_INJECT_PY" ] || { workvm_host_card_log "mutates_inject ausente: $MUTATES_INJECT_PY"; exit 1; }
 
 compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
 pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
@@ -296,11 +302,10 @@ workvm_mutation_slot_processes() {
 }
 export -f workvm_mutation_slot_processes
 
-# Um arquivo (baseline + N --class) num sandbox slot.
-workvm_mutation_run_file_on_sandbox() {
-    local sid="$1" test_path="$2" safe="$3" class_csv="$4"
-    local blog mlog fqcn safe_class job_id out brc=0 mrc=0 state procs workers
-    local par_env=() par_args=()
+# Baseline 1 *Test.php num sandbox slot (sem mutate).
+workvm_mutation_run_baseline_on_sandbox() {
+    local sid="$1" test_path="$2" safe="$3"
+    local blog job_id out brc=0 state
     blog="$run_dir/baseline/${safe}.log"
     state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
     case "$state" in
@@ -309,29 +314,14 @@ workvm_mutation_run_file_on_sandbox() {
             workvm_host_card_log "baseline [$sid] recusado (state=$state) — $test_path"
             printf 'sandbox %s state=%s; não aceita job\n# exit=1 job= sandbox=%s\n' \
                 "$sid" "$state" "$sid" >"$blog"
-            return 0
+            return 1
             ;;
     esac
-    procs="$(workvm_mutation_slot_processes "$sid")"
-    workers=0
-    if [ "$procs" -gt 1 ]; then
-        workers="$procs"
-        # Não usar --processes=N: o pest-plugin-mutate repassa a opção a cada
-        # filho sem o --parallel (ProcessesOption::remove() = false), o filho
-        # sai com exit 2 e todo mutante conta como morto. OMP_NUM_THREADS
-        # limita o CpuCoreCounter (nproc) que o --parallel usa.
-        par_env=("OMP_NUM_THREADS=${procs}")
-        par_args=(--parallel)
-    fi
-    # Baseline é serial (artisan test) — NÃO exportar PARALLEL_WORKERS aqui.
-    # before_job com workers=3 importa testing_sb_*_test_1..N (~150s cold wall
-    # na 1ª onda) sem benefício no baseline. Workers só no job --mutate abaixo.
+    # Baseline serial — NÃO exportar PARALLEL_WORKERS (antes_job com N DBs).
     export WORKVM_SANDBOX_PARALLEL_WORKERS=0
-    workvm_host_card_log "baseline [$sid] $test_path (mutate processes=$procs)"
+    workvm_host_card_log "baseline [$sid] $test_path"
     workvm_host_card_heartbeat_start "baseline [$sid] $test_path"
     set +e
-    # stderr do job run vai para o blog via copy; não engolir no /dev/null —
-    # ensure_running / subnet reclaim logam a causa real.
     out="$("$SB_BIN" job run "$sid" -- \
         env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
         php artisan test --compact "$test_path" 2>"$blog.stderr")"
@@ -343,7 +333,6 @@ workvm_mutation_run_file_on_sandbox() {
     [ -s "$blog.stderr" ] && { printf '\n# job_run_stderr\n'; cat "$blog.stderr"; } >>"$blog"
     rm -f "$blog.stderr"
     printf '\n# exit=%s job=%s sandbox=%s\n' "$brc" "$job_id" "$sid" >>"$blog"
-    # Infra (sem Pest): recreate slot + 1 retry. Flake de teste: retry no mesmo slot.
     if [ "$brc" -ne 0 ] || [ -z "$job_id" ] \
         || grep -qiE 'job run sem id|ensure_running failed|fully subnetted' "$blog" 2>/dev/null; then
         if [ -z "$job_id" ] || grep -qiE 'job run sem id|ensure_running failed|fully subnetted' "$blog" 2>/dev/null; then
@@ -369,7 +358,23 @@ workvm_mutation_run_file_on_sandbox() {
     fi
     if [ "$brc" -ne 0 ]; then
         workvm_host_card_log "baseline ainda vermelha — skip mutate deste arquivo"
-        return 0
+        return 1
+    fi
+    return 0
+}
+
+# Legacy: N --class por Via (WORKVM_MUTATION_PACK=0).
+workvm_mutation_run_classes_on_sandbox() {
+    local sid="$1" test_path="$2" safe="$3" class_csv="$4"
+    local mlog fqcn safe_class job_id out mrc=0 procs workers
+    local par_env=() par_args=()
+    procs="$(workvm_mutation_slot_processes "$sid")"
+    workers=0
+    if [ "$procs" -gt 1 ]; then
+        workers="$procs"
+        # Não usar --processes=N (vaza para filhos do plugin → exit 2).
+        par_env=("OMP_NUM_THREADS=${procs}")
+        par_args=(--parallel)
     fi
     mkdir -p "$run_dir/mutate/$safe" "$run_dir/mutate/_by_class"
     IFS=',' read -r -a class_arr <<<"$class_csv"
@@ -379,8 +384,6 @@ workvm_mutation_run_file_on_sandbox() {
         mlog="$run_dir/mutate/$safe/${safe_class}.log"
         cache="$run_dir/mutate/_by_class/${safe_class}.log"
         lock="$run_dir/mutate/_by_class/${safe_class}.lock"
-        # Dedupe: N *Test.php → mesmo --class gordo (ex. FunnelController) só
-        # muta 1×. flock serializa quem chega junto; o 2º copia o cache.
         (
             flock 9
             if [ -s "$cache" ]; then
@@ -390,7 +393,6 @@ workvm_mutation_run_file_on_sandbox() {
                     "$safe_class" "$test_path" >>"$mlog"
                 exit 0
             fi
-            # before_job prepara <testing_db>_test_1..N só aqui (pest --parallel).
             export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
             workvm_host_card_log "mutate [$sid] --class=$fqcn $test_path"
             workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
@@ -411,8 +413,117 @@ workvm_mutation_run_file_on_sandbox() {
         ) 9>"$lock"
     done
 }
-export -f workvm_mutation_run_file_on_sandbox
+
+# Packed: suite workvm-mutation + mutates() no sandbox + 1 pest --mutate.
+workvm_mutation_run_packed_on_sandbox() {
+    local sid="$1" ok_safes_file="$2"
+    local repo_host cfg_name=".workvm-mutation-phpunit.xml" cfg_host apps_file vias_file
+    local procs workers=0 job_id out mrc=0
+    local par_env=() par_args=()
+    local packed_log="$run_dir/mutate/packed.log"
+    local -a vias=() apps=()
+
+    repo_host="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)"
+    if [ -z "$repo_host" ] || [ ! -f "$repo_host/phpunit.xml" ]; then
+        workvm_host_card_log "pack [$sid] sem phpunit.xml no sandbox — abort pack"
+        return 1
+    fi
+
+    apps_file="$run_dir/mutate/packed.apps"
+    vias_file="$run_dir/mutate/packed.vias"
+    python3 - "$jobs_json" "$ok_safes_file" "$apps_file" "$vias_file" <<'PY'
+import json, sys
+from pathlib import Path
+jobs = json.loads(Path(sys.argv[1]).read_text())
+ok = {ln.strip() for ln in Path(sys.argv[2]).read_text().splitlines() if ln.strip()}
+apps, vias, seen_a, seen_v = [], [], set(), set()
+for j in jobs:
+    if (j.get("safe") or "") not in ok:
+        continue
+    classes = [c for c in (j.get("classes") or []) if c]
+    if not classes:
+        continue
+    via = j.get("test") or ""
+    if via and via not in seen_v:
+        seen_v.add(via)
+        vias.append(via)
+    for fqcn in classes:
+        path = "app/" + fqcn.replace("App\\", "").replace("\\", "/") + ".php"
+        if path not in seen_a:
+            seen_a.add(path)
+            apps.append(path)
+Path(sys.argv[3]).write_text("\n".join(apps) + ("\n" if apps else ""))
+Path(sys.argv[4]).write_text("\n".join(vias) + ("\n" if vias else ""))
+PY
+    mapfile -t vias <"$vias_file"
+    mapfile -t apps <"$apps_file"
+    if [ "${#vias[@]}" -eq 0 ] || [ -z "${vias[0]:-}" ]; then
+        workvm_host_card_log "pack [$sid] sem vias com baseline OK + classes — skip mutate"
+        return 0
+    fi
+
+    workvm_host_card_log "pack inject mutates() → $sid (${#vias[@]} vias, ${#apps[@]} apps)"
+    python3 "$MUTATES_INJECT_PY" inject \
+        --repo "$repo_host" \
+        --jobs-json "$jobs_json" \
+        --ok-safes "$ok_safes_file" \
+        >"$run_dir/mutate/packed.inject.json"
+
+    cfg_host="$repo_host/$cfg_name"
+    local -a py_extra=()
+    if [ "${WORKVM_MUTATION_FULL_SOURCE:-0}" = "1" ]; then
+        py_extra+=(--full-source)
+    else
+        py_extra+=(--apps-file "$apps_file")
+    fi
+    python3 "$PHPUNIT_TEMP_PY" \
+        --src "$repo_host/phpunit.xml" \
+        --dest "$cfg_host" \
+        "${py_extra[@]}" \
+        -- "${vias[@]}"
+
+    procs="$(workvm_mutation_slot_processes "$sid")"
+    if [ "$procs" -gt 1 ]; then
+        workers="$procs"
+        par_env=("OMP_NUM_THREADS=${procs}")
+        par_args=(--parallel)
+    fi
+    export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
+    workvm_host_card_log "pack mutate [$sid] processes=$procs suite=workvm-mutation"
+    workvm_host_card_heartbeat_start "pack mutate [$sid]"
+    set +e
+    out="$("$SB_BIN" job run "$sid" -- \
+        env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
+        vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
+        --mutate --covered-only --ignore-min-score-on-zero-mutations \
+        --configuration="$cfg_name" \
+        --testsuite=workvm-mutation 2>/dev/null)"
+    mrc=$?
+    set -e
+    workvm_host_card_heartbeat_stop
+    job_id="$(printf '%s\n' "$out" | awk 'NF{print $NF}' | tail -1)"
+    workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$packed_log"
+    printf '\n# exit=%s job=%s sandbox=%s pack=1\n' "$mrc" "$job_id" "$sid" >>"$packed_log"
+
+    python3 "$MUTATES_INJECT_PY" fanout \
+        --packed-log "$packed_log" \
+        --run-dir "$run_dir" \
+        --jobs-json "$jobs_json" \
+        --ok-safes "$ok_safes_file"
+
+    # Best-effort cleanup so KEEP_POOL tip não fica com mutates() sujo.
+    python3 "$MUTATES_INJECT_PY" strip \
+        --repo "$repo_host" \
+        --jobs-json "$jobs_json" 2>/dev/null || true
+    rm -f "$cfg_host"
+    return 0
+}
+
+export -f workvm_mutation_run_baseline_on_sandbox
+export -f workvm_mutation_run_classes_on_sandbox
+export -f workvm_mutation_run_packed_on_sandbox
 export SB_BIN run_dir project api_main api_repo
+export PHPUNIT_TEMP_PY MUTATES_INJECT_PY jobs_json
 
 # Sandbox pool sempre (PCOV / Locav sem compose app). Escape host-card:
 # WORKVM_MUTATION_HOST_SERIAL=1. Com N=1, vários *Test.php entram em fila no
@@ -423,9 +534,24 @@ if [ "${WORKVM_MUTATION_HOST_SERIAL:-0}" = "1" ]; then
     jobs_n=1
 fi
 
+# Default pack=1 no sandbox. HOST_SERIAL / PACK=0 → 1 --class por run.
+# (mutation_pack precisa existir antes do export nas funções; set aqui.)
+mutation_pack=1
+if [ "${WORKVM_MUTATION_PACK:-1}" = "0" ]; then
+    mutation_pack=0
+fi
+if [ "$use_sandbox_pool" -eq 0 ]; then
+    mutation_pack=0
+fi
+export mutation_pack
+
 if [ "$use_sandbox_pool" -eq 1 ]; then
-    # --- warm pool: um *Test.php por sandbox slot; N=1 → fila no mesmo slot ---
-    workvm_host_card_log "jobs=$jobs_n (warm pool sandbox; Pest --mutate --parallel no slot)"
+    # --- warm pool: baselines em onda; mutate pack (1 job) ou --class legado ---
+    if [ "$mutation_pack" -eq 1 ]; then
+        workvm_host_card_log "jobs=$jobs_n (warm pool; mutate PACKED suite+mutates+parallel)"
+    else
+        workvm_host_card_log "jobs=$jobs_n (warm pool; mutate 1 --class/run; PACK=0)"
+    fi
     pool=()
     owned_pool=0
     tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
@@ -484,6 +610,9 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
     fi
     pool=("${usable_pool[@]}")
 
+    ok_safes_file="$run_dir/baseline/ok.safes"
+    : >"$ok_safes_file"
+
     i=0
     while [ "$i" -lt "$job_count" ]; do
         wave_pids=()
@@ -494,7 +623,12 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
             safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
             class_csv="$(python3 -c "import json;print(','.join(json.load(open('$jobs_json'))[$i]['classes']))")"
             (
-                workvm_mutation_run_file_on_sandbox "$sid" "$test_path" "$safe" "$class_csv"
+                if workvm_mutation_run_baseline_on_sandbox "$sid" "$test_path" "$safe"; then
+                    printf '%s\n' "$safe" >"$run_dir/baseline/.ok.$safe"
+                    if [ "$mutation_pack" -eq 0 ]; then
+                        workvm_mutation_run_classes_on_sandbox "$sid" "$test_path" "$safe" "$class_csv"
+                    fi
+                fi
             ) &
             wave_pids+=("$!")
             slot=$((slot + 1))
@@ -502,6 +636,12 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
         done
         for pid in "${wave_pids[@]}"; do
             wait "$pid" || true
+        done
+        # Collect OK safes from per-slot markers (parallel-safe).
+        for marker in "$run_dir/baseline"/.ok.*; do
+            [ -f "$marker" ] || continue
+            cat "$marker" >>"$ok_safes_file"
+            rm -f "$marker"
         done
         # Slot que caiu em failed no meio da onda: recreate antes da próxima.
         for ((slot = 0; slot < ${#pool[@]}; slot++)); do
@@ -523,6 +663,28 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
             workvm_mutation_sync_if_needed "$sid" "$tip" || true
         done
     done
+
+    if [ "$mutation_pack" -eq 1 ]; then
+        # Um mutate empacotado no primeiro slot usable (após sync limpo).
+        pack_sid="${pool[0]}"
+        tip="$(git -C "$api_main" rev-parse HEAD 2>/dev/null || true)"
+        # Sync de novo: inject é no sandbox; tip stamp pode estar dirty.
+        workvm_mutation_sync_if_needed "$pack_sid" "$tip" || true
+        sort -u "$ok_safes_file" -o "$ok_safes_file"
+        if ! workvm_mutation_run_packed_on_sandbox "$pack_sid" "$ok_safes_file"; then
+            workvm_host_card_log "pack falhou — fallback 1 --class/run no slot $pack_sid"
+            i=0
+            while [ "$i" -lt "$job_count" ]; do
+                test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
+                safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
+                class_csv="$(python3 -c "import json;print(','.join(json.load(open('$jobs_json'))[$i]['classes']))")"
+                if grep -qxF "$safe" "$ok_safes_file" 2>/dev/null; then
+                    workvm_mutation_run_classes_on_sandbox "$pack_sid" "$test_path" "$safe" "$class_csv"
+                fi
+                i=$((i + 1))
+            done
+        fi
+    fi
 
     # Default KEEP=1: próxima Mutation no mesmo card já acha pool warm.
     if [ "$owned_pool" -eq 1 ] && [ "${WORKVM_MUTATION_KEEP_POOL:-1}" = "0" ]; then

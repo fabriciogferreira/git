@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation: pack suite + `mutates()` + `--parallel` (default)
+
+- **problema:** cada `--class` no warm pool reexecutava baseline da suíte cheia (~1833 tests) × N FQCNs; multi-`--class` / multi-path + ParaTest falhavam; wall da Mutation dominava o card.
+- **por que é um problema:** TV-281 com 10 classes: ~222s em fila vs ~41s empacotado (~5.4×); Coverage já empacota vias numa suite temp.
+- **resolvido como:** `workvm-host-card-mutation` default `WORKVM_MUTATION_PACK=1` — suite `workvm-mutation` (`lib/mutation/phpunit_temp.py`), inject sandbox-only `mutates()` (`mutates_inject.py`), um `pest --mutate --covered-only --parallel`, fan-out de log para o score. Opt-out `PACK=0`. Docs: ARTIFACT, prompts mutation (olie/locav/televisao), ORCHESTRATION, spike `lib/mutation/spikes/tv-281/`.
+
 ## Host-card Postgres shared-data: wait estável pós-initdb
 
 - **problema:** no first boot de `televisao-hc-pgsql` (e pares Locav/opbed/boilerplate), `pg_isready` passava no servidor temporário do `initdb`; o provision (`CREATE DATABASE`) caía no shutdown com `FATAL: the database system is shutting down` e o Open falhava.
