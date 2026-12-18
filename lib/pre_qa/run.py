@@ -982,8 +982,27 @@ def push_card_branch(repo_path: str, branch: str) -> dict[str, Any]:
 
     Problema: correção faz rebase em develop e o tip diverge do remoto; Finalize
     só dava `git push` e saía needs_work (non-fast-forward).
+
+    Locav/TV shared clones often sit on preview while the card branch exists
+    only on origin. `git push HEAD:<branch>` would rewrite the remote feature
+    tip with preview; `git push origin <branch>` fails without a local ref
+    (src refspec). Skip in that case — open PR already tracks origin/<branch>.
     """
     out: dict[str, Any] = {"status": "ok"}
+    current = run(["git", "-C", repo_path, "branch", "--show-current"]).stdout.strip()
+    has_local = (
+        run(
+            ["git", "-C", repo_path, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
+        ).returncode
+        == 0
+    )
+    if current != branch and not has_local:
+        out["status"] = "skipped"
+        out["reason"] = (
+            f"clone on {current or '(detached)'}; no local {branch} — "
+            "refuse push that would rewrite remote tip from wrong HEAD"
+        )
+        return out
     push = run(
         ["git", "-C", repo_path, "push", "-u", "origin", f"HEAD:{branch}"],
     )

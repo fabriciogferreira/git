@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize: push `locav-front` com clone em `preview` (src refspec)
+
+- **problema:** no LCV-39 o Finalize saiu `needs_work`: após commit/Format no LocavApi, `push_repos` tentou `git push origin feature/lcv-39-…` no `locav-front` em `preview` sem branch local → `src refspec … não corresponde a nenhum`.
+- **por que é um problema:** clones Locav/TV são shared; o front do card já está no remoto com PR aberto. Sem o skip, o handoff trava; o `HEAD:<branch>` ainda arriscaria sobrescrever o tip da feature com `preview`.
+- **resolvido como:** `lib/pre_qa/run.py` `push_card_branch` — se HEAD ≠ card branch e não há ref local, `skipped` (não `needs_work`). Sessão LCV-39.
+
 ## Sandbox sync: Permission denied em `storage/app/public` (uploads Pest)
 
 - **problema:** no LCV-39 o gate Tests saiu `error` no sync: `rsync --delete` falhou em `storage/app/public/materials/old_*.png` (nobody:nobody) no sandbox `tests-lcv-39-0`.
