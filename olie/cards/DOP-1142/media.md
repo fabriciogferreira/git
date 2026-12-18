@@ -1,6 +1,14 @@
 # Media — DOP-1142
 
-_filter=default · 33 items_
+_filter=default · 34 items_
+
+## 01a28898-53c3-717a-af88-7ff4f88e7d74
+
+- at: `2026-12-18T10:00:14.000000Z`
+- by: —
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>, este item precisa de atenção pois resta 1 dia para finalizar o sprint atual.
 
 ## 01a28460-70f1-7094-bce8-d6303bdfa02c
 

@@ -1,6 +1,6 @@
 # DOP-1142 — [Config IA] 2.2 Automações configuráveis pelo MCP
 
-_Dumped at 2026-12-17T21:21:21-03:00_
+_Dumped at 2026-12-18T10:11:21-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

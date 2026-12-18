@@ -1,7 +1,7 @@
 # Gap seed — DOP-1142
 
 - status: `ready`
-- measured_at: 2026-12-17T21:25:48
+- measured_at: 2026-12-18T10:15:31
 - tip: `5390ef1bdc1c54a532d4babb70d9f3181de05e0c`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1142/worktree/api-main`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1142/worktree/git/olie/cards/DOP-1142`
@@ -204,6 +204,7 @@
 - **it:** memoizes registry definitions so get does not rebuild the same variant
 - **it:** rejects legacy project_scope and undeclared relations on triggers and actions
 - **it:** builds minimal configs from required catalog examples without inventing empty placeholders
+- **it:** fills example values for integer boolean array uuid url and date fields
 - **it:** publishes the relation model types the validator checks for create/update project date actions
 - **it:** accepts a minimal config built from the catalog for every variant that declares required config
 - **it:** rejects a payload that omits a required config key declared in the catalog
@@ -252,6 +253,8 @@
 - **it:** covers idle/unlink/execution trigger step existence when relations are present
 - **it:** covers project step moved trigger relation rules
 - **it:** covers date-reached trigger relation branches for funnel and form edge
+- **it:** rejects a date-reached relative_time that is not a carbon interval
+- **it:** wraps an invalid date-reached relation as a component validation error
 - **it:** covers dynamic-form-edited trigger form and edge existence checks
 - **it:** covers field-change trigger funnel relation and prohibited relations
 - **it:** covers update-date-field relation requirements across relative date types
@@ -260,6 +263,12 @@
 - **it:** covers step-assistant execute-manually relation validation
 - **it:** covers project execution control relation branches for play and pause
 - **it:** publishes frozen catalog rows for relation-owned definitions
+- **it:** rejects a missing form edge on the date-reached trigger
+- **it:** rejects a missing form on the dynamic-form-edited trigger
+- **it:** rejects relations when project execution any_step is true and allows an empty list
+- **it:** rejects more than one funnel relation on a forecast-date field change
+- **it:** rejects a step assistant relation that has a discriminator
+- **it:** rejects the wrong relation count for a project form location and a missing funnel step
 - **it:** keeps abstract definition on the coverage Via map
 
 ### `tests/Feature/Automation/Catalog/ComponentDefinitionExerciseTest.php`
@@ -272,11 +281,32 @@
 - **it:** lists exactly one definition class per enum case in DEFINITIONS
 - **it:** fails loudly when a variant has no definition instead of accepting any config
 - **it:** resolves a registered variant by value through getByValue
+- **it:** throws when no registered definition class matches the variant
 
 ### `tests/Feature/Automation/Catalog/UpdateDateFieldCatalogParityTest.php`
 - **it:** publishes the discriminators the update_date_field handler looks up
 - **it:** saves and executes update_date_field when relations follow the catalog discriminators
 - **it:** rejects FormEdge from another frame on update_date_field
+
+### `tests/Feature/Automation/Coverage/AutomationWritePathViaTest.php`
+- **it:** writes an automation through the parts, shell and component http paths
+- **it:** deletes an action component that belongs to the automation
+- **it:** returns 404 when the component belongs to another automation
+- **it:** unsets null component keys and copies a project scope on create
+- **it:** links an existing action into condition branches and rejects illegal branch ids
+- **it:** updates parent, conditional case, and rethrows component validation with the component key
+- **it:** treats null config, relations and project scope as omitted and rejects a type change
+- **it:** omits a null active flag on create and a null shell field while setting active
+- **it:** does not expand branches for a non-condition or a condition without an id
+- **it:** skips id-less rows, wraps component validation, and defaults missing config and relations
+- **it:** refuses to persist a component payload before a frame is bound
+- **it:** persists, updates and prunes a filter-checker saved filter
+- **it:** normalizes dynamic form answers when storing an action
+- **it:** updates, shares and clears an action project scope filter
+- **it:** clears a condition project scope and prunes an orphan scope filter
+- **it:** persists and prunes a filter relation that uses a discriminator
+- **it:** returns before deleting a saved filter when the relation model id is null
+- **it:** clears pending date schedules when leaving date reached and reschedules when entering
 
 ### `tests/Feature/Automation/GetAutomationsTest.php`
 - **describe:** get automations route
@@ -307,6 +337,7 @@
 - **it:** rejects an empty filter while filtered scope remains and rolls back the legacy save
 - **it:** validates legacy project scope before creating the automation row
 - **it:** keeps project_scope unchanged when the key is omitted on update
+- **it:** skips a falsy component id and links a nested action to its condition
 - **it:** rejects project_scope on a trigger
 
 ### `tests/Feature/Automation/Validations/ActionRelationsCrossFrameValidationTest.php`
@@ -315,6 +346,7 @@
 - **it:** rejects a funnel status from another frame when not unlinking
 - **it:** accepts a project funnel from the current frame when unlinking without affect
 - **it:** rejects a project funnel from another frame when unlinking without affect
+- **it:** rejects relations when unlink is combined with affect
 - **it:** rejects an empty relations list when not unlinking
 - **describe:** UPDATE_FORM_COUNTER_ACTION relations cross-frame validation
 - **it:** accepts a form edge from the current frame
@@ -417,6 +449,7 @@
 - **it:** rejects an unknown config key
 - **it:** rejects relations on a project channel state condition
 - **it:** accepts an empty relations list
+- **it:** wraps prohibited relations that the parent slot loop does not see
 - **it:** keeps catalog definition FQCNs on the coverage Via map
 
 ### `tests/Feature/Automation/Validations/ProjectChannelStateTriggerConfigValidationTest.php`
@@ -425,6 +458,7 @@
 - **it:** rejects an unknown config key
 - **it:** rejects relations on a channel state trigger
 - **it:** accepts an empty relations list
+- **it:** wraps prohibited relations that the parent slot loop does not see
 - **it:** keeps catalog definition FQCNs on the coverage Via map
 
 ### `tests/Feature/Automation/Validations/ProjectContentAddConfigValidationTest.php`
@@ -530,8 +564,11 @@
 - **it:** deletes configs on variants with an empty catalog schema and keeps others
 - **it:** does not delete on dry-run
 - **it:** limits deletion to the given frame
+- **it:** reports success when no variant has an empty config catalog
+- **it:** reports success when empty-catalog variants have no config rows
 
 ### `tests/Feature/Mcp/Tools/AutomationPartsToolsTest.php`
+- **it:** builds the minimum-graph and type-change part exceptions
 - **it:** publishes only the read automation tools on ToolProvider and all parts tools on ManagementServer
 - **it:** returns the declared success message for each automation mutation tool
 - **it:** returns usage limit error on create-automation-tool when the plan quota is reached
@@ -598,6 +635,7 @@
 - **it:** forbids the tool when the user only has automations.edit
 - **it:** runs catalog and today tools as an agent through ToolProvider
 - **it:** resolves the frame before loading the catalog
+- **it:** returns false from checkAuthorization when the user is null
 
 ### `tests/Feature/Mcp/Tools/ToolAnnotationsTest.php`
 - **describe:** mcp tool contract
@@ -616,6 +654,21 @@
 - **it:** returns validation_errors for funnel step attachment tool validate rules
 - **it:** pins funnel step and attachment tool failureContext payloads (mutation)
 - **it:** pins automation tool failureContext payloads (mutation)
+- **it:** builds json schemas for automation mcp tools
+
+### `tests/Feature/TemplateEngine/TemplateServiceTest.php`
+- **describe:** TemplateService
+- **it:** renders simple template with variables
+- **it:** renders template with conditionals
+- **it:** renders template with loops
+- **it:** renders template with filters
+- **it:** throws exception for syntax errors
+- **it:** renders templates with ContextBuilder
+- **it:** maintains security by not allowing dangerous tags and methods
+- **it:** lists registered providers and the context builder
+- **it:** rejects unknown providers and providers that cannot handle the parameters
+- **it:** decodes json strings and leaves arrays untouched
+- **it:** rethrows template failures and wraps other render errors
 
 ### `tests/Unit/Automation/Catalog/ConfigFieldTest.php`
 - **it:** accepts a BackedEnum class-string and publishes its values
@@ -627,9 +680,11 @@
 - **it:** boots RelationSlot used by catalog definitions
 - **it:** covers ConfigRuleHelpers frame existence and channel/content helpers
 - **it:** publishes only non-null catalog keys and maps nested properties
+- **it:** maps catalog field types onto laravel rules
 
 ### `tests/Unit/Automation/Catalog/VariableCatalogTest.php`
 - **it:** publishes the frozen runtime_context shape from the catalog snapshot
+- **it:** refuses to list providers when the template engine is not TemplateService
 
 ## Notebook titles
 
@@ -640,7 +695,7 @@
 ```markdown
 # DOP-1142 — [Config IA] 2.2 Automações configuráveis pelo MCP
 
-_Dumped at 2026-12-17T21:21:21-03:00_
+_Dumped at 2026-12-18T10:11:21-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
