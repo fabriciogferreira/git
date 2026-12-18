@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Pós-compose Locav: composer + migrate + passport quando o volume ainda não tem vendor.
+# Pós-compose Locav: composer + migrate quando o volume ainda não tem vendor.
+# Auth: Sanctum (não Passport) — sem passport:keys / passport:client.
 # Problema: post-clone.sh só prepara .env (compose ainda não subiu); sem isto o
 # laravel.test entra em FATAL e /api/hello estoura o wait no primeiro boot.
 # Idempotente: com vendor/autoload.php presente, só garante migrate.
@@ -46,15 +47,10 @@ workvm_project_after_compose() {
             workvm_locav_api_exec "$uid" "$gid" php artisan key:generate --force
         fi
 
-        workvm_project_log "LocavApi: migrate + seed + passport + storage:link"
+        workvm_project_log "LocavApi: migrate + seed + storage:link"
         workvm_locav_api_exec "$uid" "$gid" php artisan migrate --force
         workvm_locav_api_exec "$uid" "$gid" php artisan db:seed --force || \
             workvm_project_log "LocavApi: db:seed falhou; continuando"
-        workvm_locav_api_exec "$uid" "$gid" php artisan passport:keys --force || \
-            workvm_project_log "LocavApi: passport:keys falhou; continuando"
-        workvm_locav_api_exec "$uid" "$gid" \
-            php artisan passport:client --personal --no-interaction --name="Locav Personal Access Client" || \
-            workvm_project_log "LocavApi: passport:client já existe ou falhou; continuando"
         workvm_locav_api_exec "$uid" "$gid" php artisan storage:link || true
 
         # README pede storage gravável pelo container; alinha dono ao WWWUSER.

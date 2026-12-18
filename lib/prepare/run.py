@@ -4,6 +4,8 @@
 Não iniciado ou Corrigir → em progresso/andamento + inicia a execução.
 Em progresso/andamento, QA/CR ou Revisão de produção → inicia a execução.
 Se 'atribuído a' estiver vazio, preenche com o usuário autenticado e segue.
+Locav/Televisão em QA/CR: se o card não está atribuído a mim e eu não estou
+em Revisor(es), adiciona o usuário autenticado como revisor.
 Outra etapa: não move e não executa.
 """
 
@@ -19,6 +21,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 
 import dev_funnel  # noqa: E402
 from pre_qa.mgmt import (  # noqa: E402
+    add_authenticated_revisor,
     ensure_board_assignee,
     get_project_details,
     load_mcp_token,
@@ -28,6 +31,7 @@ from pre_qa.mgmt import (  # noqa: E402
 from prepare.plan import dop_steps, plan  # noqa: E402
 
 _PROJECTS = frozenset({"olie", "locav", "televisao"})
+_PREPARE_REVISOR_PROJECTS = frozenset({"locav", "televisao"})
 
 
 def _execution_summary(result: Any) -> str:
@@ -57,6 +61,55 @@ def _print_assignee(meta: dict[str, Any]) -> None:
         return
     if status == "error":
         print(f"Atribuído a: falhou ({meta.get('error')}).", file=sys.stderr)
+
+
+def _print_revisor(meta: dict[str, Any]) -> None:
+    status = meta.get("status")
+    action = meta.get("action")
+    if status == "ok" and action == "assignee_skip":
+        print("Revisor(es): pulado (card atribuído a mim).")
+        return
+    if status == "ok" and action == "already":
+        print("Revisor(es): já estou na lista.")
+        return
+    if status == "added":
+        who = meta.get("name") or meta.get("user_id") or "?"
+        print(f"Revisor(es): adicionado {who}.")
+        return
+    if status == "error":
+        print(f"Revisor(es): falhou ({meta.get('error')}).", file=sys.stderr)
+
+
+def _ensure_qa_revisor(
+    token: str,
+    project_key: str,
+    catalog: Any,
+    project: dict[str, Any],
+    step_name: str,
+) -> dict[str, Any] | None:
+    """Locav/TV QA/CR: add me as Revisor(es) when not assignee and not listed."""
+    if project_key not in _PREPARE_REVISOR_PROJECTS:
+        return None
+    if step_name != "QA/CR":
+        return None
+    form_id = getattr(catalog, "CODE_REVIEW_FORM_ID", None)
+    field_id = getattr(catalog, "REVISOR_FIELD_ID", None)
+    if form_id is None or field_id is None:
+        return {
+            "status": "error",
+            "error": f"{project_key} sem CODE_REVIEW_FORM_ID/REVISOR_FIELD_ID",
+        }
+    project_id = str(project.get("id") or "").strip()
+    if not project_id:
+        return {"status": "error", "error": "project id ausente para Revisor(es)"}
+    return add_authenticated_revisor(
+        token,
+        project,
+        project_id,
+        form_id=int(form_id),
+        field_id=int(field_id),
+        dry_run=False,
+    )
 
 
 def _start_execution(token: str, code: str, step_name: str, step_id: int) -> int:
@@ -98,6 +151,20 @@ def prepare(project_key: str, code: str) -> int:
             file=sys.stderr,
         )
         return 1
+
+    # After assignee fill: empty cards become mine → revisor skip is correct.
+    if assignee.get("status") == "assigned":
+        project = get_project_details(token, code)
+
+    revisor = _ensure_qa_revisor(token, project_key, catalog, project, name)
+    if revisor is not None:
+        _print_revisor(revisor)
+        if revisor.get("status") == "error":
+            print(
+                "Prepare parou: falha ao adicionar o usuário autenticado em Revisor(es).",
+                file=sys.stderr,
+            )
+            return 1
 
     if action == "move_and_execute":
         move_project_mcp(token, code, int(decision["funnel_step_id"]))

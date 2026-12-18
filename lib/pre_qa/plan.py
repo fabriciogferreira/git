@@ -291,6 +291,22 @@ def project_has_assignee(project: dict | None) -> bool:
     return False
 
 
+def project_user_is_assignee(project: dict | None, user_id: str) -> bool:
+    """True when user_id is among the card assignees (not creator-only)."""
+    want = str(user_id or "").strip()
+    if not want or not isinstance(project, dict):
+        return False
+    for user in project.get("users") or []:
+        if not isinstance(user, dict):
+            continue
+        role = str((user.get("pivot") or {}).get("role") or "").strip().lower()
+        if role not in _ASSIGNEE_ROLES:
+            continue
+        if str(user.get("id") or "").strip() == want:
+            return True
+    return False
+
+
 def restriction_needs_assignee(error_text: str) -> bool:
     """True when outgoing_restrictions failed on the Em progresso assignee filter."""
     text = (error_text or "").lower()
@@ -303,26 +319,33 @@ def restriction_needs_assignee(error_text: str) -> bool:
     return False
 
 
-def _revisor_answer_has_user(raw: object) -> bool:
-    """True when form edge 1463 already holds at least one user id."""
+def _revisor_answer_rows(raw: object) -> list[Any]:
+    """Normalize Revisor / Revisor(es) answer JSON into a list of row values."""
     if raw is None:
-        return False
+        return []
     if isinstance(raw, list):
-        rows = raw
-    elif isinstance(raw, str):
+        return list(raw)
+    if isinstance(raw, str):
         text = raw.strip()
         if not text or text in ("null", "[]"):
-            return False
+            return []
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError:
-            return bool(text)
-        rows = parsed if isinstance(parsed, list) else [parsed]
-    elif isinstance(raw, dict):
-        rows = [raw]
-    else:
-        return False
-    for row in rows:
+            return [text] if text else []
+        if isinstance(parsed, list):
+            return list(parsed)
+        if parsed is None:
+            return []
+        return [parsed]
+    if isinstance(raw, dict):
+        return [raw]
+    return []
+
+
+def _revisor_answer_has_user(raw: object) -> bool:
+    """True when the Revisor field already holds at least one user id."""
+    for row in _revisor_answer_rows(raw):
         if isinstance(row, dict) and str(row.get("id") or "").strip():
             return True
         if isinstance(row, str) and row.strip():
@@ -330,10 +353,47 @@ def _revisor_answer_has_user(raw: object) -> bool:
     return False
 
 
-def project_has_revisor(project: dict | None, *, field_id: int = REVISOR_FIELD_ID) -> bool:
-    """True when the funnel card form already has Revisor filled."""
+def revisor_answer_user_ids(raw: object) -> list[str]:
+    """User ids already listed in a Revisor / Revisor(es) answer."""
+    out: list[str] = []
+    for row in _revisor_answer_rows(raw):
+        if isinstance(row, dict):
+            uid = str(row.get("id") or "").strip()
+            if uid and uid not in out:
+                out.append(uid)
+        elif isinstance(row, str):
+            uid = row.strip()
+            if uid and uid not in out:
+                out.append(uid)
+    return out
+
+
+def revisor_answer_entries(raw: object) -> list[dict[str, str]]:
+    """{id, name} entries from a Revisor answer (keeps names when present)."""
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for row in _revisor_answer_rows(raw):
+        if isinstance(row, dict):
+            uid = str(row.get("id") or "").strip()
+            if not uid or uid in seen:
+                continue
+            seen.add(uid)
+            out.append({"id": uid, "name": str(row.get("name") or "")})
+        elif isinstance(row, str):
+            uid = row.strip()
+            if not uid or uid in seen:
+                continue
+            seen.add(uid)
+            out.append({"id": uid, "name": ""})
+    return out
+
+
+def project_revisor_answer(
+    project: dict | None, *, field_id: int = REVISOR_FIELD_ID
+) -> object | None:
+    """Raw answer for the Revisor field, or None when missing."""
     if not isinstance(project, dict):
-        return False
+        return None
     for block in project.get("all_forms_answers") or []:
         if not isinstance(block, dict):
             continue
@@ -344,11 +404,26 @@ def project_has_revisor(project: dict | None, *, field_id: int = REVISOR_FIELD_I
                 aid = int(ans.get("id"))
             except (TypeError, ValueError):
                 continue
-            if aid != int(field_id):
-                continue
-            if _revisor_answer_has_user(ans.get("answer")):
-                return True
-    return False
+            if aid == int(field_id):
+                return ans.get("answer")
+    return None
+
+
+def project_has_revisor(project: dict | None, *, field_id: int = REVISOR_FIELD_ID) -> bool:
+    """True when the funnel card form already has Revisor filled."""
+    return _revisor_answer_has_user(project_revisor_answer(project, field_id=field_id))
+
+
+def project_user_is_revisor(
+    project: dict | None, user_id: str, *, field_id: int = REVISOR_FIELD_ID
+) -> bool:
+    """True when user_id is already listed in Revisor / Revisor(es)."""
+    want = str(user_id or "").strip()
+    if not want:
+        return False
+    return want in revisor_answer_user_ids(
+        project_revisor_answer(project, field_id=field_id)
+    )
 
 
 def restriction_needs_revisor(error_text: str) -> bool:

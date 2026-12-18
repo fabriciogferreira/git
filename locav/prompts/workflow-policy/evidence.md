@@ -6,7 +6,7 @@ Index: `~/git/locav/prompts/workflow-policy.md`
 
 ## Evidence table on project content
 
-Author handoff, correction, **and** colleague Pass/Fail: write the markdown into `locav/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). The agent only generates that text. **Do not** call `save-media-tool` for Evidência or Decisões in implementation, correction, review, or finalize Phase A/B. **Manager Finalize** posts via `save-media-tool` — Phase B does **not** call MCP. Never description, Caderno (via notebook MCP), or PR. Caderno «Como validar em produção» is a separate text file (`finalize-notebook-como-validar.json`) that Finalize upserts — see `card-context.md` / `ARTIFACT.md`. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
+Author handoff, correction, **and** colleague Pass/Fail: write the markdown into `locav/cards/<CODE>/finalize-evidence.md` (and `finalize-decisions.md` if needed). The agent **only generates that text** (plus related finalize JSON/files). **Do not** call `save-media-tool` — or ask permission to call it — for Evidência, Decisões, disclaimer, Testes esperados, or any review handoff content in implementation, correction, colleague-review, or finalize Phase A/B. **Manager Finalize** (user-run script) posts via `save-media-tool` — Phase B does **not** call MCP either. Never description, Caderno (via notebook MCP), or PR from the agent. Caderno «Como validar em produção» is a separate text file (`finalize-notebook-como-validar.json`) that Finalize upserts — see `card-context.md` / `ARTIFACT.md`. On `finalize.md`, Decisões file first (if any) then Evidência (`card-context.md`).
 
 | Trigger | Heading |
 | --- | --- |

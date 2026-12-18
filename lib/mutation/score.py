@@ -339,6 +339,20 @@ def score_test_file(
         or re.search(r"\bOK\b", baseline_clean)
     )
     pest_failed = bool(re.search(r"Tests:\s+\d+\s+failed", baseline_clean, re.I))
+    # Empty PHPUnit shells / files with zero discovered tests (MEASURE_ALL noise).
+    if re.search(r"No tests found", baseline_clean, re.I):
+        return FileResult(
+            file=test,
+            status="empty",
+            result="—",
+            classes=classes,
+            in_scope_untested=[],
+            pest_raw_score=None,
+            sha=sha,
+            agent_action=None,
+            notes="no tests in file",
+            baseline_ok=False,
+        )
     if pest_failed or (
         not pest_passed
         and "Tests:" in baseline_clean

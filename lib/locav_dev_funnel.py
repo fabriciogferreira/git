@@ -30,6 +30,10 @@ DOCS_FUNNEL_STEP_ID = STEPS["QA/CR"]
 DOCS_FIELD_RADIO: int | None = None
 DOCS_FIELD_DETAIL: int | None = None
 
+# Form "[ES] | Code Review" no funil — Revisor(es) (shared com Televisão; form_id do funil = 117).
+CODE_REVIEW_FORM_ID = 117
+REVISOR_FIELD_ID = 2068
+
 PROJECT_SLIM_FILENAME = "project.slim.json"
 PRE_QA_DOCS_FILENAME = "pre-qa-docs.json"
 

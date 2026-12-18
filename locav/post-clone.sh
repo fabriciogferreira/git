@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap depois do clone Locav (project-setup.sh), antes do compose.
-# Só .env + UID do Sail. Composer/migrate/passport: locav/start.hook.sh
+# Só .env + UID do Sail. Composer/migrate: locav/start.hook.sh
 # (depois do compose; o volume da API ainda não existe neste passo).
 set -euo pipefail
 

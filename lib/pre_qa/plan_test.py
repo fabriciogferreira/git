@@ -292,6 +292,32 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(project_has_revisor(filled))
         self.assertFalse(project_has_revisor({}))
 
+    def test_project_user_is_assignee_and_revisor(self) -> None:
+        from pre_qa.plan import project_user_is_assignee, project_user_is_revisor
+
+        project = {
+            "users": [
+                {"id": "a-1", "pivot": {"role": "assignee"}},
+                {"id": "c-1", "pivot": {"role": "creator"}},
+            ],
+            "all_forms_answers": [
+                {
+                    "answers": [
+                        {
+                            "id": 2068,
+                            "answer": '[{"id":"r-1","name":"Rev"},{"id":"r-2","name":"Outro"}]',
+                        }
+                    ]
+                }
+            ],
+        }
+        self.assertTrue(project_user_is_assignee(project, "a-1"))
+        self.assertFalse(project_user_is_assignee(project, "c-1"))
+        self.assertFalse(project_user_is_assignee(project, "r-1"))
+        self.assertTrue(project_user_is_revisor(project, "r-1", field_id=2068))
+        self.assertTrue(project_user_is_revisor(project, "r-2", field_id=2068))
+        self.assertFalse(project_user_is_revisor(project, "a-1", field_id=2068))
+
     def test_restriction_needs_revisor(self) -> None:
         self.assertTrue(
             restriction_needs_revisor(
@@ -340,6 +366,103 @@ class PlanTest(unittest.TestCase):
         }
         out = ensure_board_revisor("tok", project, "p-1", dry_run=False)
         self.assertEqual(out, {"status": "ok", "action": "already"})
+
+    def test_add_authenticated_revisor_appends_when_not_assignee(self) -> None:
+        import json
+        from unittest import mock
+
+        from pre_qa.mgmt import add_authenticated_revisor
+
+        project = {
+            "users": [{"id": "author", "pivot": {"role": "assignee"}}],
+            "all_forms_answers": [
+                {
+                    "answers": [
+                        {"id": 2068, "answer": '[{"id":"r-1","name":"Já"}]'}
+                    ]
+                }
+            ],
+        }
+        forms = {
+            "forms": {
+                "forms_from_project_funnel": [
+                    {
+                        "form_id": 117,
+                        "project_id": "p-1",
+                        "project_funnel_id": 333,
+                    }
+                ]
+            }
+        }
+        with (
+            mock.patch(
+                "pre_qa.mgmt.me_user",
+                return_value={"id": "me-1", "name": "Eu"},
+            ),
+            mock.patch(
+                "pre_qa.mgmt.mcp_call", side_effect=[forms, {"message": "ok"}]
+            ) as call,
+        ):
+            out = add_authenticated_revisor(
+                "tok",
+                project,
+                "p-1",
+                form_id=117,
+                field_id=2068,
+                dry_run=False,
+            )
+        self.assertEqual(out["status"], "added")
+        payload = call.call_args_list[1].args[2]
+        answer = json.loads(payload["form_answers"][0]["answer"])
+        self.assertEqual(
+            answer,
+            [{"id": "r-1", "name": "Já"}, {"id": "me-1", "name": "Eu"}],
+        )
+
+    def test_add_authenticated_revisor_skips_assignee_and_already(self) -> None:
+        from unittest import mock
+
+        from pre_qa.mgmt import add_authenticated_revisor
+
+        as_assignee = {
+            "users": [{"id": "me-1", "pivot": {"role": "assignee"}}],
+            "all_forms_answers": [{"answers": [{"id": 2068, "answer": None}]}],
+        }
+        already = {
+            "users": [{"id": "author", "pivot": {"role": "assignee"}}],
+            "all_forms_answers": [
+                {
+                    "answers": [
+                        {"id": 2068, "answer": '[{"id":"me-1","name":"Eu"}]'}
+                    ]
+                }
+            ],
+        }
+        with mock.patch(
+            "pre_qa.mgmt.me_user", return_value={"id": "me-1", "name": "Eu"}
+        ):
+            self.assertEqual(
+                add_authenticated_revisor(
+                    "tok",
+                    as_assignee,
+                    "p-1",
+                    form_id=117,
+                    field_id=2068,
+                    dry_run=False,
+                )["action"],
+                "assignee_skip",
+            )
+            self.assertEqual(
+                add_authenticated_revisor(
+                    "tok",
+                    already,
+                    "p-1",
+                    form_id=117,
+                    field_id=2068,
+                    dry_run=False,
+                )["action"],
+                "already",
+            )
 
     def test_assignee_defaults_to_me(self) -> None:
         os.environ.pop("WORKVM_PR_ASSIGNEE", None)

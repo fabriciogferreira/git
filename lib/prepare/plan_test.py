@@ -82,6 +82,13 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(decision["to"], "Em andamento")
         self.assertEqual(decision["funnel_step_id"], 1730)
 
+    def test_locav_televisao_revisor_field_ids(self) -> None:
+        self.assertEqual(locav.CODE_REVIEW_FORM_ID, 117)
+        self.assertEqual(locav.REVISOR_FIELD_ID, 2068)
+        self.assertEqual(televisao.CODE_REVIEW_FORM_ID, 117)
+        self.assertEqual(televisao.REVISOR_FIELD_ID, 2068)
+        self.assertNotEqual(olie.REVISOR_FIELD_ID, locav.REVISOR_FIELD_ID)
+
     def test_televisao_dop_steps(self) -> None:
         project = {
             "funnel_steps": [

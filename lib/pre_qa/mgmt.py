@@ -252,6 +252,32 @@ def ensure_board_assignee(
     }
 
 
+def _funnel_form_target(
+    mcp_token: str, project_id: str, form_id: int
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Return the ProjectFunnelAssignment target for form_id, or (None, error)."""
+    try:
+        forms = mcp_call(
+            mcp_token,
+            "get-model-dynamic-forms-tool",
+            {"model": "project", "model_id": project_id},
+        )
+    except Exception as e:  # noqa: BLE001
+        return None, f"get-model-dynamic-forms: {e}"[:300]
+
+    groups = (forms.get("forms") or forms) if isinstance(forms, dict) else {}
+    targets = list(groups.get("forms_from_project_funnel") or [])
+    for candidate in targets:
+        if not isinstance(candidate, dict):
+            continue
+        try:
+            if int(candidate.get("form_id") or 0) == int(form_id):
+                return candidate, None
+        except (TypeError, ValueError):
+            continue
+    return None, f"Revisor form target (form {form_id}) not found"
+
+
 def ensure_board_revisor(
     mcp_token: str,
     project: dict[str, Any],
@@ -277,29 +303,9 @@ def ensure_board_revisor(
     if not user_id:
         return {"status": "error", "error": "me-tool sem user id para Revisor"}
 
-    try:
-        forms = mcp_call(
-            mcp_token,
-            "get-model-dynamic-forms-tool",
-            {"model": "project", "model_id": project_id},
-        )
-    except Exception as e:  # noqa: BLE001
-        return {"status": "error", "error": f"get-model-dynamic-forms: {e}"[:300]}
-
-    groups = (forms.get("forms") or forms) if isinstance(forms, dict) else {}
-    targets = list(groups.get("forms_from_project_funnel") or [])
-    target = None
-    for candidate in targets:
-        if not isinstance(candidate, dict):
-            continue
-        try:
-            if int(candidate.get("form_id") or 0) == int(FUNNEL_CARD_FORM_ID):
-                target = candidate
-                break
-        except (TypeError, ValueError):
-            continue
+    target, err = _funnel_form_target(mcp_token, project_id, int(FUNNEL_CARD_FORM_ID))
     if target is None:
-        return {"status": "error", "error": "Revisor form target (form 254) not found"}
+        return {"status": "error", "error": err or "Revisor form target not found"}
 
     answer = json.dumps(
         [{"id": user_id, "name": me.get("name") or ""}],
@@ -319,6 +325,73 @@ def ensure_board_revisor(
 
     return {
         "status": "set",
+        "user_id": user_id,
+        "name": me.get("name"),
+        "result_message": (res.get("message") if isinstance(res, dict) else str(res))[:300],
+    }
+
+
+def add_authenticated_revisor(
+    mcp_token: str,
+    project: dict[str, Any],
+    project_id: str,
+    *,
+    form_id: int,
+    field_id: int,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Append the authenticated user to Revisor(es) when they are not assignee.
+
+    Locav/Televisão Prepare on QA/CR: Olie has board automation #5625; L/TV do
+    not. Colleague opens someone else's card → must appear in Revisor(es)
+    without replacing existing revisors. Skip when already assignee or already
+    listed.
+    """
+    from pre_qa.plan import (
+        project_revisor_answer,
+        project_user_is_assignee,
+        project_user_is_revisor,
+        revisor_answer_entries,
+    )
+
+    me = me_user(mcp_token)
+    user_id = str(me.get("id") or "").strip()
+    if not user_id:
+        return {"status": "error", "error": "me-tool sem user id para Revisor(es)"}
+
+    if project_user_is_assignee(project, user_id):
+        return {"status": "ok", "action": "assignee_skip", "user_id": user_id}
+
+    if project_user_is_revisor(project, user_id, field_id=field_id):
+        return {"status": "ok", "action": "already", "user_id": user_id}
+
+    if dry_run:
+        return {"status": "would_add", "action": "missing", "user_id": user_id}
+
+    entries = revisor_answer_entries(
+        project_revisor_answer(project, field_id=field_id)
+    )
+    entries.append({"id": user_id, "name": str(me.get("name") or "")})
+
+    target, err = _funnel_form_target(mcp_token, project_id, int(form_id))
+    if target is None:
+        return {"status": "error", "error": err or "Revisor(es) form target not found"}
+
+    answer = json.dumps(entries, ensure_ascii=False)
+    try:
+        res = mcp_call(
+            mcp_token,
+            "set-form-answers-tool",
+            {
+                "target": target,
+                "form_answers": [{"id": int(field_id), "answer": answer}],
+            },
+        )
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "error": str(e)[:300], "user_id": user_id}
+
+    return {
+        "status": "added",
         "user_id": user_id,
         "name": me.get("name"),
         "result_message": (res.get("message") if isinstance(res, dict) else str(res))[:300],

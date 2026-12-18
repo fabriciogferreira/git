@@ -3,6 +3,7 @@
 # Problema: Corrigir, Em progresso e QA/CR pediam move ou timer dentro do paste;
 # depois ainda faltava Card Spec manual antes do prompt.
 # Assignee vazio: o wrapper preenche com o usuário autenticado antes de agir.
+# Locav/TV em QA/CR: se não sou assignee e não estou em Revisor(es), adiciona-me.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 

@@ -27,6 +27,11 @@ CLI default: **sem teto** (`WORKVM_SANDBOX_MAX=0`). A contagem do teto é global
 | DB / Redis | stack compartilhado `hc-locav-data` (`locav-hc-pgsql` / `locav-hc-redis`); por sandbox: `db_sb_<id>` / `db_sb_<id>_test` + `REDIS_PREFIX`. Opt-out: `WORKVM_SANDBOX_SHARED_DATA=0` |
 | Rede | bridge `sb-<id>_sb_net` + externa `hc-locav-data` |
 
+**Auth:** LocavApi usa **Sanctum**. `project.sh` / `start.hook.sh` **não**
+chamam `passport:keys` nem geram `storage/oauth-*.key` (Passport saiu do
+composer). Hooks antigos quebravam `before_job` com `chmod` em chaves
+ausentes e `There are no commands defined in the "passport" namespace`.
+
 **Pest TMPDIR:** Coverage/Mutation passam `TMPDIR=/tmp/pest-hc`. `project.sh`
 cria `/tmp/pest-hc` no container em `ensure_writable_dirs` e `before_job`
 (igual Olie/Televisão). Sem isso o ParaTest falha no `touch()` do worker e o

@@ -1,6 +1,95 @@
 # Media — LCV-38
 
-_filter=default · 24 items_
+_filter=default · 34 items_
+
+## 01a28934-e8e4-7227-9ab8-6957887f44a0
+
+- at: `2026-12-18T12:51:15.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+# **Observação (importante)**
+
+Não testei nenhuma funcionalidade nesses PRs. Acho fora de mão por estar tudo misturado e também tiveram MUITAS alterações por conta da refatoração. Não estou disposto a pegar tamanha responsabilidade, então deixo avisado aqui que não vou mexer.
+
+Sugiro que o Allan faça os testes em validação e avalie correções diretamente com o Juca. Mas não vou mexer.
+
+## 01a28933-fe3d-73db-98bf-cf01b34e517f
+
+- at: `2026-12-18T12:50:15.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+<u@e0e3f706-712c-462d-997a-6433d9a2528a:Allan Contessoto>
+
+## 01a28931-ff79-72cb-ade5-f2c1c322df58
+
+- at: `2026-12-18T12:48:04.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+# Observação (importante)
+
+## 01a28931-edd7-7058-8353-2034508ed5c7
+
+- at: `2026-12-18T12:48:00.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+Dessa forma, passei pra ele arrumar estritamente o **ponto 3** (porque conflita com o que já foi feito) e ver o que fazer do restante. Não vou olhar a correção que for aplicada, apenas vou sugerir e pode ser corrigido caso o Juca queira e ache necessário.
+
+## 01a28931-141e-72ed-ae0f-0e286af4568f
+
+- at: `2026-12-18T12:47:04.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+# O que abordei?
+
+1. Testes no spellbinder alterados = não tem nenhum card falando pra fazer isso. Pedi para desfazer
+2. Código não reutilizado. Ex: já temos um enum ali que foi re-feito. Poderia ser reutilizado e não foi, o que foge do padrão de código
+3. O card **LCV-39** já é o método de pagamento e foi feito pelo Fabrício. Pedi para o Juca desfazer tudo referente à isso.
+4. Código não identado e também fora do padrão, ainda no conceito de reutilização
+5. Services não são usadas no projeto e MUITO código foi 'refatorado' pra services. O que não estava documentado ou planejado pra fazer. Além disso, refatorou muita coisa pra FormRequest (também não tem card pra isso)
+6. Policies também não são usadas e foi implementado sem um planejamento pra isso. Então talvez alguns usuários vão travar em algumas telas.
+
+Services, FormRequest e Policies **são sim** usados em outros projetos, só que na Locav não por ser mais antigo. Foi refatorado sem um planejamento (diferente da OnTest Escolar). O que não concordo e não acho que deveria ser assim, por isso apontei nos áudios.
+
+## 01a2892d-4ba6-7245-839d-39f9bcbaeec4
+
+- at: `2026-12-18T12:42:56.000000Z`
+- by: Davi Torelli
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/Oq9K0DLwjzeBTuxSX6cAyimbvPgtQkrIl5EV-image.png`
+
+## 01a2892d-249e-7139-b8d3-83d79c38994b
+
+- at: `2026-12-18T12:42:46.000000Z`
+- by: Davi Torelli
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/doXYxWBpDI5RMavU49GEHgyilefcw2807tqN-image.png`
+
+## 01a2892c-e531-711b-9dd7-bc5f458c60b2
+
+- at: `2026-12-18T12:42:30.000000Z`
+- by: Davi Torelli
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/4FYja0My8lPxXRoEeDpuZtdOszB1S9TGbIwc-image.png`
+
+## 01a2892c-acb5-7304-9e76-0488a9b99b7c
+
+- at: `2026-12-18T12:42:16.000000Z`
+- by: Davi Torelli
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/Jecql1nPZKk3RQT7FdDWopGfm4vjurOHb6E0-image.png`
+
+## 01a2892c-72da-72ec-85af-ac676350d298
+
+- at: `2026-12-18T12:42:01.000000Z`
+- by: Davi Torelli
+- type: `1`
+
+Revisei estritamente algumas coisas referente a código, padrão e organização
 
 ## 01a285ca-d2a8-7148-b876-c2e684783483
 

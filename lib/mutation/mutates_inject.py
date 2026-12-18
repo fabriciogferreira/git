@@ -4,6 +4,11 @@
 Packed mutation (suite workvm-mutation + --parallel) needs mutates() on vias —
 multi --class is unreliable. Markers keep inject idempotent; sync/destroy of the
 sandbox drops the dirt. Never commit these annotations to the product branch.
+
+PHPUnit-style *Test.php (no it/describe/beforeEach/test/covers) cannot host
+mutates(); those vias are skipped and FQCNs reassigned to a Pest via when
+possible. Locav Feature suites are mostly PHPUnit — pack may inject 0 files;
+the host-card bin must fall back to --class.
 """
 
 from __future__ import annotations
@@ -20,10 +25,16 @@ BLOCK_RE = re.compile(
     rf"\n?{re.escape(BEGIN)}.*?{re.escape(END)}\n?",
     re.S,
 )
+INSERT_RE = re.compile(r"\n(beforeEach\(|it\(|describe\(|test\(|covers\(|mutates\()")
 
 
 def short_name(fqcn: str) -> str:
     return fqcn.rsplit("\\", 1)[-1]
+
+
+def has_pest_insert_point(text: str) -> bool:
+    """True when Pest can host a mutates() block in this file."""
+    return INSERT_RE.search(text) is not None
 
 
 def ensure_use(text: str, fqcn: str) -> str:
@@ -50,7 +61,10 @@ def strip_pack_block(text: str) -> str:
 
 
 def inject_pack_block(text: str, fqcns: list[str]) -> str:
-    """Replace/insert marked mutates() block for the given FQCNs (order preserved)."""
+    """Replace/insert marked mutates() block for the given FQCNs (order preserved).
+
+    Raises ValueError when the file has no Pest insert point (caller should skip).
+    """
     uniq: list[str] = []
     seen: set[str] = set()
     for fqcn in fqcns:
@@ -67,18 +81,45 @@ def inject_pack_block(text: str, fqcns: list[str]) -> str:
     mut_lines = "\n".join(f"mutates({short_name(fqcn)}::class);" for fqcn in uniq)
     block = f"\n{BEGIN}\n{mut_lines}\n{END}\n"
     body = strip_pack_block(body)
-    m = re.search(r"\n(beforeEach\(|it\(|describe\(|test\(|covers\(|mutates\()", body)
+    m = INSERT_RE.search(body)
     if not m:
         raise ValueError("no insert point (beforeEach/it/describe/test) in test file")
     return body[: m.start()] + block + body[m.start() :]
 
 
-def primary_via_for_classes(jobs: list[dict]) -> dict[str, list[str]]:
-    """Map via → FQCNs. Each FQCN assigned to the largest Via that lists it."""
+def primary_via_for_classes(
+    jobs: list[dict],
+    *,
+    repo: Path | None = None,
+) -> dict[str, list[str]]:
+    """Map via → FQCNs. Each FQCN assigned to the largest Pest-capable Via.
+
+    When ``repo`` is set, vias without a Pest insert point are ignored so
+    PHPUnit shells never become pack inject targets. If no Pest via lists an
+    FQCN, that FQCN is omitted (caller falls back to --class).
+    """
+    pest_ok: dict[str, bool] = {}
+    if repo is not None:
+        for job in jobs:
+            via = job.get("test") or ""
+            if not via or via in pest_ok:
+                continue
+            path = repo / via
+            if not path.is_file():
+                pest_ok[via] = False
+                continue
+            pest_ok[via] = has_pest_insert_point(
+                path.read_text(encoding="utf-8", errors="replace")
+            )
+
     # fqcn -> (bytes, via)
     best: dict[str, tuple[int, str]] = {}
     for job in jobs:
         via = job.get("test") or ""
+        if not via:
+            continue
+        if repo is not None and not pest_ok.get(via, False):
+            continue
         nbytes = int(job.get("bytes") or 0)
         for fqcn in job.get("classes") or []:
             if not fqcn:
@@ -92,18 +133,54 @@ def primary_via_for_classes(jobs: list[dict]) -> dict[str, list[str]]:
     return via_map
 
 
-def apply_jobs_to_repo(repo: Path, jobs: list[dict]) -> dict[str, list[str]]:
-    """Inject mutates into repo vias; return via → fqcns written."""
-    via_map = primary_via_for_classes(jobs)
+def apply_jobs_to_repo(repo: Path, jobs: list[dict]) -> dict[str, object]:
+    """Inject mutates into Pest vias; skip PHPUnit-style files without raising.
+
+    Returns ``{"injected": {via: [fqcn…]}, "skipped": {via: reason}, "orphan_fqcns": […]}``.
+    """
+    via_map = primary_via_for_classes(jobs, repo=repo)
     written: dict[str, list[str]] = {}
+    skipped: dict[str, str] = {}
+
+    # FQCNs that appear on ok jobs but got no Pest via.
+    claimed: set[str] = {fqcn for fqcns in via_map.values() for fqcn in fqcns}
+    all_fqcns: set[str] = set()
+    for job in jobs:
+        for fqcn in job.get("classes") or []:
+            if fqcn:
+                all_fqcns.add(fqcn)
+    orphans = sorted(all_fqcns - claimed)
+
     for via, fqcns in via_map.items():
         path = repo / via
         if not path.is_file():
-            raise FileNotFoundError(f"via ausente no sandbox: {path}")
+            skipped[via] = "via ausente no sandbox"
+            continue
         text = path.read_text(encoding="utf-8")
-        path.write_text(inject_pack_block(text, fqcns), encoding="utf-8")
+        if not has_pest_insert_point(text):
+            skipped[via] = "no Pest insert point (PHPUnit-style)"
+            print(
+                f"workvm-mutates-inject: skip {via} (no Pest insert point)",
+                file=sys.stderr,
+            )
+            continue
+        try:
+            path.write_text(inject_pack_block(text, fqcns), encoding="utf-8")
+        except ValueError as exc:
+            skipped[via] = str(exc)
+            print(f"workvm-mutates-inject: skip {via} ({exc})", file=sys.stderr)
+            continue
         written[via] = fqcns
-    return written
+
+    if orphans:
+        print(
+            "workvm-mutates-inject: orphan FQCNs (no Pest via; use --class fallback): "
+            + ", ".join(orphans[:12])
+            + ("…" if len(orphans) > 12 else ""),
+            file=sys.stderr,
+        )
+
+    return {"injected": written, "skipped": skipped, "orphan_fqcns": orphans}
 
 
 def strip_jobs_from_repo(repo: Path, vias: list[str]) -> None:
@@ -183,8 +260,9 @@ def main(argv: list[str] | None = None) -> int:
         jobs = [j for j in jobs if (j.get("safe") or "") in ok]
 
     if args.cmd == "inject":
-        written = apply_jobs_to_repo(args.repo, jobs)
-        print(json.dumps({"injected": written}, ensure_ascii=False))
+        result = apply_jobs_to_repo(args.repo, jobs)
+        print(json.dumps(result, ensure_ascii=False))
+        # Exit 0 even when injected is empty — caller decides --class fallback.
         return 0
     if args.cmd == "strip":
         strip_jobs_from_repo(args.repo, [j.get("test") or "" for j in jobs])

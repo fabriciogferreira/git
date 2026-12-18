@@ -97,7 +97,9 @@ class MutatesInjectTest(unittest.TestCase):
                     "classes": ["App\\Services\\Foo"],
                 }
             ]
-            written = mod.apply_jobs_to_repo(repo, jobs)
+            result = mod.apply_jobs_to_repo(repo, jobs)
+            written = result["injected"]
+            assert isinstance(written, dict)
             self.assertEqual(written[via], ["App\\Services\\Foo"])
             self.assertIn("mutates(Foo::class);", path.read_text(encoding="utf-8"))
 
@@ -108,6 +110,78 @@ class MutatesInjectTest(unittest.TestCase):
             mlog = run_dir / "mutate" / "tests_Feature_FooTest_php" / "App_Services_Foo.log"
             self.assertTrue(mlog.is_file())
             self.assertIn("Mutations for 1 Files", mlog.read_text(encoding="utf-8"))
+
+    def test_phpunit_shell_skipped_prefers_pest_via(self) -> None:
+        phpunit_shell = """<?php
+
+namespace Tests\\Feature\\Auth;
+
+class AuthTest extends \\Tests\\TestCase
+{
+  protected string $baseUrl = '/api';
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "api"
+            shell = repo / "tests/Feature/Auth/AuthTest.php"
+            pest = repo / "tests/Feature/Auth/AuthLoginTest.php"
+            shell.parent.mkdir(parents=True)
+            shell.write_text(phpunit_shell, encoding="utf-8")
+            pest.write_text(SAMPLE_TEST, encoding="utf-8")
+            jobs = [
+                {
+                    "test": "tests/Feature/Auth/AuthTest.php",
+                    "safe": "auth_test",
+                    "bytes": 9999,
+                    "classes": ["App\\Http\\Controllers\\AuthController"],
+                },
+                {
+                    "test": "tests/Feature/Auth/AuthLoginTest.php",
+                    "safe": "auth_login",
+                    "bytes": 100,
+                    "classes": ["App\\Http\\Controllers\\AuthController"],
+                },
+            ]
+            result = mod.apply_jobs_to_repo(repo, jobs)
+            injected = result["injected"]
+            assert isinstance(injected, dict)
+            self.assertNotIn("tests/Feature/Auth/AuthTest.php", injected)
+            self.assertIn("tests/Feature/Auth/AuthLoginTest.php", injected)
+            self.assertIn(
+                "mutates(AuthController::class);",
+                pest.read_text(encoding="utf-8"),
+            )
+            self.assertNotIn("mutates(", shell.read_text(encoding="utf-8"))
+
+    def test_phpunit_only_orphans_without_crash(self) -> None:
+        phpunit = (
+            "<?php\n"
+            "class ChargeDestroyTest extends \\Tests\\TestCase\n"
+            "{\n"
+            "  public function test_ok(): void { $this->assertTrue(true); }\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "api"
+            via = repo / "tests/Feature/Charge/ChargeDestroyTest.php"
+            via.parent.mkdir(parents=True)
+            via.write_text(phpunit, encoding="utf-8")
+            jobs = [
+                {
+                    "test": "tests/Feature/Charge/ChargeDestroyTest.php",
+                    "safe": "charge",
+                    "bytes": 200,
+                    "classes": ["App\\Http\\Controllers\\ChargeController"],
+                }
+            ]
+            result = mod.apply_jobs_to_repo(repo, jobs)
+            self.assertEqual(result["injected"], {})
+            self.assertIn(
+                "App\\Http\\Controllers\\ChargeController",
+                result["orphan_fqcns"],
+            )
 
 
 if __name__ == "__main__":

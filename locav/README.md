@@ -10,4 +10,4 @@
 
 Compose fica na API (`LocavApi`); o serviço `frontend` monta o sibling `../locav-front` (nome obrigatório). Branch de origem: `preview`. Setup: `./project-setup.sh locav`.
 
-`post-clone.sh` só prepara `.env`. Depois do compose, `start.hook.sh` faz `composer install`, migrate, seed e passport no primeiro boot (idempotente se `vendor/` já existir).
+`post-clone.sh` só prepara `.env`. Depois do compose, `start.hook.sh` faz `composer install`, migrate, seed e `storage:link` no primeiro boot (idempotente se `vendor/` já existir). Auth da API: **Sanctum** (sem Passport).

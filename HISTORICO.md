@@ -1,5 +1,23 @@
 # Histórico
 
+## Mutation pack: skip PHPUnit vias + --class fallback (Locav)
+
+- **problema:** no DL-102 Mutation `--all` o pack inject abortava com `ValueError: no insert point` em shells PHPUnit (`AuthTest`, etc.). Dentro de `if ! pack…` o `set -e` não abortava a função → mutate packed rodava sem inject (falsos 100%) ou score `needs_work` com blocked em massa.
+- **por que é um problema:** Locav tem ~7 Pest `it()` vs ~118 PHPUnit; `mutates()` só cabe em Pest. MEASURE_ALL marcava “No tests found” como baseline OK.
+- **resolvido como:** `lib/mutation/mutates_inject.py` escolhe só vias Pest e não levanta em PHPUnit; `workvm-host-card-mutation` aborta pack se inject=0 → fallback `--class`; baseline “No tests found” não entra em ok.safes; `score.py` marca esses como `empty`. Sessão DL-102.
+
+## Prepare Locav/TV: adicionar Revisor(es) em QA/CR
+
+- **problema:** no DL-102 (e demais Locav/TV) o Prepare em QA/CR iniciava a execução sem preencher **Revisor(es)**. Olie tem automação #5625 (“ao iniciar execução, adicionar quem iniciou como Revisor”); Locav/Televisão não. Colleague ficava fora do campo até editar à mão.
+- **por que é um problema:** board sem revisor no funil; handoff de review invisível; atrito repetido em todo card L/TV em QA/CR.
+- **resolvido como:** `add_authenticated_revisor` em `lib/pre_qa/mgmt.py` (append no form 117 / edge 2068); Prepare (`lib/prepare/run.py`) chama em Locav/Televisão quando etapa = QA/CR, o card **não** está atribuído a mim e eu **não** estou na lista. Constantes em `locav_dev_funnel` / `televisao_dev_funnel`; helpers em `plan.py`; testes em `plan_test.py`; `board.md` L/TV.
+
+## Locav sandbox: remover Passport (Sanctum only)
+
+- **problema:** no DL-102 a Mutation `--all` bloqueou 118 baselines: `before_job` falhava com `There are no commands defined in the "passport" namespace` e `chmod: cannot access 'storage/oauth-*.key'`.
+- **por que é um problema:** LocavApi já usa Sanctum (`composer` sem Passport). O hook ainda gerava/chmod oauth keys → todo Pest no sandbox (Mutation/Coverage/Tests) abortava sem summary.
+- **resolvido como:** `locav/sandbox/project.sh` remove `ensure_passport_keys` e o chmod oauth; `locav/start.hook.sh` remove `passport:keys` / `passport:client`; docs `locav/README.md` + `locav/sandbox/README.md`. Destruir sandbox mut antigo e re-medir. Sessão DL-102.
+
 ## Finalize: push `locav-front` com clone em `preview` (src refspec)
 
 - **problema:** no LCV-39 o Finalize saiu `needs_work`: após commit/Format no LocavApi, `push_repos` tentou `git push origin feature/lcv-39-…` no `locav-front` em `preview` sem branch local → `src refspec … não corresponde a nenhum`.

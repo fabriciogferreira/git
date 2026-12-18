@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-17T21:24:10-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-18T10:40:29-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -17,8 +17,9 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 - reviewDecision: `—`
 - branch: `feature/DL-102-locav-cards`
 - url: https://github.com/enterscience/LocavFront/pull/326
-- mergeable: `MERGEABLE`
-- mergeStateStatus: `CLEAN`
+- mergeable: `CONFLICTING`
+- mergeStateStatus: `DIRTY`
+- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
 
 ### Checks
 
@@ -50,8 +51,9 @@ _nenhum_
 - reviewDecision: `—`
 - branch: `feature/DL-102-locav-cards`
 - url: https://github.com/enterscience/LocavApi/pull/222
-- mergeable: `MERGEABLE`
-- mergeStateStatus: `UNSTABLE`
+- mergeable: `CONFLICTING`
+- mergeStateStatus: `DIRTY`
+- **merge conflict: yes** — OPEN PR cannot merge into base until conflicts are resolved (mandatory correction finding; correction.md §2).
 
 ### Checks
 
