@@ -25,8 +25,11 @@ No Card Spec (`<project>/cards/<CODE>/`):
 | `finalize-decisions.md` | se houve Decisões nesta rodada | markdown Decisões; **script** posta |
 | `finalize-notebook-como-validar.json` | saída do autor (Implementation / Correção) | `{"version":1,"name":"Como validar em produção","markdown":"…"}` — **3–7** passos pt-BR; **script** cria/atualiza a página no Caderno (`create-notebook-page-tool` / `edit-notebook-page-tool`) — agente **não** chama notebook MCP |
 | `finalize-audit.json` | retorno de Corrigir (opcional mas recomendado) | `{"version":1,"repos":{"televisao-api":"## Auditoria…"}}` — **script** `gh pr comment` |
+| `finalize-skip-gates.json` | usuário pediu pular gate (ex. e2e) | `{"version":1,"skipped":["tests"],"note":"…"}` — author handoff não bloqueia em Tests `needs_work`/`fail`/`error` |
 | `review-outcome.json` | QA/CR ou Revisão produção | `{"version":1,"result":"pass"}` — `pass`, `fail` ou `reviewer-fix` |
 | `pre-qa-docs.json` | Olie, saída do autor | o de sempre (Postman) |
+
+Commit em `olie-fronts`: husky chama `yarn commitlint`; o script garante `node_modules/.bin` + shim `yarn` que só encaminha o comando (não exige yarn real no PATH do manager).
 
 A chave de `repos` é o diretório do clone. Prefira `paths[]` quando o working
 tree pode ter artefato gerado (fixture, snapshot, saída de medida) — senão o

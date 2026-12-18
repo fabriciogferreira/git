@@ -40,6 +40,7 @@ from pre_qa.plan import (  # noqa: E402
     NOTEBOOK_COMO_VALIDAR_PAGE_NAME,
     PR_BODY_FILENAME,
     REVIEW_OUTCOME_FILENAME,
+    SKIP_GATES_FILENAME,
     allow_force_with_lease,
     assignee_github_hints,
     audit_bodies_for,
@@ -66,6 +67,8 @@ from pre_qa.plan import (  # noqa: E402
     review_destination,
     reviewers_from_config,
     should_toggle_checklist,
+    skipped_gates_from_payload,
+    tests_gate_blocks,
     typecheck_blocks,
 )
 from pre_qa.mgmt import (  # noqa: E402
@@ -94,14 +97,65 @@ DOCS_LABEL_HINTS = (
 )
 
 
-def run(cmd: list[str], *, cwd: Path | None = None, check: bool = False) -> subprocess.CompletedProcess[str]:
+def run(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    check: bool = False,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
         cwd=str(cwd) if cwd else None,
         check=check,
         capture_output=True,
         text=True,
+        env=env,
     )
+
+
+def yarn_forward_shim_dir() -> Path:
+    """Dir with a `yarn` shim that execs argv[1] from PATH (for husky commit-msg).
+
+    Host-card Finalize often has no real yarn (mise/corepack absent). olie-fronts
+    `.husky/commit-msg` runs `yarn commitlint --edit`; with repo
+    `node_modules/.bin` prepended, the shim forwards to local commitlint.
+    """
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "workvm" / "bin"
+    cache.mkdir(parents=True, exist_ok=True)
+    shim = cache / "yarn"
+    body = (
+        "#!/bin/sh\n"
+        "# workvm Finalize: forward `yarn <cmd>` to <cmd> on PATH\n"
+        'if [ "$#" -lt 1 ]; then\n'
+        '  echo "workvm yarn shim: missing command" >&2\n'
+        "  exit 127\n"
+        "fi\n"
+        "cmd=$1\n"
+        "shift\n"
+        'if command -v "$cmd" >/dev/null 2>&1; then\n'
+        '  exec "$cmd" "$@"\n'
+        "fi\n"
+        'echo "workvm yarn shim: $cmd not found on PATH" >&2\n'
+        "exit 127\n"
+    )
+    if not shim.is_file() or shim.read_text(encoding="utf-8") != body:
+        shim.write_text(body, encoding="utf-8")
+        shim.chmod(0o755)
+    return cache
+
+
+def commit_env_for(repo: Path) -> dict[str, str]:
+    """PATH for git commit hooks: repo node_modules/.bin + yarn forward shim."""
+    env = os.environ.copy()
+    parts: list[str] = []
+    nm_bin = repo / "node_modules" / ".bin"
+    if nm_bin.is_dir():
+        parts.append(str(nm_bin))
+    parts.append(str(yarn_forward_shim_dir()))
+    existing = env.get("PATH", "")
+    env["PATH"] = ":".join([*parts, existing]) if existing else ":".join(parts)
+    return env
 
 
 def norm(s: str) -> str:
@@ -827,7 +881,10 @@ def commit_dirty_repos(
             handle.write("\n")
         handle.close()
         try:
-            committed = run(["git", "-C", str(path), "commit", "-F", msg_path])
+            committed = run(
+                ["git", "-C", str(path), "commit", "-F", msg_path],
+                env=commit_env_for(path),
+            )
         finally:
             os.unlink(msg_path)
         if committed.returncode != 0:
@@ -2365,12 +2422,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if repos:
         tests = artifact["gates"].get("tests") or {}
-        if tests.get("status") in ("needs_work", "fail", "error"):
+        skip_payload = load_card_json(args.project, code, SKIP_GATES_FILENAME, args.cards_root)
+        skipped = skipped_gates_from_payload(skip_payload if isinstance(skip_payload, dict) else None)
+        if skipped:
+            artifact["skipped_gates"] = sorted(skipped)
+        tests_problem = tests_gate_blocks(tests.get("status"), skipped=skipped)
+        if tests_problem:
             artifact["status"] = "blocked"
-            artifact["error"] = f"Tests gate is {tests.get('status')}; run manager Tests first"
+            artifact["error"] = tests_problem
+            agent_actions.append(
+                f"Or write {SKIP_GATES_FILENAME} with "
+                '{"version":1,"skipped":["tests"],"note":"…"} if the user skipped Tests.'
+            )
+            artifact["agent_actions"] = agent_actions
             write_artifact(args.out_dir, artifact)
             return 1
-        if tests.get("status") == "missing":
+        if "tests" in skipped and tests.get("status") in ("needs_work", "fail", "error"):
+            agent_actions.append(
+                f"Tests gate {tests.get('status')} — skipped (user) via {SKIP_GATES_FILENAME}."
+            )
+        elif tests.get("status") == "missing":
             agent_actions.append("Manager Tests artifact missing — run Tests before claiming handoff complete.")
 
     assignees = assignee_github_hints(project)

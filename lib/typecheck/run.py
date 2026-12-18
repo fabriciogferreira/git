@@ -141,6 +141,15 @@ def container_running(container: str) -> bool:
     return state.returncode == 0 and state.stdout.strip() == "true"
 
 
+def container_has_file(container: str, path: str) -> bool:
+    """Presence check inside the running container (host worktree vendor is a stub)."""
+    probe = subprocess.run(
+        ["docker", "exec", container, "test", "-f", path],
+        capture_output=True,
+    )
+    return probe.returncode == 0
+
+
 def read_log(path: Path) -> str:
     if not path.is_file():
         return ""
@@ -192,7 +201,10 @@ def run_phpstan(
         else:
             res.update(status="skipped", reason="sem phpstan.neon no repo")
             return
-    if not (repo / "vendor/bin/phpstan").is_file():
+    # Host-card (and sandboxes) bind SB_API_VENDOR → <workdir>/vendor; the
+    # git worktree only has a README stub. Probe the container, not repo/vendor.
+    phpstan_bin = f"{workdir.rstrip('/')}/vendor/bin/phpstan"
+    if not container_has_file(container, phpstan_bin):
         res.update(status="skipped", reason="vendor/bin/phpstan ausente")
         return
     argv = [

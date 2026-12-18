@@ -22,7 +22,7 @@ arquivo de tipo no change-set.
 
 | Repo | Checador | Quando |
 | --- | --- | --- |
-| `api-main` | PHPStan (`phpstan.app.dist`, JSON) no container `hc-<id>-app-1` | PHP em `app/` (views ficam de fora) |
+| `api-main` | PHPStan (`phpstan.app.dist`, JSON) no container `hc-<id>-app-1` (presença de `vendor/bin/phpstan` via `docker exec` — o worktree host só tem stub; vendor real é `SB_API_VENDOR`) | PHP em `app/` (views ficam de fora) |
 | `olie-fronts` | `yarn workspace @olie/management ts-check` | `.ts`/`.vue` em management ou ui |
 | `olie-fronts` | `yarn workspace @olie/cockpit ts-check` | `.ts`/`.vue` em cockpit |
 | `backoffice` / `landing` | `pnpm typecheck` | `.ts`/`.vue` alterado |

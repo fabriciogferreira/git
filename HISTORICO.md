@@ -1,10 +1,22 @@
 # Histórico
 
-## Mutation: teto default 19 processos (`nproc-1`)
+## Finalize: shim `yarn` no commit + `finalize-skip-gates.json` (Tests)
+
+- **problema:** (1) `olie-fronts` husky `yarn commitlint` falhava no Finalize (`yarn: comando não encontrado`, exit 127). (2) author handoff bloqueava em Tests `needs_work` mesmo com skip explícito do usuário (e2e/proxy).
+- **por que é um problema:** handoff trava com api-main já commitado; e2e infra não pode ser resolvido no produto.
+- **resolvido como:** `commit_env_for` + shim `~/.cache/workvm/bin/yarn` encaminha para `commitlint` em `node_modules/.bin`; `finalize-skip-gates.json` (`skipped: ["tests"]`) + `tests_gate_blocks`. Sessão DOP-1140.
+
+## Typecheck: PHPStan via vendor do container (`SB_API_VENDOR`), não stub do worktree
+
+- **problema:** `lib/typecheck/run.py` checava `repo/vendor/bin/phpstan` no host; no host-card Olie esse path é só `README.host-card.md` (vendor real em `…/<card>/vendor` montado como `SB_API_VENDOR` → `/var/www/html/vendor`). Resultado: `api-main` sempre `skipped` / gate `empty` sem analisar PHP (DOP-1140).
+- **por que é um problema:** Typecheck “verde” sem PHPStan; tipagem do change-set não entra no artefato.
+- **resolvido como:** `container_has_file` + probe `docker exec … test -f <workdir>/vendor/bin/phpstan` antes do `analyse`. Teste `lib/typecheck/run_phpstan_test.py`. Sessão DOP-1140.
+
+## Mutation: teto default 18 processos (`nproc-1`)
 
 - **problema:** packed mutate com `nproc-1` uncapped (23–24) estourava RAM+swap >90% e o oomd matava Cursor/Chrome no meio da medição (DOP-1140).
 - **por que é um problema:** gate sem `latest.json` novo; sessão do agente/browser cai.
-- **resolvido como:** `workvm_mutation_slot_processes` capa o default em 19; `WORKVM_MUTATION_PROCESSES` continua override explícito. Sessão DOP-1140.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em 18; `WORKVM_MUTATION_PROCESSES` continua override explícito. Sessão DOP-1140.
 
 ## Mutation/Coverage: reclaim `running_job` órfão (não dropar slot)
 

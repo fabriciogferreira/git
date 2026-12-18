@@ -10,6 +10,7 @@ O agente grava textos no Card Spec. O script só lê e aplica:
 - finalize-notebook-como-validar.json — Caderno «Como validar em produção»
   (author; script cria/atualiza a página — agente **não** chama notebook MCP)
 - finalize-audit.json — comentário de auditoria por repo (script `gh pr comment`)
+- finalize-skip-gates.json — gates que o usuário pediu para pular (ex. e2e/Tests)
 
 Approve de PR no colleague Pass é I/O do script (`gh pr review --approve`),
 não texto do agente. `pr_approve_outcome` só classifica o stderr do gh.
@@ -34,6 +35,7 @@ DECISIONS_FILENAME = "finalize-decisions.md"
 NOTEBOOK_COMO_VALIDAR_FILENAME = "finalize-notebook-como-validar.json"
 NOTEBOOK_COMO_VALIDAR_PAGE_NAME = "Como validar em produção"
 AUDIT_FILENAME = "finalize-audit.json"
+SKIP_GATES_FILENAME = "finalize-skip-gates.json"
 
 _REPOS = {
     "olie": ("api-main", "olie-fronts", "backoffice", "landing", "websocket"),
@@ -154,6 +156,35 @@ def typecheck_blocks(status: str | None) -> str | None:
     if status in (None, "missing"):
         return "Typecheck artifact missing; run manager Typecheck first"
     return f"Typecheck gate is {status}; fix findings and re-run Typecheck"
+
+
+def skipped_gates_from_payload(payload: dict[str, Any] | None) -> set[str]:
+    """Gates the user asked to skip via finalize-skip-gates.json (`skipped` list)."""
+    if not isinstance(payload, dict) or payload.get("status") == "error":
+        return set()
+    raw = payload.get("skipped") or payload.get("gates") or []
+    if not isinstance(raw, list):
+        return set()
+    out: set[str] = set()
+    for item in raw:
+        name = str(item or "").strip().lower()
+        if name:
+            out.add(name)
+    return out
+
+
+def tests_gate_blocks(status: str | None, *, skipped: set[str] | None = None) -> str | None:
+    """Author handoff: Tests must be green unless user skipped that gate."""
+    skipped = skipped or set()
+    if "tests" in skipped:
+        return None
+    if status in ("pass", "empty", "skipped"):
+        return None
+    if status in (None, "missing"):
+        return None  # soft: agent_actions warn; do not hard-block like typecheck
+    if status in ("needs_work", "fail", "error"):
+        return f"Tests gate is {status}; run manager Tests first"
+    return f"Tests gate is {status}; run manager Tests first"
 
 
 def author_handoff_blocker(*, evidence: str | None) -> str | None:

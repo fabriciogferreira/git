@@ -15,6 +15,8 @@ from pre_qa.plan import (
     commit_message_problem,
     commit_paths_for,
     dirty_outside_allowlist,
+    skipped_gates_from_payload,
+    tests_gate_blocks,
     find_notebook_page_id,
     funnel_form_targets,
     handoff_kind,
@@ -78,6 +80,15 @@ class PlanTest(unittest.TestCase):
         self.assertIsNone(typecheck_blocks("empty"))
         self.assertIn("missing", typecheck_blocks("missing") or "")
         self.assertIn("needs_work", typecheck_blocks("needs_work") or "")
+
+    def test_tests_gate_honors_user_skip(self) -> None:
+        self.assertIn("needs_work", tests_gate_blocks("needs_work") or "")
+        self.assertIsNone(tests_gate_blocks("needs_work", skipped={"tests"}))
+        self.assertIsNone(tests_gate_blocks("pass"))
+        self.assertEqual(
+            skipped_gates_from_payload({"version": 1, "skipped": ["tests", "Tests"]}),
+            {"tests"},
+        )
 
     def test_author_handoff_blocks_without_evidence(self) -> None:
         self.assertIn(EVIDENCE_FILENAME, author_handoff_blocker(evidence=None) or "")
