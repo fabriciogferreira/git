@@ -1,8 +1,8 @@
 # DOP-1142 — [Config IA] 2.2 Automações configuráveis pelo MCP
 
-_Dumped at 2026-12-14T13:58:54-03:00_
+_Dumped at 2026-12-17T21:21:21-03:00_
 
-Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, current step, docs form).
+Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
 ## Meta
 
@@ -18,6 +18,14 @@ Permite ao agente criar, editar, ativar, desativar e excluir automações e cons
 ## Current funnel step
 
 - `1452` QA/CR (catalog: **QA/CR**)
+
+## Tags
+
+_N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` is this dump's funnel (`286`)._
+
+### This funnel (`286` Dev - Olie Principal)
+
+- **História** (`id` 584, `project_funnel_id` 286)
 
 ## Docs form (Finalize)
 

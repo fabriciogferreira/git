@@ -132,6 +132,46 @@ class MergedTipChangeSetTest(unittest.TestCase):
             self.assertIn("tests/Feature/Billing/PayTest.php", paths)
 
 
+class EmptySuiteMeasurementTest(unittest.TestCase):
+    def test_pest_suite_empty_detects_no_tests_found(self) -> None:
+        self.assertTrue(score.pest_suite_empty("\n   INFO  No tests found.\n"))
+        self.assertTrue(score.pest_suite_empty("# suite_empty=1\n# exit=2\n"))
+        self.assertFalse(score.pest_suite_empty("Tests: 3 passed\n# exit=0\n"))
+
+    def test_empty_suite_clover_is_not_a_measurement(self) -> None:
+        xml = """<?xml version="1.0"?>
+<coverage generated="1">
+  <project>
+    <file name="/var/www/html/app/Services/Foo.php">
+      <metrics statements="4" coveredstatements="0"/>
+      <line num="10" type="stmt" count="0"/>
+    </file>
+  </project>
+</coverage>
+"""
+        log = (
+            "\n   INFO  No tests found.\n\n"
+            "  Duration: 0.24s\n\n"
+            "Parallel: 23 processes\n\n"
+            "# clover=batch-0.clover.xml\n"
+            "# exit=1 job=x sandbox=cov-dop-1142-0\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clover = root / "batch-0.clover.xml"
+            clover.write_text(xml, encoding="utf-8")
+            (root / "batch-0.log").write_text(log, encoding="utf-8")
+            self.assertTrue(score.clover_report_measured(clover))
+            self.assertFalse(score.batch_coverage_measured(log, clover_path=clover))
+            err = score.measurement_error(
+                {"batches": [{"via_tests": ["tests/Feature/FooTest.php"]}]},
+                root,
+            )
+            self.assertIsNotNone(err)
+            assert err is not None
+            self.assertIn("suite vazia", err)
+
+
 class CloverCoverageParseTest(unittest.TestCase):
     def test_parse_clover_maps_paths_pct_and_uncovered_stmts(self) -> None:
         xml = """<?xml version="1.0"?>

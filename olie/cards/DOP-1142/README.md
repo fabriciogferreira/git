@@ -1,10 +1,10 @@
 # Card dump — DOP-1142
 
-_Generated 2026-12-14T13:58:54-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-17T21:21:21-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 
-- [project.slim.json](./project.slim.json) — **slim** board identity (id, code, name, description, parent_id, current step, docs form)
+- [project.slim.json](./project.slim.json) — **slim** board identity (id, code, name, description, parent_id, children, current step, tags N:N funnel, docs form)
 - [project.md](./project.md) — human view of the slim payload
 - [notebook/index.md](./notebook/index.md) — Caderno tree + pages
 - [media.md](./media.md) — timeline (`filter=default`)

@@ -1,6 +1,162 @@
 # Media — DOP-1142
 
-_filter=default · 24 items_
+_filter=default · 33 items_
+
+## 01a28460-70f1-7094-bce8-d6303bdfa02c
+
+- at: `2026-12-17T14:20:42.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a27ba0-3efd-7313-85d6-2a3c6ee5084b
+
+- at: `2026-12-15T21:33:49.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a279ad-7512-72b6-8806-83c86d81156c
+
+- at: `2026-12-15T12:29:00.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a279ad-6c6a-71e9-96c0-6373e4ea89bf
+
+- at: `2026-12-15T12:28:58.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz> voltou para correção. Os pontos detalhados estão no review do PR:
+- Um PATCH de componente só com variant pula toda a validação, e um variant inválido devolve 500.
+- O create de componente com id existente sobrescreve o componente: o trigger vira ação.
+- As relations do trigger aceitam qualquer model, e a index-automations-tool devolve dados de outro frame.
+
+PR: https://github.com/olie-ai/api-main/pull/790
+
+## 01a279ad-5510-7145-92f3-4e95e8be26cf
+
+- at: `2026-12-15T12:28:52.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [feat(automation): DOP-1142 gerenciar automações por partes via REST e MCP](https://github.com/olie-ai/api-main/pull/790) recebeu uma revisão 
+
+Revisão do DOP-1142 (delta ba70a50f..25bcb65d). Todos os pontos abaixo precisam ser corrigidos antes do merge. O centro do card é o agente editar automações; ele vai mandar patch parcial e payload caótico, e o erro tem que aparecer **ao salvar**, não na execução.
+
+### 1. Trocar só o `variant` pula toda a validação
+- **Onde:** `UpdateAutomationComponent.php:80-82` e `:106`.
+- **Cenário:** `edit-automation-component-tool {component_id, variant: "webhook_dispatch_action"}` sem `config`/`relations`. Como `$payload === []`, `validateConfigs` e `validateRelations` não rodam, e o componente é salvo com as configs e relations da variante antiga.
+- **Valor inexistente dá 500:** `variant: "xyz"` (ou um `conditional_case` inválido) vira `ValueError` no cast do enum e cai em 500 `unknown_error`, não em 422.
+- **Testes:** os testes D5 sempre mandam `config` junto.
+- **Correção esperada:**
+  - Ao mudar o variant, validar o estado mesclado (o gravado mais o enviado) ou exigir `config`/`relations`.
+  - Validar os enums no request.
+  - Testar o patch só com `variant`.
+
+### 2. A criação de componente sobrescreve componente existente
+- **Onde:** `StoreAutomationComponent.php:76` e `:96-104`, junto com `UpsertAutomationComponents.php:43-46`.
+- **Mesma automação:** um `create` com o `id` do trigger e `type: "action"` passa, porque o grafo mesclado ainda tem o trigger antigo. O `updateOrCreate` então converte o trigger em ação, e a automação fica sem trigger. Isso contorna `typeChangeForbidden` e `triggerDeleteForbidden`.
+- **Outra automação:** um `id` que pertence a outra automação dá PK duplicada e 500.
+- **Schema enganoso:** a tool descreve `id` como "Optional permanent component UUID", mas `id` não está no `$fillable`.
+- **Correção esperada:** não aceitar `id` na criação, ou recusar um `id` que já existe.
+
+### 3. O `type` não é conferido contra a `variant`
+- **Onde:** `ComponentValidator.php:153-154`.
+- **Cenário:** `create-automation-component-tool {type: "action", variant: "project_step_moved_trigger"}` é salvo, e toda execução dá `variant_class_not_found`.
+- **Correção esperada:** comparar com `ComponentDefinitionRegistry::get($variant)->type()` em todas as vias de escrita.
+
+### 4. Leitura de dados de outro frame pelas relations do trigger
+- **Onde:**
+  - `AbstractComponentDefinition.php:85`: retorna cedo para TRIGGER.
+  - `ProjectContentAddedTriggerDefinition`: não tem `validateRelations`.
+  - `ComponentValidator.php:161`: `model_type` aceita qualquer string.
+  - `IndexAutomations.php:29` e `AutomationResource.php:41`: serializam `$relation->model` inteiro.
+- **Cenário:**
+  1. `create-automation-tool` com trigger `project_content_added_trigger` e `relations: [{model_type: "App\\Models\\FormAnswer", model_id: 123}]`.
+  2. `index-automations-tool` devolve o registro inteiro, de qualquer frame.
+  - O id é inteiro, então dá para enumerar.
+- **Correção esperada:** recusar relations não declaradas em `relations()` da definition, com teste cross-frame.
+
+### 5. Validar depois do `save()` infla o contador de uso
+- **Onde:** `StoreAutomation.php:63-69`.
+- **Problema:** `UsageLimitObserver::creating` incrementa o contador no Redis antes de `validateConfigs`/`validateRelations`. O 422 faz rollback no banco, mas o cache fica com +1. Um agente que erra e tenta de novo chega a um 402 falso.
+- **Correção esperada:** validar antes do `save()`.
+
+### 6. `project_scope` filtrado com filtro vazio
+- **Onde:** `ComponentValidator.php:130` (a regra virou `!filterWasProvided && !hasStored`).
+- **Problema:** `{scope: filtered, filter: []}` agora é aceito em todas as vias, inclusive na tela pelo `SetupAutomation`. O `Persist` zera o filtro e mantém `filtered`, então a ação nunca roda e ninguém é avisado.
+- **Correção esperada:** recusar, ou exigir a troca de escopo ao limpar o filtro.
+
+### 7. Corrida em exclusões paralelas
+- **Onde:** `DeleteAutomationComponent.php:60-84`. Não há `lockForUpdate` na automação.
+- **Cenário:** dois deletes em paralelo, cada um para uma das duas únicas ações, passam no `validateMinimumGraph`. A automação fica só com o trigger.
+- **Correção esperada:** travar a automação na transação.
+
+### 8. Ordem de deploy
+- **Problema:** a listagem agora é paginada. Se a API subir antes do olie-fronts #848, a tela mostra só 30 automações.
+- **Correção esperada:** garantir o deploy conjunto, ou manter compatibilidade.
+
+Os pontos do DOP-1141 (#787) também valem aqui, porque este PR está empilhado sobre ele.
+
+## 01a2761f-9bc8-7183-a45b-4d8aa80685d6
+
+- at: `2026-12-14T19:55:12.000000Z`
+- by: —
+- type: `1`
+
+[[olie-fronts](https://github.com/olie-ai/olie-fronts)] O PR [feat(automations): DOP-1142 paginação da listagem e labels das tools](https://github.com/olie-ai/olie-fronts/pull/848) foi aprovado por [fabriciogferreira](https://github.com/fabriciogferreira): Colleague review Pass.
+
+## 01a2761f-98b5-710c-850c-5bfa0d8529f3
+
+- at: `2026-12-14T19:55:11.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] O PR [feat(automation): DOP-1142 gerenciar automações por partes via REST e MCP](https://github.com/olie-ai/api-main/pull/790) foi aprovado por [fabriciogferreira](https://github.com/fabriciogferreira): Colleague review Pass.
+
+## 01a2761f-9124-714a-816e-a1e2f86c4645
+
+- at: `2026-12-14T19:55:09.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2761f-8c08-72a7-abb1-4200239e2b3b
+
+- at: `2026-12-14T19:55:08.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | verificado localmente (ok) — 194 passed, 10 flaky, 15 skipped |
+| tsc | ok (vue-tsc) |
+| lint | ok |
+| contraste | n/a (só labels de tools / paginação) |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: 5affcf3c..ba70a50f (sem Pint)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | n/a (binário ausente no typecheck local; CI run-phpstan SUCCESS) |
+| mutation | ok (pass; 21 skip_sha no tip; meta 1 pp: sim) |
+| coverage | needs_work (5 passed, 2 failed skipped pelo revisor — código morto mantido); meta 1 pp: parcial |
+| all test | 16141 passed / 10 skipped (api-main); e2e ok |
 
 ## 01a27465-ba33-7000-8dd2-5459b8757acf
 

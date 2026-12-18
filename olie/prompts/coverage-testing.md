@@ -11,7 +11,7 @@ Gates: cover 100% of in-scope executable hunks; **new/small** (≤80 executable 
 ## What the user does
 
 1. Manager → **Coverage** → project `olie` → card.
-2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = one sandbox (`--jobs auto`, Via packs=1, Pest `--parallel`); host-card serial only with `WORKVM_COVERAGE_HOST_SERIAL=1`. You still **do not** measure.
+2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = one sandbox (`--jobs auto`, Via packs=1, Pest `--parallel` com teto 18); host-card serial only with `WORKVM_COVERAGE_HOST_SERIAL=1`. You still **do not** measure. If `status=error` (ex. suite vazia / `No tests found`), **do not** implement gaps — peça Coverage de novo.
 3. User pastes the path to `latest.json` / `latest.md` (or asks you to open it).
 
 Default artifact path:

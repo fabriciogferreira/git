@@ -626,14 +626,29 @@ def clover_report_measured(clover_path: Path | None) -> bool:
     return "<coverage" in head
 
 
+_NO_TESTS_RE = re.compile(r"No tests found|empty test suite|suite_empty=1", re.I)
+
+
+def pest_suite_empty(text: str) -> bool:
+    """True when Pest ran the batch but discovered zero tests (invalid measurement).
+
+    Empty `workvm-coverage` still emits Clover over `<source>` with 0% covered
+    statements (DOP-1142). That must not score as real coverage gaps.
+    """
+    return bool(_NO_TESTS_RE.search(strip_ansi(text)))
+
+
 def batch_coverage_measured(
     text: str, *, clover_path: Path | None = None
 ) -> bool:
     """True when the batch produced usable coverage (Clover preferred, text fallback).
 
     A batch that dies before Pest leaves neither artifact. Treating that as 100%
-    gave a false `pass` on DOP-1136.
+    gave a false `pass` on DOP-1136. Empty-suite Clover (0% on every file) is also
+    not a measurement — see pest_suite_empty.
     """
+    if pest_suite_empty(text):
+        return False
     if clover_report_measured(clover_path):
         return True
     return pest_report_measured(text)
@@ -1159,6 +1174,12 @@ def measurement_error(plan: dict[str, Any], pest_dir: Path | None) -> str | None
         if PEST_EXIT_MARKER not in text:
             missing.append(stem)
             continue
+        if pest_suite_empty(text):
+            return (
+                f"Pest reportou suite vazia em {stem} ('No tests found' / suite_empty) "
+                "com vias no batch: medição inválida (Clover 0% não é gap real). "
+                "Verifique workvm-coverage / phpunit_temp e rode Coverage de novo."
+            )
         clover = pest_dir / f"{stem}.clover.xml"
         if not batch_coverage_measured(text, clover_path=clover):
             missing.append(f"{stem} (sem clover/Total)")

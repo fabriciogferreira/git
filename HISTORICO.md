@@ -1,5 +1,11 @@
 # Histórico
 
+## Coverage: suite vazia (`No tests found`) não vira `needs_work` + teto 18 procs
+
+- **problema:** `workvm-host-card-coverage` no DOP-1142 pediu Pest `--parallel` com `nproc-1=23`, o job levou ~145s (prep de testing DBs) e o Pest devolveu `No tests found` em 0,24s com Clover 0% nos `app/` do batch. O score tratava o Clover como medição real → `needs_work` com dezenas de fails fictícios; CPU quase idle.
+- **por que é um problema:** o agente/revisor fecha gaps que não existem; gate Coverage mente; parallel “no papel” não exercita a suite.
+- **resolvido como:** (1) `workvm_coverage_slot_processes` teto 18 (igual Mutation). (2) guard pós-`phpunit_temp` (0 `*Test.php` na suite → abort). (3) `--fail-on-empty-test-suite` + descarte de Clover se o log tem `No tests found` / `suite_empty`. (4) `score.pest_suite_empty` / `batch_coverage_measured` / `measurement_error` → `error` em vez de gaps. Cópia forense `batch-N.phpunit.xml`. Docs: `lib/coverage/ARTIFACT.md`. Sessão DOP-1142.
+
 ## Finalize: shim `yarn` no commit + `finalize-skip-gates.json` (Tests)
 
 - **problema:** (1) `olie-fronts` husky `yarn commitlint` falhava no Finalize (`yarn: comando não encontrado`, exit 127). (2) author handoff bloqueava em Tests `needs_work` mesmo com skip explícito do usuário (e2e/proxy).
