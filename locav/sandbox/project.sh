@@ -33,14 +33,15 @@ workvm_sandbox_locav_ensure_pest_tmpdir() {
     workvm_sandbox_container_compose "$id" exec -T app mkdir -p /tmp/pest-hc
 }
 
-# O sync exclui bootstrap/cache e storage/framework. Sem esses diretórios o
-# package:discover do Composer falha com "directory must be present and writable".
-# O chmod roda no container: storage/logs pode pertencer a root, e o host não altera esse modo.
+# O sync exclui bootstrap/cache, storage/framework e storage/app/{public,private}.
+# Sem esses diretórios o package:discover falha ("directory must be present and writable").
+# chmod no container: uploads de Pest nascem como nobody e o host não consegue apagá-los.
+# find limpa leftovers (materials/*.png) para o disco do sandbox não crescer entre jobs.
 workvm_sandbox_locav_ensure_writable_dirs() {
     local id="$1"
     workvm_sandbox_container_compose "$id" exec -T \
         -w /work/LocavApi \
-        app sh -c 'mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && chmod -R ugo+rwx bootstrap/cache storage && for key in storage/oauth-private.key storage/oauth-public.key; do if [ -f "$key" ]; then chmod 600 "$key"; fi; done'
+        app sh -c 'mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && find storage/app/public storage/app/private -mindepth 1 -delete 2>/dev/null || true && chmod -R ugo+rwx bootstrap/cache storage && for key in storage/oauth-private.key storage/oauth-public.key; do if [ -f "$key" ]; then chmod 600 "$key"; fi; done'
     workvm_sandbox_locav_ensure_pest_tmpdir "$id" || return 1
 }
 

@@ -326,6 +326,10 @@ workvm_sandbox_sync() {
         --exclude storage/logs
         --exclude storage/framework
         --exclude bootstrap/cache
+        # Uploads de Pest no container (nobody/root). Com --delete o host
+        # falhava Permission denied e o gate Tests saía error.
+        --exclude storage/app/public
+        --exclude storage/app/private
     )
     # Chaves Passport root:600 no clone não são legíveis pelo sync do host.
     if [ -e "${from}/storage/oauth-private.key" ] && [ ! -r "${from}/storage/oauth-private.key" ]; then

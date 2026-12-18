@@ -1,5 +1,11 @@
 # Histórico
 
+## Sandbox sync: Permission denied em `storage/app/public` (uploads Pest)
+
+- **problema:** no LCV-39 o gate Tests saiu `error` no sync: `rsync --delete` falhou em `storage/app/public/materials/old_*.png` (nobody:nobody) no sandbox `tests-lcv-39-0`.
+- **por que é um problema:** Pest grava uploads no container; o host não apaga esses arquivos. Qualquer re-sync (Tests/Coverage/Mutation) quebra com Permission denied até limpeza manual.
+- **resolvido como:** `lib/sandbox/manager.sh` exclui `storage/app/public` e `storage/app/private` do rsync (como logs/framework); `locav/sandbox/project.sh` `ensure_writable_dirs` faz `find … -delete` + chmod no container. Sessão LCV-39.
+
 ## Manager Tests: default Pest `WORKVM_HOST_CARD_PEST_PROCESSES=22`
 
 - **problema:** o menu Tests forçava 12 processos quando a env estava vazia; no jarvis o teto seguro do bin é 22 (`min(nproc,22)`).

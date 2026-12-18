@@ -32,6 +32,12 @@ cria `/tmp/pest-hc` no container em `ensure_writable_dirs` e `before_job`
 (igual Olie/Televisão). Sem isso o ParaTest falha no `touch()` do worker e o
 Coverage sai `error` sem Clover.
 
+**Sync e uploads:** o rsync do manager exclui `storage/app/public` e
+`storage/app/private` (além de logs/framework). Uploads de Pest nascem como
+nobody no container; sem o exclude, `--delete` falha com Permission denied e o
+gate Tests sai `error`. `ensure_writable_dirs` ainda limpa leftovers no
+container entre jobs.
+
 **Testing DB cache:** em **create** (`after_up`), **após cada `sync`** e
 **antes de cada job**, `testing-db-cache.sh` garante dump+import+patch TestCase:
 chave **on-disk** (hash de migrations/seeders — não `git rev-parse`) → reusa
