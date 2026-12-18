@@ -26,6 +26,13 @@ workvm_sandbox_locav_ensure_sandbox_image() {
         "${meta_repo}/locav/sandbox"
 }
 
+# Jobs de Coverage/Mutation passam TMPDIR=/tmp/pest-hc. Sem o diretório o
+# ParaTest aborta no touch() do worker_* e o Coverage sai error (sem Clover).
+workvm_sandbox_locav_ensure_pest_tmpdir() {
+    local id="$1"
+    workvm_sandbox_container_compose "$id" exec -T app mkdir -p /tmp/pest-hc
+}
+
 # O sync exclui bootstrap/cache e storage/framework. Sem esses diretórios o
 # package:discover do Composer falha com "directory must be present and writable".
 # O chmod roda no container: storage/logs pode pertencer a root, e o host não altera esse modo.
@@ -34,6 +41,7 @@ workvm_sandbox_locav_ensure_writable_dirs() {
     workvm_sandbox_container_compose "$id" exec -T \
         -w /work/LocavApi \
         app sh -c 'mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && chmod -R ugo+rwx bootstrap/cache storage && for key in storage/oauth-private.key storage/oauth-public.key; do if [ -f "$key" ]; then chmod 600 "$key"; fi; done'
+    workvm_sandbox_locav_ensure_pest_tmpdir "$id" || return 1
 }
 
 # O worktree git não traz vendor/. Sem isto o artisan do cache de teste não sobe.
@@ -172,6 +180,8 @@ workvm_sandbox_project_after_up() {
 
 workvm_sandbox_project_before_job() {
     local id="$1"
+    # TMPDIR dos jobs; ParaTest (pest --parallel) cria worker_* aqui e aborta se faltar.
+    workvm_sandbox_locav_ensure_pest_tmpdir "$id" || return 1
     workvm_sandbox_locav_ensure_testing_db_cache "$id"
 }
 

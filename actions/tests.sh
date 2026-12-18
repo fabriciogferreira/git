@@ -100,7 +100,8 @@ if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
     exit 1
 fi
 
-# Caps do menu: deixam headroom para o Cursor + outro card. Override livre.
+# Caps do menu: e2e deixa headroom para o Cursor + outro card. Override livre.
+# Pest: default 22 (= teto do workvm-host-card-pest no jarvis; ≥23 SIGSEGV).
 # Compose e2e ainda default 12 se o bin for chamado fora do manager.
 # Televisão: default 12 (purge supportable_* + inbox por preview aguentam w12).
 if [ -z "${E2E_WORKERS:-}" ]; then
@@ -110,7 +111,7 @@ if [ -z "${E2E_WORKERS:-}" ]; then
     esac
 fi
 if [ -z "${WORKVM_HOST_CARD_PEST_PROCESSES:-}" ]; then
-    WORKVM_HOST_CARD_PEST_PROCESSES=12
+    WORKVM_HOST_CARD_PEST_PROCESSES=22
 fi
 export E2E_WORKERS
 export WORKVM_HOST_CARD_PEST_PROCESSES

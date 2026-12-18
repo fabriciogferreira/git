@@ -1,5 +1,17 @@
 # Histórico
 
+## Manager Tests: default Pest `WORKVM_HOST_CARD_PEST_PROCESSES=22`
+
+- **problema:** o menu Tests forçava 12 processos quando a env estava vazia; no jarvis o teto seguro do bin é 22 (`min(nproc,22)`).
+- **por que é um problema:** suite mais lenta sem necessidade; o cap 12 era headroom de RAM da época Cursor+e2e no mesmo cgroup — o gate já roda fora do `app-cursor-*.scope`.
+- **resolvido como:** `actions/tests.sh` default `22`; doc em `olie/prompts/workflow-policy/host.md`. Override ainda livre. Sessão LCV-39.
+
+## Coverage Locav: `/tmp/pest-hc` ausente no sandbox (ParaTest)
+
+- **problema:** no LCV-39 o Coverage saiu `error`: Pest não reportou batch-0 (sem clover/Total). Log: `touch(): Unable to create file /tmp/pest-hc/worker_… No such file or directory` no ParaTest (`WrapperWorker.php`).
+- **por que é um problema:** `workvm-host-card-coverage` passa `TMPDIR=/tmp/pest-hc` com `--parallel`; Olie/Televisão já criavam o dir no `before_job`, Locav não. Medição inválida, `agent_action` nulo, re-run sozinho falha igual.
+- **resolvido como:** `locav/sandbox/project.sh` — `workvm_sandbox_locav_ensure_pest_tmpdir` em `ensure_writable_dirs` + `before_job`; nota em `locav/sandbox/README.md`. Sessão LCV-39.
+
 ## Locav: agent-docker Pest hang (shared-data-only) → pest via sandbox
 
 - **problema:** no LCV-39 a correção rodou `workvm-host-card agent-docker --container app -- php artisan test…` e ficou ~5 min em “aguardando bridge” até SIGTERM. `meta.stack` = `locav-shared-data-only` (sem `hc-*-app-1`); bridge user unit estava inactive; `locav-backend` ausente; host sem `php`.
