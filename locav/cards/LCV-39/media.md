@@ -1,6 +1,127 @@
 # Media — LCV-39
 
-_filter=default · 24 items_
+_filter=default · 36 items_
+
+## 01a28688-ca75-7151-994f-3f2b75e6bddc
+
+- at: `2026-12-18T00:24:01.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em desenvolvimento</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #1366 - [LCV] - Play In
+
+## 01a28688-c491-721d-bab7-695d512d4f10
+
+- at: `2026-12-18T00:23:59.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Locav</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2801e-c546-7211-8743-1a1070d2765b
+
+- at: `2026-12-16T18:30:29.000000Z`
+- by: —
+- type: `1`
+
+Card movido para correção. Resolver:
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a2801e-7093-70fa-af63-dec2b426e72f
+
+- at: `2026-12-16T18:30:08.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>. Automação: #5003 - [LCV] Play Out - Revisão
+
+## 01a2801e-6ef1-7027-af75-386791fae09a
+
+- at: `2026-12-16T18:30:07.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Locav</b>. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a2801c-0128-7360-836d-3a3efb3e8709
+
+- at: `2026-12-16T18:27:28.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em revisão</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>. Automação: #5002 - [LCV] Play In - Revisão
+
+## 01a27a31-2a47-70d1-a52d-3d3820af8f2a
+
+- at: `2026-12-15T14:52:52.000000Z`
+- by: —
+- type: `1`
+
+Card movido para QA/CR. Revisores:
+
+<u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a27a31-28f7-7194-bbc9-461f37e8ced7
+
+- at: `2026-12-15T14:52:51.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5000 - [LCV] (2) Em andamento
+
+## 01a27a31-27b4-70da-b01c-5c7e287536e4
+
+- at: `2026-12-15T14:52:51.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Locav</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a27a31-2452-7138-9688-fcc334cd3be8
+
+- at: `2026-12-15T14:52:50.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — Implementation
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | verificado localmente (ok) |
+| tsc | ok |
+| lint | ok |
+| contraste | ok claro+escuro |
+| feedback | loading+erro API ok |
+| comportamento | aceite+overlay+clicável ok |
+
+**Back**
+diff: cb68f2e..working tree (sem Pint; commit ainda não criado)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | n/a |
+| mutation | 100% no diff; meta 1 pp: sim |
+| coverage | 100% no diff; meta 1 pp: sim |
+| all test | 1144 passed / 1144 total |
+
+## 01a27a31-236a-71e5-be1d-ca1022aa3100
+
+- at: `2026-12-15T14:52:50.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (front)</b> alterada de <s>vazio</s> para <b>https://github.com/enterscience/LocavFront/pull/325</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a27a31-220e-734c-a12d-ca016f4de35c
+
+- at: `2026-12-15T14:52:50.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>vazio</s> para <b>https://github.com/enterscience/LocavApi/pull/221</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
 
 ## 01a279b7-daa8-71fa-90fe-0a3ddda5f7d3
 

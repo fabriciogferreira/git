@@ -1,6 +1,62 @@
 # Media — LCV-38
 
-_filter=default · 17 items_
+_filter=default · 24 items_
+
+## 01a285ca-d2a8-7148-b876-c2e684783483
+
+- at: `2026-12-17T20:56:31.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: Sistema. Automação: #1378 - [LCV] Movido de Etapa - QA/CR
+
+## 01a285ca-8ea3-7299-a49d-7e736d4eacd0
+
+- at: `2026-12-17T20:56:14.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a285c9-bfc0-7225-b164-ac91e19ebb6a
+
+- at: `2026-12-17T20:55:21.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>vazio</s> para <b>https://github.com/enterscience/LocavFront/pull/326</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a2853d-d572-706a-a16c-d11568a5c6ab
+
+- at: `2026-12-17T18:22:31.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (front)</b> alterada de <s>vazio</s> para <b>https://github.com/enterscience/LocavApi/pull/222</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a28434-cb96-7178-bd13-b3544efab491
+
+- at: `2026-12-17T13:33:02.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor(es)</b> alterada de <s>Davi Torelli</s> para <b>vazio</b>. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a283ed-1632-729f-bf70-d7efaa7f4a8b
+
+- at: `2026-12-17T12:14:42.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor(es)</b> alterada de <s>Matheus Andrade</s> para <b>Davi Torelli</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a283eb-f472-7266-9482-2e997f59e6ec
+
+- at: `2026-12-17T12:13:28.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
 
 ## 01a25c36-3bd4-7111-b7b3-0494140ae7a5
 

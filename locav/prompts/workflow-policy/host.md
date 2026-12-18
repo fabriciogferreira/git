@@ -19,12 +19,14 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on ledgers**, **`gh` token invalid / Forbidden while the user terminal’s `gh` works** — sandbox cannot read the OS keyring) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”; do **not** ask `gh auth login` for that keyring false negative. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 
-**Pest / artisan on the card:** prefer host-card container `hc-<id>-app-1` when present. Locav ensure is still **shared-data-first** (namespaced Sail app may be missing) — fallback `locav-backend` (login Sail) only when that container is up. Prefer:
+**Pest / artisan on the card:** Locav ensure is **shared-data-only** — there is **no** `hc-<id>-app-1`. Do **not** use `agent-docker --container app` (hangs waiting for a container that never starts; bin fails fast). Do **not** fall back to login `locav-backend` (parallel `CREATE DATABASE` races on `db__test`). Run Pest via the same sandbox path as manager Tests:
 
 ```bash
-~/git/bin/workvm-host-card agent-docker --project locav --code '{{ code }}' --container app -- \
-  php artisan test --compact --parallel --processes=…
+~/git/bin/workvm-host-card-pest --project locav --code '{{ code }}' -- \
+  tests/Feature/…/SomeTest.php
 ```
+
+(`tests-<code>-0` sandbox: sync LocavApi → `vendor/bin/pest --compact`, serial). Full suite / parallel gates stay on manager **Tests**.
 
 **Manager Tests / Typecheck:** run outside Cursor (`actions/tests.sh` / `typecheck.sh` → systemd unit). Agent only reads `latest.json` (`tests-parallel.md` / `typecheck.md`).
 

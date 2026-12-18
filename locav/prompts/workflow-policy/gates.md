@@ -21,7 +21,7 @@ Do not repeat an expensive step when nothing material changed in this chat.
 
 ## Pest TIA (meta only)
 
-Do not edit company `tests/Pest.php`. Sandbox may use `PEST_TIA_LOCALLY=1`. Regression (`host-card Pest / locav-backend fallback`) forces TIA off / no `--ci` on artisan.
+Do not edit company `tests/Pest.php`. Sandbox may use `PEST_TIA_LOCALLY=1`. Regression (`workvm-host-card-pest` Locav sandbox / Olie host-card Pest) forces TIA off / no `--ci` on artisan. Locav: never `agent-docker --container app` or login `locav-backend` (**Pest / artisan** in `host.md`).
 
 ## Backend change-set
 

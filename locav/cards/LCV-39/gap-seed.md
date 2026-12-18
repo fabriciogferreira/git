@@ -1,8 +1,8 @@
 # Gap seed — LCV-39
 
 - status: `ready`
-- measured_at: 2026-12-15T11:23:49
-- tip: `cb68f2ee38f305e207814455bae737a4eb168737`
+- measured_at: 2026-12-17T21:39:23
+- tip: `68c214713f2725fc370f6fed63ce2c17e3a7c67e`
 - api_main: `/home/fabricio/git/locav/LocavApi`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/locav/locav-lcv-39/worktree/git/locav/cards/LCV-39`
 
@@ -18,28 +18,39 @@
 
 ## Tests (change-set)
 
+### `tests/Feature/Order/OrderShowItemsByConstructionTest.php`
+- _(no it/test/describe titles found)_
+
 ### `tests/Feature/User/UserPaymentMethodsTest.php`
 - **it:** stores preferred payment methods on customer create
 - **it:** rejects invalid payment methods on customer create
+- **it:** rejects non-array payment methods on customer create
+- **it:** rejects duplicate payment methods on customer create
 - **it:** updates preferred payment methods on customer edit
 - **it:** rejects invalid payment methods on customer update
+- **it:** rejects non-array payment methods on customer update
+- **it:** rejects duplicate payment methods on customer update
 - **it:** returns payment methods on customer show
 - **it:** returns empty payment methods when none are set
+- **it:** loads charge address helpers on the customer model
+- **it:** builds permission features on user full resource
+- **it:** includes seller payload on user simple resource
 
 ## Notebook titles
 
 - Caderno — index
 - notebook_id: `01a21ce3-dc24-7201-a3c3-8d350eb505e6`
 - default_page_id: `11774`
-- pages: **1**
+- pages: **2**
 - [Página principal](./11774-p-gina-principal.md) (`11774`)
+- [Como validar em produção](./12435-como-validar-em-produ-o.md) (`12435`)
 
 ## project.md excerpt
 
 ```markdown
 # LCV-39 — Perfil do cliente - Adicionar forma de pagamento
 
-_Dumped at 2026-12-15T09:58:49-03:00_
+_Dumped at 2026-12-17T21:24:01-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

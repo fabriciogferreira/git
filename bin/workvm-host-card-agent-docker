@@ -49,6 +49,23 @@ if [ ! -d "$dir" ]; then
     mkdir -p "$dir"
 fi
 
+# Locav host-card is shared-data-only: no hc-*-app-1. Waiting on the bridge
+# for --container app hangs until timeout. Fail fast and point at Pest sandbox.
+meta_json="${root}/${project}/${id}/meta.json"
+if [ "$project" = "locav" ]; then
+    stack=""
+    if [ -f "$meta_json" ]; then
+        stack="$(python3 -c "import json;print(json.load(open('$meta_json')).get('stack') or '')" 2>/dev/null || true)"
+    fi
+    if [ "$stack" = "locav-shared-data-only" ] || [ "$container" = "app" ]; then
+        echo "error: Locav host-card is shared-data-only (sem hc-*-app-1)." >&2
+        echo "Não use agent-docker --container app. Para Pest:" >&2
+        echo "  workvm-host-card-pest --project locav --code ${code} -- [paths…]" >&2
+        echo "Ver locav/prompts/workflow-policy/host.md (Pest / artisan)." >&2
+        exit 2
+    fi
+fi
+
 req="${dir}/.workvm-agent-docker-request.json"
 result="${dir}/.workvm-agent-docker-result.json"
 rm -f "$result"

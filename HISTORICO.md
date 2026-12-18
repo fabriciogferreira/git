@@ -1,5 +1,17 @@
 # Histórico
 
+## Locav: agent-docker Pest hang (shared-data-only) → pest via sandbox
+
+- **problema:** no LCV-39 a correção rodou `workvm-host-card agent-docker --container app -- php artisan test…` e ficou ~5 min em “aguardando bridge” até SIGTERM. `meta.stack` = `locav-shared-data-only` (sem `hc-*-app-1`); bridge user unit estava inactive; `locav-backend` ausente; host sem `php`.
+- **por que é um problema:** o prompt `host.md` ainda apontava `agent-docker --container app` / fallback Sail. Agentes e correções travam o Pest e disparam stop-on-broken-tooling em todo card Locav.
+- **resolvido como:** `workvm-host-card-agent-docker` falha rápido em Locav shared-data / `--container app` e aponta o caminho certo; `workvm-host-card-pest --project locav` sync+job no sandbox `tests-<code>-0` (igual `lib/tests/run.py`); `locav/prompts/workflow-policy/host.md` + `gates.md` documentam o Pest via sandbox e proíbem agent-docker/app e `locav-backend`. Sessão LCV-39.
+
+## LocavApi: rule de comentários `//* … imports` (CR LCV-39)
+
+- **problema:** review pediu “Comentar importações corretamente”; a convenção só existia nos arquivos e a IA omitia. `.cursor/` no clone LocavApi é excluído do git (`info/exclude`).
+- **por que é um problema:** o mesmo miss volta em todo card PHP novo.
+- **resolvido como:** overlay `locav/overlay/LocavApi/cursor/rules/php-import-sections.mdc` (espelho no `.cursor/rules` do clone no ensure). Sessão LCV-39.
+
 ## Coverage: suite vazia (`No tests found`) não vira `needs_work` + teto 18 procs
 
 - **problema:** `workvm-host-card-coverage` no DOP-1142 pediu Pest `--parallel` com `nproc-1=23`, o job levou ~145s (prep de testing DBs) e o Pest devolveu `No tests found` em 0,24s com Clover 0% nos `app/` do batch. O score tratava o Clover como medição real → `needs_work` com dezenas de fails fictícios; CPU quase idle.

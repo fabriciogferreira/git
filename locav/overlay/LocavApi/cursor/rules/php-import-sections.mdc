@@ -1,0 +1,30 @@
+---
+description: Group PHP use statements under //* … imports section comments (LocavApi house style).
+globs: **/*.php
+alwaysApply: false
+---
+
+# PHP import section comments
+
+Before every grouped block of `use` statements, add a `//* … imports` (or `//* Import …`) section comment. Do not leave bare import lists.
+
+## Examples
+
+```php
+//* Import enums
+use App\Enums\RolesEnum;
+
+//* Import models
+use App\Models\User;
+
+//* Libraries imports
+use Illuminate\Support\Facades\Schema;
+```
+
+## Migrations
+
+Migrations that import Illuminate schema helpers use `//* Libraries imports` immediately after `<?php`.
+
+## Why
+
+Code review expects these comments; omitting them is a common agent miss when the convention is only visible in existing files.

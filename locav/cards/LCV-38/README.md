@@ -1,6 +1,6 @@
 # Card dump — LCV-38
 
-_Generated 2026-12-15T09:58:50-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-17T21:24:10-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 

@@ -1,6 +1,6 @@
 # LCV-39 — Perfil do cliente - Adicionar forma de pagamento
 
-_Dumped at 2026-12-15T09:58:49-03:00_
+_Dumped at 2026-12-17T21:24:01-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

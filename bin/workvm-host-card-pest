@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Pest no host-card Olie com env de teste da WorkVM.
+# Pest no host-card: Olie (compose app) ou Locav (sandbox — shared-data-only).
 # Problema: o ensure injeta MANAGEMENT_URL com slug do card e o secret
 # reCAPTCHA de teste do Google — a suite espera *.olie.localhost e
 # invalid_token para token fake. Sem este wrapper, ~3 testes falham.
+# Problema (2026-12-17): Locav ensure é shared-data-only (sem hc-*-app-1).
+# agent-docker --container app esperava o bridge até timeout. Locav Pest
+# usa o mesmo sandbox tests-<code>-0 que lib/tests/run.py.
 # Problema (2026-11-16): no jarvis nproc=24; --processes≥23 mata workers
 # com SIGSEGV (exit 139). Default teto 22; override WORKVM_HOST_CARD_PEST_PROCESSES.
 # Problema (2026-11-23): artisan test rejeita --ci ("option does not exist");
@@ -35,28 +38,64 @@ source "$ROOT/olie/sandbox/host-card-pest-db.sh"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-pest — Pest no stack do host-card (Olie)
+workvm-host-card-pest — Pest no stack do host-card (Olie) ou sandbox (Locav)
 
-  workvm-host-card-pest --project olie --code <CODE> [--] [args do artisan test…]
+  workvm-host-card-pest --project olie|locav --code <CODE> [--] [args…]
 
-Defaults: --compact --parallel --processes=min(nproc,22)
+Olie (compose app):
+  Defaults: --compact --parallel --processes=min(nproc,22)
   (sem --recreate-databases: reusa testing_* + checksums; ~2 min no jarvis)
   (teto 22: ≥23 segfaulta no jarvis; override WORKVM_HOST_CARD_PEST_PROCESSES)
   (não passa --ci: artisan rejeita; TIA off via PEST_TIA_LOCALLY=0 no exec)
   Opt-in frio: passe --recreate-databases (aí o wrapper apaga checksums)
-Env forçado no container (não muda o compose do browser):
-  DB_DATABASE=<testing_* do card> (shared MySQL; default testing_<slug>)
-  APP_ENV=testing
-  MANAGEMENT_URL=http://{subdomain}.olie.localhost
-  RECAPTCHA_SECRET=host-card-pest-rejects-invalid-tokens
-  PEST_TIA_LOCALLY=0  (suite completa; TIA fica no sandbox / path-scoped)
+  Env forçado: DB_DATABASE=testing_*, APP_ENV=testing, PEST_TIA_LOCALLY=0, …
+
+Locav (shared-data-only → sandbox tests-<code>-0):
+  Sync LocavApi → sandbox; Pest serial (um DB de teste). Args = paths Pest
+  (ex. tests/Feature/User/UserPaymentMethodsTest.php) ou flags pest.
+  Sem --parallel no sandbox (provisionamento não cria DBs extras).
 
 Ex.:
   workvm-host-card-pest --project olie --code DOP-1183
   workvm-host-card-pest --project olie --code DOP-1183 -- --filter=ShowOfferOrder
-  workvm-host-card-pest --project olie --code DOP-1183 -- --recreate-databases
-  workvm-host-card-pest --project olie --code DOP-1183 -- tests/ATest.php tests/BTest.php
+  workvm-host-card-pest --project locav --code LCV-39 -- tests/Feature/User/UserPaymentMethodsTest.php
 EOF
+}
+
+# Locav: manager Tests already uses sandbox when hc-*-app-1 is missing.
+workvm_host_card_pest_locav() {
+    local code="$1"
+    shift
+    local id sid sb_bin state api_main repo safe
+    id="$(workvm_host_card_id locav "$code")"
+    meta="$(workvm_host_card_meta_path locav "$id")"
+    if [ ! -f "$meta" ]; then
+        workvm_host_card_log "card ausente: $id (rode ensure antes)"
+        return 1
+    fi
+    workvm_host_card_resolve_api_main locav "$id" || return 1
+    api_main="$WORKVM_HC_API_MAIN"
+    repo="$WORKVM_HC_API_REPO"
+    sb_bin="$ROOT/bin/workvm-sandbox"
+    if [ ! -x "$sb_bin" ]; then
+        workvm_host_card_log "workvm-sandbox ausente: $sb_bin"
+        return 1
+    fi
+    safe="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
+    sid="tests-${safe}-0"
+    state="$("$sb_bin" status "$sid" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state") or "")' 2>/dev/null || true)"
+    if [ "$state" != "ready" ] && [ "$state" != "idle" ] && [ "$state" != "running_job" ]; then
+        "$sb_bin" destroy "$sid" >/dev/null 2>&1 || true
+        workvm_host_card_log "pest locav: create sandbox $sid"
+        "$sb_bin" create --name "$sid" --project locav --profile tests || return 1
+    fi
+    workvm_host_card_log "pest locav: sync $api_main → $sid ($repo)"
+    "$sb_bin" sync "$sid" --from "$api_main" --repo "$repo" || return 1
+    workvm_host_card_log "pest locav: job run $sid ($*)"
+    # Serial only — sandbox testing DB is singular (see lib/tests/run.py).
+    "$sb_bin" job run "$sid" -- \
+        env PEST_TIA_LOCALLY=0 APP_ENV=testing CACHE_STORE=array \
+        php -d memory_limit=2G vendor/bin/pest --compact "$@"
 }
 
 project=""
@@ -85,9 +124,14 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie --code <CODE> [-- artisan test args…]"
+if [ -z "$code" ] || { [ "$project" != "olie" ] && [ "$project" != "locav" ]; }; then
+    workvm_host_card_log "uso: --project olie|locav --code <CODE> [-- artisan/pest args…]"
     exit 1
+fi
+
+if [ "$project" = "locav" ]; then
+    workvm_host_card_pest_locav "$code" "$@"
+    exit $?
 fi
 
 id="$(workvm_host_card_id "$project" "$code")"
