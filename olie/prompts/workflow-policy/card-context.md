@@ -6,6 +6,22 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 Default: `olie/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`DOP-1180`, never `dop-1180`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Dump also writes the **parent** (`parent_id`) and **direct children** (`children[]` from get-project) as sibling folders under `cards/` (one hop; `--no-with-parent` / `--no-with-children` to skip). Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
+## Cited cards
+
+Card Spec of **this** card also refreshes cards cited by code (`DOP-1140`) or by a **labeled** project id (`id \`…\``) in this card's description + Caderno. One hop. `media.md` UUIDs are not project ids.
+
+Read `olie/cards/<CODE>/cited.md` on the open card for code / name / stage. Do **not** call `get-project-details-tool` to learn a dependency stage. Do **not** trust leftover `cards/<OTHER>/project.md` from an older session. Missing `cited.md` → ask the user to re-run **Card Spec**.
+
+## Card branch
+
+Olie takes the git branch from the Card Spec **timeline**, not from form 394 and not from a live MCP read.
+
+1. Prefer `project.md` **Branch** when the dump already copied it from `media.md`.
+2. Else read `media.md` (newest first): latest `Campo Branch alterada … para <name>`, or `[Gerador de branch] <name>`.
+3. Missing / `vazio` → **stop**. Ask the user to refresh **Card Spec** after the board writes Branch. Do **not** call `get-project-details-tool`, `get-model-dynamic-forms-tool`, or `get-form-answers-tool` for this.
+
+Use that exact name on every product repo the card touches.
+
 ### Como validar em produção
 
 Author (`implementation.md` / `correction.md` when acceptance changes) writes **only** `finalize-notebook-como-validar.json` under `olie/cards/<CODE>/` with `name` exactly **`Como validar em produção`** and markdown of 3–7 gui1 steps (expected results, no secrets/local URLs). Prefer what to **prove** and any setup hints (funnel shape, automation triggers). **Do not** call `create-notebook-page-tool` / `edit-notebook-page-tool` — **Manager Finalize** upserts the Caderno page. The production reviewer **builds** that scenario on gui1 if it is not already there (`production-review.md` **Setup**).

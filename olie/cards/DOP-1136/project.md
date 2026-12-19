@@ -17,7 +17,8 @@ Permite criar, editar, arquivar e reordenar funis individualmente, pela API e pe
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Docs form (Finalize)
 

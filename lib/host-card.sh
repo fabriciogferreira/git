@@ -827,6 +827,20 @@ workvm_host_card_olie_cards_root() {
     fi
 }
 
+# Inferencer: card worktree when the clone already has the file, else live meta.
+workvm_host_card_olie_repos_py() {
+    local dir="${1:-}"
+    local candidate
+    if [ -n "$dir" ]; then
+        candidate="${dir}/worktree/git/lib/host_card_repos.py"
+        if [ -f "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+    printf '%s\n' "$(workvm_host_card_meta_repo)/lib/host_card_repos.py"
+}
+
 # Card Spec em Revisão produção? Stdout: meta-only | product.
 workvm_host_card_olie_workspace_mode() {
     local dir="$1"
@@ -835,9 +849,9 @@ workvm_host_card_olie_workspace_mode() {
 
     cards_root="$(workvm_host_card_olie_cards_root "$dir")"
     git_root="$(workvm_host_card_git_root)"
-    meta_repo="$(workvm_host_card_meta_repo)"
+    meta_repo="$(workvm_host_card_olie_repos_py "$dir")"
     mode="$(
-        python3 "${meta_repo}/lib/host_card_repos.py" \
+        python3 "${meta_repo}" \
             --cards-dir "$cards_root" \
             --code "$code" \
             --git-root "$git_root" \
@@ -861,9 +875,9 @@ workvm_host_card_olie_resolve_repos() {
 
     cards_root="$(workvm_host_card_olie_cards_root "$dir")"
     git_root="$(workvm_host_card_git_root)"
-    meta_repo="$(workvm_host_card_meta_repo)"
+    meta_repo="$(workvm_host_card_olie_repos_py "$dir")"
     py_args=(
-        "${meta_repo}/lib/host_card_repos.py"
+        "${meta_repo}"
         --cards-dir "$cards_root"
         --code "$code"
         --git-root "$git_root"
@@ -927,7 +941,7 @@ workvm_host_card_olie_discover_repos() {
     local llm_repos="" meta_cwd ws_mode
 
     meta_repo="$(workvm_host_card_meta_repo)"
-    repos_py="${meta_repo}/lib/host_card_repos.py"
+    repos_py="$(workvm_host_card_olie_repos_py "$dir")"
     git_root="$(workvm_host_card_git_root)"
 
     workvm_host_card_ensure_meta_clone "$dir" || return 1

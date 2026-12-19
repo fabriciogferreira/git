@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `lcv-12`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
+Implement card `DOP-1291`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers, the whole `workflow-policy/` tree, or unrelated cards — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -19,7 +19,7 @@ Full table: `workflow-policy/gates.md`.
 
 Assume host-card already **open** (do not re-`ensure` / do not destroy). Spec at `olie/cards/<CODE>/` (**UPPERCASE** `DOP-1180`) (`README.md`, `project.md`, `media.md`, `notebook/`). Missing → **stop**; user runs manager **Card Spec**. Do not MCP-rebuild.
 
-Read `project.md`, `media.md`, `notebook/` (from `index.md`). **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
+Read `project.md`, `media.md`, `notebook/` (from `index.md`), and `cited.md` when present. Card branch = latest `Campo Branch` / `[Gerador de branch]` in `media.md` (**Card branch** in `workflow-policy/card-context.md`). Do **not** call get-project / get-form for form 394. Cited card stages come from `cited.md` (**Cited cards** in `workflow-policy/card-context.md`) — do **not** `get-project-details` the dependencies and do **not** trust leftover sibling `cards/<OTHER>/` dumps. **Deferred decisions** (`workflow-policy/card-context.md`): stop, ask, recommend + why; read parent/children dumps when listed. Media: reuse `olie/cards/{CODE}/{MEDIA_ID}.md` or analyze via skills; never post analysis to card content; no commit in this pass.
 
 **Repos / workspace:** Open already ran Spec→infer→(LLM if ambiguous)→clones before the Cursor window (`repos.json`; author/QA: `api-main` + `git`; **Revisão produção** is meta-only `git`). If plan needs another product repo not cloned yet: merge into `repos.json` and ask the user for manager **Expand Repos** / `expand-repos --repo <name>` (**Selective product repos** in `workflow-policy/host.md`). Do not re-`ensure` only for that.
 
@@ -29,7 +29,7 @@ MCP move: `not-started` → `in-progress` only (`workflow-policy/board.md`). Alr
 
 ### 2. Git
 
-Per repo the card touches: preserve dirty work; update base (`project.md`); create/checkout the **exact** card branch from the form. Never implement on the base branch.
+Per repo the card touches: preserve dirty work; update base (`project.md`); create/checkout the **exact** card branch from the `media.md` timeline (**Card branch** in `workflow-policy/card-context.md`). Never implement on the base branch. Do **not** MCP-fetch the Branch form.
 
 ### 3. Plan (Plan mode)
 
@@ -53,7 +53,7 @@ Checklist complete + report (files, tests, open issues).
 
 **Caderno — Como validar em produção (required):** write **only** `olie/cards/{{ code }}/finalize-notebook-como-validar.json` (no MCP notebook tools). Shape: `{"version":1,"name":"Como validar em produção","markdown":"…"}` with **3–7** steps a production reviewer can run on **gui1** (what to prove, expected result; optional setup hints — funnel/automation shape). The reviewer creates the scenario on gui1; do not assume a ready-made path exists. No passwords, no `*.olie.localhost`, no private e2e/host jargon (`workflow-policy/card-context.md`). **Manager Finalize** creates/updates the Caderno page from that file (`ARTIFACT.md`).
 
-**Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/lcv-12/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
+**Finalize docs answers (required, written on Typecheck `i run`):** do **not** write this at the end of implementation. When the user sends `i run` after manager **Typecheck** is green and **Tests** is also `pass`/`empty` (`typecheck.md`), write `olie/cards/DOP-1291/pre-qa-docs.json` so manager **Finalize** can POST the QA/CR docs form. Manager **Finalize** refuses to run without this file. That same `i run` continues into `finalize.md` Phase A automatically. Decide from the change set:
 
 | Field id | Question | Value |
 | --- | ---: | --- |
@@ -63,7 +63,7 @@ Checklist complete + report (files, tests, open issues).
 ```json
 {
   "version": 1,
-  "code": "lcv-12",
+  "code": "DOP-1291",
   "form_id": 762,
   "funnel_step": "QA/CR",
   "answers": [
@@ -73,6 +73,6 @@ Checklist complete + report (files, tests, open issues).
 }
 ```
 
-(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`. Substitute `lcv-12` with the real card code in the file on disk.)
+(`funnel_step` = catalog name; Finalize maps via `workflow-policy/funnel-dev-olie-principal.md`. Substitute `DOP-1291` with the real card code in the file on disk.)
 
 Do **not** call `set-form-answers-tool` here — only the file. **Do not** commit/push/PR at end of implementation — next is `implementation-validation.md` (`next prompt`). Evidence table is finalize’s job (`workflow-policy/evidence.md`).

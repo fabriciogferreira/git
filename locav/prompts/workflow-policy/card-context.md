@@ -4,7 +4,7 @@ Caderno, media, deferred decisions, card-vs-chat, PR feedback. Index: `workflow-
 
 ## Caderno / media (Card Spec)
 
-Default: `locav/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`LCV-17`, never `lcv-17`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Dump also writes the **parent** (`parent_id`) and **direct children** (`children[]` from get-project) as sibling folders under `cards/` (one hop; `--no-with-parent` / `--no-with-children` to skip). Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
+Default: `locav/cards/<CODE>/notebook/` + `media.md` from manager **Card Spec**. **`<CODE>` is UPPERCASE** (`LCV-17`, never `lcv-17`). Before “Spec missing”, resolve case-insensitive (prefer dir with `project.md` / `README.md`). Card Spec / open coalesce lowercase siblings into UPPER. Dump also writes the **parent** (`parent_id`) and **direct children** (`children[]` from get-project) as sibling folders under `cards/` (one hop; `--no-with-parent` / `--no-with-children` to skip). Cited cards in this Caderno/description get a stage summary in `cited.md` (one hop). Do **not** MCP-walk when the dump exists. Missing dump + prompt needs it → stop → user runs Card Spec. Live media only if user asks: `get-project-media-tool` with `filter: "default"` (never omit / never `content`).
 
 ### Como validar em produção
 
@@ -14,7 +14,7 @@ Author (`implementation.md` / `correction.md` when acceptance changes) writes **
 
 ## Card branch
 
-Locav does **not** take the branch from a board form (unlike Olie). Derive it like Televisão:
+Locav does **not** take the branch from a board form (Olie reads the Card Spec `media.md` timeline). Derive it like Televisão:
 
 `{grupo}/{código}-{nome}`
 

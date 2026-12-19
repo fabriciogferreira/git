@@ -17,7 +17,8 @@ Permite consultar e substituir a lista de modelos de projeto (template_projects)
 
 ## Current funnel step
 
-- `1449` Não iniciado (catalog: **Não iniciado**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Docs form (Finalize)
 

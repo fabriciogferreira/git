@@ -1,5 +1,23 @@
 # Histórico
 
+## Card Spec: etapa dos cards citados em `cited.md`
+
+- **problema:** no DOP-1291 o plano precisava da etapa de 11 dependências. O Card Spec só dumpava o card, o pai e os filhos. Pastas irmãs em `cards/` eram dumps velhos (DOP-1140 ainda **Em progresso**). O agente fez 11 `get-project-details` — payload inteiro só para ler a etapa.
+- **por que é um problema:** cada implementação com “Depende de” pagava MCP pesado; dump irmão stale mentia o bloqueio.
+- **resolvido como:** o dump lê códigos e ids **rotulados** só na descrição + Caderno deste card (não UUID de `media.md`). Um salto. Atualiza a etapa no disco (`stage.json`; dump completo antigo só troca a etapa, sem apagar Caderno/PR) e grava `cited.md` no card aberto. Sem recursão. Prompt: ler `cited.md`, não MCP. Teste `lib/olie_card_dump_cited_test.py`.
+
+## Olie: branch do card vem da timeline, não do form 394
+
+- **problema:** no DOP-1291 o `implementation.md` pedia a branch **do form**. O slim do Card Spec só guarda o form 762, então o agente chamou `get-project-details` / forms ao vivo. O nome `feature/DOP-1291-funnel-config-rest-routes` já estava no `media.md` (`Campo Branch` / `[Gerador de branch]`).
+- **por que é um problema:** cada implementação pagava MCP pesado só para ler um campo que o dump da timeline já tinha.
+- **resolvido como:** contrato em `olie/prompts/implementation.md` + **Card branch** em `olie/prompts/workflow-policy/card-context.md`: a branch é o último evento da timeline. Sem o evento → parar e pedir Card Spec de novo; não buscar o form 394. `olie_card_dump.py` copia esse nome para `project.md` **Branch**. Teste em `lib/olie_card_dump_branch_test.py`.
+
+## Olie host-card: inferência de repo pelo Card Spec
+
+- **problema:** no DOP-1291 o Open clonou só `api-main` + `git`. O título dizia **Front da configuração de funil** e o Caderno mandava levantar no `olie-fronts`, mas o script só olhava PR e branch. A palavra `Front` não casava com `front-end`, as páginas do Caderno não entravam no texto lido, e `docs`/`Postman` do dump marcavam o card como ambíguo sem acrescentar o repo. Sem branch no `olie-fronts`, o stack ficou só `back`. Foi preciso Expand Repos.
+- **por que é um problema:** card de front óbvio abre sem o repositório e sem a stack da UI; o agente para até o Expand.
+- **resolvido como:** `lib/host_card_repos.py` lê título/descrição deste card (slim + `project.md`) e o Caderno, e grava o repo com source `spec` quando o sinal é claro. No título/descrição, `Front` basta (DOP-1291). No Caderno só entram pistas fortes (`olie-fronts`, Vue, cockpit, e2e…), para o épico não herdar o filho “Front da configuração”. `tela` sozinha não puxa o front. `media.md` / `prs.md` / lista de filhos ficam de fora (tabela de review e PR de locale marcavam API como front). Dump `docs`/Postman deixa de contar como pista. O ensure promove `stack_groups` para `back front` quando `repos.json` inclui `olie-fronts`. Testes em `host_card_repos_test.py`. Nota em `olie/prompts/workflow-policy/host.md`.
+
 ## Mutation pack: skip PHPUnit vias + --class fallback (Locav)
 
 - **problema:** no DL-102 Mutation `--all` o pack inject abortava com `ValueError: no insert point` em shells PHPUnit (`AuthTest`, etc.). Dentro de `if ! pack…` o `set -e` não abortava a função → mutate packed rodava sem inject (falsos 100%) ou score `needs_work` com blocked em massa.

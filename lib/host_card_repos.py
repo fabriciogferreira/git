@@ -2,8 +2,9 @@
 """Selective Olie host-card product repos (workspace + card clones).
 
 Open/ensure keep api-main (+ meta `git` outside this list) for author/QA work.
-Extra product repos are inferred from Card Spec PRs, card branches on base
-clones, an existing `repos.json`, and explicit adds — then written to
+Extra product repos are inferred from this card's title/description and Caderno
+pages (not media/PR chatter or child titles), Card Spec PRs, card branches on
+base clones, an existing `repos.json`, and explicit adds — then written to
 `olie/cards/<CODE>/repos.json` so prepare/bind only mount what the card needs.
 
 Exception: when the Card Spec says the card is in production review
@@ -62,12 +63,54 @@ _PR_HEADING_RE = re.compile(
     re.MULTILINE,
 )
 
-# Spec hints that the card may touch non-API product repos.
+# Clear Card Spec signals → product repo, no LLM. `tela` alone is not enough:
+# backend cards often name the screen they must leave unchanged.
+# Bare `front` is trusted on this card's title/description only — Caderno pages
+# of an epic list child titles ("1.14 Front da configuração…").
+_SPEC_IDENTITY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "olie-fronts",
+        re.compile(
+            r"(?i)(?:"
+            r"\bolie-fronts\b|front[\s-]?end|\bfront\b|\bvue\b|\bprimevue\b|"
+            r"\bcockpit\b|\bplaywright\b|\be2e\b"
+            r")"
+        ),
+    ),
+    ("backoffice", re.compile(r"(?i)(?:\bbackoffice\b|\berp\b)")),
+    ("landing", re.compile(r"(?i)\blanding(?:[\s-]?page)?\b")),
+    ("websocket", re.compile(r"(?i)\bwebsocket\b")),
+    ("docs", re.compile(r"(?i)\bmintlify\b")),
+    ("docker-workspace", re.compile(r"(?i)\bdocker-workspace\b")),
+)
+_SPEC_NOTEBOOK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "olie-fronts",
+        re.compile(
+            r"(?i)(?:"
+            r"\bolie-fronts\b|front[\s-]?end|\bvue\b|\bprimevue\b|"
+            r"\bcockpit\b|\bplaywright\b|\be2e\b"
+            r")"
+        ),
+    ),
+    ("backoffice", re.compile(r"(?i)(?:\bbackoffice\b|\berp\b)")),
+    ("landing", re.compile(r"(?i)\blanding(?:[\s-]?page)?\b")),
+    ("websocket", re.compile(r"(?i)\bwebsocket\b")),
+    ("docs", re.compile(r"(?i)\bmintlify\b")),
+    ("docker-workspace", re.compile(r"(?i)\bdocker-workspace\b")),
+)
+_PROJECT_MD_DUMP_RE = re.compile(
+    r"^## (?:Meta|Description|Current funnel step|Tags|Docs form|Parent|Children)\s*$",
+    re.MULTILINE,
+)
+
+# Weaker hints: maybe an extra repo, so the LLM pass may still run.
+# Do not treat dump boilerplate (`docs` form, Postman question) as a signal.
 _SPEC_KEYWORD_RE = re.compile(
     r"(?i)\b("
-    r"olie-fronts|front[\s-]?end|vue|primevue|management\b|cockpit|"
-    r"backoffice|\berp\b|landing|mintlify|\bdocs\b|websocket|"
-    r"postman|playwright|e2e\b"
+    r"olie-fronts|front[\s-]?end|\bfront\b|vue|primevue|management\b|cockpit|"
+    r"backoffice|\berp\b|landing|mintlify|websocket|"
+    r"playwright|e2e\b"
     r")\b"
 )
 
@@ -264,7 +307,7 @@ def resolve_olie_repos(
     detector: BranchDetector | None = None,
     write: bool = True,
 ) -> dict:
-    """Union existing file + PRs + branches + extras; always api-main.
+    """Union existing file + PRs + branches + Card Spec + extras; always api-main.
 
     Never shrinks an existing repos.json (sticky expand).
     """
@@ -301,6 +344,12 @@ def resolve_olie_repos(
         if "manual" not in sources[name]:
             sources[name].append("manual")
 
+    spec_repos = spec_scope_repos(cards_dir, code_u)
+    for name in spec_repos:
+        sources.setdefault(name, [])
+        if "spec" not in sources[name]:
+            sources[name].append("spec")
+
     if force_front:
         sources.setdefault("olie-fronts", [])
         if "stack_front" not in sources["olie-fronts"]:
@@ -311,7 +360,7 @@ def resolve_olie_repos(
         if "always" not in sources[always]:
             sources[always].insert(0, "always")
 
-    merged = existing_repos | pr_repos | branch_repos | extras | set(ALWAYS_REPOS)
+    merged = existing_repos | pr_repos | branch_repos | extras | spec_repos | set(ALWAYS_REPOS)
     if force_front:
         merged.add("olie-fronts")
 
@@ -321,17 +370,112 @@ def resolve_olie_repos(
     return payload
 
 
-def _read_spec_blob(cards_dir: Path, code_u: str, limit: int = 80_000) -> str:
+def _slim_identity_text(cards_dir: Path, code_u: str) -> str:
+    """Card title and description from the slim dump (name is the usual front signal)."""
+    path = Path(cards_dir) / code_u / "project.slim.json"
+    if not path.is_file():
+        return ""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    project = raw.get("project") if isinstance(raw, dict) else None
+    if not isinstance(project, dict):
+        return ""
     parts: list[str] = []
-    base = cards_dir / code_u
-    for rel in ("project.md", "README.md", "media.md", "prs.md", "notebook/index.md"):
-        path = base / rel
-        if path.is_file():
-            try:
-                parts.append(path.read_text(encoding="utf-8"))
-            except OSError:
-                continue
-    return "\n".join(parts)[:limit]
+    for key in ("name", "description"):
+        value = project.get(key)
+        if isinstance(value, str) and value.strip():
+            parts.append(value.strip())
+    return "\n".join(parts)
+
+
+def _read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _project_md_scope_text(text: str) -> str:
+    """Title + Description of a Card Spec dump; whole file for short fixtures."""
+    if not text:
+        return ""
+    if not _PROJECT_MD_DUMP_RE.search(text):
+        return text
+    parts: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("# "):
+            parts.append(line)
+            break
+    match = re.search(
+        r"^## Description\s*\n(.*?)(?=^## |\Z)",
+        text,
+        re.MULTILINE | re.DOTALL,
+    )
+    if match and match.group(1).strip():
+        parts.append(match.group(1).strip())
+    return "\n".join(parts)
+
+
+def _read_notebook_blob(cards_dir: Path, code_u: str) -> str:
+    notebook = Path(cards_dir) / code_u / "notebook"
+    if not notebook.is_dir():
+        return ""
+    parts: list[str] = []
+    for path in sorted(notebook.glob("*.md")):
+        if path.name == "index.md":
+            continue
+        text = _read_text(path)
+        if text:
+            parts.append(text)
+    return "\n".join(parts)
+
+
+def _read_identity_blob(cards_dir: Path, code_u: str) -> str:
+    """This card's title and description — not children, media, or PR chatter."""
+    parts: list[str] = []
+    identity = _slim_identity_text(Path(cards_dir), code_u)
+    if identity:
+        parts.append(identity)
+    project_md = Path(cards_dir) / code_u / "project.md"
+    if project_md.is_file():
+        scoped = _project_md_scope_text(_read_text(project_md))
+        if scoped:
+            parts.append(scoped)
+    return "\n".join(parts)
+
+
+def _read_spec_blob(cards_dir: Path, code_u: str, limit: int = 80_000) -> str:
+    """Identity + Caderno. Media/PRs/README stay out: they cite other cards and review tables."""
+    parts = [
+        _read_identity_blob(cards_dir, code_u),
+        _read_notebook_blob(cards_dir, code_u),
+    ]
+    return "\n".join(p for p in parts if p)[:limit]
+
+
+def _repos_matching(blob: str, patterns: tuple[tuple[str, re.Pattern[str]], ...]) -> set[str]:
+    found: set[str] = set()
+    if not blob:
+        return found
+    for repo, pattern in patterns:
+        if pattern.search(blob):
+            found.add(repo)
+    return found
+
+
+def spec_scope_repos(cards_dir: Path, code: str) -> set[str]:
+    """Product repos the Card Spec clearly names. Empty when the text is API-only."""
+    code_u = code.strip().upper()
+    cards_dir = Path(cards_dir)
+    return _repos_matching(
+        _read_identity_blob(cards_dir, code_u),
+        _SPEC_IDENTITY_PATTERNS,
+    ) | _repos_matching(
+        _read_notebook_blob(cards_dir, code_u),
+        _SPEC_NOTEBOOK_PATTERNS,
+    )
 
 
 def spec_keyword_hit(cards_dir: Path, code: str) -> bool:
@@ -400,20 +544,22 @@ Card code: {code_u}
 Card Spec directory (relative to cwd): {cards_rel}
 
 Read at least:
-- {cards_rel}/project.md
-- {cards_rel}/README.md
-- {cards_rel}/prs.md (if present)
-- {cards_rel}/notebook/index.md (if present)
+- {cards_rel}/project.md (this card's title and Description only)
+- {cards_rel}/project.slim.json name + description
+- every {cards_rel}/notebook/*.md page (if present)
+
+Do **not** use media.md, prs.md, README dump notes, Children/Parent lists, or other cards' titles to pick repos.
 
 Allowed repo names ONLY:
 {known_list}
 
 Rules:
 - Always include api-main.
-- Include olie-fronts only if the card needs management/cockpit UI or front e2e.
+- Include olie-fronts only if THIS card needs management/cockpit UI or front e2e.
 - Include backoffice only for ERP/backoffice work.
 - Include landing / docs / websocket / docker-workspace only when clearly needed.
 - Prefer the smallest set that covers the Spec. Do not guess every repo.
+- A child or sibling title that mentions Front is not this card's scope.
 
 Reply with ONE JSON object only (no markdown, no prose), shape:
 {{"repos":["api-main","olie-fronts"],"reason":"short why"}}
@@ -492,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
         "--print",
-        choices=("json", "names", "ambiguous", "prompt", "workspace-mode"),
+        choices=("json", "names", "ambiguous", "prompt", "workspace-mode", "spec"),
         default="names",
     )
     parser.add_argument("--llm-mode", default=None, help="auto|force|off (default env/auto)")
@@ -500,6 +646,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.print == "workspace-mode":
         print(workspace_mode_for_card(args.cards_dir, args.code))
+        return 0
+
+    if args.print == "spec":
+        print(" ".join(sorted(spec_scope_repos(args.cards_dir, args.code))))
         return 0
 
     payload = resolve_olie_repos(

@@ -17,7 +17,8 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1453` Validação (catalog: **Validação**)
+
 
 ## Tags
 

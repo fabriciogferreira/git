@@ -18,6 +18,7 @@ from host_card_repos import (
     parse_prs_md,
     resolve_olie_repos,
     should_run_llm,
+    spec_scope_repos,
     workspace_mode_for_card,
 )
 
@@ -137,6 +138,162 @@ hello
             amb, reason = is_ambiguous(payload, cards, "DOP-2")
             self.assertFalse(amb)
             self.assertEqual(reason, "api_only_clear")
+
+    def test_spec_front_title_and_notebook_add_olie_fronts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cards = root / "cards"
+            code_dir = cards / "DOP-1291"
+            notebook = code_dir / "notebook"
+            notebook.mkdir(parents=True)
+            (code_dir / "project.md").write_text(
+                "# DOP-1291 — Front da configuração de funil\n\n"
+                "Troca as chamadas da tela.\n\n"
+                "- **Precisa atualizar a documentação do api-main no Postman?**\n",
+                encoding="utf-8",
+            )
+            (notebook / "11604-detalhes-t-cnicos.md").write_text(
+                "Levantar no olie-fronts todas as chamadas às rotas antigas.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-1291"), {"olie-fronts"})
+            payload = resolve_olie_repos(
+                cards_dir=cards,
+                code="DOP-1291",
+                git_root=root / "git",
+                detector=lambda *_: False,
+                write=True,
+            )
+            self.assertEqual(payload["repos"], ["api-main", "olie-fronts"])
+            self.assertIn("spec", payload["sources"]["olie-fronts"])
+            amb, reason = is_ambiguous(payload, cards, "DOP-1291")
+            self.assertFalse(amb)
+            self.assertEqual(reason, "has_extra_repos")
+            run, llm_reason = should_run_llm(payload, cards, "DOP-1291", mode="auto")
+            self.assertFalse(run)
+            self.assertEqual(llm_reason, "has_extra_repos")
+
+    def test_spec_postman_and_docs_form_stay_api_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cards = root / "cards"
+            code_dir = cards / "DOP-2"
+            code_dir.mkdir(parents=True)
+            (code_dir / "project.md").write_text(
+                "# DOP-2 — endpoint de funil\n\n"
+                "### [Olie] Documentação da api\n"
+                "- **Precisa atualizar a documentação do api-main no Postman?**\n"
+                "Agent: read these files instead of calling get-project.\n",
+                encoding="utf-8",
+            )
+            (code_dir / "README.md").write_text(
+                "Agent: read these files. docs form.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-2"), set())
+            payload = resolve_olie_repos(
+                cards_dir=cards,
+                code="DOP-2",
+                git_root=root / "git",
+                detector=lambda *_: False,
+                write=False,
+            )
+            self.assertEqual(payload["repos"], ["api-main"])
+
+    def test_spec_tela_alone_does_not_add_front(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cards = Path(tmp) / "cards"
+            code_dir = cards / "DOP-1140"
+            code_dir.mkdir(parents=True)
+            (code_dir / "project.md").write_text(
+                "# DOP-1140 — Tela de configuração de funil passa a usar os mesmos serviços\n\n"
+                "Faz a tela gravar pelos mesmos serviços da API.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-1140"), set())
+
+    def test_spec_notebook_olie_fronts_without_front_in_title(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cards = Path(tmp) / "cards"
+            code_dir = cards / "DOP-8"
+            notebook = code_dir / "notebook"
+            notebook.mkdir(parents=True)
+            (code_dir / "project.md").write_text(
+                "# DOP-8 — Troca as rotas da configuração\n\n"
+                "Atualiza as chamadas da tela.\n",
+                encoding="utf-8",
+            )
+            (notebook / "details.md").write_text(
+                "Levantar no olie-fronts todas as chamadas antigas.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-8"), {"olie-fronts"})
+
+    def test_spec_ignores_media_prs_and_child_titles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cards = root / "cards"
+            epic = cards / "DOP-1134"
+            notebook = epic / "notebook"
+            notebook.mkdir(parents=True)
+            (epic / "project.md").write_text(
+                "# DOP-1134 — Configuração de funis reorganizada por partes\n\n"
+                "## Description\n\n"
+                "Reorganiza a configuração de funis por partes.\n\n"
+                "## Children\n\n"
+                "- `DOP-1291` — Front da configuração de funil\n",
+                encoding="utf-8",
+            )
+            (epic / "project.slim.json").write_text(
+                json.dumps(
+                    {
+                        "project": {
+                            "name": "Configuração de funis reorganizada por partes",
+                            "description": "Reorganiza a configuração de funis por partes.",
+                            "children": [
+                                {"code": "DOP-1291", "name": "Front da configuração de funil"}
+                            ],
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (notebook / "page.md").write_text(
+                "- DOP-1291 · 1.14 Front da configuração de funil.\n"
+                "A troca no front fica no DOP-1291.\n",
+                encoding="utf-8",
+            )
+            (epic / "media.md").write_text(
+                "**Front**\n| e2e | n/a |\nERP e landing citados no review.\n",
+                encoding="utf-8",
+            )
+            (epic / "prs.md").write_text(
+                "Review: ajustar o front. Sem heading de PR.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-1134"), set())
+
+            api = cards / "DOP-1140"
+            api.mkdir(parents=True)
+            (api / "project.md").write_text(
+                "# DOP-1140 — Tela de configuração de funil\n\n"
+                "## Description\n\n"
+                "Faz a tela gravar pelos mesmos serviços da API.\n",
+                encoding="utf-8",
+            )
+            (api / "media.md").write_text(
+                "Se precisar alterar minimamente o front, ok.\n**Front**\n| e2e | skipped |\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(spec_scope_repos(cards, "DOP-1140"), set())
+            payload = resolve_olie_repos(
+                cards_dir=cards,
+                code="DOP-1140",
+                git_root=root / "git",
+                detector=lambda *_: False,
+                write=False,
+            )
+            self.assertEqual(payload["repos"], ["api-main"])
 
     def test_ambiguous_keywords_without_signal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

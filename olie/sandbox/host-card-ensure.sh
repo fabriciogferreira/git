@@ -56,16 +56,33 @@ workvm_host_card_olie_stack_has_front() {
     return 1
 }
 
-# Infere back vs front a partir de branches no olie-fronts com o CODE.
+# Infere back vs front: branch do CODE no olie-fronts, ou Card Spec claro de front.
 # Default: só back (mais barato) quando não há sinal de front.
 workvm_host_card_olie_infer_stack_groups() {
     local code="$1"
-    local git_root fronts want_front=0
+    local dir="${2:-}"
+    local git_root fronts want_front=0 cards_root spec_repos
     git_root="$(workvm_host_card_git_root)"
     fronts="${git_root}/olie/olie-fronts"
     if [ -d "${fronts}/.git" ] || [ -f "${fronts}/.git" ]; then
         if git -C "$fronts" branch -a --list "*${code}*" 2>/dev/null | grep -q .; then
             want_front=1
+        fi
+    fi
+    if [ "$want_front" != 1 ] && [ -n "$dir" ]; then
+        cards_root="$(workvm_host_card_olie_cards_root "$dir" 2>/dev/null || true)"
+        if [ -n "$cards_root" ]; then
+            spec_repos="$(
+                python3 "$(workvm_host_card_olie_repos_py "$dir")" \
+                    --cards-dir "$cards_root" \
+                    --code "$code" \
+                    --git-root "$git_root" \
+                    --dry-run \
+                    --print spec 2>/dev/null || true
+            )"
+            case " $spec_repos " in
+                *" olie-fronts "*) want_front=1 ;;
+            esac
         fi
     fi
     if [ "$want_front" = 1 ]; then
@@ -92,7 +109,7 @@ workvm_host_card_olie_resolve_stack_groups() {
         groups="$(workvm_host_card_olie_normalize_stack_groups $groups_raw)"
         workvm_host_card_log "stack_groups (meta): $groups"
     else
-        groups="$(workvm_host_card_olie_infer_stack_groups "$code")"
+        groups="$(workvm_host_card_olie_infer_stack_groups "$code" "$dir")"
         workvm_host_card_log "stack_groups (inferido): $groups"
     fi
 
@@ -145,10 +162,6 @@ workvm_host_card_ensure_hook() {
         workvm_host_card_log "clone ausente: ${clone_root}/api-main (rode project-setup olie no host)"
         return 1
     fi
-    if [ "$want_front" = 1 ] && [ ! -d "$fronts_base" ]; then
-        workvm_host_card_log "clone ausente: ${fronts_base} (stack front)"
-        return 1
-    fi
 
     # Discover: meta + Card Spec + infer (+ LLM se ambíguo) → repos.json
     # antes de clonar produto / subir compose (cwd do LLM = só worktree/git).
@@ -157,6 +170,33 @@ workvm_host_card_ensure_hook() {
     [ -n "$selected_repos" ] || selected_repos="api-main"
     export WORKVM_HC_OLIE_REPOS="$selected_repos"
     workvm_host_card_log "repos.json → $selected_repos"
+
+    # Spec/LLM may add olie-fronts after the first stack guess (and meta may
+    # still say back from an earlier open). Front repo ⇒ stack front.
+    case " $selected_repos " in
+        *" olie-fronts "*)
+            if [ "$want_front" != 1 ]; then
+                want_front=1
+                stack_groups="$(workvm_host_card_olie_normalize_stack_groups $stack_groups front)"
+                WORKVM_HC_GROUPS="$stack_groups" python3 - "$dir/meta.json" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+groups = os.environ.get("WORKVM_HC_GROUPS", "back front").split()
+with open(path, encoding="utf-8") as f:
+    meta = json.load(f)
+meta["stack_groups"] = groups
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2)
+    f.write("\n")
+PY
+                workvm_host_card_log "stack_groups (repos olie-fronts): $stack_groups"
+            fi
+            ;;
+    esac
+    if [ "$want_front" = 1 ] && [ ! -d "$fronts_base" ]; then
+        workvm_host_card_log "clone ausente: ${fronts_base} (stack front)"
+        return 1
+    fi
 
     # Worktrees allowlist + meta; vendor/nm a partir da base.
     workvm_host_card_prepare_olie_isolation "$dir" "$code" || return 1

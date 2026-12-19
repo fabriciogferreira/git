@@ -17,7 +17,8 @@ Permite vincular, desvincular e consultar anexos de uma etapa de forma isolada, 
 
 ## Current funnel step
 
-- `1452` QA/CR (catalog: **QA/CR**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Docs form (Finalize)
 

@@ -17,7 +17,8 @@ Permite consultar, criar, editar, reordenar e excluir checklists de uma etapa de
 
 ## Current funnel step
 
-- `1454` Revisão produção (catalog: **Revisão produção**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Docs form (Finalize)
 

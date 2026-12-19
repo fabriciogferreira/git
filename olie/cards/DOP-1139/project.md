@@ -17,7 +17,8 @@ Permite configurar as regras de entrada e saída de cada etapa, uma de cada vez.
 
 ## Current funnel step
 
-- `1454` Revisão produção (catalog: **Revisão produção**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Tags
 

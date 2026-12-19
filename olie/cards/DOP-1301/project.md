@@ -17,7 +17,8 @@ Permite consultar e substituir a lista de acesso de um funil de forma isolada, s
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1455` Concluído (catalog: **Concluído**)
+
 
 ## Docs form (Finalize)
 

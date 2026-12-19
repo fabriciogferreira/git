@@ -248,6 +248,215 @@ def child_dump_targets(project: dict[str, Any]) -> list[str]:
     return targets
 
 
+CITED_MAX = 40
+_CARD_CODE_RE = re.compile(r"\b([A-Z][A-Z0-9]{1,15}-\d+)\b")
+_CARD_UUID = (
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
+# Project id only when the text labels it as a card/project id — not a bare UUID.
+_CARD_ID_RE = re.compile(
+    rf"\b(?:id|project_id|parent_id)\b\s*[:=]?\s*`?({_CARD_UUID})`?",
+    re.IGNORECASE,
+)
+_UUID_ONLY_RE = re.compile(rf"^{_CARD_UUID}$", re.IGNORECASE)
+
+
+def cited_card_targets(texts: list[str], *, self_code: str = "") -> list[str]:
+    """Card codes / labeled project ids cited in this card's description + Caderno."""
+    self_u = (self_code or "").strip().upper()
+    found: list[str] = []
+    seen: set[str] = set()
+    for text in texts:
+        blob = text or ""
+        for match in _CARD_CODE_RE.finditer(blob):
+            code = match.group(1).upper()
+            if code == self_u or code in seen:
+                continue
+            seen.add(code)
+            found.append(code)
+        for match in _CARD_ID_RE.finditer(blob):
+            cid = match.group(1).lower()
+            if cid in seen:
+                continue
+            seen.add(cid)
+            found.append(cid)
+        if len(found) >= CITED_MAX:
+            return found[:CITED_MAX]
+    return found
+
+
+def cited_stage_row(project: dict[str, Any], dumped_at: str) -> dict[str, Any]:
+    steps = project.get("funnel_steps") or []
+    step = steps[0] if steps and isinstance(steps[0], dict) else {}
+    stage = step.get("catalog_name") or step.get("name") or ""
+    return {
+        "code": str(project.get("code") or "").strip().upper(),
+        "id": project.get("id"),
+        "name": project.get("name") or "",
+        "stage": stage,
+        "stage_id": step.get("id"),
+        "dumped_at": dumped_at,
+    }
+
+
+def write_cited_index(
+    out: Path,
+    rows: list[dict[str, Any]],
+    dumped_at: str,
+    code: str,
+) -> None:
+    lines = [
+        f"# Cited cards — {code}",
+        "",
+        f"_Dumped at {dumped_at}_",
+        "",
+        "Stages of cards cited by **this** card (Caderno / description). "
+        "One hop. Do not MCP `get-project-details` for these stages. "
+        "Leftover sibling folders from older sessions may be stale — trust this file.",
+        "",
+        "| Code | Name | Stage |",
+        "| --- | --- | --- |",
+    ]
+    if not rows:
+        lines.append("| — | _none cited_ | — |")
+    for row in rows:
+        err = row.get("error")
+        stage = f"error: {err}" if err else (row.get("stage") or "—")
+        lines.append(
+            f"| `{row.get('code') or row.get('id') or '?'}` | "
+            f"{row.get('name') or '—'} | {stage} |"
+        )
+    lines.append("")
+    (out / "cited.md").write_text("\n".join(lines), encoding="utf-8")
+    (out / "cited.json").write_text(
+        json.dumps({"code": code, "dumped_at": dumped_at, "cards": rows}, indent=2)
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def _patch_project_md_stage(project_md: Path, row: dict[str, Any]) -> None:
+    if not project_md.is_file():
+        return
+    text = project_md.read_text(encoding="utf-8")
+    stage = row.get("stage") or "—"
+    stage_id = row.get("stage_id") or "—"
+    block = (
+        "## Current funnel step\n\n"
+        f"- `{stage_id}` {stage} (catalog: **{stage}**)\n"
+    )
+    patched, n = re.subn(
+        r"## Current funnel step\n.*?(?=\n## |\Z)",
+        block + "\n",
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if n:
+        project_md.write_text(patched, encoding="utf-8")
+
+
+def cited_folder(cards_root: Path, target: str, project_id: str | None = None) -> Path:
+    """Resolve cards/<CODE> for a cited code or a labeled project UUID."""
+    raw = str(target or "").strip()
+    if raw and not _UUID_ONLY_RE.match(raw):
+        return Path(cards_root) / raw.upper()
+    want = (project_id or raw).strip().lower()
+    root = Path(cards_root)
+    if want and root.is_dir():
+        for slim_path in root.glob(f"*/{PROJECT_SLIM_FILENAME}"):
+            try:
+                slim = json.loads(slim_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            proj = slim.get("project") if isinstance(slim, dict) else None
+            if isinstance(proj, dict) and str(proj.get("id") or "").lower() == want:
+                return slim_path.parent
+    return root / (raw.upper() if raw else want)
+
+
+def refresh_cited_card_folder(
+    cards_root: Path,
+    project: dict[str, Any],
+    dumped_at: str,
+) -> dict[str, Any]:
+    """Refresh stage on disk. Full dumps keep notebook/media/prs; others stay stage-only."""
+    row = cited_stage_row(project, dumped_at)
+    code = row.get("code") or ""
+    if not code:
+        row["error"] = "cited card has no code"
+        return row
+    out = Path(cards_root) / code
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "stage.json").write_text(
+        json.dumps(row, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    full_dump = (out / "notebook").is_dir() or (out / "media.md").is_file()
+    if full_dump:
+        slim_path = out / PROJECT_SLIM_FILENAME
+        if slim_path.is_file():
+            try:
+                slim = json.loads(slim_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                slim = {}
+            proj = slim.get("project") if isinstance(slim, dict) else None
+            if isinstance(proj, dict):
+                steps = project.get("funnel_steps") or []
+                if steps:
+                    proj["funnel_steps"] = steps
+                    slim["project"] = proj
+                    slim_path.write_text(
+                        json.dumps(slim, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+        _patch_project_md_stage(out / "project.md", row)
+        return row
+
+    slim = {
+        "project": {
+            "id": project.get("id"),
+            "code": code,
+            "name": project.get("name"),
+            "description": project.get("description"),
+            "parent_id": project.get("parent_id"),
+            "children": [],
+            "funnel_steps": project.get("funnel_steps") or [],
+            "tags": [],
+            "all_forms_answers": [],
+        }
+    }
+    (out / PROJECT_SLIM_FILENAME).write_text(
+        json.dumps(slim, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    stage = row.get("stage") or "—"
+    stage_id = row.get("stage_id") or "—"
+    (out / "project.md").write_text(
+        "\n".join(
+            [
+                f"# {code} — {project.get('name') or ''}",
+                "",
+                f"_Dumped at {dumped_at} (cited stage only)_",
+                "",
+                f"- id: `{project.get('id')}`",
+                f"- code: `{code}`",
+                "",
+                "## Description",
+                "",
+                str(project.get("description") or "_(empty)_"),
+                "",
+                "## Current funnel step",
+                "",
+                f"- `{stage_id}` {stage} (catalog: **{stage}**)",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    return row
+
+
 def write_project_slim(out: Path, project: dict[str, Any], funnel: Any) -> dict[str, Any]:
     payload = slim_project(project, funnel)
     (out / PROJECT_SLIM_FILENAME).write_text(
@@ -257,7 +466,45 @@ def write_project_slim(out: Path, project: dict[str, Any], funnel: Any) -> dict[
     return payload
 
 
-def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: Any) -> None:
+# Timeline is newest-first. First Campo Branch / Gerador hit is the current name.
+_BRANCH_FIELD_RE = re.compile(
+    r"Campo\s+(?:<b>)?Branch(?:</b>)?\s+alterada\s+de\s+.+?\s+para\s+"
+    r"(?:<b>)?([^\s<]+)",
+    re.IGNORECASE | re.DOTALL,
+)
+_BRANCH_GENERATOR_RE = re.compile(
+    r"\[Gerador de branch\]\s+(\S+)",
+    re.IGNORECASE,
+)
+_EMPTY_BRANCH = frozenset({"", "vazio", "—", "-", "null", "none"})
+
+
+def branch_from_media_md(text: str) -> str | None:
+    """Current card branch from Card Spec media.md. Does not read form 394."""
+    blob = text or ""
+    field = _BRANCH_FIELD_RE.search(blob)
+    if field:
+        value = field.group(1).strip().rstrip(".")
+        if value.lower() in _EMPTY_BRANCH:
+            return None
+        return value
+    generated = _BRANCH_GENERATOR_RE.search(blob)
+    if generated:
+        value = generated.group(1).strip().rstrip(".")
+        if value.lower() not in _EMPTY_BRANCH:
+            return value
+    return None
+
+
+def write_project_md(
+    out: Path,
+    slim: dict[str, Any],
+    dumped_at: str,
+    funnel: Any,
+    *,
+    branch: str | None = None,
+    branch_from_timeline: bool = False,
+) -> None:
     project = slim.get("project") or slim
     code = project.get("code") or ""
     docs_form_id = funnel.DOCS_FORM_ID
@@ -277,6 +524,20 @@ def write_project_md(out: Path, slim: dict[str, Any], dumped_at: str, funnel: An
         f"- parent_id: `{project.get('parent_id')}`",
         f"- funnel: `{funnel.FUNNEL_ID}` {funnel.FUNNEL_NAME}",
         "",
+    ]
+    if branch_from_timeline:
+        lines += ["## Branch", ""]
+        if branch:
+            lines.append(
+                f"- `{branch}` (from [`media.md`](./media.md) timeline; do not fetch form 394)"
+            )
+        else:
+            lines.append(
+                "- _not in media.md timeline_ (do not fetch form 394; refresh Card Spec "
+                "after the board writes Branch)"
+            )
+        lines.append("")
+    lines += [
         "## Description",
         "",
         project.get("description") or "_(empty)_",
@@ -1021,6 +1282,7 @@ def write_index(
     *,
     parent_code: str | None,
     child_codes: list[str] | None = None,
+    cited_codes: list[str] | None = None,
 ) -> None:
     lines = [
         f"# Card dump — {code}",
@@ -1033,7 +1295,8 @@ def write_index(
         "(id, code, name, description, parent_id, children, current step, tags N:N funnel, docs form)",
         "- [project.md](./project.md) — human view of the slim payload",
         "- [notebook/index.md](./notebook/index.md) — Caderno tree + pages",
-        "- [media.md](./media.md) — timeline (`filter=default`)",
+        "- [media.md](./media.md) — timeline (`filter=default`); Olie **Branch** is the latest `Campo Branch` / `[Gerador de branch]` event",
+        "- [cited.md](./cited.md) — stage summary of cards cited in this Caderno/description (one hop)",
         "- [prs.md](./prs.md) — PRs linkados: reviews, threads, comentários, "
         "`mergeable`/`mergeStateStatus` e checks das Actions (via `gh`), com `- local:`",
         "- `prs-status.json` — `resolvido` gravado pela correção; o dump reaplica e não apaga",
@@ -1045,7 +1308,9 @@ def write_index(
         lines.append(f"- Parent dump: [`../{parent_code}/`](../{parent_code}/)")
     for child_code in child_codes or []:
         lines.append(f"- Child dump: [`../{child_code}/`](../{child_code}/)")
-    if parent_code or child_codes:
+    for cited_code in cited_codes or []:
+        lines.append(f"- Cited stage: [`../{cited_code}/`](../{cited_code}/)")
+    if parent_code or child_codes or cited_codes:
         lines.append("")
     (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -1057,6 +1322,7 @@ def dump_card(
     host_project: str = "olie",
     with_parent: bool = True,
     with_children: bool = True,
+    with_cited: bool = True,
     _seen: set[str] | None = None,
 ) -> Path:
     funnel = dev_funnel.load(host_project)
@@ -1082,7 +1348,14 @@ def dump_card(
     out.mkdir(parents=True, exist_ok=True)
 
     slim = write_project_slim(out, project, funnel)
-    write_project_md(out, slim, dumped_at, funnel)
+    olie_branch = host_project == "olie"
+    write_project_md(
+        out,
+        slim,
+        dumped_at,
+        funnel,
+        branch_from_timeline=olie_branch,
+    )
 
     model_id = project.get("id") or code
     notebook = mcp_call(
@@ -1093,6 +1366,16 @@ def dump_card(
     )
     req_id = write_notebook(out, token, notebook, 2)
     req_id = write_media(out, token, code, req_id)
+    if olie_branch:
+        media_text = (out / "media.md").read_text(encoding="utf-8")
+        write_project_md(
+            out,
+            slim,
+            dumped_at,
+            funnel,
+            branch=branch_from_media_md(media_text),
+            branch_from_timeline=True,
+        )
 
     card_texts = [json.dumps(slim, ensure_ascii=False), (out / "media.md").read_text(encoding="utf-8")]
     card_texts += [p.read_text(encoding="utf-8") for p in sorted((out / "notebook").glob("*.md"))]
@@ -1104,6 +1387,7 @@ def dump_card(
         "host_project": host_project,
         "with_parent": False,
         "with_children": False,
+        "with_cited": False,
         "_seen": seen,
     }
 
@@ -1132,8 +1416,79 @@ def dump_card(
             if listed and listed not in child_codes:
                 child_codes.append(listed)
 
+    cited_rows: list[dict[str, Any]] = []
+    cited_codes: list[str] = []
+    if with_cited:
+        cite_texts = [str((slim.get("project") or {}).get("description") or "")]
+        nb_dir = out / "notebook"
+        if nb_dir.is_dir():
+            for path in sorted(nb_dir.glob("*.md")):
+                try:
+                    cite_texts.append(path.read_text(encoding="utf-8"))
+                except OSError:
+                    continue
+        cite_req = req_id
+        for target in cited_card_targets(cite_texts, self_code=code):
+            if target.upper() in seen or target.lower() in seen:
+                # Already fully dumped this run (self / parent / child): still list stage.
+                cited_dir = cited_folder(cards_root, str(target))
+                slim_path = cited_dir / PROJECT_SLIM_FILENAME
+                if slim_path.is_file():
+                    try:
+                        cited_slim = json.loads(slim_path.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        cited_slim = {}
+                    cited_proj = (
+                        cited_slim.get("project")
+                        if isinstance(cited_slim, dict)
+                        else None
+                    )
+                    if isinstance(cited_proj, dict):
+                        row = cited_stage_row(cited_proj, dumped_at)
+                        cited_rows.append(row)
+                        if row.get("code"):
+                            cited_codes.append(str(row["code"]))
+                continue
+            try:
+                cite_req += 1
+                cited_details = mcp_call(
+                    token,
+                    "get-project-details-tool",
+                    {"project_identifier": target},
+                    cite_req,
+                )
+                cited_proj = cited_details.get("project") or cited_details
+                if not isinstance(cited_proj, dict):
+                    raise RuntimeError("cited card payload missing")
+                row = refresh_cited_card_folder(cards_root, cited_proj, dumped_at)
+                cited_rows.append(row)
+                listed = str(row.get("code") or "").strip().upper()
+                if listed:
+                    cited_codes.append(listed)
+                    seen.add(listed)
+                cid = str(row.get("id") or "").strip().lower()
+                if cid:
+                    seen.add(cid)
+            except (Exception, SystemExit) as exc:
+                cited_rows.append(
+                    {
+                        "code": str(target).upper(),
+                        "id": target if "-" in str(target) and len(str(target)) > 20 else None,
+                        "name": "",
+                        "stage": "",
+                        "error": str(exc),
+                        "dumped_at": dumped_at,
+                    }
+                )
+        write_cited_index(out, cited_rows, dumped_at, code)
+
     write_index(
-        out, code, dumped_at, parent_code=parent_code, child_codes=child_codes
+        out,
+        code,
+        dumped_at,
+        parent_code=parent_code,
+        child_codes=child_codes,
+        cited_codes=cited_codes,
     )
 
     (out / "manifest.json").write_text(
@@ -1144,6 +1499,7 @@ def dump_card(
                 "parent_id": parent_id,
                 "parent_code": parent_code,
                 "child_codes": child_codes,
+                "cited_codes": cited_codes,
                 "dumped_at": dumped_at,
                 "paths": [
                     "README.md",
@@ -1152,6 +1508,8 @@ def dump_card(
                     "notebook/",
                     "media.md",
                     "prs.md",
+                    "cited.md",
+                    "cited.json",
                 ],
             },
             indent=2,
@@ -1189,6 +1547,12 @@ def main(argv: list[str] | None = None) -> int:
         default=True,
         help="Also dump get-project children[] (direct kids only; default: true)",
     )
+    p.add_argument(
+        "--with-cited",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Refresh stage of cards cited in this Caderno/description (default: true)",
+    )
     args = p.parse_args(argv)
     dump_card(
         args.code,
@@ -1196,6 +1560,7 @@ def main(argv: list[str] | None = None) -> int:
         host_project=str(args.project),
         with_parent=bool(args.with_parent),
         with_children=bool(args.with_children),
+        with_cited=bool(args.with_cited),
     )
     return 0
 

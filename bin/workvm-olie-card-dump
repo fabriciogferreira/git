@@ -14,10 +14,11 @@ workvm-olie-card-dump — salva spec do card em markdown
 
   workvm-olie-card-dump --code <CODE> [--project olie|locav|televisao] \\
     [--cards-root DIR] [--with-parent|--no-with-parent] \\
-    [--with-children|--no-with-children]
+    [--with-children|--no-with-children] [--with-cited|--no-with-cited]
 
 Default: --project olie → ~/git/olie/cards ; parent_id e children[] também
-são dumpados (um hop; sem avô/netos).
+são dumpados (um hop; sem avô/netos). Cards citados no Caderno/descrição
+ganham resumo de etapa (`cited.md`), sem notebook/mídia/PR.
 Saída: <cards-root>/<CODE>/{project.slim.json,README,project,media}.md + notebook/
 EOF
 }
@@ -33,7 +34,7 @@ while [ $# -gt 0 ]; do
         --code) code="${2:-}"; shift 2 ;;
         --project) project="${2:-}"; shift 2 ;;
         --cards-root) cards_root="${2:-}"; shift 2 ;;
-        --with-parent|--no-with-parent|--with-children|--no-with-children)
+        --with-parent|--no-with-parent|--with-children|--no-with-children|--with-cited|--no-with-cited)
             related_flags+=("$1")
             shift
             ;;
