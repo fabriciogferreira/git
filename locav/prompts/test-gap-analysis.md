@@ -1,6 +1,10 @@
 # Test gap analysis
 
-Review card {{ code }}. Compare the card’s requirements with the tests already written for this change set.
+Review card {{ code }}. Compare the card’s requirements with the tests already written for this change set (Pest on `LocavApi`, Cypress/unit on `locav-front`).
+
+**You do not collect the seed.** The user runs **Gap** in `~/git/manager.sh` (→ `actions/gap.sh` → `bin/workvm-host-card-gap`). That needs **Open** + **Card Spec** first. You only **read** the artifact and report one of two exits.
+
+Contract: `~/git/lib/gap/ARTIFACT.md`
 
 This prompt has **exactly two exits**:
 
@@ -38,34 +42,35 @@ Skip an area that the change set did not touch. Skip the whole prompt when neith
 
 **Re-run budget:** if this pass already reported No tests to add / Tests to add for the current diff in this chat, do not re-derive the matrix until requirements or tests change. Shared rule: **Expensive re-run budget** in `workflow-policy/gates.md`.
 
-## 1. Load the card and requirements
+## 1. Load the seed
 
-1. **Card Spec** at `~/git/locav/cards/{{ code }}/` required. Missing → **stop**; user runs **Card Spec**. Do not MCP-rebuild Caderno/media.
-2. Read `project.md`, `notebook/`, and `media.md` for requirements and behavior.
-3. List repositories/branches and open PRs (from `project.md` / `prs.md`; `gh` if needed).
+Default paths:
+
+```
+~/.local/share/project-card-manager/gap/locav/<code-lower>/latest.json
+locav/cards/{{ code }}/gap-seed.md
+```
+
+1. Open `latest.json` (or `gap-seed.md` / the path the user gave). If missing → **stop**; user runs **Card Spec** then **Gap**.
+2. If `status` is `error` → **stop**; tell the user to run **Card Spec** (and Open) then re-run **Gap**. Do **not** MCP-rebuild.
+3. If `status` is `empty` → report **No tests to add** / skipped. Stop. If `status` is `skip_no_backend` or `tests[]` has no `repo` → seed is stale; ask to re-run **Gap**.
+4. If `status` is `ready`: read `requirements` and, if needed, `spec_dir` (`project.md`, `notebook/`, `media.md`). Skim `repos[]` + `tests[]` (`repo`, path, `kind`, titles). Optionally open those files under each test `root`.
+5. Do **not** MCP-rebuild. Do **not** re-derive the change-set when the seed is fresh.
 
 Do not judge from the title alone.
 
-## 2. Collect tests in the change set
+## 2. Gap analysis
 
-Base branch: `preview` (`~/git/locav/prompts/project.md`). Resolve the backend file list with **Backend change-set** in `~/git/locav/prompts/workflow-policy/gates.md` (do not treat empty `<base>...HEAD` alone as no backend).
+From the card requirements (and only those), derive concrete use cases. Tag each as **backend**, **frontend**, or **both**. Skim `tests[]` to decide covered vs missing. A Pest file does not cover a Cypress risk, and the reverse is also true. Do not mark a use case covered because UI or PHP “looks right”. Missing front tests on a front-only card are still **Tests to add**.
 
-**Backend** (if touched): added/modified `*Test.php` under `LocavApi/tests/` from that recipe, including local edits. Optionally `docker exec -w /srv locav-backend php artisan test --compact <paths>`.
-
-**Frontend** (if touched): added/modified specs under `locav-front/cypress/e2e` (and other front test files in the diff). Do not require a full Cypress run in this paste; skim the specs against the card. If a quick host Cypress for one file is needed and tooling fails, stop and report (prompt-health).
-
-## 3. Gap analysis
-
-From the card requirements (and only those), derive concrete use cases. Tag each as **backend**, **frontend**, or **both**. Skim existing change-set tests to decide covered vs missing. Do not mark a use case covered because UI or PHP “looks right”.
-
-Out of scope: unrelated product areas, full-tree inventory, mutation score, meta-repo-only suites.
+Out of scope: unrelated product areas, full-tree inventory, mutation score.
 
 For every **missing** test, draft one list item:
 
 - **Title** — short name the author can turn into a test / example / Cypress title.
 - **Description** — what to assert, backend vs frontend, and why the card requires it (optional: suggested Pest file or `cypress/e2e/...`).
 
-## 4. Report
+## 3. Report
 
 - Card {{ code }}.
 - Owner(s) ('atribuído a').
@@ -73,10 +78,10 @@ For every **missing** test, draft one list item:
 - Exactly one of the two exits below.
 - Checks that did not run, and why.
 
-## 5. Outcome (two exits only)
+## 4. Outcome (two exits only)
 
 1. **No tests to add** — Say so. In the **Cursor chat** only, if `LocavApi` changed, recommend `~/git/locav/prompts/coverage-testing.md`; if only front, recommend `tests-parallel.md`; else `finalize.md`.
-2. **Tests to add** — In the chat report, list each missing test as **title** + **description**.
+2. **Tests to add** — In the chat report, list each missing test as **title** + **description** + repo/layer. `add` writes the test in that repo.
    - **Own-card:** chat only — do **not** write into the card. Recommend mutation next is manager **Tests** (`tests-parallel.md`) → **Typecheck** (`typecheck.md`) → Tests → Typecheck → `finalize.md from this prompt when mutation still applies. Close the gaps (or have the author close them) before pre-QA / PRs.
    - **Colleague stack:** leave 'QA/CR'; continue to mutation when backend applies. Keep the list in Cursor chat for the scoreboard / **reviewer-fix** path. Write into the card only when the combined outcome moves to 'Corrigir' (colleague review fail) and the author still needs those tests.
 

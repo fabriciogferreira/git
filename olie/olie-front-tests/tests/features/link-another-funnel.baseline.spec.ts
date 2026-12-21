@@ -8,6 +8,7 @@ import {
     openProjectDetailsTab,
     openProjectFunnelKanban,
 } from '../helpers/project'
+import { isProjectFunnelShowResponse } from '../helpers/funnel-rest-stub'
 
 /**
  * OS-561 — “Vincular projeto em outro funil” + “Desvincular do funil atual”.
@@ -52,12 +53,7 @@ function isBulkUpdateProject(response: Response) {
 }
 
 function isGetProjectFunnel(response: Response) {
-    if (response.request().method() !== 'POST') return false
-    try {
-        return new URL(response.url()).pathname.endsWith('/get-project-funnels')
-    } catch {
-        return false
-    }
+    return isProjectFunnelShowResponse(response)
 }
 
 async function waitForKanbanReady(page: Page, stepName: string) {

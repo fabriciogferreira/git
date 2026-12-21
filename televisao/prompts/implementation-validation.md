@@ -2,7 +2,7 @@
 
 Use **after** `implementation.md` / a code-changing correction, **before** handoff. Code-only while `in-progress` — not Validação, not QA/CR, not pre-QA, not production.
 
-**Reviewers only** — no full Pest here (`tests-parallel.md` after gap → coverage → mutation when backend applies).
+**Reviewers only** — no full Pest here (`tests-parallel.md` after Gap, and after coverage → mutation when backend applies).
 
 If tooling fails/stalls: stop — treat as **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` → **MCP auth** (`workflow-policy/tools.md`).
 
@@ -18,8 +18,8 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 ### Next after Ready
 
-1. Backend touched (`televisao-api`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → Tests → Typecheck → `finalize.md.
-2. No backend → Tests → Typecheck → `finalize.md (front Playwright debt stays in chat / private suites — not a blocker for this verdict unless Requirements fail).
+1. Any product/test repo touched → `test-gap-analysis.md`. If `televisao-api` also changed → `coverage-testing.md` → `mutation-testing.md`. Then `tests-parallel.md` → Tests → Typecheck → `finalize.md.
+2. No product/test repo → Tests → Typecheck → `finalize.md.
 
 ## 1. Objective
 

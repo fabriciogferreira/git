@@ -6,8 +6,9 @@ Problema: medir pest --mutate no chat gasta tokens. Este módulo planeja
 agente só apertar asserts (lib/mutation/ARTIFACT.md).
 
 O medidor default empacota mutates num único pest (suite workvm-mutation);
-os logs ainda chegam em mutate/<via>/<FQCN>.log via fan-out — este score
-não muda.
+os logs ainda chegam em mutate/<via>/<FQCN>.log via fan-out. O gate de
+suíte verde é o próprio pest --mutate (não muta se a suíte inicial falhar);
+este score lê packed.log / logs de mutate — sem baseline separado.
 """
 
 from __future__ import annotations
@@ -53,6 +54,13 @@ NO_MUTATIONS_RE = re.compile(r"No mutations created", re.I)
 LEDGER_ROW_RE = re.compile(
     r"^\|\s*`(?P<file>tests/[^`]+)`\s*\|\s*`(?P<result>[^`]*)`\s*\|\s*(?P<notes>.*?)\s*\|$"
 )
+INFRA_RE = re.compile(
+    r"job run sem id|ensure_running failed|fully subnetted|"
+    r"address pools have been fully subnetted",
+    re.I,
+)
+SUITE_FAILED_RE = re.compile(r"Tests:\s+\d+\s+failed", re.I)
+SUITE_PASSED_RE = re.compile(r"Tests:\s+\d+\s+passed", re.I)
 
 
 @dataclass
@@ -159,6 +167,76 @@ def scoped_classes_for_test(
     return chosen
 
 
+def mutation_phase_started(clean: str) -> bool:
+    return bool(
+        MUTATIONS_CREATED_RE.search(clean)
+        or NO_MUTATIONS_RE.search(clean)
+        or SCORE_RE.search(clean)
+        or UNTESTED_RE.search(clean)
+    )
+
+
+def initial_suite_text(clean: str) -> str:
+    """Stdout before mutation generation. Mutant reruns also print FAILED."""
+    cuts = [
+        m.start()
+        for m in (
+            MUTATIONS_CREATED_RE.search(clean),
+            NO_MUTATIONS_RE.search(clean),
+        )
+        if m
+    ]
+    if not cuts:
+        return clean
+    return clean[: min(cuts)]
+
+
+def suite_gate(log: str) -> tuple[str, str, str] | None:
+    """None if the mutate run is scorable; else (status, notes, agent_action)."""
+    clean = strip_ansi(log)
+    body = re.sub(r"(?m)^# (exit|retry_exit)=.*$", "", clean).strip()
+    if not body:
+        return (
+            "blocked",
+            "mutate log empty",
+            "Empty mutate log (sandbox refused job or before_job failed). "
+            "Destroy/recreate mut pool or fix testing-db-cache, then re-run Mutation.",
+        )
+    if INFRA_RE.search(clean):
+        return (
+            "blocked",
+            "mutate infra (job/ensure/subnet)",
+            "Mutate infra (job run / ensure_running / Docker subnet pool). "
+            "Do not edit tests — re-run Mutation in the manager "
+            "(create/ensure reclaim foreign mut/cov warm pools).",
+        )
+    if re.search(r"No tests found", clean, re.I):
+        return ("empty", "no tests in file", "")
+    initial = initial_suite_text(clean)
+    if SUITE_FAILED_RE.search(initial):
+        return (
+            "blocked",
+            "mutate initial suite red",
+            "Initial mutate suite red; fix the test (or flake) then re-run Mutation.",
+        )
+    if mutation_phase_started(clean):
+        return None
+    if SUITE_PASSED_RE.search(clean) or "Tests:" in clean:
+        return (
+            "blocked",
+            "mutate incomplete (suite passed, no Mutations/Score)",
+            "Packed mutate stopped before generating mutants. Re-run Mutation; "
+            "do not treat this as 100%.",
+        )
+    return (
+        "blocked",
+        "mutate missing pest summary",
+        "Mutate log has no Pest summary (infra/log copy). "
+        "Re-run Mutation after mut pool / testing-db-cache is healthy "
+        "(do not edit tests for this).",
+    )
+
+
 def parse_mutate_log(text: str) -> dict[str, Any]:
     clean = strip_ansi(text)
     untested: list[dict[str, Any]] = []
@@ -220,6 +298,7 @@ def write_plan(
     ledger_path: Path,
     sha_bin: Path,
     out_path: Path,
+    ignore_ledger: bool = False,
 ) -> dict[str, Any]:
     all_paths, hunks = change_set_paths(api_main, code)
     tests = sorted(
@@ -237,7 +316,7 @@ def write_plan(
         fqcn = resolve_fqcn(api_main, path)
         pool.append((fqcn, path, set(hunks.get(path) or [])))
 
-    ledger = load_ledger(ledger_path)
+    ledger = {} if ignore_ledger else load_ledger(ledger_path)
     remaining: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
 
@@ -274,119 +353,42 @@ def score_test_file(
     *,
     item: dict[str, Any],
     mutate_logs: dict[str, str],
-    baseline_log: str,
+    suite_log: str = "",
 ) -> FileResult:
     test = item["file"]
     classes = list(item.get("classes") or [])
     sha = item.get("sha") or ""
 
-    # App logs often contain "FAILED" (e.g. automation status). Only treat the
-    # baseline as red when Pest itself reports failures — not when the suite
-    # ended with "N passed" / PASS / OK.
-    baseline_clean = strip_ansi(baseline_log)
-    baseline_body = re.sub(
-        r"(?m)^# (exit|retry_exit)=.*$", "", baseline_clean
-    ).strip()
-    # Empty / refuse-job baselines (failed pool slot, before_job cache fail)
-    # used to fall through as "No mutate logs" — hide the real infra cause.
-    if classes and not baseline_body:
-        return FileResult(
-            file=test,
-            status="blocked",
-            result="—",
-            classes=classes,
-            in_scope_untested=[],
-            pest_raw_score=None,
-            sha=sha,
-            agent_action=(
-                f"Empty baseline for {test} (sandbox refused job or before_job "
-                "failed). Destroy/recreate mut pool or fix testing-db-cache, then "
-                "re-run Mutation."
-            ),
-            notes="baseline empty",
-            baseline_ok=False,
+    gate_log = suite_log
+    if not gate_log:
+        for c in classes:
+            fqcn = c["fqcn"]
+            gate_log = mutate_logs.get(fqcn) or mutate_logs.get(fqcn.replace("\\", "_")) or ""
+            if gate_log:
+                break
+        if not gate_log and mutate_logs:
+            gate_log = next(iter(mutate_logs.values()))
+
+    if classes:
+        gated = suite_gate(gate_log) if gate_log else (
+            "blocked",
+            "missing mutate logs",
+            f"No mutate logs for {test}; re-run Mutation in the manager.",
         )
-    # job run sem id / subnetted / ensure_running — não é falha de assert.
-    # Inclui arquivos sem --class (antes caíam em pass 100% com baseline infra).
-    infra_job = bool(
-        re.search(
-            r"job run sem id|ensure_running failed|fully subnetted|"
-            r"address pools have been fully subnetted",
-            baseline_clean,
-            re.I,
-        )
-    )
-    if infra_job:
-        return FileResult(
-            file=test,
-            status="blocked",
-            result="—",
-            classes=classes,
-            in_scope_untested=[],
-            pest_raw_score=None,
-            sha=sha,
-            agent_action=(
-                f"Baseline infra for {test} (job run / ensure_running / Docker "
-                "subnet pool). Do not edit tests — re-run Mutation in the manager "
-                "(create/ensure reclaim foreign mut/cov warm pools)."
-            ),
-            notes="baseline infra (job/ensure/subnet)",
-            baseline_ok=False,
-        )
-    pest_passed = bool(
-        re.search(r"Tests:\s+\d+\s+passed", baseline_clean, re.I)
-        or re.search(r"\bPASS\b", baseline_clean)
-        or re.search(r"\bOK\b", baseline_clean)
-    )
-    pest_failed = bool(re.search(r"Tests:\s+\d+\s+failed", baseline_clean, re.I))
-    # Empty PHPUnit shells / files with zero discovered tests (MEASURE_ALL noise).
-    if re.search(r"No tests found", baseline_clean, re.I):
-        return FileResult(
-            file=test,
-            status="empty",
-            result="—",
-            classes=classes,
-            in_scope_untested=[],
-            pest_raw_score=None,
-            sha=sha,
-            agent_action=None,
-            notes="no tests in file",
-            baseline_ok=False,
-        )
-    if pest_failed or (
-        not pest_passed
-        and "Tests:" in baseline_clean
-        and re.search(r"\bFAIL\b|FAILED|ErrorException|SQLSTATE", baseline_clean)
-    ):
-        return FileResult(
-            file=test,
-            status="blocked",
-            result="—",
-            classes=classes,
-            in_scope_untested=[],
-            pest_raw_score=None,
-            sha=sha,
-            agent_action=f"Baseline red for {test}; fix the test (or flake) then re-run Mutation.",
-            notes="baseline failed",
-            baseline_ok=False,
-        )
-    if classes and not pest_passed and "Tests:" not in baseline_clean:
-        return FileResult(
-            file=test,
-            status="blocked",
-            result="—",
-            classes=classes,
-            in_scope_untested=[],
-            pest_raw_score=None,
-            sha=sha,
-            agent_action=(
-                f"Baseline for {test} has no Pest summary (infra/log copy). "
-                "Re-run Mutation after mut pool / testing-db-cache is healthy "
-                "(do not edit tests for this)."
-            ),
-            notes="baseline missing pest summary",
-            baseline_ok=False,
-        )
+        if gated:
+            status, notes, action = gated
+            return FileResult(
+                file=test,
+                status=status,
+                result="—",
+                classes=classes,
+                in_scope_untested=[],
+                pest_raw_score=None,
+                sha=sha,
+                agent_action=action or None,
+                notes=notes,
+                baseline_ok=False,
+            )
 
     all_untested: list[dict[str, Any]] = []
     scores: list[float] = []
@@ -419,6 +421,22 @@ def score_test_file(
         if parsed["no_mutations"] or parsed["mutations_created"] == 0:
             notes_bits.append(f"{fqcn}: no mutations")
             continue
+        if not mutation_phase_started(strip_ansi(log)):
+            return FileResult(
+                file=test,
+                status="blocked",
+                result="—",
+                classes=classes,
+                in_scope_untested=[],
+                pest_raw_score=None,
+                sha=sha,
+                agent_action=(
+                    "Packed mutate stopped before generating mutants. "
+                    "Re-run Mutation; do not treat this as 100%."
+                ),
+                notes=f"{fqcn}: mutate incomplete",
+                baseline_ok=False,
+            )
         scoped = in_scope_untested(parsed["untested"], [c])
         for s in scoped:
             all_untested.append(s)
@@ -565,13 +583,14 @@ def write_artifact(
             )
         )
 
+    packed_log = ""
+    packed_path = run_dir / "mutate" / "packed.log"
+    if packed_path.is_file():
+        packed_log = packed_path.read_text(encoding="utf-8", errors="replace")
+
     for item in plan.get("remaining") or []:
         test = item["file"]
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", test)
-        baseline = ""
-        bpath = run_dir / "baseline" / f"{safe}.log"
-        if bpath.is_file():
-            baseline = bpath.read_text(encoding="utf-8", errors="replace")
         mutate_logs: dict[str, str] = {}
         mdir = run_dir / "mutate" / safe
         if mdir.is_dir():
@@ -581,7 +600,7 @@ def write_artifact(
                 mutate_logs[fqcn] = f.read_text(encoding="utf-8", errors="replace")
                 mutate_logs[f.stem] = mutate_logs[fqcn]
         results.append(
-            score_test_file(item=item, mutate_logs=mutate_logs, baseline_log=baseline)
+            score_test_file(item=item, mutate_logs=mutate_logs, suite_log=packed_log)
         )
 
     summary = {
@@ -629,6 +648,11 @@ def main(argv: list[str] | None = None) -> int:
     plan_p.add_argument("--ledger", required=True)
     plan_p.add_argument("--sha-bin", required=True)
     plan_p.add_argument("--out", required=True)
+    plan_p.add_argument(
+        "--ignore-ledger",
+        action="store_true",
+        help="Measure as a first run: do not skip sha matches.",
+    )
 
     art_p = sub.add_parser("artifact")
     art_p.add_argument("--project", required=True)
@@ -648,6 +672,7 @@ def main(argv: list[str] | None = None) -> int:
             ledger_path=Path(args.ledger),
             sha_bin=Path(args.sha_bin),
             out_path=Path(args.out),
+            ignore_ledger=bool(args.ignore_ledger),
         )
         return 0
 

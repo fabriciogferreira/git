@@ -452,7 +452,7 @@ workvm_mcp_restore_project_file() {
 # local diferente do index faz o Git abortar (*local changes would be
 # overwritten*) mesmo com `git status` limpo. Restaura HEAD no mesmo inode e
 # tira o bit em **todos** os paths S. Depois: `workvm_reapply_skip_worktree_repo`
-# (AGENTS stub, alwaysApply→globs, MCP stub, rate-limiters do host-card).
+# (AGENTS stub, alwaysApply→globs, MCP stub, rate-limiters e Runtime docs do host-card).
 # `.env.testing` leftover: restaura e **não** reaplica (Pest usa compose/bridge).
 workvm_mcp_prepare_repo_pull() {
     local repo="$1"
@@ -503,6 +503,13 @@ workvm_reapply_skip_worktree_repo() {
             card_root="${repo%/worktree/api-main}"
             meta_script="${card_root}/worktree/git/olie/sandbox/host-card-patch-api-rate-limiters.py"
             live_script="${HOME}/git/olie/sandbox/host-card-patch-api-rate-limiters.py"
+            if [ -f "$meta_script" ]; then
+                python3 "$meta_script" "$repo" >/dev/null || true
+            elif [ -f "$live_script" ]; then
+                python3 "$live_script" "$repo" >/dev/null || true
+            fi
+            meta_script="${card_root}/worktree/git/olie/sandbox/host-card-patch-api-runtime-docs.py"
+            live_script="${HOME}/git/olie/sandbox/host-card-patch-api-runtime-docs.py"
             if [ -f "$meta_script" ]; then
                 python3 "$meta_script" "$repo" >/dev/null || true
             elif [ -f "$live_script" ]; then
@@ -657,7 +664,7 @@ EOF
         return 0
     fi
 
-    # PrimeVue (e qualquer npx MCP): reparar mise node antes do merge.
+    # Qualquer MCP `npx` (plugin shadcn, PrimeVue): ativar mise node antes do merge.
     if [ -x "$repo_root/bin/workvm-ensure-mise-node.sh" ]; then
         "$repo_root/bin/workvm-ensure-mise-node.sh" || true
     fi

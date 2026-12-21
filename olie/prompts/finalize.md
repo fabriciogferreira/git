@@ -10,7 +10,7 @@ Read the current step from the Card Spec dump (`olie/cards/{{ code }}/project.md
 
 | Leaving | Ready when | Next |
 | --- | --- | --- |
-| Implementation or correction ('Em progresso' / 'Corrigir') | `implementation-validation.md` Ready; backend gates pass/empty/skipped when `api-main` changed; Tests pass/empty | 'QA/CR' |
+| Implementation or correction ('Em progresso' / 'Corrigir') | `implementation-validation.md` Ready; Gap pass/empty/skipped when any product/test repo changed; Coverage/Mutation pass/empty/skipped when `api-main` changed; Tests pass/empty | 'QA/CR' |
 | Colleague review ('QA/CR'), core Pass | gates pass/empty/skipped (or user skipped) | 'Validação' |
 | Colleague review, core Fail | findings already on the card | 'Corrigir' |
 | Production review Pass | gui1 verdict is Pass | 'Concluído' |

@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         "--ok-safes",
         type=Path,
         default=None,
-        help="optional file: one safe name per line (baseline OK); omit = all jobs",
+        help="optional file: one safe name per line; omit = all jobs",
     )
 
     strip_p = sub.add_parser("strip", help="remove pack blocks from vias")

@@ -88,10 +88,10 @@ export default defineConfig({
      * user + work frame per worker and are safe to run in parallel. Shared-seed
      * specs on `devframe` use storageState from the setup project.
      *
-     *   # isolated / parallel-friendly file
-     *   docker compose exec e2e npx playwright test --workers=3 tests/features/step-forms-before-create.spec.ts
+     *   # isolated / parallel-friendly file — do not pass --workers
+     *   docker compose exec e2e npx playwright test tests/features/step-forms-before-create.spec.ts
      *
-     *   # full suite (host-card default E2E_WORKERS=20)
+     *   # full suite (host-card default E2E_WORKERS=12)
      *   docker compose exec e2e npx playwright test --project=chromium --project=chromium-auth
      */
     fullyParallel: true,

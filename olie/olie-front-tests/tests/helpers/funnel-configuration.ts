@@ -21,16 +21,49 @@ export const VALIDATION_ERRORS_TOAST =
 export const REPEATED_TAGS = VALIDATION_ERRORS_TOAST
 export const RESTRICTIONS_BTN = /Restrições|Restrictions/i
 export const RESTRICTIONS_MODAL = /Editar restrições da etapa|Edit .+ restrictions/i
+export const OBJECT_LIMIT_ALERT = /limite do plano foi atingido|não foi criado|atingindo o limite|atingido o limite|object limit/i
+export const DELETE_STEP_BTN = /^(Deletar|Delete)$/i
 
-export function isProjectFunnelSave(response: Response) {
-    if (response.request().method() !== 'POST' && response.request().method() !== 'PATCH') {
-        return false
-    }
+function responsePath(response: Response): string {
     try {
-        return new URL(response.url()).pathname.endsWith('/project-funnel')
+        return new URL(response.url()).pathname
     } catch {
+        return ''
+    }
+}
+
+/** POST `/project-funnels` — REST create header. */
+export function isProjectFunnelCreate(response: Response) {
+    return (
+        response.request().method() === 'POST' &&
+        /\/project-funnels\/?$/.test(responsePath(response))
+    )
+}
+
+/** PATCH `/project-funnels/{id}` — REST edit header (not reorder or nested). */
+export function isProjectFunnelHeaderUpdate(response: Response) {
+    return (
+        response.request().method() === 'PATCH' &&
+        /\/project-funnels\/\d+$/.test(responsePath(response))
+    )
+}
+
+/**
+ * Header create/update of the configuration save. Nested writes (tags, steps)
+ * happen after this response; use saveNewFunnel / saveEditedFunnel for the
+ * full sequence.
+ */
+export function isProjectFunnelSave(response: Response) {
+    return isProjectFunnelCreate(response) || isProjectFunnelHeaderUpdate(response)
+}
+
+function isFunnelRestWrite(response: Response) {
+    const method = response.request().method()
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) {
         return false
     }
+    const path = responsePath(response)
+    return path.includes('/project-funnels')
 }
 
 export async function openFunnelCreateScreen(page: Page) {
@@ -110,6 +143,54 @@ export async function addFunnelStep(page: Page, stepName: string) {
         .toContain(stepName)
 }
 
+export async function removeFunnelStep(page: Page, stepName: string) {
+    const inputs = page.locator('#steps_draggable .handle input.form-control')
+    const inputCount = await inputs.count()
+    let input = inputs.first()
+    let found = false
+    for (let index = 0; index < inputCount; index++) {
+        if ((await inputs.nth(index).inputValue()) === stepName) {
+            input = inputs.nth(index)
+            found = true
+            break
+        }
+    }
+    expect(found, `step ${stepName} on the form`).toBe(true)
+    await expect(input).toBeVisible({ timeout: 10_000 })
+    const card = input.locator('xpath=ancestor::div[contains(@class,"w-250px")][1]')
+    await card.locator('.dropdown button').click()
+    // Menu text includes the trash icon, so the matcher cannot be anchored.
+    const deleteItem = page
+        .locator('.dropdown-menu')
+        .filter({ hasText: /Deletar|Delete/i })
+        .last()
+        .locator('.dropdown-item')
+        .filter({ hasText: /Deletar|Delete/i })
+    await expect(deleteItem).toBeVisible({ timeout: 5_000 })
+    await deleteItem.click()
+
+    const confirm = page.locator('.swal2-container .swal2-confirm')
+    if (await confirm.isVisible().catch(() => false)) {
+        await confirm.click()
+    }
+
+    await expect
+        .poll(
+            async () =>
+                page
+                    .locator('#steps_draggable .handle input.form-control')
+                    .evaluateAll(els => els.map(el => (el as HTMLInputElement).value)),
+            { timeout: 10_000 }
+        )
+        .not.toContain(stepName)
+}
+
+export async function stepNamesOnForm(page: Page): Promise<string[]> {
+    return page
+        .locator('#steps_draggable .handle input.form-control')
+        .evaluateAll(els => els.map(el => (el as HTMLInputElement).value))
+}
+
 export async function addFunnelTag(page: Page) {
     await page.getByRole('button', { name: ADD_TAG_BTN }).click()
 }
@@ -142,29 +223,78 @@ export async function setTagNameAndFirstColor(page: Page, badgeIndex: number, na
     await expect(menu).toBeHidden({ timeout: 5_000 })
 }
 
-async function clickSaveUntilOk(
+async function successToastVisible(page: Page): Promise<boolean> {
+    return page
+        .locator('.swal2-container')
+        .getByText(SUCCESS_SAVED)
+        .first()
+        .isVisible()
+        .catch(() => false)
+}
+
+/**
+ * REST save is many requests. Success returns the header create/update
+ * response after the toast. Failure returns the first 4xx write (402/422).
+ * 429 on a funnel write retries the click.
+ */
+async function clickSaveUntilSettled(
     page: Page,
     buttonName: RegExp,
     maxAttempts = 4
 ): Promise<Response> {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const saveWait = page.waitForResponse(isProjectFunnelSave, { timeout: 45_000 })
-        await page.getByRole('button', { name: buttonName }).click()
-        const response = await saveWait
-        if (response.status() !== 429) {
-            return response
+        const collected: Response[] = []
+        const onResponse = (response: Response) => {
+            if (isFunnelRestWrite(response)) {
+                collected.push(response)
+            }
         }
+        page.on('response', onResponse)
+
+        try {
+            await page.getByRole('button', { name: buttonName }).click()
+
+            const deadline = Date.now() + 45_000
+            let retry = false
+            while (Date.now() < deadline) {
+                if (collected.some(response => response.status() === 429)) {
+                    retry = true
+                    break
+                }
+
+                const failed = collected.find(
+                    response => response.status() >= 400 && response.status() !== 429
+                )
+                if (failed) {
+                    return failed
+                }
+
+                const header = collected.find(isProjectFunnelSave)
+                if (header?.ok() && (await successToastVisible(page))) {
+                    return header
+                }
+
+                await page.waitForTimeout(100)
+            }
+
+            if (!retry) {
+                throw new Error('project-funnels REST save did not settle')
+            }
+        } finally {
+            page.off('response', onResponse)
+        }
+
         await page.waitForTimeout(Math.min(5_000 * attempt, 20_000))
     }
-    throw new Error('project-funnel save still 429 after retries')
+    throw new Error('project-funnels REST save still 429 after retries')
 }
 
 export async function saveNewFunnel(page: Page) {
-    return clickSaveUntilOk(page, CREATE_BTN)
+    return clickSaveUntilSettled(page, CREATE_BTN)
 }
 
 export async function saveEditedFunnel(page: Page) {
-    return clickSaveUntilOk(page, SAVE_EDIT_BTN)
+    return clickSaveUntilSettled(page, SAVE_EDIT_BTN)
 }
 
 export async function expectFunnelSavedToast(page: Page) {

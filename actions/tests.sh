@@ -100,15 +100,11 @@ if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
     exit 1
 fi
 
-# Caps do menu: e2e deixa headroom para o Cursor + outro card. Override livre.
-# Pest: default 22 (= teto do workvm-host-card-pest no jarvis; ≥23 SIGSEGV).
-# Compose e2e ainda default 12 se o bin for chamado fora do manager.
-# Televisão: default 12 (purge supportable_* + inbox por preview aguentam w12).
+# Caps oficiais quando a env está vazia: e2e 12, Pest 22. Override livre.
+# Pest 22 = teto do workvm-host-card-pest no jarvis (≥23 SIGSEGV).
+# e2e 12 = default do compose.e2e-host.yml (Olie e Televisão).
 if [ -z "${E2E_WORKERS:-}" ]; then
-    case "$PROJECT" in
-        televisao) E2E_WORKERS=12 ;;
-        *) E2E_WORKERS=6 ;;
-    esac
+    E2E_WORKERS=12
 fi
 if [ -z "${WORKVM_HOST_CARD_PEST_PROCESSES:-}" ]; then
     WORKVM_HOST_CARD_PEST_PROCESSES=22

@@ -36,7 +36,7 @@ Use the card/PR branch in every involved repo (`LocavApi`, `locav-front`, …). 
 
 Per fix: Red → Green → verify → refactor → recheck → update plan. Observable behavior; no weakened asserts. Front: Cypress as needed (**Running Cypress** in `host.md`). API: Pest when editing `LocavApi`. Controlled mode: one item per `next`. Prefer red tests that match **Testes esperados** first when that packet exists.
 
-**Generate, do not format or typecheck.** No PHP CS Fixer, Prettier, `eslint --fix`; no PHPStan/`tsc`. Behavior tests still run. Style = manager **Format** (Finalize runs it). Ask before formatting.
+**Generate, do not format or typecheck.** No PHP CS Fixer, Prettier, `eslint --fix`; no PHPStan/`tsc`. Behavior tests still run on `workvm-host-card-pest` (Locav sandbox serial). Do not pass `--parallel` on that sandbox. Style = manager **Format** (Finalize runs it). Ask before formatting.
 
 ### 6. GitHub close — prepare only
 

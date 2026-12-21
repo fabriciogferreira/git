@@ -5,7 +5,7 @@ Private front test suite for Olie (meta `git` repo — **not** `olie-fronts`).
 | Layer | Command | Notes |
 | --- | --- | --- |
 | E2E `@essential` / `@ux` | `./run.sh` / `npm run test:essential` | Playwright against Traefik |
-| Unit / component | `npm run test:unit` | Vitest; imports **sources** from `olie-fronts` |
+| Unit / component | host-card: `bin/workvm-host-card-front-unit` (Docker `node:22` + npm). Suite script: `npm run test:unit` | Vitest; imports **sources** from `olie-fronts` |
 | E2E JS coverage | `./run-coverage.sh` | `test-results/coverage/latest.json` |
 
 Manager **Tests** / **Test Changed** run Vitest + Playwright via `lib/tests/run.py`
@@ -20,12 +20,14 @@ Formerly named `olie-e2e`. Docker service/container may still be labeled `e2e` /
 Needs a local `olie-fronts` clone (host-card: `worktree/olie-fronts`).
 
 ```bash
-# optional override
-export OLIE_FRONTS_ROOT=/path/to/olie-fronts
+# Host-card: Docker + npm (host has no Yarn; do not exec front-management/olie-e2e)
+# from the card worktree/git:
+bin/workvm-host-card-front-unit --project olie --code DOP-XXXX
+bin/workvm-host-card-front-unit --project olie --code DOP-XXXX -- unit/path.test.ts
 
-npm install
-npm run test:unit
-npm run test:unit:coverage
+# Inside that container the suite still runs:
+#   npm run test:unit
+# OLIE_FRONTS_ROOT is set to /fronts (worktree olie-fronts).
 ```
 
 Tests live under `unit/` — never commit Vitest/Playwright personal suites into the company fronts repo.

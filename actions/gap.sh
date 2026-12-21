@@ -1,5 +1,5 @@
 #!/bin/sh
-# Menu Gap: seed requisitos × testes do change-set → artefato para o agente.
+# Menu Gap: seed requisitos × testes de cada repo do change-set → artefato.
 # Problema: gap analysis no chat gastava tokens em MCP + git + skim.
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)

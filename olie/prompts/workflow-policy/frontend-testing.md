@@ -56,18 +56,27 @@ Logs: `olie-front-tests-unit.log` + `olie-e2e.log`. Either failing → repo `fai
 
 ## Commands (local)
 
-```bash
-# Company fronts (lint / existing *.test.mjs only)
-cd olie-fronts && yarn lint
+Host-card unit/component tests run in Docker (`node:22` + npm), the same path
+manager **Tests** uses. The host has no Yarn. Do **not** run `yarn`, `npm`, or
+`vitest` on the host, and do **not** `docker exec` `front-management` or
+`olie-e2e` for `unit/`: management does not mount the private suite; e2e mounts
+Playwright, not `unit/`.
 
-# Private suite (meta)
-cd ~/…/olie/olie-front-tests   # host-card: workspace folder olie-front-tests
-export OLIE_FRONTS_ROOT=…/olie-fronts   # if auto-detect fails
-npm install
-npm run test:unit
-E2E_SUITE=essential ./run.sh
-E2E_SUITE=ux ./run.sh
+```bash
+# Host-card private Vitest (agent + local)
+# workspace git/: bin/workvm-host-card-front-unit
+bin/workvm-host-card-front-unit --project olie --code '{{ code }}'
+bin/workvm-host-card-front-unit --project olie --code '{{ code }}' -- unit/modules/funnel/example.test.ts
+
+# Company fronts lint stays on manager Tests (yarn inside node:22), not this pass.
+
+# Playwright (compose service olie-e2e). Do not pass --workers or E2E_WORKERS;
+# the container keeps compose.e2e-host.yml (default 12).
+docker exec -u pwuser hc-olie-<code>-olie-e2e-1 npx playwright test --project=chromium --project=chromium-auth [specs]
 ```
+
+On the host-card the wrapper installs with npm inside `node:22` and mounts
+`olie-fronts` at `/fronts`.
 
 ## E2E tiers
 

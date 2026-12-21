@@ -1035,11 +1035,13 @@ def write_plan(
     ledger_path: Path,
     sha_bin: Path,
     out_path: Path,
+    ignore_ledger: bool = False,
 ) -> dict[str, Any]:
     all_paths, hunks = change_set_paths(api_main, code)
     app_files = [p for p in all_paths if p.startswith("app/")]
     change_tests = [p for p in all_paths if p.startswith("tests/") and p.endswith("Test.php")]
-    ledger = load_ledger(ledger_path)
+    # First-run replay: skip_sha and ratchet prev must not hide the change-set.
+    ledger = {} if ignore_ledger else load_ledger(ledger_path)
     via_map = map_via_tests(api_main, app_files, change_tests)
 
     remaining: list[dict[str, Any]] = []
@@ -1204,11 +1206,12 @@ def write_artifact_from_runs(
     out_dir: Path,
     update_ledger: bool,
     pest_dir: Path | None = None,
+    ignore_ledger: bool = False,
 ) -> Artifact:
     tip = run(["git", "-C", str(api_main), "rev-parse", "--short=12", "HEAD"], check=False).stdout.strip()
     when = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
     measured_at = datetime.now().astimezone().isoformat(timespec="seconds")
-    ledger = load_ledger(ledger_path)
+    ledger = {} if ignore_ledger else load_ledger(ledger_path)
 
     # Per-batch coverage + vias. Clover (A2) preferred; Pest text omits 100% files.
     # Unrelated batches often list the same class at 0% (autoload without execution).
@@ -1392,6 +1395,11 @@ def main(argv: list[str] | None = None) -> int:
     plan_p.add_argument("--ledger", required=True)
     plan_p.add_argument("--sha-bin", required=True)
     plan_p.add_argument("--out", required=True)
+    plan_p.add_argument(
+        "--ignore-ledger",
+        action="store_true",
+        help="Measure as a first run: do not skip sha matches.",
+    )
 
     art_p = sub.add_parser("artifact", help="Score pest logs + write latest.json/md")
     art_p.add_argument("--project", required=True)
@@ -1403,6 +1411,11 @@ def main(argv: list[str] | None = None) -> int:
     art_p.add_argument("--pest-dir", required=True)
     art_p.add_argument("--out-dir", required=True)
     art_p.add_argument("--update-ledger", action="store_true")
+    art_p.add_argument(
+        "--ignore-ledger",
+        action="store_true",
+        help="Score as a first run: ignore ledger prev/ratchet.",
+    )
 
     args = p.parse_args(argv)
 
@@ -1413,6 +1426,7 @@ def main(argv: list[str] | None = None) -> int:
             ledger_path=Path(args.ledger),
             sha_bin=Path(args.sha_bin),
             out_path=Path(args.out),
+            ignore_ledger=bool(args.ignore_ledger),
         )
         return 0
 
@@ -1434,6 +1448,7 @@ def main(argv: list[str] | None = None) -> int:
             out_dir=Path(args.out_dir),
             update_ledger=bool(args.update_ledger),
             pest_dir=pest_dir,
+            ignore_ledger=bool(args.ignore_ledger),
         )
         print(json.dumps({"status": art.status, "summary": art.summary}))
         return 0 if art.status in {"pass", "empty"} else 1

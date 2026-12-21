@@ -125,7 +125,7 @@ pw_env=(
     -e E2E_DOCTOR_PASSWORD="${E2E_DOCTOR_PASSWORD:-password}"
     -e E2E_CLINIC_ADMIN_USER="${E2E_CLINIC_ADMIN_USER:-clinic-admin@clinic.com}"
     -e E2E_CLINIC_ADMIN_PASSWORD="${E2E_CLINIC_ADMIN_PASSWORD:-password}"
-    -e E2E_WORKERS="${E2E_WORKERS:-1}"
+    -e E2E_WORKERS="${E2E_WORKERS:-12}"
 )
 
 if [[ -n "$compose_project" ]]; then

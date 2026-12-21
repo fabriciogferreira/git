@@ -116,9 +116,9 @@ O manager (`workvm-host-card-mutation` / `workvm-host-card-coverage`, default
 
 - Mutation: um sandbox `mut-<code>-0`, fila de `*Test.php`, `KEEP_POOL=1`,
   `N = min(restantes, WORKVM_MUTATION_JOBS|1)`, Pest `--mutate --parallel` =
-  nproc-1.
+  nproc-1 com teto **18**.
 - Coverage: um sandbox `cov-<code>-0` (profile `mutation`/PCOV), Via packs=1,
-  `N = min(lotes, WORKVM_COVERAGE_JOBS|1)`, Pest `--parallel` = nproc-1.
+  `N = min(lotes, WORKVM_COVERAGE_JOBS|1)`, Pest `--parallel` = nproc-1 com teto **18**.
 - Sync: `--project televisao --repo televisao-api` a partir do clone/card API.
 - Escape: `--jobs 1` = serial no compose do host-card (quando existir).
 
@@ -127,7 +127,7 @@ manager (agente só lê `latest.json`).
 
 **Flake / deadlock:** 1 retry do mesmo comando no mesmo slot antes de Blocked (`mutation-testing.md`).
 
-**Watchdog de shard:** baseline **> 15 min** sem exit ou mutate **> 45 min** sem exit (ou stdout parado > 10 min) → Blocked (timeout), libera o slot. Opcional: `timeout 900` / `timeout 2700` em volta do `job run`.
+**Watchdog de shard:** mutate **> 45 min** sem exit (ou stdout parado > 10 min) → Blocked (timeout), libera o slot. Opcional: `timeout 2700` em volta do `job run`.
 
 Mutation × `artisan test` no **mesmo** sandbox **não**.
 

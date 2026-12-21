@@ -12,6 +12,7 @@ Dados vivos (manager upsert only):
 ```
 
 Bins: `workvm-host-card-mutation` / `workvm-host-card-coverage` / Tests (Pest).
+Replay como primeira vez: `--ignore-ledger` ou `WORKVM_IGNORE_LEDGER=1` (não lê skip/ratchet; pass ainda faz upsert).
 Agente: `latest.json` — nunca `@` / Read estes arquivos para planejar.
 `equivalent` (Mutation):
 

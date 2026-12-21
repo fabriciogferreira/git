@@ -16,6 +16,8 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste (token + Cursor reopen). Resume same id across days.
 
+**MCP `npx` (shadcn plugin):** Cursor sobe o plugin com `npx`. Sem Node ativo no mise o shim falha e o servidor fica `disconnected`. Open/ensure chama `bin/workvm-ensure-mise-node.sh`, que faz `mise use -g` da versão já instalada — `install` sozinho não ativa o shim.
+
 **Selective product repos (Olie, tokens):** Open order — (1) meta `git` + Card Spec, (2) script infer → `repos.json` (this card's title/description + Caderno pages, PRs/`prs.md` + branches, **0** LLM tokens; a clear front/backoffice/landing signal adds that repo and the front stack; `tela` alone does not), (3) if still ambiguous → headless `agent -p` with `--cwd` = only `worktree/git` (no `api-main` Rules), (4) clone allowlist + compose, (5) open Cursor. Author/QA: **api-main** + meta **`git`** (+ inferred extras). **Revisão produção:** Cursor workspace is **meta-only** (`git`) — gui1 review must not pay product-repo Rules; sticky `repos.json` is kept for later Corrigir / Expand Repos (never auto-shrinks). Env: `WORKVM_HOST_CARD_LLM_REPOS=auto|force|off` (default `auto`). After Open, more repos: manager **Expand Repos** / `expand-repos --repo <name>`. Stack UI: `add --group front`. CLI only: `discover-repos` (Spec+infer+LLM, no Cursor).
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
@@ -31,13 +33,26 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 Olie host-card PHP service is compose **`app`** (`hc-olie-<code>-app-1`). Do **not** use `olie-api-main` (VM name) or `web` (docker-workspace). The bridge remaps those two aliases to `app` for `project=olie`, injects the same Pest env as `workvm-host-card-pest` (`DB_DATABASE=testing_*`, `APP_ENV=testing`, `PEST_TIA_LOCALLY=0`, …), and waits on `pest-db-prewarm.lock` so FastRefresh does not race a mid-import schema (`ERROR 1050 Table already exists`).
 
+**Card containers** (`id` = `olie-<code-lower>`, e.g. `olie-dop-1291`). Do **not** `docker ps` to discover them:
+
+| Service | Container | Use |
+| --- | --- | --- |
+| `app` | `hc-olie-<code>-app-1` | artisan, Composer, Pest, PHP logs |
+| `http` | `hc-olie-<code>-http-1` | nginx + php-fpm; API access log (`docker logs`) |
+| `front-management` | `hc-olie-<code>-front-management-1` | Vite do management |
+| `olie-e2e` | `hc-olie-<code>-olie-e2e-1` | Playwright |
+
+`sb-mut-*` / `sb-cov-*` are manager Mutation/Coverage sandboxes, not the card app. Access log is on `http`, not `app`, `web`, or a container named nginx. Shared data: `hc-olie-data`.
+
+Open/ensure (depois do overlay) reescreve `api-main/CLAUDE.md` e as rules `olie-project.mdc` / `testing.mdc` no worktree do card para esse mapa, o container `app` e o wrapper Pest; `CLAUDE.md` fica `skip-worktree`. O `CLAUDE.md` da empresa continua com o nome da VM.
+
 **Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/olie/api-main`. DNS: `http://devframe.{slug}.olie.localhost` / `http://api.{slug}.olie.localhost`.
 
 **Proxy DNS (Caddy `workvm-host-card-proxy` on :80):** e2e and browser use `*.{slug}.olie.localhost`, not raw `:port_base`. If Playwright shows mass `ERR_CONNECTION_REFUSED` on those hosts while `curl :28500` (or the card `port_base`) works, the shared proxy is down or its host `Caddyfile` became a **directory** (Docker volume gotcha). Se **só** frames isolados (`e2e….{slug}.olie.localhost`) falham com `/auth` em branco e `curl` devolve **200 corpo 0** enquanto `devframe.{slug}` serve HTML, o Caddyfile live perdeu o bloco `*.{slug}` (stale writer). Fix: `source` do `lib/host-card.sh` + `lib/host-card-proxy.sh` do meta do workspace (`git/`), depois `workvm_host_card_proxy_ensure` (write asserta wildcards; probe exige corpo no host `e2e-hc-probe.{slug}`). Ver `HISTORICO.md` (Caddyfile sem `*.{slug}`).
 
-**Manager Tests (Cursor):** `actions/tests.sh` runs the suite in a **user systemd unit** (`workvm-pcm-tests-…`) so it is **outside** `app-cursor-*.scope` — if Cursor dies under RAM pressure, Pest/e2e keep going (`manager-run.log` + `latest.json`). Menu defaults when unset: `E2E_WORKERS=6`, `WORKVM_HOST_CARD_PEST_PROCESSES=22`. Override freely; `WORKVM_TESTS_FOREGROUND=1` = old in-terminal run. See `HISTORICO.md` (Manager Tests: Cursor fecha…).
+**Manager Tests (Cursor):** `actions/tests.sh` runs the suite in a **user systemd unit** (`workvm-pcm-tests-…`) so it is **outside** `app-cursor-*.scope` — if Cursor dies under RAM pressure, Pest/e2e keep going (`manager-run.log` + `latest.json`). Menu defaults when unset: `E2E_WORKERS=12`, `WORKVM_HOST_CARD_PEST_PROCESSES=22`. Override freely; `WORKVM_TESTS_FOREGROUND=1` = old in-terminal run. See `HISTORICO.md` (Manager Tests: Cursor fecha…).
 
-**e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS` default **12** in compose (manager menu caps to **6** unless you export otherwise; http ok sob w8; w16 apertou FPM sem ganho de wall); `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; packs opt-in `E2E_SUITE=essential` (`@essential`), `ux` (`@ux`), ou `smoke` (lista curta de arquivos). RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main); env **10000 só no serviço `http`** (Pest no `app` mantém 8/10 — senão testes de 429 ficam verdes falsos). Ensure também bumpa `frames.rate_limit_per_minute`. Medição 2026-12-08: sob e2e w8 o `http` **não** satura (FPM ≪ 32, auth p95 ~0,25s) — **não** multiplique containers API. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
+**e2e on host-card:** `compose.e2e-host.yml` — DNS `api.{slug}.olie.localhost`, `E2E_SKIP_LANDING=1`, `E2E_WORKERS` default **12** in compose (manager menu also **12** unless you export otherwise; http ok sob w8; w16 apertou FPM sem ganho de wall); `http` = nginx+php-fpm+OPcache (não `php -S`), `E2E_AUTH_TOKEN` (ensure minta), `E2E_MAIL_INTERNAL=http://127.0.0.1:8025` (`olie-hc-mailhog`). Shared-data: `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`, `MAIL_HOST=olie-hc-mailhog`. Caddy: `*.{slug}.olie.localhost` → front (isolated frames). Playwright: setup `storageState` + `chromium` / `chromium-auth`; `trace: on-first-retry` + line. Tests menu default **suite completa**; packs opt-in `E2E_SUITE=essential` (`@essential`), `ux` (`@ux`), ou `smoke` (lista curta de arquivos). RateLimiters login/magic-link: patch no worktree via `host-card-patch-api-rate-limiters.py` + skip-worktree (**não** commit no api-main); env **10000 só no serviço `http`** (Pest no `app` mantém 8/10 — senão testes de 429 ficam verdes falsos). Ensure também bumpa `frames.rate_limit_per_minute`. Medição 2026-12-08: sob e2e w8 o `http` **não** satura (FPM ≪ 32, auth p95 ~0,25s) — **não** multiplique containers API. `429` em `/login/identify` ou wall ~20–60 s/teste → `HISTORICO.md`.
 
 **Teardown (automatic):** Finalize production Pass→Concluído leaves the host-card in place. Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-olie-data` while other cards need it.
 
@@ -104,6 +119,10 @@ with `**/*suffix.spec.ts` globs.
 **Stale `playwright.config.ts` bind:** Tests (`ensure_olie_e2e_config_bind`) force-recreates
 service `olie-e2e` when host/container inodes diverge. Manual: `docker compose -p hc-<id> -f
 compose.e2e-host.yml up -d --force-recreate --no-deps olie-e2e` from the card `compose/` dir.
+
+**Private Vitest on the card:** `worktree/git/bin/workvm-host-card-front-unit --project olie --code '{{ code }}' -- [paths]`. Docker `node:22` + `npm run test:unit` with `OLIE_FRONTS_ROOT=/fronts`. Do **not** run `yarn`/`npm`/`vitest` on the host, and do **not** exec `front-management` or `olie-e2e` for `unit/`.
+
+**Agent test workers:** implementation/correction run the official command and keep its default. Mutation e coverage → `nproc-1` com teto **18**. Pest `workvm-host-card-pest` → `min(nproc, 22)`. Playwright no `olie-e2e` → `E2E_WORKERS` do container (compose **12**). Manager **Tests** usa os mesmos **12** / **22**. Do **not** pass a lower `--processes`, `--workers`, or `E2E_WORKERS`.
 
 ## Language / Formatting
 

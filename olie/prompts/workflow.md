@@ -22,7 +22,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 | --- | --- | --- |
 | 'Não iniciado' | Tech lead places the card. You take it when it is your turn to develop. | The field 'atribuído a' says who must solve it. |
 | 'Em progresso' | You | Execute the card. |
-| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap/Coverage/Mutation when backend, and Tests), then paste `colleague-review.md`. Classifies findings (`tests_only` / `simple_fix` / `product_change`). Product fail → Corrigir with **Testes esperados**; reviewer may close only tests/simple fixes then ask for gates. Records Pass, Corrigir, or reviewer-fix; does not move. `finalize` applies it: Pass → commit dirty + Format + push → 'Validação'; fail → move-only 'Corrigir'. |
+| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Manager Card Spec (+ Gap when any product/test repo changed; Coverage/Mutation when backend; and Tests), then paste `colleague-review.md`. Classifies findings (`tests_only` / `simple_fix` / `product_change`). Product fail → Corrigir with **Testes esperados**; reviewer may close only tests/simple fixes then ask for gates. Records Pass, Corrigir, or reviewer-fix; does not move. `finalize` applies it: Pass → commit dirty + Format + push → 'Validação'; fail → move-only 'Corrigir'. |
 | `changes-requested` (normally 'corrigir ou melhorar') | The person who owns the card | The review failed. Fix it. |
 | 'validação' | Tech lead | Approve or send it back. Use `~/git/olie/prompts/validation.md`. |
 | 'Revisão de Produção' | You, once the change is in production | Confirm production behavior. Local success is not enough. The review records Pass, Fail, or Blocked and does not move. `finalize` applies a Pass → 'concluído' or a Fail → 'corrigir'. |
@@ -32,7 +32,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 
 Review cards sitting in 'QA/CR' that belong to colleagues. Use `~/git/olie/prompts/colleague-review.md`. Do not open a pull request on a company repository for them.
 
-For each colleague card in 'QA/CR': run manager **Prepare** (starts the execution), **Card Spec** (and **Gap** / **Coverage** / **Mutation** when backend, plus **Tests**), then paste `~/git/olie/prompts/colleague-review.md`. That coordinator:
+For each colleague card in 'QA/CR': run manager **Prepare** (starts the execution), **Card Spec** (and **Gap** when any product/test repo changed, **Coverage** / **Mutation** when backend, plus **Tests**), then paste `~/git/olie/prompts/colleague-review.md`. That coordinator:
 
 1. Reads the Card Spec dump (`olie/cards/<CODE>/`); does not MCP-rebuild.
 2. Runs `colleague-review-core.md` (product review + e2e + finding classes), then Gap seed, then classifies.
@@ -61,12 +61,12 @@ Execute the card with `~/git/olie/prompts/implementation.md` (that prompt moves 
 After implementation (or correction) on the card:
 
 1. **Implementation validation** — `~/git/olie/prompts/implementation-validation.md` (reviewers only; no full suite; no PRs/forms/commits required).
-2. **Test gap analysis** (only if the card changed `api-main`) — user runs **Gap** in `~/git/manager.sh` (needs Card Spec); agent follows `~/git/olie/prompts/test-gap-analysis.md` on the seed. Skip when no backend. Close listed gaps before coverage / PRs.
+2. **Test gap analysis** (any product or test repo the card changed: `api-main`, fronts, backoffice, landing, websocket, `olie-front-tests`) — user runs **Gap** in `~/git/manager.sh` (needs Card Spec); agent follows `~/git/olie/prompts/test-gap-analysis.md` on the seed. Skip only when no such repo changed. Close listed gaps before coverage / PRs.
 3. **Coverage testing** (personal, only if the card changed `api-main`) — user runs **Coverage** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/coverage-testing.md` on `latest.json` (implement gaps only). Skip when no backend (or no `app/` PHP). Do not open mutation / Tests parallel / finalize while the artifact is `needs_work`.
 4. **Mutation testing** (personal, only if the card changed `api-main`) — user runs **Mutation** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/mutation-testing.md` on `latest.json`. Skip when no backend. Do not open Tests parallel / finalize while the artifact is `needs_work`.
 5. **Tests** (any repo the card changed: `api-main` Pest, fronts/backoffice/landing/websocket lint+typecheck+tests, e2e) — user runs **Tests** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/tests-parallel.md` on `latest.json` only if red or on `i run`.
 6. **Typecheck** — user runs **Typecheck** in `~/git/manager.sh`; agent follows `~/git/olie/prompts/typecheck.md` and fixes only the findings in the artifact. The agent does not run PHPStan, `vue-tsc`, or `tsc`.
-7. **Finalize** — after manager **Typecheck**, your `i run` makes the agent write `pre-qa-docs.json` + `finalize-commits.json` and **run `finalize.md` Phase A automatically** (no second paste). Same Author exit for **implementation and correction**. The agent then says **`Pode rodar o script Finalize`** (or lists blockers). You run manager **Finalize** once (behavior commit + Format commit + push tip + PRs + checklist + move to 'QA/CR'); agent does Phase B on the artifact. When backend changed: Gap → Coverage → Mutation → Tests → Typecheck (manager green) before that `i run`.
+7. **Finalize** — after manager **Typecheck**, your `i run` makes the agent write `pre-qa-docs.json` + `finalize-commits.json` and **run `finalize.md` Phase A automatically** (no second paste). Same Author exit for **implementation and correction**. The agent then says **`Pode rodar o script Finalize`** (or lists blockers). You run manager **Finalize** once (behavior commit + Format commit + push tip + PRs + checklist + move to 'QA/CR'); agent does Phase B on the artifact. When any product/test repo changed: Gap first; when backend also changed: Coverage → Mutation; then Tests → Typecheck (manager green) before that `i run`.
 
 Colleague 'QA/CR' uses `~/git/olie/prompts/colleague-review.md`.
 

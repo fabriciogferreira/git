@@ -36,7 +36,7 @@ Use the card/PR branch in every involved repo (incl. private e2e meta suites —
 
 Per fix: Red → Green → verify → refactor → recheck → update plan. Front: Playwright in private suites when needed. API: Pest when editing `televisao-api`. Prefer red tests that match **Testes esperados** first.
 
-**Generate, do not format or typecheck.** No PHP CS Fixer, Biome `--write`; no PHPStan/`tsc`. Style = manager **Format**. Ask before formatting. Scribe regenerate when API contract annotations changed (`host.md`).
+**Generate, do not format or typecheck.** No PHP CS Fixer, Biome `--write`; no PHPStan/`tsc`. Behavior tests keep official worker defaults (Pest `min(nproc, 22)`, e2e `E2E_WORKERS=12`; **Agent test workers** in `workflow-policy/host.md`). Do not lower `--processes`, `--workers`, or `E2E_WORKERS`. Style = manager **Format**. Ask before formatting. Scribe regenerate when API contract annotations changed (`host.md`).
 
 ### 6. GitHub close — prepare only
 

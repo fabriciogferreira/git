@@ -1,6 +1,6 @@
 # Cited cards — DOP-1291
 
-_Dumped at 2026-12-19T13:24:03-03:00_
+_Dumped at 2026-12-20T18:12:45-03:00_
 
 Stages of cards cited by **this** card (Caderno / description). One hop. Do not MCP `get-project-details` for these stages. Leftover sibling folders from older sessions may be stale — trust this file.
 

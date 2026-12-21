@@ -18,8 +18,8 @@ If tooling fails/stalls: stop — treat as **this prompt needs updating**. Excep
 
 ### Next after Ready
 
-1. Backend touched (`api-main`) → `test-gap-analysis.md` → `coverage-testing.md` → `mutation-testing.md` → `tests-parallel.md` → `~/git/olie/prompts/typecheck.md` → `finalize.md`.
-2. No backend → `tests-parallel.md` when any other repo changed (fronts, backoffice, landing, websocket, e2e), then `~/git/olie/prompts/typecheck.md`, then `finalize.md`.
+1. Any product or test repo touched (`api-main`, fronts, backoffice, landing, websocket, `olie-front-tests`) → `test-gap-analysis.md`. If `api-main` also changed → `coverage-testing.md` → `mutation-testing.md`. Then `tests-parallel.md` → `~/git/olie/prompts/typecheck.md` → `finalize.md`.
+2. No product/test repo changed → `~/git/olie/prompts/typecheck.md`, then `finalize.md`.
 
 ## 1. Objective
 

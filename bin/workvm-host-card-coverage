@@ -26,11 +26,14 @@ usage() {
 workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao)
 
   workvm-host-card-coverage --project <olie|locav|televisao> --code <CODE> \\
-    [--jobs N|auto] [--all]
+    [--jobs N|auto] [--all] [--ignore-ledger]
 
   --all / WORKVM_MEASURE_ALL=1: mede todo app/**/*.php (não só change-set).
   Escape hatch temporário para baseline quando tip==base → empty. Não use no
   gate normal do card.
+
+  --ignore-ledger / WORKVM_IGNORE_LEDGER=1: ignora skip_sha e o ratchet do
+  ledger; mede o change-set como na primeira vez. Pass ainda atualiza o ledger.
 
   Default: um sandbox cov-<code>-0 (WORKVM_COVERAGE_JOBS|1), Via packs = 1
   (WORKVM_COVERAGE_VIA_PACKS). Pest --parallel usa nproc-1 com teto 18
@@ -52,6 +55,7 @@ project=""
 code=""
 jobs_n="auto"
 measure_all=0
+ignore_ledger=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
@@ -59,6 +63,7 @@ while [ $# -gt 0 ]; do
         --code) code="${2:-}"; shift 2 ;;
         --jobs) jobs_n="${2:-auto}"; shift 2 ;;
         --all) measure_all=1; shift ;;
+        --ignore-ledger) ignore_ledger=1; shift ;;
         *)
             workvm_host_card_log "arg desconhecido: $1"
             usage >&2
@@ -68,12 +73,20 @@ while [ $# -gt 0 ]; do
 done
 
 if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto] [--all]"
+    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto] [--all] [--ignore-ledger]"
     exit 1
 fi
 if [ "$measure_all" -eq 1 ]; then
     export WORKVM_MEASURE_ALL=1
     workvm_host_card_log "WORKVM_MEASURE_ALL=1 — medindo todo app/ + *Test.php (temporário)"
+fi
+if [ "${WORKVM_IGNORE_LEDGER:-0}" = "1" ]; then
+    ignore_ledger=1
+fi
+score_ledger_flags=()
+if [ "$ignore_ledger" -eq 1 ]; then
+    score_ledger_flags+=(--ignore-ledger)
+    workvm_host_card_log "ignore-ledger — medindo coverage como primeira vez (sem skip_sha)"
 fi
 if [ "$jobs_n" != "auto" ]; then
     case "$jobs_n" in
@@ -140,7 +153,8 @@ python3 "$SCORE_PY" plan \
     --code "$code" \
     --ledger "$ledger" \
     --sha-bin "$SHA_BIN" \
-    --out "$plan_json"
+    --out "$plan_json" \
+    "${score_ledger_flags[@]}"
 
 batch_count="$(python3 -c "import json;print(len(json.load(open('$plan_json')).get('batches') or []))")"
 app_count="$(python3 -c "import json;print(len(json.load(open('$plan_json')).get('app_files') or []))")"
@@ -159,7 +173,8 @@ if [ "$app_count" -eq 0 ] && [ "$skip_count" -eq 0 ]; then
         --plan "$plan_json" \
         --pest-dir "$pest_dir" \
         --out-dir "$cov_root" \
-        --update-ledger || true
+        --update-ledger \
+        "${score_ledger_flags[@]}" || true
     cp -f "$cov_root/latest.json" "$run_dir/latest.json"
     cp -f "$cov_root/latest.md" "$run_dir/latest.md"
     printf 'artifact=%s\n' "$cov_root/latest.json"
@@ -610,7 +625,8 @@ python3 "$SCORE_PY" artifact \
     --plan "$plan_json" \
     --pest-dir "$pest_dir" \
     --out-dir "$cov_root" \
-    --update-ledger
+    --update-ledger \
+    "${score_ledger_flags[@]}"
 art_status=$?
 set -e
 

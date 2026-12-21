@@ -1,5 +1,53 @@
 # Histórico
 
+## Mutation: sem baseline separado por *Test.php
+
+- **problema:** o medidor rodava `php artisan test` em cada via antes do `pest --mutate`. O Pest já reexecuta a suíte e não muta se o exit for ≠ 0. O score lia `baseline/*.log`; packed vermelho sem UNTESTED virava `pass` 100%.
+- **por que é um problema:** no DOP-1291 várias corridas `--ignore-ledger` imprimiram pass com packed `16 failed` / `FrameMaxLimitException` e mutate que nunca começou. O passo extra não filtrava o pack (vias vinham de `ok.safes` da baseline, mas o gate real é o Pest).
+- **resolvido como:** `workvm-host-card-mutation` muta direto (pack com todas as vias remaining; PACK=0 / HOST_SERIAL vão a `--class`). `lib/mutation/score.py` lê `mutate/packed.log` ou os logs de mutate: suíte inicial vermelha, infra, log vazio ou suíte verde sem `Mutations`/`Score` → `blocked`. Teste `lib/mutation/score_test.py`. Docs ARTIFACT, prompts mutation (olie/locav/televisao), ORCHESTRATION Olie/Televisão.
+
+## Coverage/Mutation: ignorar o ledger (`--ignore-ledger`)
+
+- **problema:** Coverage e Mutation pulam arquivos com `skip_sha` e o Coverage aplica ratchet `prev+1`. Não havia como remedir o change-set como se o ledger estivesse vazio.
+- **por que é um problema:** testar o medidor (primeira corrida, ratchet, skip) exigia apagar rows do ledger XDG à mão.
+- **resolvido como:** `--ignore-ledger` e `WORKVM_IGNORE_LEDGER=1` em `workvm-host-card-coverage` / `-mutation`, `actions/coverage.sh` / `mutation.sh` e `manager.sh`. O plan não marca `skip_sha`; o score de Coverage trata `prev` como ausente. Pass continua fazendo upsert. `--all` permanece o hatch da árvore inteira. Teste `lib/tests/ignore_ledger_test.py`.
+
+## Gap: testes de todos os repositórios do card
+
+- **problema:** o manager **Gap** (Olie, Locav e Televisão) só listava `*Test.php` da API. Card que mudava front / Cypress / Vitest / Playwright saía com seed só de backend; front-only virava `skip_no_backend`. No Televisão, `*.test.tsx` também ficava de fora.
+- **por que é um problema:** o handoff exige teste em cada camada que o card tocou, em qualquer produto. Gap só de Pest deixa buraco de front passar até Tests.
+- **resolvido como:** `lib/gap/seed.py` v2 varre os mesmos repos do manager Tests em `olie` / `locav` / `televisao` (dirty + untracked), inclusive `.test.tsx`. `tests[]` ganha `repo`/`kind`. Front-only fica `ready`. Prompts dos três produtos julgam Pest + front + suíte privada. Teste `lib/gap/seed_test.py`.
+
+## Workers oficiais: mutation/coverage 18, Pest 22, e2e 12
+
+- **problema:** o menu Tests ainda forçava e2e Olie em 6; `televisao-front-e2e/run.sh` caía em 1; configs Playwright da Televisão e `.env.example` falavam 3; docs de mutation/coverage ainda descreviam `nproc-1` sem teto.
+- **por que é um problema:** o agente e o gate mediam com quantidades diferentes das oficiais (mutation/coverage 18, Pest 22, e2e 12).
+- **resolvido como:** `actions/tests.sh` default `E2E_WORKERS=12` em todo projeto; runners e configs da Televisão em 12; prompts/ORCHESTRATION passam a citar o teto 18. Pest do sandbox Locav continua serial (um DB de teste). Locav não tem Playwright. Teste `lib/tests/worker_defaults_test.sh`.
+
+## Host-card: mapa de containers no Runtime, sem `docker ps`
+
+- **problema:** no DOP-1291 o agente rodou `docker ps` e chutou `web`/nginx para achar o access log da API. O PHP `app` já estava no `CLAUDE.md`; o log HTTP fica no compose `http` (`hc-olie-<code>-http-1`). O Runtime só dizia “outros serviços no compose `hc-…`”.
+- **por que é um problema:** cada verificação de request no card paga descoberta de container e nomes da VM (`olie-web`, nginx).
+- **resolvido como:** `host.md` **Card containers** lista `app` / `http` / `front-management` / `olie-e2e`. O Open (`host-card-patch-api-runtime-docs.py`) injeta o mesmo mapa no `CLAUDE.md` e em `olie-project.mdc`. Teste `host-card-patch-api-runtime-docs_test.sh`.
+
+## Host-card: Vitest privado no Docker + npm, não Yarn no host
+
+- **problema:** no DOP-1291 o agente rodou `yarn test:unit` no shell do host e levou `yarn: command not found`. O host-card não instala Yarn no host. `front-management` tem Yarn mas só monta `olie-fronts`; `olie-e2e` monta Playwright, não `unit/`. A policy ainda mandava `npm install` / `npm run test:unit` no host.
+- **por que é um problema:** todo card de front que prova helper Vitest cai no PATH do host e o agente improvisa (`./node_modules/.bin/vitest`) em vez do runner do manager.
+- **resolvido como:** `bin/workvm-host-card-front-unit` sobe `node:22` com npm, o mesmo `build_olie_front_unit_cmd` de `lib/tests/run.py`. Prompts/rules (`implementation.md`, `frontend-testing.md`, `host.md`, README e rules da suíte) mandam esse wrapper. Teste `lib/tests/olie_front_unit_test.py`.
+
+## Host-card: CLAUDE.md manda `olie-api-main`
+
+- **problema:** no DOP-1291 o agente rodou `docker exec olie-api-main` e o container não existia. O PHP do card é `hc-olie-dop-1291-app-1`. O texto injetado vinha do `CLAUDE.md` da empresa e das rules overlay `olie-project.mdc` / `testing.mdc`.
+- **por que é um problema:** todo Open de host-card injeta o nome da VM; o primeiro artisan/Pest do card falha até alguém diagnosticar o compose.
+- **resolvido como:** `host-card-patch-api-runtime-docs.py` reescreve Runtime no worktree (`hc-<id>-app-1` + `workvm-host-card-pest`) e marca `CLAUDE.md` com skip-worktree. Roda depois do overlay (Open/Expand) e no reapply pós-checkout. O `CLAUDE.md` remoto não muda. Teste `olie/sandbox/host-card-patch-api-runtime-docs_test.sh`. Nota em `olie/prompts/workflow-policy/host.md`.
+
+## MCP shadcn: shim `npx` sem Node ativo no mise
+
+- **problema:** no DOP-1291 o plugin Cursor `shadcn` subia `npx shadcn@latest mcp` e morria com `mise ERROR No version is set for shim: npx`. Node `26.15.1` já estava instalado; faltava versão global. `workvm-ensure-mise-node.sh` só rodava `mise install --force` e o shim continuava inativo — o Open ainda engolia o erro (`|| true`).
+- **por que é um problema:** todo card novo reabria o Cursor com o MCP shadcn `disconnected`; o paliativo `mise use -g` na sessão não cobre wipe de `~/.config/mise` nem máquina sem o arquivo.
+- **resolvido como:** o ensure ativa a versão já instalada com `mise use -g` e só reinstala se o `npx` ainda falhar. Teste `bin/workvm-ensure-mise-node_test.sh` (config isolada). Nota em `olie/prompts/workflow-policy/host.md`.
+
 ## Card Spec: etapa dos cards citados em `cited.md`
 
 - **problema:** no DOP-1291 o plano precisava da etapa de 11 dependências. O Card Spec só dumpava o card, o pai e os filhos. Pastas irmãs em `cards/` eram dumps velhos (DOP-1140 ainda **Em progresso**). O agente fez 11 `get-project-details` — payload inteiro só para ler a etapa.

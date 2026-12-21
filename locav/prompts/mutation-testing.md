@@ -2,7 +2,7 @@
 
 Personal stack for **in-scope mutation** on `LocavApi`. Skip when there is no backend.
 
-**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = nproc-1). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = nproc-1 com teto 18). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
 **Do not** `@` / Read ledger stubs for planning — Agent source: `latest.json` only. True `equivalent`s: `workvm-host-card agent-host … -- ledger-upsert` (never sandboxed Path write to XDG).  
@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `locav` → card.
-2. Script: change-set `*Test.php` → baseline → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
+2. Script: change-set `*Test.php` → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1`.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:

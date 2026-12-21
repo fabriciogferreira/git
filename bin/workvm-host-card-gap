@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Coleta requisitos (Card Spec) + testes do change-set → artefato gap.
-# Problema: test-gap-analysis.md montava MCP + git + skim no chat.
+# Coleta requisitos (Card Spec) + testes do change-set de cada repo → artefato gap.
+# Problema: o seed só via Pest do backend; Vitest/Playwright/Cypress ficavam de fora.
 # Manager roda isto; o agente só julga gaps (lib/gap/ARTIFACT.md).
 set -euo pipefail
 
@@ -84,12 +84,14 @@ safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-
 out_dir="$DATA_DIR/gap/$project/$safe_code"
 mkdir -p "$out_dir"
 
-workvm_host_card_log "gap seed $id → $api_main (spec=$spec_dir)"
+worktree="${dir}/worktree"
+workvm_host_card_log "gap seed $id → $api_main worktree=$worktree (spec=$spec_dir)"
 set +e
 python3 "$SEED_PY" \
     --project "$project" \
     --code "$code" \
     --api-main "$api_main" \
+    --worktree "$worktree" \
     --spec-dir "$spec_dir" \
     --out-dir "$out_dir"
 STATUS=$?

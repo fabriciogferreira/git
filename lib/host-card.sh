@@ -1904,7 +1904,7 @@ settings["scm.alwaysShowRepositories"] = True
 settings["scm.repositories.visible"] = 20
 settings["git.ignoredRepositories"] = []
 settings.pop("git.repositoryScanIgnoredFolders", None)
-# skip-worktree local (AGENTS stub, rate-limiters, …): SCM checkout via
+# skip-worktree local (AGENTS stub, rate-limiters, CLAUDE.md host-card, …): SCM checkout via
 # workvm-host-card-git (prepare → git → reapply). Prefer card meta bin.
 git_wrap = meta / "bin" / "workvm-host-card-git"
 live_wrap = Path.home() / "git" / "bin" / "workvm-host-card-git"
@@ -2346,6 +2346,30 @@ workvm_host_card_apply_overlay_worktrees() {
     if [ "$synced" -eq 0 ]; then
         workvm_host_card_log "overlay: nenhum worktree/<repo> (janela usa clone ao vivo?)"
     fi
+
+    # Overlay reescreve .cursor/rules com olie-api-main. Patch depois da cópia.
+    if [ "$project" = "olie" ]; then
+        workvm_host_card_patch_olie_runtime_docs "$dir" || true
+    fi
+}
+
+# CLAUDE.md + overlay Runtime → container do card + skip-worktree.
+# Problema: o texto da empresa manda `docker exec olie-api-main`; no host-card
+# esse container não existe. Overlay reaplicado em todo Open/Expand.
+workvm_host_card_patch_olie_runtime_docs() {
+    local dir="$1"
+    local id api script
+    id="$(basename "$dir")"
+    api="${dir}/worktree/api-main"
+    [ -d "$api" ] || return 0
+    script="$(workvm_host_card_prefer_meta_file olie "$id" \
+        olie/sandbox/host-card-patch-api-runtime-docs.py \
+        "$(workvm_host_card_meta_repo)/olie/sandbox/host-card-patch-api-runtime-docs.py")"
+    if [ -f "$script" ]; then
+        workvm_host_card_log "patch api-main Runtime docs (host-card container)"
+        python3 "$script" "$api" \
+            || workvm_host_card_log "runtime-docs patch falhou (seguindo)"
+    fi
 }
 
 # MCP no jarvis (igual ao project-start do login): olie-flow-ai + Boost +
@@ -2416,7 +2440,7 @@ PY
     workvm_host_card_log "overlay → clones (MCP Boost/Playwright)"
     workvm_apply_files "$project_dir" "$project" || true
 
-    # PrimeVue MCP: npx via mise — repara install lazy quebrado antes do merge.
+    # MCP npx (plugin shadcn, PrimeVue): ativa node no mise antes do Cursor subir.
     if [ -x "${meta_repo}/bin/workvm-ensure-mise-node.sh" ]; then
         "${meta_repo}/bin/workvm-ensure-mise-node.sh" || true
     fi

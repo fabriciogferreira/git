@@ -14,6 +14,150 @@ notas. Entradas novas **no topo** (depois deste cabeçalho).
 
 ---
 
+## 2026-12-20 — Mutation DOP-1291 (i9-13900K, ignore-ledger, processes=31, sem baseline)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation --project olie --code DOP-1291 --ignore-ledger`)
+- **host:** host-card `olie-dop-1291`; CPU `i9-13900K`, `nproc=32`, RAM 31Gi; Cursor IDE aberto
+- **tip:** `74db51df79fa` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1291/` (`20261220-185024`, `measured_at` 2026-12-20T18:57:00-03:00)
+- **plan:** 19 `*Test.php`, `remaining=19`, `skipped_sha=0`, 37 app files
+- **pool:** `mut-dop-1291-0` já `idle`; testing-db-cache hit, skip import. Corrida 18:41 abortou em 18 s (`16 failed` / `FrameMaxLimitException`; DBs `_test_*` sujos). Reimport dos 31 worker DBs **antes** deste START; este bench em si fez skip import.
+- **pack:** 11 vias, 35 apps; inject `mutates()` em 6 vias (CoverageTest recebeu 30 FQCNs)
+- **mutate:** Pest **248 passed / Duration 7.90s** na suite; depois **2624** mutantes / 35 files; **1232 untested, 181 timeout, 1211 tested**; Score class-wide **53.05%**; **Duration 378.80s / 31 processes**
+- **wall:** **401,06 s** (`START` 18:50:24.153 → `END` 18:57:05.208)
+- **score:** `needs_work` (13 pass / 6 fail / 0 skip_sha / 0 blocked)
+- **RAM:** idle `MemAvailable` → usada **14468145152 B** (13,5Gi, 18:50:26); pico mutate usada **19185086464 B** (17,9Gi, 18:51:10); `sb-mut-dop-1291-0-app-1` pico docker **3.627GiB** (18:50:48); RSS php soma pico **5531906048 B** (n=42, 18:50:48); mysqld RSS pico **2449997824 B**; swap **1329651712 B → 3841531904 B**. Sem OOM/oomd. Depois: usada 13Gi, pool KEEP=1 (`sb-mut` 63.65MiB).
+
+| Fase | Tempo | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Plan + change-set | ~1,3 s | <1% | START 18:50:24.153 → `plan.json` 18:50:25.498 |
+| Sync api-main + testing-db-cache skip + inject | ~1,9 s | <1% | `plan.json` 18:50:25.498 → `packed.inject.json` 18:50:27.358; job packed `started_at` 18:50:27 |
+| Baselines `php artisan test` | 0 s | 0% | passo removido; log não tem `baseline` |
+| Job packed `pest --mutate --covered-only --parallel` | **393 s** | **~98%** | `meta.json` `duration_seconds=393` (18:50:27→18:57:00) |
+| Pest mutate `Duration` | 378,80 s | — | `packed.log`; não é o wall do job; `Parallel: 31 processes` |
+| Score + `latest.json` | ~4,7 s | ~1% | `packed.log` 18:57:00.444 → `latest.json` 18:57:05.192 |
+
+### O que foi o wall
+
+Sem baseline: o wall ≈ job packed. O Pest reportou 7,90 s da suite + **378,80 s** mutando com 31 processes. Timeouts **181** (bench i9 19/12: 15). Heartbeat 30 s até 390 s. Score ~5 s.
+
+## 2026-12-19 — Mutation DOP-1291 (i9-13900K, ignore-ledger, processes=31)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation --project olie --code DOP-1291 --ignore-ledger`)
+- **host:** host-card `olie-dop-1291`; CPU `i9-13900K`, `nproc=32`, RAM 31Gi
+- **tip:** `74db51df79fa` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1291/` (`20261219-195638`, `measured_at` 2026-12-19T20:03:13-03:00)
+- **plan:** 19 `*Test.php`, `remaining=19`, `skipped_sha=0`, 37 app files
+- **pool:** reboot pós-troca de CPU; `olie-hc-mysql` subido antes desta corrida; `mut-dop-1291-0` `compose up`; testing-db-cache hit, skip import
+- **pack:** 11 vias, 35 apps; inject `mutates()` em 5 vias
+- **mutate:** Pest **248 passed / Duration 7.69s** na suite; depois **2624** mutantes / 35 files; **1247 untested, 15 timeout, 1362 tested**; Score class-wide **52.48%**; **Duration 274.30s / 31 processes**
+- **wall:** **~398 s** (`START` 19:56:38.802 → `END` 20:03:17.066)
+- **score:** `needs_work` (13 pass / 6 fail / 0 skip_sha / 0 blocked)
+- **RAM:** idle `free -h` usada 5,8Gi / disponível 25Gi (`used` 6243885056 B); pico mutate usada **11941638144 B** (11Gi, 20:00:33); `sb-mut-dop-1291-0-app-1` pico docker **4.41GiB** (20:00:54) e RSS php sandbox **5744424 kB** (n=32); swap **0**. Sem OOM/oomd.
+
+| Fase | Tempo | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Plan + change-set | ~1,3 s | <1% | START 19:56:38.802 → `plan.json` 19:56:40.108 |
+| Sync api-main + testing-db-cache skip | ~0,9 s | <1% | `plan.json` 19:56:40 → 1º job baseline `started_at` 19:56:41 |
+| 19 baselines seriais (`php artisan test --compact`) | ~72 s | ~18% | 19:56:41 → último baseline 19:57:53; jobs 7+3+7+5+5+2+4+4+4+5+2+4+2+2+1+1+1+2+2 = 63 s |
+| 2º sync + pack inject `mutates()` | ~1 s | <1% | último baseline 19:57:53 → job packed `started_at` 19:57:54 |
+| Job packed `pest --mutate --covered-only --parallel` | **319 s** | **~80%** | `meta.json` `duration_seconds=319` (19:57:54→20:03:13) |
+| Pest mutate `Duration` | 274,30 s | — | `packed.log`; não é o wall do job; `Parallel: 31 processes` |
+| Score + `latest.json` | ~4 s | ~1% | `measured_at` 20:03:13 → END 20:03:17.066 |
+
+### O que foi o wall
+
+Pool religado após reboot: MySQL shared precisou de `docker start` numa tentativa abortada (`20261219-195606`, baselines vermelhas). Esta corrida válida já tinha o sandbox Up. Os 19 baselines somam ~72 s. O job mutate levou **319 s**; o Pest reportou 7,69 s da suite + **274,30 s** mutando com 31 processes. Heartbeat 30 s até 300 s. Score ~4 s.
+
+## 2026-12-19 — Mutation DOP-1291 (primeira corrida, ignore-ledger, processes=23)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation --project olie --code DOP-1291 --ignore-ledger`)
+- **host:** host-card `olie-dop-1291`
+- **tip:** `74db51df79fa` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1291/` (`20261219-173026`, `measured_at` 2026-12-19T17:37:48-03:00)
+- **plan:** 19 `*Test.php`, `remaining=19`, `skipped_sha=0`, 37 app files
+- **pool:** `mut-dop-1291-0` já `ready`; testing-db-cache hit, skip import
+- **pack:** 11 vias, 35 apps; inject `mutates()` em 5 vias (CoverageTest recebeu 30 FQCNs)
+- **mutate:** Pest **248 passed / Duration 7.79s** na suite; depois **2624** mutantes / 35 files; **1293 untested, 4 timeout, 1327 tested**; Score class-wide **50.72%**; **Duration 332.94s / 23 processes**
+- **wall:** **~445 s** (`START` 17:30:26.779 → `END` 17:37:51.929)
+- **score:** `needs_work` (13 pass / 6 fail / 0 skip_sha / 0 blocked) — fora do escopo deste log o detalhe dos survivors
+- **RAM:** idle `free -h` usada 9,2Gi / disponível 21Gi (`used` 9928781824 B); pico mutate `free -h` usada **13Gi** / disponível 17Gi (amostra 17:32:40); `sb-mut-dop-1291-0-app-1` pico docker **2.643GiB** (17:33:01) e RSS php sandbox **3630564 kB** (n=24); swap 2,1Gi → pico **3,8Gi** (17:35:31). Sem OOM/oomd.
+
+| Fase | Tempo | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Plan + change-set | ~1,3 s | <1% | START 17:30:26.779 → `plan.json` 17:30:28.111 |
+| Sync api-main + testing-db-cache skip | ~0,9 s | <1% | `plan.json` 17:30:28 → 1º job baseline `started_at` 17:30:29 |
+| 19 baselines seriais (`php artisan test --compact`) | ~74 s | ~17% | 17:30:29 → último baseline 17:31:43; jobs 7+4+7+4+5+2+4+5+4+4+2+4+2+2+1+1+1+2+2 = 63 s |
+| 2º sync + pack inject `mutates()` | ~1 s | <1% | último baseline 17:31:43 → job packed `started_at` 17:31:44 |
+| Job packed `pest --mutate --covered-only --parallel` | **364 s** | **~82%** | `meta.json` `duration_seconds=364` (17:31:44→17:37:48) |
+| Pest mutate `Duration` | 332,94 s | — | `packed.log`; não é o wall do job; `Parallel: 23 processes` |
+| Score + `latest.json` | ~4 s | <1% | `measured_at` 17:37:48 → END 17:37:51.929 |
+
+### O que foi o wall
+
+Pool quente: sem create. `--ignore-ledger` zerou skip_sha; 19 baselines somam ~74 s de wall (63 s de jobs). O job mutate levou **364 s**; o Pest reportou 7,79 s da suite + **332,94 s** mutando com 23 processes. Heartbeat 30 s até 360 s. Score ~4 s.
+
+`--covered-only` muta linhas cobertas das 35 classes, não só hunks in-scope. CoverageTest como Via de 30 FQCNs continua a puxar o monolito.
+
+## 2026-12-19 — Mutation DOP-1291 (pool quente, packed, 1 job)
+
+- **gate:** manager Mutation (`workvm-host-card-mutation --project olie --code DOP-1291`)
+- **host:** host-card `olie-dop-1291`
+- **tip:** `74db51df79fa` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/mutation/olie/dop-1291/` (`20261219-164909`, `measured_at` 2026-12-19T16:58:18-03:00)
+- **plan:** 19 `*Test.php`, `remaining=10`, `skipped_sha=9`, 37 app files
+- **pool:** `mut-dop-1291-0` já `ready`; testing-db-cache hit, skip import
+- **pack:** 8 vias, 34 apps; inject `mutates()` em 5 vias (CoverageTest recebeu 30 FQCNs)
+- **mutate:** Pest **238 passed / Duration 8.06s** na suite; depois **2569** mutantes / 34 files; **1363 untested, 11 timeout, 1195 tested**; Score class-wide **46.94%**; **Duration 418.17s / 18 processes**
+- **wall:** **~552 s** (`START` 16:49:09.741 → `END` 16:58:21.518)
+- **score:** `needs_work` (4 pass / 6 fail / 9 skip_sha / 0 blocked) — fora do escopo deste log o detalhe dos survivors
+
+| Fase | Tempo | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Plan + change-set | ~2 s | <1% | START 16:49:09.741 → `plan.json` 16:49:11 |
+| Sync api-main + testing-db-cache skip | ~1 s | <1% | log 16:49:11 → 16:49:12 `sync ok` |
+| 10 baselines seriais (`php artisan test --compact`) | ~44 s | ~8% | 16:49:12 → 16:49:56; jobs 7+8+5+5+4+5+2+2+2+1 = 41 s |
+| 2º sync + pack inject `mutates()` | ~1 s | <1% | 16:49:56 → 16:49:57 |
+| Job packed `pest --mutate --covered-only --parallel` | **499 s** | **~90%** | `meta.json` `duration_seconds=499` (16:49:58→16:58:17) |
+| Pest mutate `Duration` | 418,17 s | — | `packed.log`; não é o wall do job |
+| Score + `latest.json` | ~4 s | <1% | scoring 16:58:18 → END 16:58:21 |
+
+### O que foi o wall
+
+Pool quente: sem create. Os 10 baselines somam ~44 s. O job mutate levou **499 s**; o Pest reportou 8,06 s da suite + **418,17 s** mutando. ~81 s do job ficam fora desse `Duration` (criar 2569 mutantes + overhead). Heartbeat 30 s até 480 s. Score ~4 s.
+
+`--covered-only` muta linhas cobertas das 34 classes, não só hunks in-scope. CoverageTest como Via de 30 FQCNs puxa o monolito (`SaveProjectFunnelConfiguration` sozinho: 88 in-scope untested).
+
+## 2026-12-19 — Coverage DOP-1291 (pool quente, 1 job)
+
+- **gate:** manager Coverage (`workvm-host-card-coverage --project olie --code DOP-1291`)
+- **host:** host-card `olie-dop-1291`
+- **tip:** `74db51df79fa` (dirty)
+- **artefato:** `~/.local/share/project-card-manager/coverage/olie/dop-1291/` (`20261219-164340`, `measured_at` 2026-12-19T16:45:03-03:00)
+- **plan:** 37 app files, `skipped_sha=27`, `batches=2` (batch-1 Via vazio)
+- **job:** `cov-dop-1291-0` já `ready`; Pest **443 passed / Duration 9.83s / 18 processes**
+- **wall:** **~84 s** (`START` 16:43:40.074 → `END` 16:45:03.800)
+- **score:** `needs_work` (8 pass / 1 fail / 1 no_related_test / 27 skip_sha)
+
+| Fase | Tempo | % wall | Fonte |
+| --- | ---: | ---: | --- |
+| Plan + jobs/vias | ~0,7 s | ~1% | START → `plan.json` 16:43:40.742 |
+| Sync api-main + testing-db-cache skip | ~2 s | ~2% | log 16:43:40 → 16:43:42 `sync ok` |
+| Job sandbox `pest --coverage` | **81 s** | **~96%** | `meta.json` `duration_seconds=81` (16:43:42→16:45:03) |
+| Pest `Duration` (testes) | 9,83 s | — | `batch-0.log`; não é o wall do job |
+| Score + `latest.json` | ~0,1 s | <1% | `batch-0.log` 16:45:03.741 → `latest.json` 16:45:03.798 |
+
+### O que foi o wall
+
+Pool quente: sem create. O job PCOV levou 81 s até o stdout fechar; o Pest só reportou 9,83 s de testes. Heartbeat 30 s / 60 s durante `batch-0`. Score irrelevante.
+
+### Re-run 16:47:57 (`20261219-164757`)
+
+- **score:** `pass` (2 pass / 35 skip_sha)
+- **wall:** ~**7 s** (`plan.json` 16:47:58 → `latest.json` 16:48:04)
+- **job:** 5 s; Pest **36 passed / Duration 1.94s / 18 processes**
+- Só restaram `ProjectFunnelController` + `ReorderProjectFunnelsRequest`; o ledger já tinha o restante.
+
 ## 2026-12-08 — e2e w8: http NÃO satura (skip multi-container)
 
 - **card:** DOP-1139; subset Playwright w8 (dop-1158 + os-561 + dop-1262 + step-forms) + burst `get-auth-user`×24

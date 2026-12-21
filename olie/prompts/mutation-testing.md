@@ -2,7 +2,7 @@
 
 Personal WorkVM stack for **in-scope mutation** on `api-main`. Skip when there is no backend.
 
-**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = nproc-1). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = nproc-1 com teto 18). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
 **Do not** `@` / Read ledger stubs or the XDG ledger for planning — Agent source: `latest.json` only. Manager upserts **pass** rows; for true `equivalent`s the agent upserts via bridge (below), never a sandboxed Path write to XDG.  
@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `olie` → card.
-2. Script: change-set `*Test.php` → baseline → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run with `_by_class` dedupe) → score in-scope UNTESTED → `latest.json` / upsert **pass** rows.
+2. Script: change-set `*Test.php` → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run with `_by_class` dedupe) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1` (also `manager.sh --ignore-ledger`) — no `skip_sha`; pass still upserts.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:
@@ -22,9 +22,9 @@ Default artifact:
 
 After the user says they ran Mutation (`i run` / pasted path): **confirm a new run** before remediating — `measured_at` / a newer `YYYYMMDD-HHMMSS/` under that folder must be fresher than the previous artifact. Same `measured_at` + no new dir = measure did not start (manager aborted or was not started); do not treat docker `unhealthy` on mut `app` (`sleep infinity`) as the blocker — that was image HEALTHCHECK noise (fixed in `olie/sandbox/compose.slim.yml`).
 
-Infra baselines (`notes` / `agent_action` with **job run / ensure_running / subnet pool**, or baseline text `job run sem id` / `fully subnetted`): **do not edit tests**. Ask the user to re-run **Mutation** — create/ensure reclaim foreign `mut-*`/`cov-*` warm pools when the Docker address pool is exhausted. Same for “no Pest summary” when the log is only infra.
+Infra mutate logs (`notes` / `agent_action` with **job run / ensure_running / subnet pool**, or text `job run sem id` / `fully subnetted`): **do not edit tests**. Ask the user to re-run **Mutation** — create/ensure reclaim foreign `mut-*`/`cov-*` warm pools when the Docker address pool is exhausted. Same for “no Pest summary” when the log is only infra. A packed suite with `Tests: N failed` and no `Mutations:` is **blocked** (initial suite red) — fix the test, then remesure.
 
-Orphan `running_job` (manager/Cursor abort mid-job; sync ok then `pool: drop … running_job`): **do not edit tests**. The bin reclaims via `workvm-sandbox reclaim-orphan --force` on owned `mut-<code>-*` before baseline. If a stale slot still blocks: `workvm-sandbox reclaim-orphan --force mut-<code>-0` then remesure.
+Orphan `running_job` (manager/Cursor abort mid-job; sync ok then `pool: drop … running_job`): **do not edit tests**. The bin reclaims via `workvm-sandbox reclaim-orphan --force` on owned `mut-<code>-*` before mutate. If a stale slot still blocks: `workvm-sandbox reclaim-orphan --force mut-<code>-0` then remesure.
 
 ## What you do
 

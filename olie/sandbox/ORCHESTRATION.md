@@ -169,7 +169,7 @@ O manager (`workvm-host-card-coverage`, default `--jobs auto`) usa **um**
 sandbox `cov-<code>-0` (profile `mutation` / PCOV), Via packs default **1**
 (`WORKVM_COVERAGE_VIA_PACKS`), `KEEP_POOL=1`, `PEST_TIA_LOCALLY=0`.
 `N = min(lotes_com_via, WORKVM_COVERAGE_JOBS|1)`. Dentro do slot: Pest
-`--parallel` com `nproc-1` (sem teto; override `WORKVM_COVERAGE_PROCESSES`).
+`--parallel` com `nproc-1` e teto **18** (override `WORKVM_COVERAGE_PROCESSES`).
 Sandbox Olie **sem** `cpus`/`mem_limit` (disputa o host). Pool **separado**
 de `mut-<code>-i`. Escape serial no host-card:
 `WORKVM_COVERAGE_HOST_SERIAL=1`. Escape destroy: `WORKVM_COVERAGE_KEEP_POOL=0`;
@@ -192,21 +192,23 @@ Pools antigos com 4 vCPU/1536m: destroy + recreate para herdar uncapped.
 
 O manager (`workvm-host-card-mutation`, default `--jobs auto`) usa **um**
 sandbox `mut-<code>-0`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1.
-`N = min(arquivos, WORKVM_MUTATION_JOBS|1)` para **baselines** em onda.
 Escape host-card: `WORKVM_MUTATION_HOST_SERIAL=1` (sempre 1 `--class`/run).
+Sem baseline separado: o próprio `pest --mutate` roda a suíte inicial e não
+gera mutantes se o exit for ≠ 0. Suíte vermelha / infra / mutate incompleto
+→ score `blocked`.
 
-**Default (PACK=1):** após baselines OK, um único `pest --mutate`:
+**Default (PACK=1):** um único `pest --mutate`:
 
 1. Suite efêmera `workvm-mutation` (`lib/mutation/phpunit_temp.py`) — ParaTest
    aceita 1 path.
 2. `mutates(FQCN)` injetado **só no sandbox** (`lib/mutation/mutates_inject.py`);
    strip ao fim. **Não** commit no produto.
-3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` (nunca
+3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` teto **18** (nunca
    `--processes=N`). Fan-out do log → `mutate/<via>/<FQCN>.log` para o score.
 4. Opt-out: `WORKVM_MUTATION_PACK=0` → legado 1 `--class` por run + dedupe
    `_by_class`. Multi-`--class` no mesmo pest continua **não** confiável.
 
-Bench TV-281: 10 FQCNs **222s → 41s** (~5.4×) vs fila de `--class` (baseline
+Bench TV-281: 10 FQCNs **222s → 41s** (~5.4×) vs fila de `--class` (suíte
 cheia × N). Spike: `lib/mutation/spikes/tv-281/` +
 `lib/mutation/mutation-parallel-experiments.md`.
 
@@ -214,8 +216,10 @@ cheia × N). Spike: `lib/mutation/spikes/tv-281/` +
 # tip = git -C "$api_worktree/api-main" rev-parse HEAD  (host-card meta.json)
 ~/git/bin/workvm-sandbox create --name "$id" --project olie --profile mutation --from-commit "$tip"
 ~/git/bin/workvm-sandbox sync "$id" --from "$api_worktree/api-main"
-~/git/bin/workvm-sandbox job run "$id" -- php artisan test --compact "$file"   # baseline / Via
 # packed (manager): --configuration=.workvm-mutation-phpunit.xml --testsuite=workvm-mutation
+~/git/bin/workvm-sandbox job run "$id" -- vendor/bin/pest --mutate --covered-only \
+  --ignore-min-score-on-zero-mutations --configuration=.workvm-mutation-phpunit.xml \
+  --testsuite=workvm-mutation
 # legado PACK=0 — quoting canônico de --class:
 ~/git/bin/workvm-sandbox job run "$id" -- vendor/bin/pest --mutate --covered-only --min=100 \
   --ignore-min-score-on-zero-mutations '--class=App\Services\Example' "$file"
@@ -223,9 +227,9 @@ cheia × N). Spike: `lib/mutation/spikes/tv-281/` +
 
 5. Agrega findings / XDG mutation ledger; o dispatcher só então libera o outcome.
 
-**Flake / deadlock:** baseline ou erro MySQL transitório (`Deadlock found`, `Lock wait timeout`, `model_has_permissions`) → **1** retry do mesmo comando no **mesmo** slot antes de Blocked (`mutation-testing.md`). Não destroy/recreate por flake.
+**Flake / deadlock:** erro MySQL transitório no mutate (`Deadlock found`, `Lock wait timeout`, `model_has_permissions`) → remesure Mutation. Não destroy/recreate por flake.
 
-**Watchdog de shard (pai do dreno):** se um job de baseline ficar **> 15 min** sem exit, ou um `pest --mutate` **> 45 min** sem exit (ou stdout parado > 10 min no mutate), o pai marca o arquivo **Blocked (timeout)**, libera o slot para o próximo da fila e **não** espera o shard eternamente. Preferir `timeout(1)` no host em volta do `job run` quando o CLI não encerrar sozinho (`timeout 900` baseline / `timeout 2700` mutate). Não matar um mutate que ainda imprime progresso dentro do teto.
+**Watchdog de shard (pai do dreno):** se um `pest --mutate` ficar **> 45 min** sem exit (ou stdout parado > 10 min no mutate), o pai marca o arquivo **Blocked (timeout)** e **não** espera o shard eternamente. Preferir `timeout(1)` no host em volta do `job run` quando o CLI não encerrar sozinho (`timeout 2700` mutate). Não matar um mutate que ainda imprime progresso dentro do teto.
 
 Mutation × suite Pest no **mesmo** sandbox **não**.
 

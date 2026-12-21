@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { stubRecaptchaForPage } from '../helpers/auth'
 import { requireFeature } from '../helpers/feature'
+import { stubbedProjectFunnelBody } from '../helpers/funnel-rest-stub'
 
 /**
  * OS-551 — mark funnels as favorites in the kanban selector.
@@ -57,30 +58,11 @@ function authPayload(url: string, method: string): 'identify' | 'login' | 'user'
     return 'other'
 }
 
-function funnelById(id: unknown) {
-    const numeric = Number(id)
-    return FUNNELS.find(funnel => funnel.id === numeric) ?? FUNNELS[0]
-}
-
-function apiBody(url: string, method: string, postData: string | null): Record<string, unknown> {
+function apiBody(url: string, method: string): Record<string, unknown> {
     const path = new URL(url).pathname
-
-    if (method === 'GET' && path.endsWith('/get-project-funnels')) {
-        return { response: true, project_funnels: [...FUNNELS] }
-    }
-
-    if (method === 'POST' && path.endsWith('/get-project-funnels')) {
-        let id: unknown = FUNNELS[0].id
-        try {
-            id = postData ? JSON.parse(postData)?.id : id
-        } catch {
-            // keep default
-        }
-        return {
-            response: true,
-            project_funnel: funnelById(id),
-            funnel_view_configs: [],
-        }
+    const funnelStub = stubbedProjectFunnelBody(url, method, FUNNELS)
+    if (funnelStub) {
+        return funnelStub
     }
 
     if (path.endsWith('/get-step-data')) {
@@ -149,7 +131,7 @@ async function stubSession(page: Page) {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(apiBody(request.url(), request.method(), request.postData())),
+            body: JSON.stringify(apiBody(request.url(), request.method())),
         })
     })
 }

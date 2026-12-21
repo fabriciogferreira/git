@@ -29,6 +29,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+
+from olie_front_unit import build_olie_front_unit_cmd, resolve_suite_dir as resolve_olie_front_unit_suite
+
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 2
 CACHE_ROOT = Path(os.environ.get("WORKVM_TESTS_CACHE", str(Path.home() / ".cache" / "workvm-tests")))
@@ -785,7 +791,7 @@ def _olie_e2e_dir(ctx: Ctx) -> Path:
     ):
         if (cand / "playwright.config.ts").is_file():
             return cand
-    return ctx.wt_root / "git" / "olie" / "olie-front-tests"
+    return resolve_olie_front_unit_suite(ctx.wt_root)
 
 
 def _strip_e2e_prefix(path: str) -> str:
@@ -825,36 +831,8 @@ def run_olie_front_unit(ctx: Ctx, log_path: Path) -> int:
         )
         return 2
 
-    caches = {str(CACHE_ROOT / "npm"): "/cache/npm"}
-    install = (
-        "if [ -f package-lock.json ]; then "
-        "npm ci --cache /cache/npm --no-audit --no-fund; "
-        "else npm install --cache /cache/npm --no-audit --no-fund; fi"
-    )
-    script = _node_script("", install, [("unit/component (vitest)", "npm run test:unit")])
-    cmd = [
-        "docker",
-        "run",
-        "--rm",
-        "--user",
-        f"{os.getuid()}:{os.getgid()}",
-        "-e",
-        "HOME=/tmp",
-        "-e",
-        "CI=true",
-        "-e",
-        "OLIE_FRONTS_ROOT=/fronts",
-        "-v",
-        f"{suite}:/app",
-        "-v",
-        f"{fronts}:/fronts:ro",
-        "-w",
-        "/app",
-    ]
-    for host, dest in caches.items():
-        Path(host).mkdir(parents=True, exist_ok=True)
-        cmd += ["-v", f"{host}:{dest}"]
-    cmd += ["node:22", "sh", "-c", script]
+    Path(CACHE_ROOT / "npm").mkdir(parents=True, exist_ok=True)
+    cmd = build_olie_front_unit_cmd(suite, fronts, cache_root=CACHE_ROOT)
     log(f"[olie-front-tests] vitest unit → {log_path.name}")
     return run_logged(cmd, log_path)
 

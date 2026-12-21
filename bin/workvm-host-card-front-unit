@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Vitest privado no host-card: Docker node:22 + npm.
+# Problema (DOP-1291): o agente rodou `yarn test:unit` no host. Yarn não existe
+# no PATH do card; o container do management tem Yarn mas não monta a suíte
+# unit/; o e2e monta Playwright, não `unit/`. O caminho certo é o mesmo do
+# manager Tests: node:22 efêmero, npm, OLIE_FRONTS_ROOT=/fronts.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-front-unit — Vitest privado (olie-front-tests) em Docker + npm
+
+  workvm-host-card-front-unit --project olie --code <CODE> [--] [vitest args…]
+
+Não rode yarn/npm/vitest no host. Não use o container front-management nem
+olie-e2e: o primeiro não monta a suíte unit/; o segundo monta só Playwright.
+
+Ex.:
+  workvm-host-card-front-unit --project olie --code DOP-1291
+  workvm-host-card-front-unit --project olie --code DOP-1291 -- unit/modules/funnel/stepAssistantRest.test.ts
+EOF
+}
+
+project=""
+code=""
+extra=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --) shift; extra+=("$@"); break ;;
+        *) extra+=("$1"); shift ;;
+    esac
+done
+
+if [ "$project" != "olie" ] || [ -z "$code" ]; then
+    usage >&2
+    exit 2
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+dir="$(workvm_host_card_dir "$project" "$id")"
+wt="${dir}/worktree"
+if [ ! -d "$wt" ]; then
+    workvm_host_card_log "worktree ausente: $wt (rode ensure antes)"
+    exit 2
+fi
+
+workvm_host_card_log "front-unit $id → docker node:22 + npm run test:unit ${extra[*]:-}"
+exec python3 "$ROOT/lib/tests/olie_front_unit.py" --wt-root "$wt" -- "${extra[@]}"

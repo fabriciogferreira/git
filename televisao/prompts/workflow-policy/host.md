@@ -15,6 +15,8 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Open** (user / manager) already runs **ensure**. Paste prompts assume the card window is open — do **not** re-`ensure` each paste. Resume same id across days.
 
+**MCP `npx` (shadcn plugin):** Cursor sobe o plugin com `npx`. Sem Node ativo no mise o shim falha e o servidor fica `disconnected`. Open/ensure chama `bin/workvm-ensure-mise-node.sh`, que faz `mise use -g` da versão já instalada — `install` sozinho não ativa o shim.
+
 **Shared clone without a card branch:** Televisão product clones are shared. On Open/ensure, and again before Tests, Typecheck, and Finalize, a clone whose branches do not contain the card code checks out `preview`. Dirty work is stashed first. A clone that already has the card branch stays on that branch.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
@@ -25,12 +27,12 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 ```bash
 ~/git/bin/workvm-host-card agent-docker --project televisao --code '{{ code }}' --container backend --workdir /srv -- \
-  php artisan test --compact --parallel --processes=…
+  php artisan test --compact --parallel --processes=22
 ```
 
 Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
 
-**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
+**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Mutation/coverage: `nproc-1` com teto **18**. Pest: `min(nproc, 22)`. Chat verification keeps those defaults — do not lower `--processes`, `--workers`, or `E2E_WORKERS` unless the user asks for serial or to diagnose a flake. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
 
 **Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 

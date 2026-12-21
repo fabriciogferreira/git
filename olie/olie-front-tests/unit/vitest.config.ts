@@ -15,6 +15,7 @@ export default defineConfig({
     resolve: {
         extensions: ['.ts', '.js', '.vue'],
         alias: {
+            '@': path.join(frontsRoot, 'packages/management'),
             '@src': managementSrc,
             '@modules': path.join(managementSrc, 'modules'),
             '@components': path.join(managementSrc, 'components'),
@@ -22,7 +23,13 @@ export default defineConfig({
             '@helpers': path.join(managementSrc, 'helpers'),
             '@services': path.join(managementSrc, 'services'),
             '@store': path.join(managementSrc, 'store'),
+            '@interfaces': path.join(managementSrc, 'interfaces'),
+            '@locales': path.join(managementSrc, 'locales'),
+            '@olie/ui': path.join(frontsRoot, 'packages/ui'),
+            '@olie/management': path.join(frontsRoot, 'packages/management'),
             vue: path.join(suiteRoot, 'node_modules/vue'),
+            'sweetalert2/src/sweetalert2': path.join(suiteRoot, 'unit/mocks/sweetalert2.ts'),
+            'sweetalert2/src/sweetalert2.js': path.join(suiteRoot, 'unit/mocks/sweetalert2.ts'),
         },
     },
     server: {

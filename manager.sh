@@ -10,6 +10,20 @@ SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 # Dentro de um card, as ações usam esse card sem perguntar (ver manager-context.sh).
 manager_context_load
 
+for arg in "$@"; do
+    case "$arg" in
+        --ignore-ledger) WORKVM_IGNORE_LEDGER=1 ;;
+        -h|--help)
+            printf 'uso: manager.sh [--ignore-ledger]\n'
+            printf '  --ignore-ledger / WORKVM_IGNORE_LEDGER=1: Coverage e Mutation medem como primeira vez.\n'
+            exit 0
+            ;;
+    esac
+done
+if [ "${WORKVM_IGNORE_LEDGER:-0}" = "1" ]; then
+    export WORKVM_IGNORE_LEDGER=1
+fi
+
 MAIN_TITLE="Project Card Manager"
 if [ -n "$MANAGER_CONTEXT_PROJECT" ]; then
     MAIN_TITLE="$MAIN_TITLE | $MANAGER_CONTEXT_PROJECT / $MANAGER_CONTEXT_CODE"

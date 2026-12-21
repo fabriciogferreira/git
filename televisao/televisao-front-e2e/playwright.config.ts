@@ -21,7 +21,7 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 3,
+    workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 12,
     timeout: 90_000,
     reporter: [['html', { outputFolder: 'playwright-report/html', open: 'never' }]],
     use: {

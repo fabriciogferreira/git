@@ -35,11 +35,14 @@ if [[ -n "$compose_project" ]]; then
     docker exec -u pwuser \
         -e E2E_BASE_URL \
         -e E2E_MEET_ROOM \
+        -e E2E_WORKERS="${E2E_WORKERS:-12}" \
         "${compose_project}-${compose_service}-1" \
         npx playwright test --project=chromium "$@"
 else
     if [[ "${E2E_SKIP_COMPOSE:-0}" != "1" ]]; then
         docker compose up -d --build
     fi
-    docker compose exec -T -u pwuser "$compose_service" npx playwright test --project=chromium "$@"
+    docker compose exec -T -u pwuser \
+        -e E2E_WORKERS="${E2E_WORKERS:-12}" \
+        "$compose_service" npx playwright test --project=chromium "$@"
 fi

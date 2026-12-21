@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { stubRecaptchaForPage } from '../helpers/auth'
 import { routeOlieApi } from '../helpers/api-route'
+import { stubbedProjectFunnelBody } from '../helpers/funnel-rest-stub'
 import { expectReadableContrast, measureContrastRatio, setResolvedTheme } from '../helpers/theme'
 
 /**
@@ -95,12 +96,9 @@ function apiBody(url: string, method: string): Record<string, unknown> {
         show_cost_info: false,
     }
 
-    if (method === 'GET' && path.endsWith('/get-project-funnels')) {
-        return { response: true, project_funnels: [funnel] }
-    }
-
-    if (method === 'POST' && path.endsWith('/get-project-funnels')) {
-        return { response: true, project_funnel: funnel, funnel_view_configs: [] }
+    const funnelStub = stubbedProjectFunnelBody(url, method, [funnel])
+    if (funnelStub) {
+        return funnelStub
     }
 
     if (path.endsWith('/get-step-data')) {

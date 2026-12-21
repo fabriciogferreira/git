@@ -55,7 +55,9 @@ Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo
 
 ## Medição (manager)
 
-`bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto]`.
+`bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto] [--all] [--ignore-ledger]`.
+
+`--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1`: ignora `skip_sha` e o ratchet (`prev`); mede o change-set como na primeira vez. Pass ainda atualiza o ledger. Não confundir com `--all` (árvore inteira).
 
 Default `--jobs auto`: um sandbox `cov-<code>-0` (profile `mutation`),
 `WORKVM_COVERAGE_JOBS|1`, `WORKVM_COVERAGE_KEEP_POOL=1`. Locav/Televisão
@@ -90,7 +92,7 @@ Suite vazia: o driver aborta / descarta Clover; `score.py` marca `error`
 
 ## Fluxo
 
-1. Usuário: manager → **Coverage** (projeto + card).
+1. Usuário: manager → **Coverage** (projeto + card). Replay sem skip/ratchet: `--ignore-ledger` ou `WORKVM_IGNORE_LEDGER=1`.
 2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/coverage-ledger.md` (`olie`|`locav`|`televisao`).
 3. Usuário cola o path (ou pede “olha o coverage”) no chat.
 4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; se `error` → **não** implementa nada (a medição não rodou), mostra `error` ao usuário e pede Coverage de novo; **não** sobe sandbox nem roda Pest.

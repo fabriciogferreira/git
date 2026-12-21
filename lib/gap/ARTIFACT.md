@@ -2,7 +2,8 @@
 
 Problema: `test-gap-analysis.md` pedia ao agente MCP do card + montar change-set +
 extrair testes no chat. O manager coleta requisitos (Card Spec) e testes do
-change-set; o agente só **julga** o que falta e reporta / implementa.
+change-set **de cada repositório do card**; o agente só **julga** o que falta e
+reporta / implementa.
 
 ## Onde vive
 
@@ -12,34 +13,51 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/gap/<project>/<code>/
   latest.md
 ```
 
-Cópia legível também em `olie/cards/<CODE>/gap-seed.md` (quando Card Spec existe).
+Cópia legível também em `<project>/cards/<CODE>/gap-seed.md` (quando Card Spec existe).
 
-## `latest.json` (version 1)
+## `latest.json` (version 2)
 
 | Campo | Significado |
 | --- | --- |
-| `version` | `1` |
+| `version` | `2` (v1 era só `*Test.php` do backend) |
 | `project` / `code` | Card |
 | `measured_at` | ISO local |
 | `api_main` | Árvore Laravel do card (`api-main` / `LocavApi` / `televisao-api`) |
-| `tip` | `git rev-parse HEAD` |
-| `status` | `ready` \| `empty` \| `skip_no_backend` \| `error` |
-| `spec_dir` | Path do Card Spec (`olie/cards/<CODE>` — dirs UPPERCASE; Gap resolve case-insensitive) |
+| `worktree` | Raiz do host-card (`worktree/`) |
+| `tip` | `git rev-parse HEAD` da API |
+| `status` | `ready` \| `empty` \| `error` (v1 também emitia `skip_no_backend`) |
+| `spec_dir` | Path do Card Spec (dirs UPPERCASE; Gap resolve case-insensitive) |
 | `requirements` | Trechos de `project.md` + títulos do Caderno |
-| `tests[]` | `*Test.php` do change-set + títulos `it`/`test`/`describe` |
-| `app_files[]` | `app/**/*.php` do change-set (contexto) |
+| `repos[]` | Cada repo do projeto: `name`, `kind`, `root`, `changed[]` |
+| `tests[]` | Testes do change-set em **todo** repo: `repo`, `path`, `kind`, `root`, títulos |
+| `app_files[]` | `app/**/*.php` do change-set da API (contexto de coverage; não é o único gatilho) |
 | `agent_action` | Instrução curta para o agente |
 
-`status=ready` → agente compara requisitos × `tests[]` e sai com **No tests to add**
-ou **Tests to add** (título + descrição). Não re-monta change-set nem MCP-dump.
+`tests[].kind`: `pest` \| `vitest` \| `playwright` \| `cypress` \| `unit`.
 
-`status=empty` / `skip_no_backend` → nada a analisar (sem paths da API Laravel no change-set).
+Vale para **todo** projeto do menu Gap (`olie`, `locav`, `televisao`). Olie coleta
+`api-main`, `olie-fronts`, `backoffice`, `landing`, `websocket` e a suíte privada
+`olie-front-tests` (Vitest `unit/` + Playwright `tests/`). Locav: Pest + Cypress
+e `*.test.ts` do `locav-front`. Televisão: Pest + `*.test.ts(x)` dos fronts/meet
++ Playwright das suítes privadas.
+
+Change-set = commits vs base + staged + unstaged + untracked (o card sujo entra).
+API Laravel ainda usa o fallback merged-tip de Coverage.
+
+`status=ready` → agente compara requisitos × `tests[]` de **todos** os repos
+alterados e sai com **No tests to add** ou **Tests to add** (título + descrição +
+repo/camada). Não re-monta change-set nem MCP-dump. Card só de front também é
+`ready`: falta de Vitest/Playwright/Cypress é gap.
+
+`status=empty` → nenhum repo de produto/teste alterado (prompt/card meta sozinho
+não conta).
 
 `status=error` → Card Spec ou card host ausente; usuário corrige no manager.
+
+Artefato v1 (`skip_no_backend`, `tests[]` sem `repo`) está stale: re-rodar **Gap**.
 
 ## Resolve da API (Televisão/Locav)
 
 `bin/workvm-host-card-gap` usa `workvm_host_card_resolve_api_main` (igual Coverage/Mutation):
 worktree do card se existir, senão `$GIT_ROOT/<project>/<repo>` (`televisao-api` /
-`LocavApi`). Cards Televisão sem clone em `worktree/` não devem mais falhar com
-`api-main ausente: …/worktree/televisao-api`.
+`LocavApi`). Passa `--worktree` para o seed achar fronts e a suíte privada.

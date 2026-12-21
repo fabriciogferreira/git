@@ -9,15 +9,17 @@ import {
     expectFunnelSavedToast,
     fillFunnelName,
     funnelNameInput,
-    isProjectFunnelSave,
+    OBJECT_LIMIT_ALERT,
     openFunnelCreateScreen,
     openFunnelEditScreen,
+    removeFunnelStep,
     VALIDATION_ERRORS_TOAST,
     RESTRICTIONS_BTN,
     RESTRICTIONS_MODAL,
     saveEditedFunnel,
     saveNewFunnel,
     setTagNameAndFirstColor,
+    stepNamesOnForm,
 } from '../helpers/funnel-configuration'
 import { createE2EFunnelWithStepFormFlags } from '../helpers/project'
 
@@ -29,7 +31,7 @@ import { createE2EFunnelWithStepFormFlags } from '../helpers/project'
  * Tier: @essential (critical path — save/tags/restrictions).
  *
  * One test creates via the UI; others seed via API then exercise the edit screen
- * to avoid magic-link / project-funnel rate limits under serial isolated runs.
+ * to avoid magic-link / project-funnels rate limits on the isolated company.
  */
 
 async function requireFunnelConfigScreen(page: Page) {
@@ -67,7 +69,7 @@ async function createFunnelViaUi(page: Page, funnelName: string, stepName: strin
 }
 
 test.describe('funnel configuration screen baseline', { tag: '@essential' }, () => {
-    test.describe.configure({ timeout: 120_000, mode: 'serial' })
+    test.describe.configure({ timeout: 180_000 })
 
     test('shows create screen with name, steps and create actions', async ({ page }) => {
         await requireFunnelConfigScreen(page)
@@ -96,6 +98,35 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
         await expect(page.getByText(funnelName).first()).toBeVisible({ timeout: 20_000 })
     })
 
+    test('creates a funnel with one step and a tag', async ({ page }) => {
+        await requireFunnelConfigScreen(page)
+        const stamp = Date.now()
+        const funnelName = `e2e-cfg-tag-${stamp}`
+        const stepName = `e2e-cfg-tag-step-${stamp}`
+        const tagName = `e2e-cfg-tag-label-${stamp}`
+
+        await openFunnelCreateScreen(page)
+        await fillFunnelName(page, funnelName)
+        await addFunnelStep(page, stepName)
+        await addFunnelTag(page)
+        await setTagNameAndFirstColor(page, 0, tagName)
+
+        const response = await saveNewFunnel(page)
+        expect(response.status(), await response.text()).toBe(200)
+        const body = (await response.json()) as {
+            response?: boolean
+            project_funnel?: { id?: number }
+        }
+        expect(body.response).toBe(true)
+        expect(body.project_funnel?.id).toBeTruthy()
+
+        await openFunnelEditScreen(page, body.project_funnel!.id as number)
+        await expect(page.locator('.bg-gray-100 .btn.btn-flush').filter({ hasText: tagName })).toBeVisible({
+            timeout: 15_000,
+        })
+        expect(await stepNamesOnForm(page)).toContain(stepName)
+    })
+
     test('edits funnel name on the configuration screen and saves', async ({ page }) => {
         const stamp = Date.now()
         const seeded = await createE2EFunnelWithStepFormFlags(page, {
@@ -119,6 +150,82 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
         await expectFunnelSavedToast(page)
     })
 
+    test('edits a funnel by removing a step', async ({ page }) => {
+        const stamp = Date.now()
+        const keptStep = `e2e-cfg-keep-${stamp}`
+        const removedStep = `e2e-cfg-drop-${stamp}`
+        const seeded = await createE2EFunnelWithStepFormFlags(page, {
+            name: `e2e-cfg-drop-step-${stamp}`,
+            stepName: keptStep,
+        })
+
+        await openFunnelEditScreen(page, seeded.funnelId)
+        await addFunnelStep(page, removedStep)
+        expect((await saveEditedFunnel(page)).status()).toBe(200)
+        await expectFunnelSavedToast(page)
+
+        await openFunnelEditScreen(page, seeded.funnelId)
+        expect(await stepNamesOnForm(page)).toEqual(expect.arrayContaining([keptStep, removedStep]))
+        await removeFunnelStep(page, removedStep)
+
+        const response = await saveEditedFunnel(page)
+        expect(response.status(), await response.text()).toBe(200)
+        await expectFunnelSavedToast(page)
+
+        await openFunnelEditScreen(page, seeded.funnelId)
+        const remaining = await stepNamesOnForm(page)
+        expect(remaining).toContain(keptStep)
+        expect(remaining).not.toContain(removedStep)
+    })
+
+    test('rejects creating a funnel when the plan limit returns 402', async ({ page }) => {
+        await requireFunnelConfigScreen(page)
+        const stamp = Date.now()
+
+        await page.route(
+            url => {
+                try {
+                    const path = new URL(typeof url === 'string' ? url : url.href).pathname
+                    return /\/project-funnels\/?$/.test(path)
+                } catch {
+                    return false
+                }
+            },
+            async route => {
+                if (route.request().method() !== 'POST') {
+                    await route.continue()
+                    return
+                }
+                await route.fulfill({
+                    status: 402,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        response: false,
+                        message: 'project_funnel_max_limit_exceeded',
+                        error: 'Frame max limit exceeded',
+                        object_type: 'project_funnel',
+                        limit: 5,
+                        usage: 5,
+                    }),
+                })
+            }
+        )
+
+        await openFunnelCreateScreen(page)
+        await fillFunnelName(page, `e2e-cfg-limit-${stamp}`)
+        await addFunnelStep(page, `e2e-cfg-limit-step-${stamp}`)
+
+        const response = await saveNewFunnel(page)
+        expect(response.status(), await response.text()).toBe(402)
+        const body = (await response.json()) as { message?: string; object_type?: string }
+        expect(body.message).toBe('project_funnel_max_limit_exceeded')
+        expect(body.object_type).toBe('project_funnel')
+        await expect(page.locator('.swal2-container').getByText(OBJECT_LIMIT_ALERT).first()).toBeVisible({
+            timeout: 15_000,
+        })
+        await expect(page).toHaveURL(/\/funnels\/project-funnels\/new/)
+    })
+
     test('rejects two new identical tags on save with validation_errors', async ({ page }) => {
         const stamp = Date.now()
         const seeded = await createE2EFunnelWithStepFormFlags(page, {
@@ -137,9 +244,7 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
         const tagBadges = page.locator('.bg-gray-100 .btn.btn-flush')
         await expect(tagBadges).toHaveCount(2)
 
-        const saveWait = page.waitForResponse(isProjectFunnelSave, { timeout: 45_000 })
-        await page.getByRole('button', { name: /^(Salvar edição|Save edit)$/i }).click()
-        const response = await saveWait
+        const response = await saveEditedFunnel(page)
 
         expect(response.status(), await response.text()).toBe(422)
         const body = (await response.json()) as {
@@ -175,9 +280,7 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
         await openFunnelEditScreen(page, seeded.funnelId)
         await setTagNameAndFirstColor(page, 1, `e2e-tag-a-${stamp}`)
 
-        const saveWait = page.waitForResponse(isProjectFunnelSave, { timeout: 45_000 })
-        await page.getByRole('button', { name: /^(Salvar edição|Save edit)$/i }).click()
-        const response = await saveWait
+        const response = await saveEditedFunnel(page)
 
         expect(response.status(), await response.text()).toBe(422)
         const body = (await response.json()) as { message?: string; response?: boolean }

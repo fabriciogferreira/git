@@ -12,6 +12,24 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
 # Default live; depois do CODE, rebind para worktree/git do card se existir.
 HOST_CARD_COVERAGE_CMD="${HOST_CARD_COVERAGE_CMD:-$SCRIPT_DIR/bin/workvm-host-card-coverage}"
+IGNORE_LEDGER=0
+for arg in "$@"; do
+    case "$arg" in
+        --ignore-ledger) IGNORE_LEDGER=1 ;;
+        -h|--help)
+            printf 'uso: actions/coverage.sh [--ignore-ledger]\n'
+            printf '  --ignore-ledger / WORKVM_IGNORE_LEDGER=1: mede como primeira vez (sem skip_sha).\n'
+            exit 0
+            ;;
+        *)
+            printf 'arg desconhecido: %s\n' "$arg" >&2
+            exit 2
+            ;;
+    esac
+done
+if [ "${WORKVM_IGNORE_LEDGER:-0}" = "1" ]; then
+    IGNORE_LEDGER=1
+fi
 
 PROJECT_MENU=$(mktemp)
 CARD_MENU=$(mktemp)
@@ -102,9 +120,12 @@ printf 'Bin:      %s\n' "$HOST_CARD_COVERAGE_CMD"
 printf 'Artefato: %s\n\n' "$ART_JSON"
 printf 'Medindo coverage do change-set...\n\n'
 
-bash "$HOST_CARD_COVERAGE_CMD" \
-    --project "$PROJECT" \
-    --code "$CODE"
+if [ "$IGNORE_LEDGER" -eq 1 ]; then
+    printf 'ignore-ledger: medindo como primeira vez (sem skip_sha).\n\n'
+    bash "$HOST_CARD_COVERAGE_CMD" --project "$PROJECT" --code "$CODE" --ignore-ledger
+else
+    bash "$HOST_CARD_COVERAGE_CMD" --project "$PROJECT" --code "$CODE"
+fi
 STATUS=$?
 manager_done_sound
 

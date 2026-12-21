@@ -12,4 +12,5 @@ Policy: `~/git/olie/prompts/workflow-policy/frontend-testing.md`
 - `@essential` — user cannot finish the task; assert API/`message`/toast/route.
 - `@ux` — layout/contrast/scroll; soft (`E2E_SUITE=ux`).
 - Unit/component → `unit/` with Vitest (imports fronts sources via `OLIE_FRONTS_ROOT`).
+- Host-card: run them with `workvm-host-card-front-unit` (Docker `node:22` + npm), not host `yarn`/`npm`/`vitest`.
 - Prefer Pest for domain rules.

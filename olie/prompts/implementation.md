@@ -43,6 +43,10 @@ Default: one checklist item per `next`. Mark complete only after that item’s v
 
 Quality (short): smallest correct change; no unrelated refactors; `pt-br.json` only (no `en.json`); tests for behavior; UX contraste/feedback/comportamento when UI touched; gradual JS→TS and Options→Composition when blast radius fits (track reasons for evidence).
 
+Private Vitest (`olie-front-tests` `unit/`): **Host-card unit tests** via `worktree/git/bin/workvm-host-card-front-unit` (**Commands** in `workflow-policy/frontend-testing.md`). Docker `node:22` + npm. Do not run `yarn`, `npm`, or `vitest` on the host.
+
+Verification runs the official wrappers and keeps their worker defaults (**Commands** in `workflow-policy/frontend-testing.md`; **Agent test workers** in `workflow-policy/host.md`). Pest: `workvm-host-card-pest` (`min(nproc, 22)`). Playwright: `docker exec` no container `olie-e2e`, sem `--workers` e sem `E2E_WORKERS` — vale o env do container (**12**). Mutation/coverage do manager: teto **18**. Do not lower `--processes`, `--workers`, or `E2E_WORKERS`. Override only when the user asks for serial or to diagnose a flake.
+
 **Generate, do not format or typecheck.** This pass writes code and the tests that prove it. Do not run Pint, Prettier, php-cs-fixer, `eslint --fix`, or any other formatter. Do not run PHPStan, `vue-tsc`, `tsc`, or any other type checker — not on the files just written, not “to be sure”. The style commit belongs to manager **Finalize** (**Formatting** in `workflow-policy/host.md`). Do not make that commit here.
 
 reCAPTCHA local bypass: **Temporary E2E CAPTCHA** in `workflow-policy/host.md` (or Cursor rule) — env only.

@@ -22,7 +22,7 @@ Do not start development while a card is waiting in step 1 or step 2.
 | --- | --- | --- |
 | 'Não Iniciado' | Tech lead places the card. You take it when it is your turn to develop. | The field 'atribuído a' says who must solve it. |
 | 'Em andamento' | You | Execute the card. |
-| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Paste `colleague-review.md` once (dispatcher): core + gap + mutation + coverage in parallel when backend changed. Move to 'Corrigir' only on colleague-core (or non-test-gate) fail; gap/mutation/coverage alone → reviewer may fix in chat. Full pass: PRs approved/merged and status 'Revisado'. |
+| 'QA/CR' | A teammate, or you when the card is a colleague's | Quality review before a tech lead sees it. Paste `colleague-review.md` once (dispatcher): core always; Gap when any product/test repo changed; mutation + coverage when backend changed. Move to 'Corrigir' only on colleague-core (or non-test-gate) fail; gap/mutation/coverage alone → reviewer may fix in chat. Full pass: PRs approved/merged and status 'Revisado'. |
 | `changes-requested` (normally 'Corrigir') | The person who owns the card | The review failed. Fix it. |
 | 'Validação' | Tech lead | Approve or send it back. Use `~/git/televisao/prompts/validation.md`. |
 | 'Revisão de produção' | You, once the change is in production | Confirm production behavior. Local success is not enough. After the report, ask yes/no before moving to 'Concluído' (pass) or 'Corrigir' (fail). |
@@ -35,7 +35,7 @@ Review cards sitting in 'QA/CR' that belong to colleagues. Use `~/git/televisao/
 For each colleague card in 'QA/CR', paste **once** `~/git/televisao/prompts/colleague-review.md`. That dispatcher:
 
 1. Bootstraps the card/branches and detects backend touch.
-2. Launches in parallel: `colleague-review-core.md` (always), plus `test-gap-analysis.md`, `mutation-testing.md`, and `coverage-testing.md` when the card changed `televisao-api` (skip those when there is no backend).
+2. Launches in parallel: `colleague-review-core.md` (always), plus `test-gap-analysis.md` when any product/test repo changed, plus `mutation-testing.md` and `coverage-testing.md` when the card changed `televisao-api`.
 3. Waits for every applicable gate, prints a scoreboard (what ran / passed / failed / skipped).
 4. Applies the funnel outcome (**Colleague review outcome** in `~/git/televisao/prompts/workflow-policy/gates.md`):
 
@@ -65,9 +65,9 @@ After implementation (or correction) on the card:
 
 1. **Related improvements** — `~/git/televisao/prompts/recommendation.md` (analysis only; do not implement suggestions in that paste).
 2. **Implementation validation** — `~/git/televisao/prompts/implementation-validation.md` (code only; no PRs/forms/commits required). Run it after the recommendation paste.
-3. **Test gap analysis** (only if the card changed `televisao-api`) — `~/git/televisao/prompts/test-gap-analysis.md`. Skip when there is no backend. List missing use cases in chat (close before coverage / PRs).
+3. **Test gap analysis** (any product/test repo the card changed) — user runs **Gap** in `~/git/manager.sh`; agent follows `~/git/televisao/prompts/test-gap-analysis.md` on the seed. Skip only when no such repo changed. List missing use cases in chat (close before coverage / PRs).
 4. **Coverage → mutation → Pest parallel** (only if `televisao-api` changed) — `coverage-testing.md`, then `mutation-testing.md`, then `tests-parallel.md`.
-5. **Tests → Typecheck → Finalize** — after validation and, when backend changed, after gap → coverage → mutation: user runs manager **Tests** then **Typecheck**; agent follows `tests-parallel.md` / `typecheck.md`, then `finalize.md` Phase A. Manager **Finalize** commits, formats, opens PRs, and **manager Finalize moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
+5. **Tests → Typecheck → Finalize** — after validation and, when any product/test repo changed, after Gap (plus coverage → mutation when `televisao-api` changed): user runs manager **Tests** then **Typecheck**; agent follows `tests-parallel.md` / `typecheck.md`, then `finalize.md` Phase A. Manager **Finalize** commits, formats, opens PRs, and **manager Finalize moves the card to 'QA/CR'**. The Televisão funnel has no step checklists; do not mark 'Pull request created'.
 
 Colleague 'QA/CR' uses `~/git/televisao/prompts/colleague-review.md`.
 

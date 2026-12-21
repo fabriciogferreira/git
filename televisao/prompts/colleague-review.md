@@ -10,7 +10,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | --- | --- |
 | Host-card | Manager **Open**, then **Prepare** (starts the execution on 'QA/CR') |
 | Card Spec | `televisao/cards/tv-289/` (raiz do meta-repo) — missing → **stop** |
-| Gap / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
+| Gap (any changed product/test repo) / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
@@ -28,7 +28,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
 1. **Core** — run `colleague-review-core.md` for `tv-289` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
-2. **Gap** — when `televisao-api` touched: if manager seed missing, ask the user to run manager **Gap**, then read it; produce **Tests to add** / **No tests to add**. Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
+2. **Gap** — when any product/test repo changed (including front-only): if manager seed missing, ask the user to run manager **Gap**, then read it; produce **Tests to add** / **No tests to add**. Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
 3. **Classify** — merge core findings + Gap into one list. Rubric (`colleague-review-core.md` §6 / `gates.md`): doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
 **Refuse Pass** triad still applies (`gates.md`); missing triad → treat as Core Fail / Corrigir branch.
@@ -39,8 +39,8 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 1. Post product findings on the card (pt-BR; no class labels, no ledger/prompt jargon). Best-effort MCP only — if Auto-review blocks or the user skips, **do not** re-ask approval; keep findings in the scoreboard/chat.
 2. **Gate sweep (manager measure; you orchestrate)** — same menus as the develop handoff, **before** writing `fail` / Finalize:
-   - Backend (or Gap already required): ask **Gap** (if seed still missing) → **Coverage** → **Mutation** → **Tests** → **Typecheck**.
-   - Front-only: **Tests** → **Typecheck** (skip Gap/Coverage/Mutation when no backend).
+   - Backend: ask **Gap** (if seed still missing) → **Coverage** → **Mutation** → **Tests** → **Typecheck**.
+   - Front-only: **Gap** (if seed still missing) → **Tests** → **Typecheck** (skip Coverage/Mutation when no backend).
    - Read each `latest.json` / seed when the user says `i run` (or equivalent). Do **not** measure yourself. Do **not** close gaps by editing product/tests on this branch — fold every `needs_work` / **Tests to add** / failed check into the packet below.
    - User may **skip** a gate: record `skipped (user)` on the scoreboard and continue; still ship Corrigir with what you have.
 3. **Mandatory test packet** (card media and/or chat if MCP skipped) — merge product scenarios **and** gate debt:
