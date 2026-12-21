@@ -50,6 +50,18 @@ _REPOS = {
 
 _BASE = {"olie": "develop", "locav": "preview", "televisao": "preview"}
 
+# Personal private test suites (Finalize: commit + push tip; never company PR /
+# checklist / forms / approve). Keys match finalize-commits.json / artifact
+# ``repos`` names. Path may live under worktree/git/<project>/… — see
+# ``private_test_repo_candidates``. Policy: workflow-policy/private-test-repos.md
+_PRIVATE_TEST_REPOS = {
+    "olie": ("olie-front-tests",),
+}
+
+_PRIVATE_TEST_BASE = {
+    "olie-front-tests": "main",
+}
+
 # Never --force-with-lease these (Finalize only rewrites card-branch tips after rebase).
 PROTECTED_PUSH_BRANCHES = frozenset({"develop", "preview", "master", "main"})
 
@@ -88,6 +100,50 @@ _STAGE_PREFERENCE = (
 
 def repos_for(project: str) -> tuple[str, ...]:
     return _REPOS.get(project, ())
+
+
+def private_test_repos_for(project: str) -> tuple[str, ...]:
+    """Clone names for personal private test suites of this project."""
+    return _PRIVATE_TEST_REPOS.get(project, ())
+
+
+def is_private_test_repo(name: str) -> bool:
+    return any(name in names for names in _PRIVATE_TEST_REPOS.values())
+
+
+def private_test_base(name: str) -> str:
+    """Integration base for a private suite (usually ``main``, not develop)."""
+    return _PRIVATE_TEST_BASE.get(name, "main")
+
+
+def all_repos_for(project: str) -> tuple[str, ...]:
+    """Product clones + private test suites (Finalize commit/push order)."""
+    return repos_for(project) + private_test_repos_for(project)
+
+
+def private_test_repo_candidates(worktree: Path, name: str) -> tuple[Path, ...]:
+    """Possible roots for a private suite clone under a host-card worktree."""
+    if name == "olie-front-tests":
+        return (
+            worktree / "olie-front-tests",
+            worktree / "olie-e2e",
+            worktree / "git" / "olie" / "olie-front-tests",
+            worktree / "git" / "olie" / "olie-e2e",
+        )
+    return (worktree / name,)
+
+
+def resolve_repo_path(worktree: Path, name: str, *, private: bool = False) -> Path | None:
+    """Resolve a product or private-suite git clone under ``worktree``."""
+    candidates = (
+        private_test_repo_candidates(worktree, name)
+        if private or is_private_test_repo(name)
+        else (worktree / name,)
+    )
+    for cand in candidates:
+        if (cand / ".git").exists():
+            return cand
+    return None
 
 
 def base_branch(project: str) -> str:

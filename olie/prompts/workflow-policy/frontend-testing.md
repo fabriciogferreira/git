@@ -7,7 +7,10 @@ Index: `~/git/olie/prompts/workflow-policy.md`
 Suite README: `olie/olie-front-tests/README.md`
 
 **Personal / private tests never go into the company `olie-fronts` repo.**  
-They live in the meta suite `olie-front-tests` (renamed from `olie-e2e`).
+They live in the meta suite `olie-front-tests` (renamed from `olie-e2e`) while
+host-card still uses that path. Canonical personal private GitHub repo (pilot,
+branch per card): **`fabriciogferreira/olie-fronts-tests`** — see
+`private-test-repos.md` (not an `olie-ai` remote).
 
 ## Layers (use the lowest that catches the risk)
 

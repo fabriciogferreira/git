@@ -42,6 +42,7 @@ from pre_qa.plan import (  # noqa: E402
     REVIEW_OUTCOME_FILENAME,
     SKIP_GATES_FILENAME,
     allow_force_with_lease,
+    all_repos_for,
     assignee_github_hints,
     audit_bodies_for,
     author_handoff_blocker,
@@ -52,6 +53,7 @@ from pre_qa.plan import (  # noqa: E402
     find_notebook_page_id,
     funnel_form_targets,
     handoff_kind,
+    is_private_test_repo,
     parse_notebook_como_validar,
     pick_stage,
     porcelain_secrets,
@@ -60,8 +62,10 @@ from pre_qa.plan import (  # noqa: E402
     pr_decision,
     pr_field_updates,
     previous_author_evidence_gap,
+    private_test_base,
     push_stderr_is_non_fast_forward,
     repos_for,
+    resolve_repo_path,
     restriction_needs_assignee,
     restriction_needs_revisor,
     review_destination,
@@ -218,13 +222,12 @@ def label_from_branch(branch: str) -> str | None:
 
 def detect_repos(worktree: Path, branch: str, project: str) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
-    repo_base = base_branch(project)
-    for name in repos_for(project):
-        path = worktree / name
-        if not path.is_dir() or not (path / ".git").exists() and not (path / ".git").is_file():
-            # worktree path may be gitfile
-            if not (path / ".git").exists():
-                continue
+    product_base = base_branch(project)
+    for name in all_repos_for(project):
+        private = is_private_test_repo(name)
+        path = resolve_repo_path(worktree, name, private=private)
+        if path is None:
+            continue
         cur = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
         # also accept detached if HEAD matches branch tip name via describe
         on_branch = cur == branch
@@ -236,15 +239,15 @@ def detect_repos(worktree: Path, branch: str, project: str) -> list[dict[str, An
                 continue
         remote = run(["git", "-C", str(path), "remote", "get-url", "origin"]).stdout.strip()
         tip = run(["git", "-C", str(path), "rev-parse", "HEAD"]).stdout.strip()
-        base = repo_base
+        base = private_test_base(name) if private else product_base
         ahead = run(["git", "-C", str(path), "rev-list", "--count", f"origin/{base}..HEAD"]).stdout.strip()
         try:
             ahead_n = int(ahead or "0")
         except ValueError:
             ahead_n = 0
-        # only include if card branch checked out OR has commits vs develop on that branch
+        # only include if card branch checked out OR has commits vs base on that branch
         if not on_branch and ahead_n == 0:
-            # switch check: log on branch vs develop
+            # switch check: log on branch vs base
             cnt = run(
                 ["git", "-C", str(path), "rev-list", "--count", f"origin/{base}..origin/{branch}"]
             )
@@ -265,6 +268,7 @@ def detect_repos(worktree: Path, branch: str, project: str) -> list[dict[str, An
                 "tip": tip,
                 "base": base,
                 "commits_ahead": ahead_n,
+                "private_test": private,
             }
         )
     return found
@@ -416,6 +420,15 @@ def approve_open_prs(repos: list[dict[str, Any]], *, dry_run: bool) -> list[dict
     """Approve each open card-branch PR. Colleague Pass only — agent does not call gh."""
     out: list[dict[str, Any]] = []
     for repo in repos:
+        if repo.get("private_test") or is_private_test_repo(str(repo.get("name") or "")):
+            out.append(
+                {
+                    "repo": repo.get("name"),
+                    "status": "skipped",
+                    "reason": "private test suite — no company PR approve",
+                }
+            )
+            continue
         slug = repo_slug(repo.get("remote") or "")
         item: dict[str, Any] = {
             "repo": repo.get("name"),
@@ -775,16 +788,23 @@ def commit_dirty_repos(
     if payload and payload.get("status") == "error":
         return [{"repo": "*", "status": "needs_work", "error": payload.get("error")}]
     results: list[dict[str, Any]] = []
-    for name in repos_for(project):
-        path = worktree / name
-        if not path.is_dir() or not (path / ".git").exists():
+    for name in all_repos_for(project):
+        private = is_private_test_repo(name)
+        path = resolve_repo_path(worktree, name, private=private)
+        if path is None:
             continue
         current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
         if current != branch:
             continue
         porcelain = run(["git", "-C", str(path), "status", "--porcelain"]).stdout
         if not porcelain.strip():
-            results.append({"repo": name, "status": "clean"})
+            results.append(
+                {
+                    "repo": name,
+                    "status": "clean",
+                    **({"private_test": True} if private else {}),
+                }
+            )
             continue
         dirty = parse_porcelain(porcelain)
         # Televisão: saída Scribe fica para workvm-host-card-scribe (commit próprio).
@@ -857,6 +877,7 @@ def commit_dirty_repos(
                     "repo": name,
                     "status": "would_commit",
                     **({"paths": product_paths} if product_paths is not None else {}),
+                    **({"private_test": True} if private else {}),
                 }
             )
             continue
@@ -897,7 +918,13 @@ def commit_dirty_repos(
                 }
             )
             continue
-        results.append({"repo": name, "status": "committed"})
+        results.append(
+            {
+                "repo": name,
+                "status": "committed",
+                **({"private_test": True} if private else {}),
+            }
+        )
     return results
 
 
@@ -2476,6 +2503,15 @@ def main(argv: list[str] | None = None) -> int:
     pr_results: list[dict[str, Any]] = []
     for repo in repos:
         entry = dict(repo)
+        if repo.get("private_test") or is_private_test_repo(str(repo.get("name") or "")):
+            # Personal suite: commit+push only — never company PR / forms / checklist.
+            entry["commitlint"] = {"ok": True, "skipped": True, "reason": "private test suite"}
+            entry["pr"] = {
+                "status": "skipped",
+                "reason": "private test suite — push tip only (no company PR)",
+            }
+            pr_results.append(entry)
+            continue
         if args.skip_commitlint:
             entry["commitlint"] = {"ok": True, "skipped": True}
         else:

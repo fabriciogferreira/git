@@ -1021,6 +1021,14 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
         if unit_code != 0:
             log(f"[olie-front-tests] vitest exit={unit_code}")
 
+    suite = (os.environ.get("E2E_SUITE") or "full").strip().lower()
+    if run_pw and suite in ("off", "none", "skip", "unit") and ctx.mode != "changed":
+        # User asked to skip Playwright; Vitest + product lint still run above/alongside.
+        res["suite"] = suite
+        res["playwright_exit_code"] = 0
+        log(f"[olie-front-tests] playwright skipped (E2E_SUITE={suite})")
+        run_pw = False
+
     if run_pw:
         container = f"hc-{ctx.card_id}-olie-e2e-1"
         bind_err = ensure_olie_e2e_config_bind(ctx)
@@ -1055,7 +1063,6 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
         ]
         if workers:
             argv += ["--workers", str(workers)]
-        suite = (os.environ.get("E2E_SUITE") or "full").strip().lower()
         if ctx.mode == "changed":
             argv += specs
             res["files"] = specs

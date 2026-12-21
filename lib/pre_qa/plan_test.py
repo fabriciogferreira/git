@@ -31,7 +31,13 @@ from pre_qa.plan import (
     project_has_assignee,
     project_has_revisor,
     push_stderr_is_non_fast_forward,
+    all_repos_for,
+    is_private_test_repo,
+    private_test_base,
+    private_test_repo_candidates,
+    private_test_repos_for,
     repos_for,
+    resolve_repo_path,
     restriction_needs_assignee,
     restriction_needs_revisor,
     review_destination,
@@ -231,6 +237,27 @@ class PlanTest(unittest.TestCase):
         self.assertIn("api-main", repos_for("olie"))
         self.assertEqual(base_branch("televisao"), "preview")
         self.assertEqual(repos_for("unknown"), ())
+        self.assertEqual(private_test_repos_for("olie"), ("olie-front-tests",))
+        self.assertEqual(private_test_repos_for("locav"), ())
+        self.assertTrue(is_private_test_repo("olie-front-tests"))
+        self.assertFalse(is_private_test_repo("api-main"))
+        self.assertEqual(private_test_base("olie-front-tests"), "main")
+        self.assertIn("olie-front-tests", all_repos_for("olie"))
+        self.assertNotIn("olie-front-tests", repos_for("olie"))
+
+    def test_private_test_repo_path_candidates(self) -> None:
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            wt = Path(tmp)
+            nested = wt / "git" / "olie" / "olie-front-tests"
+            nested.mkdir(parents=True)
+            (nested / ".git").mkdir()
+            cands = private_test_repo_candidates(wt, "olie-front-tests")
+            self.assertIn(nested, cands)
+            self.assertEqual(resolve_repo_path(wt, "olie-front-tests", private=True), nested)
+            self.assertIsNone(resolve_repo_path(wt, "api-main"))
 
     def test_project_has_assignee(self) -> None:
         self.assertFalse(project_has_assignee({"users": [{"pivot": {"role": "creator"}}]}))

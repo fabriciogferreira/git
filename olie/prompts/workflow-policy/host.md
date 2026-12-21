@@ -107,9 +107,17 @@ Clone `~/git/olie/docs` out of scope (rule `olie-docs-hands-off`).
 Layers / `@essential` vs `@ux` / Pest vs unit: `workflow-policy/frontend-testing.md`.
 Suite folder: **`olie-front-tests`** (ex-`olie-e2e`). Docker service may still be `olie-e2e`.
 
+**Private GitHub repo (pilot, personal only):**
+`fabriciogferreira/olie-fronts-tests` — branch per card so route migrations do
+not share one meta tip. Not transferred to `olie-ai`. Naming + migration:
+`workflow-policy/private-test-repos.md`. Until host-card clones that repo, keep
+writing under the workspace meta folder below.
+
 Writable root: workspace folder `olie-front-tests` if present — never outside-workspace
 `~/git/olie/olie-front-tests` (permission prompts). Chat may mention results; **never**
 cite the private suite / Playwright meta on card, Caderno, company repos, or PR bodies.
+Manager **Finalize** commits + pushes the suite tip when dirty (via
+`finalize-commits.json` → `olie-front-tests`); it does **not** open a company PR.
 
 **Filename:** `tests/features/<descriptive>.spec.ts` — **no** card CODE prefix (`dop-1168-…`).
 Login `purge-done` strips leftover prefixes via `lib/host_card_e2e_strip_code.py`. Specs that

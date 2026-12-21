@@ -53,7 +53,8 @@ lib/**/*.pyc
 # Local compose secrets / machine-specific overrides
 projects/**/.env
 # Marker do stub MCP (servidores em ~/.cursor/mcp.json); local da VM
-# olie/** re-ignore fica depois de !olie/olie-front-tests/** (senão o unignore ganha).
+# Private fronts suite is a personal clone (fabriciogferreira/olie-fronts-tests),
+# not versioned in meta — do not !unignore olie/olie-front-tests.
 projects/**/.cursor/mcp.workvm-user
 
 # Clones em olie/<repo>/ ficam de fora. Definição do projeto + front-tests + overlay versionados.
@@ -70,8 +71,6 @@ olie/*
 !olie/docker/**
 !olie/overlay/
 !olie/overlay/**
-!olie/olie-front-tests/
-!olie/olie-front-tests/**
 !olie/cards/
 !olie/cards/*/
 !olie/cards/*/*.md

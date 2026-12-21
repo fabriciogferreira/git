@@ -29,7 +29,7 @@ Só repos que o card **alterou** (commits vs base + staged + unstaged + untracke
 | `backoffice` | `pnpm typecheck` + `pnpm lint` | typecheck + eslint nos arquivos alterados |
 | `landing` | `pnpm typecheck` + `lint` + `test:unit` (vitest unit+nuxt) | typecheck + eslint + `vitest related` |
 | `websocket` | `npm run lint` | eslint nos arquivos alterados |
-| `olie-front-tests` (ex-`olie-e2e`) | **Vitest** (`unit/`) + **Playwright** (default full; `E2E_SUITE=essential`/`ux`/`smoke`). Vitest: Docker `node:22` + npm (`OLIE_FRONTS_ROOT=/fronts`). Agente: `workvm-host-card-front-unit` | Vitest se `unit/` (ou fronts) mudou; Playwright se `*.spec.ts` mudou |
+| `olie-front-tests` (ex-`olie-e2e`) | **Vitest** (`unit/`) + **Playwright** (default full; `E2E_SUITE=essential`/`ux`/`smoke`/`off`). Vitest: Docker `node:22` + npm (`OLIE_FRONTS_ROOT=/fronts`). Agente: `workvm-host-card-front-unit` | Vitest se `unit/` (ou fronts) mudou; Playwright se `*.spec.ts` mudou |
 
 ### Locav
 

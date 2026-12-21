@@ -352,7 +352,7 @@ workvm_sandbox_project_prepare_worktrees() {
         fi
     done < <(workvm_sandbox_project_repos)
 
-    # olie-front-tests (ex-olie-e2e) vive no meta-repo (não é clone separado).
+    # olie-front-tests: clone of fabriciogferreira/olie-fronts-tests (not meta).
     local e2e_src="${project_root}/olie-front-tests"
     if [ ! -d "$e2e_src" ]; then
         e2e_src="${project_root}/olie-e2e"

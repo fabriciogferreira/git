@@ -29,6 +29,14 @@ from pre_qa.mgmt import get_project_details, load_mcp_token  # noqa: E402
 FUNNEL_PROJECTS = ("olie", "locav", "televisao")
 DEFAULT_DAYS = 10
 
+# Personal private test suites (branch per card). Purge should eventually
+# merge matching remote branches into suite `main` before destroy.
+# See olie/prompts/workflow-policy/private-test-repos.md § Auto-merge.
+PRIVATE_TEST_REPOS: dict[str, tuple[str, ...]] = {
+    "olie": ("fabriciogferreira/olie-fronts-tests",),
+    # "televisao": ("fabriciogferreira/televisao-front-tests",),  # later
+}
+
 
 def host_card_root() -> Path:
     raw = os.environ.get("WORKVM_HOST_CARD_ROOT") or ""
@@ -207,6 +215,36 @@ def destroy_card(project: str, code: str, *, dry_run: bool) -> tuple[bool, str]:
     return True, "destroyed"
 
 
+def merge_private_test_branches_for_card(
+    project: str,
+    code: str,
+    *,
+    branch: str | None = None,
+    dry_run: bool = False,
+) -> list[str]:
+    """Merge private suite branches for a purged card into suite ``main``.
+
+    TODO(private-test-repos): implement with ``gh`` / git:
+      - resolve product card branch name (``branch`` or from meta / MCP)
+      - for each repo in PRIVATE_TEST_REPOS[project]: find remote branch
+        (exact name, else containing ``code``)
+      - ff-only (or clean merge) into ``main``; delete remote branch on success
+      - on conflict: log only — never fail purge/destroy
+
+    Returns human log lines (empty until implemented).
+    """
+    repos = PRIVATE_TEST_REPOS.get(project.lower(), ())
+    if not repos:
+        return []
+    label = branch or code
+    mode = "dry-run" if dry_run else "todo"
+    return [
+        f"private-suite merge {mode}: {repo} branch~{label} → main "
+        f"(not implemented yet; see private-test-repos.md)"
+        for repo in repos
+    ]
+
+
 def run_purge(
     *,
     min_days: int = DEFAULT_DAYS,
@@ -243,6 +281,11 @@ def run_purge(
                     f"{row['from']} → {row['to']}",
                     file=sys.stderr,
                 )
+            # Private suite branches → main (non-fatal). See private-test-repos.md.
+            for line in merge_private_test_branches_for_card(
+                project, code, dry_run=dry_run
+            ):
+                print(f"workvm-host-card-purge-done: {line}", file=sys.stderr)
             ok, detail = destroy_card(project, code, dry_run=dry_run)
             if ok:
                 purged += 1

@@ -69,7 +69,7 @@ Do **not** approve PRs and do **not** move the card. Write `olie/cards/os-575/re
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word; prefer `{"message":"…","paths":[…]}` so Finalize does not `git add -A` leftover fixtures/snapshots). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones (and dirty private suite `olie-front-tests` when present), also write `finalize-commits.json` (one conventional message per dirty directory — same as author; **api-main** scope = one `[a-z]+` word; prefer `{"message":"…","paths":[…]}` so Finalize does not `git add -A` leftover fixtures/snapshots). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format commit + push (private suite: commit+push only, no company PR) + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
 
 ## 5. Scoreboard
 
