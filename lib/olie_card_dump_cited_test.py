@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import dev_funnel
 from olie_card_dump import (
     cited_card_targets,
     cited_stage_row,
@@ -151,6 +152,31 @@ class CardDumpCitedTest(unittest.TestCase):
             self.assertIn("DOP-1140", text)
             self.assertIn("Validação", text)
             self.assertIn("Do not MCP", text)
+
+    def test_cited_stage_prefers_dev_funnel_over_support(self) -> None:
+        funnel = dev_funnel.load("olie")
+        row = cited_stage_row(
+            {
+                "code": "OS-575",
+                "name": "texto",
+                "funnel_steps": [
+                    {
+                        "id": 1558,
+                        "name": "Em andamento",
+                        "project_funnel_id": 304,
+                    },
+                    {
+                        "id": 1452,
+                        "name": "QA/CR",
+                        "project_funnel_id": 286,
+                    },
+                ],
+            },
+            "now",
+            funnel,
+        )
+        self.assertEqual(row["stage"], "QA/CR")
+        self.assertEqual(row["stage_id"], 1452)
 
 
 if __name__ == "__main__":

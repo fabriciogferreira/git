@@ -171,29 +171,50 @@ def slim_tags(project: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
-    """Keep only fields the agent/pre-qa contract needs (see teste.json shape)."""
+def _int_or_none(value: Any) -> int | None:
+    try:
+        if value is None or value == "":
+            return None
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def catalog_funnel_steps(project: dict[str, Any], funnel: Any) -> list[dict[str, Any]]:
+    """Keep dump-funnel steps; ignore other funnels on the same card.
+
+    Problema: OS-575 fica em QA/CR no Dev - Olie Principal e em Em andamento
+    no funil Olie - Suporte. Validar todas as funnel_steps contra o catálogo
+    Dev abortava o Card Spec (`1558` fora de 1448–1455).
+    """
+    catalog_fid = int(funnel.FUNNEL_ID)
     step_ids = funnel.STEP_IDS
     id_to_name = funnel.ID_TO_NAME
-    docs_form_id = funnel.DOCS_FORM_ID
     steps_out: list[dict[str, Any]] = []
     for step in project.get("funnel_steps") or []:
         if not isinstance(step, dict):
             continue
-        sid = step.get("id")
-        try:
-            sid_i = int(sid)
-        except (TypeError, ValueError):
+        sid_i = _int_or_none(step.get("id"))
+        if sid_i is None:
+            continue
+        pfid_i = _int_or_none(step.get("project_funnel_id"))
+        if pfid_i is not None and pfid_i != catalog_fid:
             continue
         if sid_i not in step_ids:
             raise SystemExit(
                 f"error: current funnel_step id {sid_i} ({step.get('name')!r}) "
                 f"is not in {funnel.FUNNEL_NAME} catalog {sorted(step_ids)}"
             )
-        # Keep live step object; annotate catalog name for humans
         slim_step = dict(step)
         slim_step["catalog_name"] = id_to_name.get(sid_i)
         steps_out.append(slim_step)
+    return steps_out
+
+
+def slim_project(project: dict[str, Any], funnel: Any) -> dict[str, Any]:
+    """Keep only fields the agent/pre-qa contract needs (see teste.json shape)."""
+    docs_form_id = funnel.DOCS_FORM_ID
+    steps_out = catalog_funnel_steps(project, funnel)
 
     docs_blocks: list[dict[str, Any]] = []
     if docs_form_id is not None:
@@ -285,8 +306,15 @@ def cited_card_targets(texts: list[str], *, self_code: str = "") -> list[str]:
     return found
 
 
-def cited_stage_row(project: dict[str, Any], dumped_at: str) -> dict[str, Any]:
-    steps = project.get("funnel_steps") or []
+def cited_stage_row(
+    project: dict[str, Any],
+    dumped_at: str,
+    funnel: Any | None = None,
+) -> dict[str, Any]:
+    if funnel is not None:
+        steps = catalog_funnel_steps(project, funnel)
+    else:
+        steps = project.get("funnel_steps") or []
     step = steps[0] if steps and isinstance(steps[0], dict) else {}
     stage = step.get("catalog_name") or step.get("name") or ""
     return {
@@ -379,9 +407,18 @@ def refresh_cited_card_folder(
     cards_root: Path,
     project: dict[str, Any],
     dumped_at: str,
+    funnel: Any | None = None,
 ) -> dict[str, Any]:
     """Refresh stage on disk. Full dumps keep notebook/media/prs; others stay stage-only."""
-    row = cited_stage_row(project, dumped_at)
+    row = cited_stage_row(project, dumped_at, funnel)
+    if funnel is not None:
+        catalog_steps = catalog_funnel_steps(project, funnel)
+    else:
+        catalog_steps = [
+            step
+            for step in (project.get("funnel_steps") or [])
+            if isinstance(step, dict)
+        ]
     code = row.get("code") or ""
     if not code:
         row["error"] = "cited card has no code"
@@ -402,7 +439,7 @@ def refresh_cited_card_folder(
                 slim = {}
             proj = slim.get("project") if isinstance(slim, dict) else None
             if isinstance(proj, dict):
-                steps = project.get("funnel_steps") or []
+                steps = catalog_steps
                 if steps:
                     proj["funnel_steps"] = steps
                     slim["project"] = proj
@@ -421,7 +458,7 @@ def refresh_cited_card_folder(
             "description": project.get("description"),
             "parent_id": project.get("parent_id"),
             "children": [],
-            "funnel_steps": project.get("funnel_steps") or [],
+            "funnel_steps": catalog_steps,
             "tags": [],
             "all_forms_answers": [],
         }
@@ -1444,7 +1481,7 @@ def dump_card(
                         else None
                     )
                     if isinstance(cited_proj, dict):
-                        row = cited_stage_row(cited_proj, dumped_at)
+                        row = cited_stage_row(cited_proj, dumped_at, funnel)
                         cited_rows.append(row)
                         if row.get("code"):
                             cited_codes.append(str(row["code"]))
@@ -1460,7 +1497,9 @@ def dump_card(
                 cited_proj = cited_details.get("project") or cited_details
                 if not isinstance(cited_proj, dict):
                     raise RuntimeError("cited card payload missing")
-                row = refresh_cited_card_folder(cards_root, cited_proj, dumped_at)
+                row = refresh_cited_card_folder(
+                    cards_root, cited_proj, dumped_at, funnel
+                )
                 cited_rows.append(row)
                 listed = str(row.get("code") or "").strip().upper()
                 if listed:

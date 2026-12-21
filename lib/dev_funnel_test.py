@@ -100,6 +100,71 @@ class DevFunnelCatalogTest(unittest.TestCase):
         self.assertEqual(tags[0]["project_funnel_id"], 333)
         self.assertEqual(tags[0]["pivot"]["funnel_tag_id"], 1001)
 
+    def test_slim_olie_ignores_support_funnel_step(self) -> None:
+        funnel = dev_funnel.load("olie")
+        payload = slim_project(
+            {
+                "id": "os",
+                "code": "OS-575",
+                "name": "texto",
+                "description": "",
+                "parent_id": None,
+                "funnel_steps": [
+                    {
+                        "id": 1558,
+                        "name": "Em andamento",
+                        "project_funnel_id": 304,
+                    },
+                    {
+                        "id": 1452,
+                        "name": "QA/CR",
+                        "project_funnel_id": 286,
+                    },
+                ],
+                "all_forms_answers": [],
+            },
+            funnel,
+        )
+        steps = payload["project"]["funnel_steps"]
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(steps[0]["id"], 1452)
+        self.assertEqual(steps[0]["catalog_name"], "QA/CR")
+
+    def test_slim_olie_only_support_funnel_does_not_abort(self) -> None:
+        funnel = dev_funnel.load("olie")
+        payload = slim_project(
+            {
+                "funnel_steps": [
+                    {
+                        "id": 1558,
+                        "name": "Em andamento",
+                        "project_funnel_id": 304,
+                    }
+                ],
+                "all_forms_answers": [],
+            },
+            funnel,
+        )
+        self.assertEqual(payload["project"]["funnel_steps"], [])
+
+    def test_slim_olie_unknown_dev_step_still_rejects(self) -> None:
+        funnel = dev_funnel.load("olie")
+        with self.assertRaises(SystemExit) as ctx:
+            slim_project(
+                {
+                    "funnel_steps": [
+                        {
+                            "id": 9999,
+                            "name": "Etapa nova",
+                            "project_funnel_id": 286,
+                        }
+                    ],
+                    "all_forms_answers": [],
+                },
+                funnel,
+            )
+        self.assertIn("Dev - Olie Principal", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

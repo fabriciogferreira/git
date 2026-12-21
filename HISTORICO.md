@@ -1,5 +1,11 @@
 # Histórico
 
+## Card Spec: dump recusa etapa de outro funil no mesmo card
+
+- **problema:** no OS-575 o menu **Card Spec** saía com `current funnel_step id 1558 ('Em andamento') is not in Dev - Olie Principal catalog`. O card está em **QA/CR** (`1452`) no funil Dev (`286`) e em **Em andamento** (`1558`) no funil **Olie - Suporte** (`304`). `slim_project` validava todas as `funnel_steps` contra o catálogo Dev. O caso L/T em HISTORICO (“catálogo de funil por projeto”) era outro: projeto errado, não segundo funil no mesmo card Olie.
+- **por que é um problema:** todo card OS- (ou outro prefixo) ligado também ao Dev - Olie Principal quebrava Card Spec / dump do Open; colleague-review e correction paravam em Spec ausente.
+- **resolvido como:** `catalog_funnel_steps` em `lib/olie_card_dump.py` ignora `project_funnel_id` de outro funil e só valida/grava a etapa do catálogo do `--project`. Cited stage (`cited_stage_row` / `refresh_cited_card_folder`) usa o mesmo filtro, senão `steps[0]` podia ser Em andamento. Etapa desconhecida **no** funil Dev continua abortando. Testes em `lib/dev_funnel_test.py` e `lib/olie_card_dump_cited_test.py`.
+
 ## Mutation: sem baseline separado por *Test.php
 
 - **problema:** o medidor rodava `php artisan test` em cada via antes do `pest --mutate`. O Pest já reexecuta a suíte e não muta se o exit for ≠ 0. O score lia `baseline/*.log`; packed vermelho sem UNTESTED virava `pass` 100%.
