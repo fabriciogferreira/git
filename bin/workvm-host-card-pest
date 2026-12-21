@@ -7,7 +7,8 @@
 # agent-docker --container app esperava o bridge até timeout. Locav Pest
 # usa o mesmo sandbox tests-<code>-0 que lib/tests/run.py.
 # Problema (2026-11-16): no jarvis nproc=24; --processes≥23 mata workers
-# com SIGSEGV (exit 139). Default teto 22; override WORKVM_HOST_CARD_PEST_PROCESSES.
+# com SIGSEGV (exit 139). Teto antigo 22.
+# 2026-12-21: CPU i9-13900K nproc=32. Default teto 31; override WORKVM_HOST_CARD_PEST_PROCESSES.
 # Problema (2026-11-23): artisan test rejeita --ci ("option does not exist");
 # compose do card/sandbox pode ter PEST_TIA_LOCALLY=1, que encolhe a suite
 # sem --ci. Regressão: não passar --ci; forçar PEST_TIA_LOCALLY=0 no exec.
@@ -43,9 +44,9 @@ workvm-host-card-pest — Pest no stack do host-card (Olie) ou sandbox (Locav)
   workvm-host-card-pest --project olie|locav --code <CODE> [--] [args…]
 
 Olie (compose app):
-  Defaults: --compact --parallel --processes=min(nproc,22)
+  Defaults: --compact --parallel --processes=min(nproc,31)
   (sem --recreate-databases: reusa testing_* + checksums; ~2 min no jarvis)
-  (teto 22: ≥23 segfaulta no jarvis; override WORKVM_HOST_CARD_PEST_PROCESSES)
+  (teto 31; override WORKVM_HOST_CARD_PEST_PROCESSES)
   (não passa --ci: artisan rejeita; TIA off via PEST_TIA_LOCALLY=0 no exec)
   Opt-in frio: passe --recreate-databases (aí o wrapper apaga checksums)
   Env forçado: DB_DATABASE=testing_*, APP_ENV=testing, PEST_TIA_LOCALLY=0, …
@@ -166,8 +167,8 @@ fi
 
 nproc_count="$(nproc)"
 default_procs="$nproc_count"
-if [ "$nproc_count" -gt 22 ]; then
-    default_procs=22
+if [ "$nproc_count" -gt 31 ]; then
+    default_procs=31
 fi
 procs="${WORKVM_HOST_CARD_PEST_PROCESSES:-$default_procs}"
 

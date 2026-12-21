@@ -498,13 +498,26 @@ workvm_sandbox_project_render_compose() {
     } >"$compose_dir/.env"
 
     # Sem cpus/mem_limit no YAML — CFS do host rateia (igual host-card).
+    # Mutation: mem 15g (SB_MEM) com cpus=0 — tira só o teto de CPU.
     if [ "$uncapped" -eq 1 ]; then
         local f
         for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.*.yml; do
             [ -f "$f" ] || continue
-            sed -i -E '/^[[:space:]]*(mem_limit|cpus):/d' "$f"
+            sed -i -E '/^[[:space:]]*(mem_limit|memswap_limit|cpus):/d' "$f"
         done
         workvm_sandbox_log "sandbox $id sem cpus/mem_limit (uncapped)"
+    else
+        local f
+        for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.*.yml; do
+            [ -f "$f" ] || continue
+            if [ "$cpus" = "0" ]; then
+                sed -i -E '/^[[:space:]]*cpus:/d' "$f"
+            fi
+            if [ "$mem" = "0" ]; then
+                sed -i -E '/^[[:space:]]*(mem_limit|memswap_limit):/d' "$f"
+            fi
+        done
+        workvm_sandbox_log "sandbox $id mem=$mem cpus=$cpus"
     fi
 
     if declare -F workvm_sandbox_meta_set >/dev/null; then

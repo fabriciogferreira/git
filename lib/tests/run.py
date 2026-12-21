@@ -15,6 +15,7 @@ Modos:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import queue
@@ -215,6 +216,83 @@ def tip_and_dirty(repo: Path) -> tuple[str, bool]:
     tip = git(repo, "rev-parse", "--short=12", "HEAD").stdout.strip()
     dirty = bool(git(repo, "status", "--porcelain").stdout.strip())
     return tip, dirty
+
+
+def worktree_fingerprint(repo: Path) -> str:
+    """Hash of HEAD + working tree so a green Pest can be reused on re-run."""
+    digest = hashlib.sha256()
+    head = git(repo, "rev-parse", "HEAD")
+    digest.update((head.stdout if head.returncode == 0 else "").encode())
+    diff = git(repo, "diff", "HEAD")
+    digest.update(b"\0diff\0")
+    digest.update((diff.stdout if diff.returncode == 0 else "").encode())
+    untracked = git(repo, "ls-files", "--others", "--exclude-standard", "-z")
+    digest.update(b"\0untracked\0")
+    if untracked.returncode == 0:
+        for rel in untracked.stdout.split("\0"):
+            if not rel:
+                continue
+            digest.update(rel.encode())
+            digest.update(b"\0")
+            path = repo / rel
+            if path.is_file():
+                try:
+                    digest.update(path.read_bytes())
+                except OSError:
+                    digest.update(b"?")
+            digest.update(b"\0")
+    return digest.hexdigest()[:16]
+
+
+PEST_REUSE_REASON = "já passou nesta árvore; Pest não reexecutado"
+
+
+def previous_full_pest_pass(out_root: Path, api_name: str) -> dict[str, Any] | None:
+    path = out_root / "latest.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if data.get("mode") != "full":
+        return None
+    for row in data.get("repos") or []:
+        if (
+            row.get("name") == api_name
+            and row.get("runner") == "pest"
+            and row.get("status") == "pass"
+        ):
+            return row
+    return None
+
+
+def pest_pass_reusable(
+    prev: dict[str, Any] | None,
+    *,
+    tip: str,
+    dirty: bool,
+    fingerprint: str,
+) -> bool:
+    if not prev or prev.get("tip") != tip:
+        return False
+    prev_fp = prev.get("fingerprint")
+    if prev_fp:
+        return prev_fp == fingerprint
+    # Artefato antigo sem fingerprint: mesmo tip e mesmo dirty.
+    return bool(prev.get("dirty")) == dirty
+
+
+def reuse_previous_pest_pass(prev: dict[str, Any], res: dict[str, Any], fingerprint: str) -> None:
+    res["status"] = "pass"
+    res["runner"] = "pest"
+    res["reason"] = PEST_REUSE_REASON
+    res["exit_code"] = 0
+    res["fingerprint"] = fingerprint
+    res["reused"] = True
+    if prev.get("summary") is not None:
+        res["summary"] = prev["summary"]
+    res["failures"] = prev.get("failures") or []
+    if prev.get("log"):
+        res["log"] = prev["log"]
 
 
 # --- runners -----------------------------------------------------------------
@@ -435,7 +513,7 @@ def pest_procs() -> str:
     env = os.environ.get("WORKVM_HOST_CARD_PEST_PROCESSES")
     if env:
         return env
-    return str(min(os.cpu_count() or 1, 22))
+    return str(min(os.cpu_count() or 1, 31))
 
 
 def _container_running(name: str) -> bool:
@@ -1421,19 +1499,42 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
             res["reason"] = "repo não alterado pelo card"
             log(f"[{name}] skipped: {res['reason']}")
             continue
-        log(f"[{name}] rodando ({kind}, {len(paths)} arquivo(s) alterado(s))...")
         started = time.time()
         if kind == "pest":
-            run_pest(ctx, repo_dir, paths, res)
-        elif kind == "e2e":
-            run_e2e(ctx, paths, fronts_changed, res)
-        elif kind in ("e2e_tv_front", "e2e_tv_meet"):
-            front_key = "televisao-front" if kind == "e2e_tv_front" else "televisao-meet-front"
-            run_e2e_tv(ctx, name, kind, paths, bool(info.get(front_key, {}).get("paths")), res)
-        elif kind in ("bun_lint", "biome", "bun_test"):
-            run_bun_cmd(ctx, name, repo_dir, paths, res, kind)
+            fingerprint = (
+                worktree_fingerprint(repo_dir) if (repo_dir / ".git").exists() else ""
+            )
+            res["fingerprint"] = fingerprint
+            api_name = PEST_API_REPO.get(ctx.project, "api-main")
+            prev = previous_full_pest_pass(ctx.run_dir.parent, api_name)
+            force = os.environ.get("WORKVM_TESTS_FORCE_PEST") == "1"
+            if (
+                ctx.mode == "full"
+                and not force
+                and pest_pass_reusable(
+                    prev,
+                    tip=str(res.get("tip") or ""),
+                    dirty=bool(res.get("dirty")),
+                    fingerprint=fingerprint,
+                )
+            ):
+                reuse_previous_pest_pass(prev or {}, res, fingerprint)
+                log(f"[{name}] skip Pest: {PEST_REUSE_REASON}")
+            else:
+                log(f"[{name}] rodando ({kind}, {len(paths)} arquivo(s) alterado(s))...")
+                run_pest(ctx, repo_dir, paths, res)
+                res["fingerprint"] = fingerprint
         else:
-            run_node(ctx, kind, name, repo_dir, paths, res)
+            log(f"[{name}] rodando ({kind}, {len(paths)} arquivo(s) alterado(s))...")
+            if kind == "e2e":
+                run_e2e(ctx, paths, fronts_changed, res)
+            elif kind in ("e2e_tv_front", "e2e_tv_meet"):
+                front_key = "televisao-front" if kind == "e2e_tv_front" else "televisao-meet-front"
+                run_e2e_tv(ctx, name, kind, paths, bool(info.get(front_key, {}).get("paths")), res)
+            elif kind in ("bun_lint", "biome", "bun_test"):
+                run_bun_cmd(ctx, name, repo_dir, paths, res, kind)
+            else:
+                run_node(ctx, kind, name, repo_dir, paths, res)
         res["duration_s"] = round(time.time() - started, 1)
         if res["status"] in ("fail", "error"):
             res["tail"] = tail(Path(res["log"])) if res.get("log") else []

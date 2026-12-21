@@ -2,7 +2,7 @@
 
 Regression gate for **every repo the card changed**, **before** `~/git/locav/prompts/finalize.md`: Pest full suite (`LocavApi`) and `bun run lint` (`locav-front`). Applies to any card that changed one of them — not only backend.
 
-**You do not run the suites.** The user runs **Tests** in `~/git/manager.sh` (→ `actions/tests.sh` → `bin/workvm-host-card-tests`). That writes one artifact for all repos and upserts the XDG pest ledger when `LocavApi` is green.
+**You do not run the suites.** The user runs **Tests** in `~/git/manager.sh` (→ `actions/tests.sh` → `bin/workvm-host-card-tests`). That writes one artifact for all repos and upserts the XDG pest ledger when `LocavApi` is green. A later **Tests** re-run skips Pest when the previous full run already passed it and the API tree is unchanged; other changed repos still run. Force with `WORKVM_TESTS_FORCE_PEST=1`.
 
 Contract: `~/git/lib/tests/ARTIFACT.md`  
 Ledger: `~/.local/share/project-card-manager/ledgers/locav/pest-ledger.md`  

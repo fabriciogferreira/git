@@ -30,7 +30,7 @@ workvm_sandbox_strip_compose_resource_limits() {
     local f
     for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.yml "$compose_dir"/compose.*.yml; do
         [ -f "$f" ] || continue
-        sed -i -E '/^[[:space:]]*(mem_limit|cpus):/d' "$f"
+        sed -i -E '/^[[:space:]]*(mem_limit|memswap_limit|cpus):/d' "$f"
     done
 }
 

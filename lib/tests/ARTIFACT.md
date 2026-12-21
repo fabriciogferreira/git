@@ -86,4 +86,5 @@ os repos alterados verdes. `error` não é verde: avisar o usuário, não gravar
 
 1. Usuário: manager → **Tests** (ou **Test Changed** para smoke).
 2. Script grava o artefato; Pest verde faz upsert no ledger XDG (`sha:` tip).
-3. Agente: `pass` → docs + Pre-QA; `needs_work` → corrige `failures`/log; `error` → avisa o usuário (ambiente).
+3. Re-run de **Tests** (modo full, todos os projetos): se o repo Pest da corrida full anterior já está `pass` e a árvore da API não mudou (tip + fingerprint do worktree), o Pest **não** roda de novo. O `repos[]` reaproveita `pass` com `reason` `já passou nesta árvore; Pest não reexecutado`. Os outros repos alterados continuam rodando. Force: `WORKVM_TESTS_FORCE_PEST=1`. **Test Changed** não reaproveita.
+4. Agente: `pass` → docs + Pre-QA; `needs_work` → corrige `failures`/log; `error` → avisa o usuário (ambiente).

@@ -8,6 +8,7 @@ import {
     ensureZeroFirstPaymentCouponFixture,
     openHireSubscriptionWizard,
     subscriptionWizardRoot,
+    workFrameSubdomain,
     zeroTotalNoCardBanner,
 } from '../helpers/zero-first-payment-coupon'
 
@@ -29,11 +30,11 @@ test.describe('DOP-1179 zero first payment coupon', () => {
     test.describe.configure({ timeout: 180_000 })
 
     test.beforeAll(() => {
-        ensureZeroFirstPaymentCouponFixture('devframe')
+        ensureZeroFirstPaymentCouponFixture(workFrameSubdomain())
     })
 
     test.beforeEach(async ({ page }) => {
-        ensureZeroFirstPaymentCouponFixture('devframe')
+        ensureZeroFirstPaymentCouponFixture(workFrameSubdomain())
         await loginAsE2EUser(page)
     })
 

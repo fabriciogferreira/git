@@ -1,0 +1,3 @@
+| Test file | Result | Notes |
+| --- | --- | --- |
+| `tests/Feature/StepRestriction/StepRestrictionCrudTest.php` | `equivalent` | DOP-1140. Remaining StoreStepRestriction neighbors on lines the persist suite already executes: L109 `==` vs `===` compares restriction_type strings (`status`); L280 `!=` vs `!==` compares the same string types after enum/string normalize; L285 drops `(int)` on Eloquent `target_tag_id`, which is already an integer, and the left side is already cast. True equivalents. ids: `ce28b8ebeffc517b`, `bd24febc9facc0ec`, `cd042af2df211d52`. sha:752dccba81cb+5224122d5779+09b5cb36b56a+be99ff163304 |

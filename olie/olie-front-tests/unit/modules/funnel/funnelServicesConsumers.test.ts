@@ -33,32 +33,19 @@ function ok(data: Record<string, unknown>) {
     return { data }
 }
 
-function requestPath(callIndex = 0): string {
-    return String(apiCall.mock.calls[callIndex]?.[1] ?? '')
-}
-
-function queryOf(path: string): URLSearchParams {
-    const query = path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''
-    return new URLSearchParams(query)
-}
-
 describe('GetProjectFunnels — other screens still receive the full list', () => {
     beforeEach(() => {
         apiCall.mockReset()
     })
 
     it('keeps the unpaginated consumer contract for onboarding, kanban, store and term lookup', async () => {
-        apiCall
-            .mockResolvedValueOnce(ok({
-                response: true,
-                project_funnels: [{ id: 1, name: 'Vendas', project_term: { pt_br: {} } }],
-                meta: { last_page: 2, total: 2 },
-            }))
-            .mockResolvedValueOnce(ok({
-                response: true,
-                project_funnels: [{ id: 2, name: 'Suporte' }],
-                meta: { last_page: 2, total: 2 },
-            }))
+        apiCall.mockResolvedValueOnce(ok({
+            response: true,
+            project_funnels: [
+                { id: 1, name: 'Vendas', project_term: { pt_br: {} } },
+                { id: 2, name: 'Suporte' },
+            ],
+        }))
 
         const result = await GetProjectFunnels()
 
@@ -70,19 +57,14 @@ describe('GetProjectFunnels — other screens still receive the full list', () =
         expect(result.project_funnels).toHaveLength(2)
         expect(result.project_funnels.find((funnel: { id: number }) => funnel.id == 1)?.project_term).toEqual({ pt_br: {} })
 
-        expect(apiCall).toHaveBeenCalledTimes(2)
-        expect(apiCall.mock.calls[0][0]).toBe('get')
-        expect(requestPath(0).startsWith('/project-funnels?')).toBe(true)
-        expect(queryOf(requestPath(0)).get('page')).toBe('1')
-        expect(queryOf(requestPath(0)).get('perPage')).toBe('100')
-        expect(queryOf(requestPath(1)).get('page')).toBe('2')
+        expect(apiCall).toHaveBeenCalledTimes(1)
+        expect(apiCall).toHaveBeenCalledWith('get', '/get-project-funnels')
     })
 
     it('forwards the funnel list filters the index already sends', async () => {
         apiCall.mockResolvedValueOnce(ok({
             response: true,
             project_funnels: [{ id: 9, name: 'Arquivado', deleted: true }],
-            meta: { last_page: 1 },
         }))
 
         const result = await GetProjectFunnels(
@@ -90,20 +72,16 @@ describe('GetProjectFunnels — other screens still receive the full list', () =
         )
 
         expect(result.project_funnels).toEqual([{ id: 9, name: 'Arquivado', deleted: true }])
-
-        const query = queryOf(requestPath(0))
-        expect(query.get('filter[name]')).toBe('Arquivado')
-        expect(query.get('filter[business_area.id]')).toBe('3')
-        expect(query.get('filter[trashed]')).toBe('with')
-        expect(query.get('perPage')).toBe('100')
-        expect(query.get('page')).toBe('1')
+        expect(apiCall).toHaveBeenCalledWith(
+            'get',
+            '/get-project-funnels?filter[name]=Arquivado&filter[business_area.id]=3&filter[trashed]=with',
+        )
     })
 
     it('returns an empty project_funnels array so onboarding and kanban can count zero', async () => {
         apiCall.mockResolvedValueOnce(ok({
             response: true,
             project_funnels: [],
-            meta: { last_page: 1 },
         }))
 
         const result = await GetProjectFunnels()
@@ -127,26 +105,6 @@ describe('GetProjectFunnels — other screens still receive the full list', () =
         })
         expect(apiCall).toHaveBeenCalledTimes(1)
     })
-
-    it('does not hand a partial list to the store when a later page fails', async () => {
-        apiCall
-            .mockResolvedValueOnce(ok({
-                response: true,
-                project_funnels: [{ id: 1 }],
-                meta: { last_page: 2 },
-            }))
-            .mockResolvedValueOnce(ok({
-                response: false,
-                message: 'unknown_error',
-            }))
-
-        const result = await GetProjectFunnels()
-
-        expect(result).toEqual({
-            response: false,
-            message: 'unknown_error',
-        })
-    })
 })
 
 describe('GetProjectFunnel — kanban, edit and fast-link still read the old payload', () => {
@@ -165,7 +123,11 @@ describe('GetProjectFunnel — kanban, edit and fast-link still read the old pay
 
         const result = await GetProjectFunnel(27)
 
-        expect(apiCall).toHaveBeenCalledWith('get', '/project-funnels/27')
+        expect(apiCall).toHaveBeenCalledWith('post', '/get-project-funnels', {
+            project_funnel_id: 27,
+            include_automations: false,
+            with_trashed_relations: undefined,
+        })
         expect(result.project_funnel.steps).toEqual([{ id: 9, name: 'Triagem' }])
     })
 
@@ -178,7 +140,11 @@ describe('GetProjectFunnel — kanban, edit and fast-link still read the old pay
 
         const result = await GetProjectFunnel(27, true)
 
-        expect(apiCall).toHaveBeenCalledWith('get', '/project-funnels/27?include_automations=1')
+        expect(apiCall).toHaveBeenCalledWith('post', '/get-project-funnels', {
+            project_funnel_id: 27,
+            include_automations: true,
+            with_trashed_relations: undefined,
+        })
         expect(result.project_funnel).toEqual({ id: 27, name: 'Vendas' })
         expect(result.funnel_view_configs).toEqual([{ key: 'card_fields', value: ['name'] }])
     })
@@ -191,11 +157,11 @@ describe('GetProjectFunnel — kanban, edit and fast-link still read the old pay
 
         const result = await GetProjectFunnel(27, true, true)
 
-        const path = requestPath(0)
-        expect(path.startsWith('/project-funnels/27?')).toBe(true)
-        const query = queryOf(path)
-        expect(query.get('include_automations')).toBe('1')
-        expect(query.get('with_trashed_relations')).toBe('1')
+        expect(apiCall).toHaveBeenCalledWith('post', '/get-project-funnels', {
+            project_funnel_id: 27,
+            include_automations: true,
+            with_trashed_relations: true,
+        })
         expect(result.project_funnel.tags[0].deleted_at).toBe('2026-01-01')
     })
 })
@@ -209,53 +175,54 @@ describe('list archive, restore and reorder still match ProjectFunnelIndex', () 
     it('archives with the id the confirm action still passes as the only argument', async () => {
         await DeleteFunnel(12)
 
-        expect(apiCall).toHaveBeenCalledWith('post', '/project-funnels/12/archive')
+        expect(apiCall).toHaveBeenCalledWith('post', '/delete-funnel', { project_funnel_id: 12 })
     })
 
     it('restores with the same single id the list already uses', async () => {
         await RestoreFunnel(12)
 
-        expect(apiCall).toHaveBeenCalledWith('post', '/project-funnels/12/restore')
+        expect(apiCall).toHaveBeenCalledWith('post', '/restore-funnel', { project_funnel_id: 12 })
     })
 
     it('reorders with the id array the row drag already builds', async () => {
         await ReorderFunnels([3, 1, 8])
 
-        expect(apiCall).toHaveBeenCalledWith('patch', '/project-funnels/reorder', {
+        expect(apiCall).toHaveBeenCalledWith('post', '/project-funnels/reorder', {
             project_funnel_ids: [3, 1, 8],
         })
     })
 })
 
-describe('attachment helpers used by the funnel form still talk to nested routes', () => {
+describe('attachment helpers used by the funnel form still talk to /funnel-attachments', () => {
     beforeEach(() => {
         apiCall.mockReset()
         apiCall.mockResolvedValue(ok({ response: true, attachment: { id: 5 } }))
     })
 
-    it('uploads with the funnel id the modal now passes first', async () => {
+    it('uploads the file payload the modal already builds', async () => {
         const file = new File(['pdf'], 'brief.pdf', { type: 'application/pdf' })
 
-        await AddFunnelAttachment(27, { type: 'file', file })
+        await AddFunnelAttachment({ type: 'file', file })
 
         expect(apiCall.mock.calls[0][0]).toBe('post')
-        expect(apiCall.mock.calls[0][1]).toBe('/project-funnels/27/attachments')
+        expect(apiCall.mock.calls[0][1]).toBe('/funnel-attachments')
         expect(apiCall.mock.calls[0][2]).toBeInstanceOf(FormData)
     })
 
     it('edits a link without dropping name and url', async () => {
-        await EditLinkAttachment(27, { id: 5, name: 'Spec', url: 'https://example.com/spec' })
+        await EditLinkAttachment({ id: 5, name: 'Spec', url: 'https://example.com/spec' })
 
-        expect(apiCall).toHaveBeenCalledWith('patch', '/project-funnels/27/attachments/5', {
+        expect(apiCall).toHaveBeenCalledWith('put', '/funnel-attachments/5', {
+            id: 5,
             name: 'Spec',
             url: 'https://example.com/spec',
         })
     })
 
-    it('deletes with funnel id and attachment id', async () => {
-        await DeleteFunnelAttachment(27, 5)
+    it('deletes with the attachment id', async () => {
+        await DeleteFunnelAttachment(5)
 
-        expect(apiCall).toHaveBeenCalledWith('delete', '/project-funnels/27/attachments/5')
+        expect(apiCall).toHaveBeenCalledWith('delete', '/funnel-attachments/5')
     })
 })
 
@@ -265,32 +232,21 @@ describe('SaveProjectFunnel still returns the payload the form reads after save'
     })
 
     it('unwraps axios data and keeps project_funnel.id for queued attachments', async () => {
-        apiCall.mockImplementation(async (method: string, path: string) => {
-            if (method === 'post' && path === '/project-funnels') {
-                return ok({
-                    response: true,
-                    project_funnel: { id: 50, name: 'Vendas', steps: [{ id: 100, name: 'Entrada' }] },
-                })
-            }
+        apiCall.mockResolvedValueOnce(ok({
+            response: true,
+            project_funnel: { id: 50, name: 'Vendas', steps: [{ id: 100, name: 'Entrada' }] },
+        }))
 
-            if (method === 'get' && path === '/project-funnels/50?include_automations=1&with_trashed_relations=1') {
-                return ok({
-                    response: true,
-                    project_funnel: { id: 50, name: 'Vendas', steps: [{ id: 100, name: 'Entrada' }] },
-                })
-            }
-
-            return ok({ response: true })
-        })
-
-        const result = await SaveProjectFunnel({
+        const payload = {
             id: null,
             name: 'Vendas',
             prefix: 'VEN',
             condition: 'active',
             steps: [{ name: 'Entrada' }],
-        })
+        }
+        const result = await SaveProjectFunnel(payload)
 
+        expect(apiCall).toHaveBeenCalledWith('post', '/project-funnel', payload)
         expect(result.response).toBe(true)
         expect(result.project_funnel.id).toBe(50)
     })

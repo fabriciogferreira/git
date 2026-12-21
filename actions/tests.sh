@@ -100,14 +100,14 @@ if [ ! -f "$HOST_CARD_TESTS_CMD" ]; then
     exit 1
 fi
 
-# Caps oficiais quando a env está vazia: e2e 12, Pest 22. Override livre.
-# Pest 22 = teto do workvm-host-card-pest no jarvis (≥23 SIGSEGV).
+# Caps oficiais quando a env está vazia: e2e 12, Pest 31. Override livre.
+# Pest 31 = teto do workvm-host-card-pest (i9-13900K, nproc=32).
 # e2e 12 = default do compose.e2e-host.yml (Olie e Televisão).
 if [ -z "${E2E_WORKERS:-}" ]; then
     E2E_WORKERS=12
 fi
 if [ -z "${WORKVM_HOST_CARD_PEST_PROCESSES:-}" ]; then
-    WORKVM_HOST_CARD_PEST_PROCESSES=22
+    WORKVM_HOST_CARD_PEST_PROCESSES=31
 fi
 export E2E_WORKERS
 export WORKVM_HOST_CARD_PEST_PROCESSES

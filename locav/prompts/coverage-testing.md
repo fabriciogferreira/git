@@ -11,7 +11,7 @@ Gates: cover 100% of in-scope executable hunks; **new/small** (≤80 executable 
 ## What the user does
 
 1. Manager → **Coverage** → project `locav` → card.
-2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = one sandbox (`--jobs auto`, Via packs=1, Pest `--parallel` com teto 18). Locav always uses the sandbox pool (host-card is shared-data-only / no app compose). First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1` (skips `skip_sha` + ratchet; pass still upserts). You still **do not** measure.
+2. Script measures (change-set, Via batches, `pest --coverage`, score, ledger upsert for **pass** rows). Default = one sandbox (`--jobs auto`, Via packs=1, Pest `--parallel` = nproc-1, no cap). Locav always uses the sandbox pool (host-card is shared-data-only / no app compose). First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1` (skips `skip_sha` + ratchet; pass still upserts). You still **do not** measure.
 3. User pastes the path to `latest.json` / `latest.md` (or asks you to open it).
 
 Default artifact path:

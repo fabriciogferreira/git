@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Aquecimento dos DBs Pest (testing_* + _test_1..N) após open/ensure.
-# Problema: 1º Tests clonava 22 workers no gate (~5 min, TIMINGS DOP-1301).
+# Problema: 1º Tests clonava os workers Pest no gate (~5 min, TIMINGS DOP-1301).
 # Este bin roda o warm em background; Tests espera o mesmo flock.
 set -euo pipefail
 
@@ -18,7 +18,7 @@ workvm-host-card-pest-db-prewarm — aquecer testing_*_test_1..N (Pest parallel)
       [--dry-run]     # só decide/log
       [--worker]      # modo nohup (flock -n)
 
-  procs = min(nproc,22) / WORKVM_HOST_CARD_PEST_PROCESSES
+  procs = min(nproc,31) / WORKVM_HOST_CARD_PEST_PROCESSES
   Opt-out: WORKVM_HOST_CARD_PEST_DB_PREWARM=0
   Lock: <card_dir>/pest-db-prewarm.lock
 EOF

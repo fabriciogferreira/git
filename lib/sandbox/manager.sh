@@ -81,12 +81,14 @@ workvm_sandbox_create() {
         return 1
     fi
 
-    # Default uncapped for every project (Coverage/Mutation: nproc-1 no host).
-    # Caps só via --mem/--cpus, WORKVM_SANDBOX_MEM/CPUS, ou
-    # WORKVM_SANDBOX_USE_PROJECT_LIMITS=1 (legado por plugin).
+    # Default uncapped, exceto mut-* (15g RAM). Coverage reusa profile
+    # mutation e continua uncapped. Caps via --mem/--cpus, WORKVM_SANDBOX_MEM,
+    # WORKVM_MUTATION_MEM, ou WORKVM_SANDBOX_USE_PROJECT_LIMITS=1.
     if [ -z "$mem_limit" ]; then
         if [ -n "${WORKVM_SANDBOX_MEM:-}" ]; then
             mem_limit="$WORKVM_SANDBOX_MEM"
+        elif [[ "$id" == mut-* ]]; then
+            mem_limit="${WORKVM_MUTATION_MEM:-15g}"
         elif [ "${WORKVM_SANDBOX_USE_PROJECT_LIMITS:-0}" = "1" ] \
             && declare -F workvm_sandbox_project_mem_limit >/dev/null; then
             mem_limit="$(workvm_sandbox_project_mem_limit "$profile")"

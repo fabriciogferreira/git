@@ -4,8 +4,8 @@ import { createE2EFunnelWithStepFormFlags } from '../helpers/project'
 import { ensureAppDocument } from '../helpers/page-storage'
 
 /**
- * Funnel list — archived filter after REST `GET /project-funnels`.
- * Seed helpers may still use legacy routes; this spec observes the list screen.
+ * Funnel list — archived filter after `GET /get-project-funnels`.
+ * Seed helpers may still use other routes; this spec observes the list screen.
  */
 
 const LIST_PATH = '/frame/funnels/list'
@@ -23,12 +23,14 @@ async function archiveFunnel(page: Page, funnelId: number) {
             if (!token) {
                 return 0
             }
-            const res = await fetch(`${apiUrl}/api/management/project-funnels/${id}/archive`, {
+            const res = await fetch(`${apiUrl}/api/management/delete-funnel`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
                     Accept: 'application/json',
+                    'Content-Type': 'application/json',
                 },
+                body: JSON.stringify({ project_funnel_id: id }),
             })
             return res.status
         },
@@ -44,7 +46,7 @@ async function searchFunnelList(page: Page, name: string) {
         try {
             return (
                 response.request().method() === 'GET' &&
-                /\/project-funnels\/?$/.test(new URL(response.url()).pathname)
+                /\/get-project-funnels\/?$/.test(new URL(response.url()).pathname)
             )
         } catch {
             return false
@@ -71,7 +73,7 @@ test.describe('funnel list archived filter', { tag: '@essential' }, () => {
             try {
                 return (
                     response.request().method() === 'GET' &&
-                    /\/project-funnels\/?$/.test(new URL(response.url()).pathname)
+                    /\/get-project-funnels\/?$/.test(new URL(response.url()).pathname)
                 )
             } catch {
                 return false
@@ -88,7 +90,7 @@ test.describe('funnel list archived filter', { tag: '@essential' }, () => {
                 const url = new URL(response.url())
                 return (
                     response.request().method() === 'GET' &&
-                    /\/project-funnels\/?$/.test(url.pathname) &&
+                    /\/get-project-funnels\/?$/.test(url.pathname) &&
                     url.searchParams.get('filter[trashed]') === 'with'
                 )
             } catch {

@@ -21,7 +21,7 @@ export const VALIDATION_ERRORS_TOAST =
 export const REPEATED_TAGS = VALIDATION_ERRORS_TOAST
 export const RESTRICTIONS_BTN = /Restrições|Restrictions/i
 export const RESTRICTIONS_MODAL = /Editar restrições da etapa|Edit .+ restrictions/i
-export const OBJECT_LIMIT_ALERT = /limite do plano foi atingido|não foi criado|atingindo o limite|atingido o limite|object limit/i
+export const OBJECT_LIMIT_ALERT = /Limite Excedido|limite de criação de funis|limite do plano foi atingido|não foi criado|atingindo o limite|atingido o limite|object limit/i
 export const DELETE_STEP_BTN = /^(Deletar|Delete)$/i
 
 function responsePath(response: Response): string {
@@ -32,38 +32,16 @@ function responsePath(response: Response): string {
     }
 }
 
-/** POST `/project-funnels` — REST create header. */
-export function isProjectFunnelCreate(response: Response) {
+/** POST `/project-funnel` — current configuration screen save (create and edit). */
+export function isProjectFunnelSave(response: Response) {
     return (
         response.request().method() === 'POST' &&
-        /\/project-funnels\/?$/.test(responsePath(response))
+        /\/project-funnel\/?$/.test(responsePath(response))
     )
 }
 
-/** PATCH `/project-funnels/{id}` — REST edit header (not reorder or nested). */
-export function isProjectFunnelHeaderUpdate(response: Response) {
-    return (
-        response.request().method() === 'PATCH' &&
-        /\/project-funnels\/\d+$/.test(responsePath(response))
-    )
-}
-
-/**
- * Header create/update of the configuration save. Nested writes (tags, steps)
- * happen after this response; use saveNewFunnel / saveEditedFunnel for the
- * full sequence.
- */
-export function isProjectFunnelSave(response: Response) {
-    return isProjectFunnelCreate(response) || isProjectFunnelHeaderUpdate(response)
-}
-
-function isFunnelRestWrite(response: Response) {
-    const method = response.request().method()
-    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) {
-        return false
-    }
-    const path = responsePath(response)
-    return path.includes('/project-funnels')
+function isFunnelScreenWrite(response: Response) {
+    return isProjectFunnelSave(response)
 }
 
 export async function openFunnelCreateScreen(page: Page) {
@@ -233,9 +211,8 @@ async function successToastVisible(page: Page): Promise<boolean> {
 }
 
 /**
- * REST save is many requests. Success returns the header create/update
- * response after the toast. Failure returns the first 4xx write (402/422).
- * 429 on a funnel write retries the click.
+ * Screen save is one POST `/project-funnel`. Success returns that response
+ * after the toast. Failure returns the 4xx save (402/422). 429 retries the click.
  */
 async function clickSaveUntilSettled(
     page: Page,
@@ -245,7 +222,7 @@ async function clickSaveUntilSettled(
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const collected: Response[] = []
         const onResponse = (response: Response) => {
-            if (isFunnelRestWrite(response)) {
+            if (isFunnelScreenWrite(response)) {
                 collected.push(response)
             }
         }
@@ -278,7 +255,7 @@ async function clickSaveUntilSettled(
             }
 
             if (!retry) {
-                throw new Error('project-funnels REST save did not settle')
+                throw new Error('project-funnel save did not settle')
             }
         } finally {
             page.off('response', onResponse)
@@ -286,7 +263,7 @@ async function clickSaveUntilSettled(
 
         await page.waitForTimeout(Math.min(5_000 * attempt, 20_000))
     }
-    throw new Error('project-funnels REST save still 429 after retries')
+    throw new Error('project-funnel save still 429 after retries')
 }
 
 export async function saveNewFunnel(page: Page) {

@@ -58,9 +58,9 @@ function authPayload(url: string, method: string): 'identify' | 'login' | 'user'
     return 'other'
 }
 
-function apiBody(url: string, method: string): Record<string, unknown> {
+function apiBody(url: string, method: string, requestBody?: string | null): Record<string, unknown> {
     const path = new URL(url).pathname
-    const funnelStub = stubbedProjectFunnelBody(url, method, FUNNELS)
+    const funnelStub = stubbedProjectFunnelBody(url, method, FUNNELS, requestBody)
     if (funnelStub) {
         return funnelStub
     }
@@ -131,7 +131,7 @@ async function stubSession(page: Page) {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(apiBody(request.url(), request.method())),
+            body: JSON.stringify(apiBody(request.url(), request.method(), request.postData())),
         })
     })
 }

@@ -47,8 +47,12 @@ Gates: só mutações **in-scope** (hunks do diff). Zero in-scope ou todas morta
 ## Fluxo
 
 1. Usuário: manager → **Mutation**. Replay sem skip: `bin/workvm-host-card-mutation --project … --code … --ignore-ledger` (ou `WORKVM_IGNORE_LEDGER=1` / `manager.sh --ignore-ledger`). Ignora `skip_sha` e muta o change-set como na primeira vez; pass ainda atualiza o ledger. `--all` continua sendo a árvore inteira.
-2. Script: change-set → **mutate packed** (default): suite efêmera `workvm-mutation` + `mutates(FQCN)` só no sandbox + um `pest --mutate --covered-only --parallel` (`nproc-1`, teto **18**; `lib/mutation/phpunit_temp.py`, `mutates_inject.py`). Sem baseline separado: o Pest já roda a suíte inicial e não muta se o exit for ≠ 0. O score lê `mutate/packed.log` (ou os logs `--class` se PACK=0 / HOST_SERIAL). Suíte inicial vermelha, infra, log vazio ou suíte verde sem `Mutations`/`Score` → `blocked`, nunca `pass` 100%. Inject **só** em vias Pest (`it`/`describe`/…). “No tests found” → `empty` no score. Fan-out do log para `mutate/<via>/<FQCN>.log`. Opt-out: `WORKVM_MUTATION_PACK=0` → 1 `--class` por run com dedupe `_by_class` + `flock`. → `latest.json` + upsert **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/mutation-ledger.md` (`olie`|`locav`|`televisao`).
-3. Agente: se `needs_work`, implementa kills (ou justifica equivalent via
-   `workvm-host-card agent-host … ledger-upsert`); **não** sobe sandbox nem
-   roda mutate; **não** `@` / `Path.write` o ledger XDG pelo Shell sandboxed.
+2. Script: change-set → **mutate packed** (default): suite efêmera `workvm-mutation` + `mutates(FQCN)` só no sandbox + um `pest --mutate --covered-only --parallel` (`nproc-1`; sandbox mem **15g**; `lib/mutation/phpunit_temp.py`, `mutates_inject.py`). Sem baseline separado: o Pest já roda a suíte inicial e não muta se o exit for ≠ 0. O score lê `mutate/packed.log` (ou os logs `--class` se PACK=0 / HOST_SERIAL). Suíte inicial vermelha, infra, log vazio ou suíte verde sem `Mutations`/`Score` → `blocked`, nunca `pass` 100%. Inject **só** em vias Pest (`it`/`describe`/…). “No tests found” → `empty` no score. Fan-out do log para `mutate/<via>/<FQCN>.log`. Opt-out: `WORKVM_MUTATION_PACK=0` → 1 `--class` por run com dedupe `_by_class` + `flock`. → `latest.json` + upsert **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/mutation-ledger.md` (`olie`|`locav`|`televisao`).
+3. Agente: se `needs_work`, trata **todo** o `in_scope_untested` no mesmo turno
+   (kills killable no hunk + `equivalent` verdadeiro via
+   `workvm-host-card agent-host … ledger-upsert`). Não pingar um mutante por
+   remedir nem perseguir o `%` packed. `--covered-only` é por mutante: vizinho
+   UNTESTED na linha já exercitada → classificar/upsert, sem outro teste
+   parecido. **Não** sobe sandbox nem roda mutate; **não** `@` / `Path.write`
+   o ledger XDG pelo Shell sandboxed.
 4. Usuário re-roda Mutation até `pass`.

@@ -149,7 +149,7 @@ front-only / sem `artisan` / `WORKVM_HOST_CARD_PREWARM=0`. Singleflight:
 
 **Pest-db prewarm (host-card Tests):** o mesmo ensure dispara
 `workvm-host-card-pest-db-prewarm` — warm de `testing_<card>` +
-`_test_1..N` (`N=min(nproc,22)`) em background. O 1º Tests espera
+`_test_1..N` (`N=min(nproc,31)`) em background. O 1º Tests espera
 `pest-db-prewarm.lock` e, com stamps alinhados, pula o clone (~5 min no
 DOP-1301). Clone a frio: com base saudável, `mysqldump` dentro de
 `olie-hc-mysql` a partir da base; `.sql.gz` do cache só quando este warm
@@ -169,7 +169,7 @@ O manager (`workvm-host-card-coverage`, default `--jobs auto`) usa **um**
 sandbox `cov-<code>-0` (profile `mutation` / PCOV), Via packs default **1**
 (`WORKVM_COVERAGE_VIA_PACKS`), `KEEP_POOL=1`, `PEST_TIA_LOCALLY=0`.
 `N = min(lotes_com_via, WORKVM_COVERAGE_JOBS|1)`. Dentro do slot: Pest
-`--parallel` com `nproc-1` e teto **18** (override `WORKVM_COVERAGE_PROCESSES`).
+`--parallel` com `nproc-1`, sem teto (override `WORKVM_COVERAGE_PROCESSES`).
 Sandbox Olie **sem** `cpus`/`mem_limit` (disputa o host). Pool **separado**
 de `mut-<code>-i`. Escape serial no host-card:
 `WORKVM_COVERAGE_HOST_SERIAL=1`. Escape destroy: `WORKVM_COVERAGE_KEEP_POOL=0`;
@@ -203,7 +203,7 @@ gera mutantes se o exit for ≠ 0. Suíte vermelha / infra / mutate incompleto
    aceita 1 path.
 2. `mutates(FQCN)` injetado **só no sandbox** (`lib/mutation/mutates_inject.py`);
    strip ao fim. **Não** commit no produto.
-3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` teto **18** (nunca
+3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` (sandbox mem **15g**; nunca
    `--processes=N`). Fan-out do log → `mutate/<via>/<FQCN>.log` para o score.
 4. Opt-out: `WORKVM_MUTATION_PACK=0` → legado 1 `--class` por run + dedupe
    `_by_class`. Multi-`--class` no mesmo pest continua **não** confiável.

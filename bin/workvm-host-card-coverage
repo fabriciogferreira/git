@@ -36,7 +36,7 @@ workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao
   ledger; mede o change-set como na primeira vez. Pass ainda atualiza o ledger.
 
   Default: um sandbox cov-<code>-0 (WORKVM_COVERAGE_JOBS|1), Via packs = 1
-  (WORKVM_COVERAGE_VIA_PACKS). Pest --parallel usa nproc-1 com teto 18
+  (WORKVM_COVERAGE_VIA_PACKS). Pest --parallel usa nproc-1, sem teto
   (override: WORKVM_COVERAGE_PROCESSES). Pool fica vivo (KEEP_POOL=1).
   Escape serial no host-card: WORKVM_COVERAGE_HOST_SERIAL=1.
   WORKVM_COVERAGE_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
@@ -285,7 +285,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
 
     # Temp phpunit: suite workvm-coverage (ParaTest = 1 path) + <source> só dos
     # app/*.php do batch (A1). Coverage via --coverage-clover (A2), sem tabela texto.
-    # Processos: nproc-1, teto 18 (mesmo OOM guard da Mutation; jarvis nproc=24).
+    # Processos: nproc-1, sem teto (igual Mutation). Host nproc é a fonte.
     # Override: WORKVM_COVERAGE_PROCESSES=N (=1 opt-out parallel).
     # Opt-out A1: WORKVM_COVERAGE_FULL_SOURCE=1. Opt-out A2 (texto): WORKVM_COVERAGE_TEXT=1.
     PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/phpunit_temp.py" "$ROOT/lib/coverage/phpunit_temp.py")"
@@ -314,11 +314,6 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
             n=$((host_n - 1))
         else
             n=1
-        fi
-        # Uncapped nproc-1 (23–24) preparava 23 testing DBs e ainda assim podia
-        # devolver "No tests found" + Clover 0% (DOP-1142) — score virava needs_work falso.
-        if [ "$n" -gt 18 ]; then
-            n=18
         fi
         printf '%s\n' "$n"
     }

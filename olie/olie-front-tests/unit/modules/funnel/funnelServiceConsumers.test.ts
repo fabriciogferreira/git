@@ -36,11 +36,11 @@ describe('FunnelService — automation picker keeps the frame-wide linked list',
         expect(result.attachments[0].funnel).toEqual({ id: 27, name: 'Vendas' })
     })
 
-    it('getAttachments now lists one funnel, which no remaining picker calls', async () => {
+    it('getAttachments lists one funnel through the current frame attachment route', async () => {
         apiCall.mockResolvedValueOnce({ response: true, attachments: [] })
 
         await service.getAttachments(27)
 
-        expect(apiCall).toHaveBeenCalledWith('GET', '/project-funnels/27/attachments')
+        expect(apiCall).toHaveBeenCalledWith('GET', '/funnel-attachments?project_funnel_id=27')
     })
 })

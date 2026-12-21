@@ -1413,7 +1413,7 @@ workvm_host_card_sandbox_prewarm_kick() {
 }
 
 # Dispara prewarm dos DBs Pest (_test_1..N) em background após ensure.
-# Problema: 1º Tests pagava ~5 min de mysqldump×22 (TIMINGS DOP-1301).
+# Problema: 1º Tests pagava ~5 min de mysqldump×N workers Pest (TIMINGS DOP-1301).
 # Uso: workvm_host_card_pest_db_prewarm_kick <project> <code>
 workvm_host_card_pest_db_prewarm_kick() {
     local project="$1"

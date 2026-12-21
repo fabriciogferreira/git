@@ -66,7 +66,7 @@ describe('StepAssistantService — operational consumers keep the old routes', (
     })
 })
 
-describe('StepAssistantService — nested CRUD the shared modal uses on both screens', () => {
+describe('StepAssistantService — CRUD the shared modal uses on both screens', () => {
     const service = new StepAssistantService(true)
 
     beforeEach(() => {
@@ -74,8 +74,8 @@ describe('StepAssistantService — nested CRUD the shared modal uses on both scr
         apiCall.mockResolvedValue({ response: true, assistant: { id: 'asst-2' } })
     })
 
-    it('creates on the nested collection and strips the immutable step id from the body', async () => {
-        await service.create(27, 9, {
+    it('creates on the step collection and keeps the payload the modal already sends', async () => {
+        const payload = {
             id: 'draft',
             name: 'Resumo',
             active: true,
@@ -89,25 +89,17 @@ describe('StepAssistantService — nested CRUD the shared modal uses on both scr
             created_at: '2026-01-01',
             updated_at: '2026-01-01',
             deleted_at: null,
-        })
+        }
+
+        await service.create(9, payload)
 
         expect(apiCall.mock.calls[0][0]).toBe('POST')
-        expect(apiCall.mock.calls[0][1]).toBe('/project-funnels/27/steps/9/assistants')
-        expect(apiCall.mock.calls[0][2]).toEqual({
-            name: 'Resumo',
-            active: true,
-            ai_agent_id: 'agent-1',
-            prompt: 'Resuma',
-            execute_on: 'moved',
-            result_as_media: true,
-            result_as_dynamic_form: {},
-            manual_execution_enabled: false,
-        })
-        expect(apiCall.mock.calls[0][2]).not.toHaveProperty('funnel_step_id')
+        expect(apiCall.mock.calls[0][1]).toBe('steps/9/assistants')
+        expect(apiCall.mock.calls[0][2]).toEqual(payload)
     })
 
-    it('updates and deletes on the nested item route the frame modal also resolves', async () => {
-        await service.update(36, 12, 'asst-1', {
+    it('updates and deletes on the step item route the frame modal also resolves', async () => {
+        const payload = {
             id: 'asst-1',
             name: 'Resumo',
             active: false,
@@ -121,11 +113,13 @@ describe('StepAssistantService — nested CRUD the shared modal uses on both scr
             created_at: '2026-01-01',
             updated_at: '2026-01-01',
             deleted_at: null,
-        })
-        await service.delete(36, 12, 'asst-1')
+        }
 
-        expect(apiCall.mock.calls[0][0]).toBe('PATCH')
-        expect(apiCall.mock.calls[0][1]).toBe('/project-funnels/36/steps/12/assistants/asst-1')
-        expect(apiCall.mock.calls[1]).toEqual(['DELETE', '/project-funnels/36/steps/12/assistants/asst-1'])
+        await service.update(12, 'asst-1', payload)
+        await service.delete(12, 'asst-1')
+
+        expect(apiCall.mock.calls[0][0]).toBe('PUT')
+        expect(apiCall.mock.calls[0][1]).toBe('steps/12/assistants/asst-1')
+        expect(apiCall.mock.calls[1]).toEqual(['DELETE', 'steps/12/assistants/asst-1'])
     })
 })

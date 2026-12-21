@@ -116,9 +116,9 @@ O manager (`workvm-host-card-mutation` / `workvm-host-card-coverage`, default
 
 - Mutation: um sandbox `mut-<code>-0`, fila de `*Test.php`, `KEEP_POOL=1`,
   `N = min(restantes, WORKVM_MUTATION_JOBS|1)`, Pest `--mutate --parallel` =
-  nproc-1 com teto **18**.
+  nproc-1; sandbox `mut-*` com mem **15g**.
 - Coverage: um sandbox `cov-<code>-0` (profile `mutation`/PCOV), Via packs=1,
-  `N = min(lotes, WORKVM_COVERAGE_JOBS|1)`, Pest `--parallel` = nproc-1 com teto **18**.
+  `N = min(lotes, WORKVM_COVERAGE_JOBS|1)`, Pest `--parallel` = nproc-1, sem teto.
 - Sync: `--project televisao --repo televisao-api` a partir do clone/card API.
 - Escape: `--jobs 1` = serial no compose do host-card (quando existir).
 

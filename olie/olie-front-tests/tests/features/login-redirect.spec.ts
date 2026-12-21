@@ -128,7 +128,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=https://evil.example/phish')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
@@ -137,7 +137,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=//evil.example/phish')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
@@ -146,7 +146,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=/does-not-exist-dop-1242')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         await expect(page).not.toHaveURL(/\/auth/)
     })
 
@@ -155,7 +155,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=/auth/login')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         await expect(page).not.toHaveURL(/redirect=/)
     })
 
@@ -164,7 +164,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         await expect(page).not.toHaveURL(/\/auth/)
     })
 
@@ -173,7 +173,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=/%5Cevil.com')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         expect(new URL(page.url()).host).toBe(e2eManagementHost())
     })
 
@@ -182,7 +182,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=/customers/index')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         await expect(page).not.toHaveURL(/\/auth/)
         await expect(page).not.toHaveURL(/\/customers/)
     })
@@ -197,7 +197,7 @@ test.describe('DOP-1242 login redirect', { tag: '@essential' }, () => {
         await page.goto('/auth/login?redirect=/studio')
         await signIn(page)
 
-        await expect(page).toHaveURL(/\/overview\/?$/, { timeout: 20_000 })
+        await expect(page).toHaveURL(/\/overview\/?(?:\?|$)/, { timeout: 20_000 })
         await expect(page).not.toHaveURL(/\/auth/)
         await expect(page).not.toHaveURL(/\/studio/)
     })

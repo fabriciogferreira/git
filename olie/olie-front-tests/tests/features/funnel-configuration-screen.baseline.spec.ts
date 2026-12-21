@@ -24,8 +24,8 @@ import {
 import { createE2EFunnelWithStepFormFlags } from '../helpers/project'
 
 /**
- * Create/edit project-funnel configuration screen — contract aligned to REST
- * execute() rules (DOP-1140 correction). Domain depth stays in api-main Pest;
+ * Create/edit project-funnel configuration screen — POST `/project-funnel`
+ * with execute() rules (DOP-1140). Domain depth stays in api-main Pest;
  * see workflow-policy/frontend-testing.md.
  *
  * Tier: @essential (critical path — save/tags/restrictions).
@@ -186,7 +186,7 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
             url => {
                 try {
                     const path = new URL(typeof url === 'string' ? url : url.href).pathname
-                    return /\/project-funnels\/?$/.test(path)
+                    return /\/project-funnel\/?$/.test(path)
                 } catch {
                     return false
                 }
@@ -220,7 +220,7 @@ test.describe('funnel configuration screen baseline', { tag: '@essential' }, () 
         const body = (await response.json()) as { message?: string; object_type?: string }
         expect(body.message).toBe('project_funnel_max_limit_exceeded')
         expect(body.object_type).toBe('project_funnel')
-        await expect(page.locator('.swal2-container').getByText(OBJECT_LIMIT_ALERT).first()).toBeVisible({
+        await expect(page.locator('#limit_exceeded_modal').getByText(OBJECT_LIMIT_ALERT).first()).toBeVisible({
             timeout: 15_000,
         })
         await expect(page).toHaveURL(/\/funnels\/project-funnels\/new/)

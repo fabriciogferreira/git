@@ -1,6 +1,7 @@
-### Decisões — 3º Correção
+### Decisões — 4º Correção
 
 | decisão | opções | escolha | motivo |
 | --- | --- | --- | --- |
-| UX dos slugs `funnel_tag_in_use` / `funnel_status_in_use` | Mapear slugs em `expectedWarning` + pt-BR; só exibir campo humano `error` | Mapear slugs + `request_errors` em pt-BR | Padrão já usado por outros bloqueios de negócio; toast warning estável sem mudar o formulário |
-| Validação de forma do `sort_config` na tela | Só `assertUsable`; extrair `assertShape` com as mesmas `rules()` do `execute()` | `assertShape` antes de `assertUsable` em `fillConfigurationStep` | Bloqueante: `[]` e payload malformado devem falhar como no REST |
+| Unicidade e alvo no save da tela | Revalidar todos os itens reenviados; revalidar só item novo ou campo alterado | Revalidar só o novo ou alterado | Dado legado que a tela antiga aceitava precisa continuar salvando; `execute()` REST permanece estrito |
+| Bloqueio de etapa de outro funil | Recusar sempre; recusar só bloqueio novo e manter o legado reenviado | Recusar o novo e manter o legado reenviado | Alinha a regra nova ao REST sem impedir save de funil que já tinha o bloqueio |
+| i18n de `validation_errors` / chave morta | Traduzir agora; deixar para DOP-1291 | DOP-1291 | O card seguinte troca a UI para REST aninhado; aqui o front fica no mínimo operacional |

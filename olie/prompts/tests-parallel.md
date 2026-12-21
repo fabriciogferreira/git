@@ -2,7 +2,7 @@
 
 Regression gate for **every repo the card changed**, **before** `~/git/olie/prompts/finalize.md`: Pest full suite (`api-main`), lint/typecheck/tests of `olie-fronts` / `backoffice` / `landing` / `websocket`, and Playwright (`olie-e2e`). Applies to any card that changed one of them — not only backend.
 
-**You do not run the suites.** The user runs **Tests** in `~/git/manager.sh` (→ `actions/tests.sh` → `bin/workvm-host-card-tests`). That writes one artifact for all repos and upserts the XDG pest ledger when `api-main` is green.
+**You do not run the suites.** The user runs **Tests** in `~/git/manager.sh` (→ `actions/tests.sh` → `bin/workvm-host-card-tests`). That writes one artifact for all repos and upserts the XDG pest ledger when `api-main` is green. A later **Tests** re-run skips Pest when the previous full run already passed it and the API tree is unchanged; other changed repos still run. Force with `WORKVM_TESTS_FORCE_PEST=1`.
 
 Contract: `~/git/lib/tests/ARTIFACT.md`  
 Ledger: `~/.local/share/project-card-manager/ledgers/olie/pest-ledger.md`  

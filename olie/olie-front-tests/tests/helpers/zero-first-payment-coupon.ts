@@ -6,6 +6,12 @@ import { resolvePageOrigin } from './navigation'
 /** Global ERP coupon used by DOP-1179 e2e (100% first cycle only). */
 export const DOP1179_COUPON_CODE = 'DOP1179E2E'
 
+/** Work-frame subdomain from E2E_BASE_URL (`devframe` on the host-card). */
+export function workFrameSubdomain() {
+    const host = new URL(process.env.E2E_BASE_URL || 'http://devframe.olie.localhost').hostname
+    return host.split('.')[0] || 'devframe'
+}
+
 /**
  * Idempotent coupon + billing-data fixture for an isolated work frame.
  * Host/`./run.sh` reaches `olie-api-main`; inside the e2e container the docker
@@ -165,15 +171,36 @@ export async function applyCouponInSeatStep(page: Page, code: string) {
     const seatsRequiredDialog = page.getByRole('dialog').filter({
         hasText: /seats é obrigatório|seats (field )?is required|verifique todos os campos/i,
     })
-    if (await seatsRequiredDialog.isVisible().catch(() => false)) {
-        await seatsRequiredDialog.getByRole('button', { name: /^OK$/i }).click()
-    }
 
     await expect(wizard.locator('.fa-spinner')).toHaveCount(0, { timeout: 20_000 })
 
     // Preview requires a non-empty seats array — wait for role rows before apply
     // so we do not race SeatSelectionStep.fetchRoleTypes (validation: seats required).
-    await expect(wizard.locator('.seat-row').first()).toBeVisible({ timeout: 25_000 })
+    await expect
+        .poll(
+            async () => {
+                if (await seatsRequiredDialog.isVisible().catch(() => false)) {
+                    await seatsRequiredDialog.getByRole('button', { name: /^OK$/i }).click()
+                }
+                return wizard.locator('.seat-row').count()
+            },
+            { timeout: 25_000 }
+        )
+        .toBeGreaterThan(0)
+    await expect(wizard.locator('.seat-row').first()).toBeVisible({ timeout: 5_000 })
+    // Continue stays disabled until at least one seat quantity is > 0. The wizard
+    // can paint rows before subscription items hydrate.
+    await expect
+        .poll(
+            async () => {
+                const values = await wizard.locator('.seat-row input').evaluateAll(inputs =>
+                    inputs.map(input => Number((input as HTMLInputElement).value) || 0)
+                )
+                return values.some(quantity => quantity > 0)
+            },
+            { timeout: 15_000 }
+        )
+        .toBe(true)
 
     const couponLabel = wizard.getByText(/Cupom de desconto|Discount coupon/i).first()
     await expect(couponLabel).toBeVisible({ timeout: 15_000 })

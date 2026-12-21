@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test'
-import { loginAsE2EUser } from '../helpers/auth'
+import { test, expect } from '../fixtures/isolated'
 import {
     audioTranscriptionSettingsRow,
     audioTranscriptionSwitch,
@@ -14,19 +13,16 @@ import {
  * DOP-1214 — audio transcription toggle on `/frame/settings` Business Rules.
  *
  * Skips via `requireAudioTranscriptionSettings` when the row is absent on the
- * front under test. Uses the shared e2e user and restores the prior value
- * (same pattern as DOP-1157), so a broken isolated-register path does not
- * block this card.
+ * front under test. Runs on an isolated company so a parallel save of the
+ * shared seed frame cannot overwrite `audio_transcription_enabled`.
  */
 test.describe('DOP-1214 audio transcription — company toggle', () => {
     test.describe.configure({ timeout: 120_000 })
 
     test.beforeEach(async ({ page }) => {
-        await loginAsE2EUser(page)
         await openFrameSettings(page)
         await requireAudioTranscriptionSettings(page)
     })
-
 
     test('shows the switch and credits copy', async ({ page }) => {
         const row = audioTranscriptionSettingsRow(page)

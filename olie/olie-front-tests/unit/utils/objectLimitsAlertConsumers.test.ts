@@ -31,17 +31,15 @@ describe('objectLimitsAlert — automation still uses the one-argument call', ()
         expect(fireCalls).toHaveLength(0)
     })
 
-    it('still spreads extra Swal options when the funnel form passes refused_title', async () => {
+    it('still spreads extra Swal options the funnel form already passes', async () => {
         await objectLimitsAlert(['project_funnels'], {
-            titleKey: 'ui.alerts.object_limits.refused_title',
             showConfirmButton: true,
             confirmButtonText: 'stay',
         })
 
         const config = fireCalls[0] as Record<string, unknown>
-        expect(String(config.html)).toContain('ui.alerts.object_limits.refused_title:1')
+        expect(String(config.html)).toContain('ui.alerts.object_limits.title:1')
         expect(config.showConfirmButton).toBe(true)
         expect(config.confirmButtonText).toBe('stay')
-        expect(config).not.toHaveProperty('titleKey')
     })
 })

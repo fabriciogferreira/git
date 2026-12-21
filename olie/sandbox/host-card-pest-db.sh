@@ -122,15 +122,15 @@ workvm_olie_host_card_pest_clone_jobs() {
     printf '%s\n' "$n"
 }
 
-# Mesmo default de bin/workvm-host-card-pest (teto 22 no jarvis).
+# Mesmo default de bin/workvm-host-card-pest (teto 31).
 workvm_olie_host_card_pest_default_procs() {
     local n
     n="$(nproc 2>/dev/null || echo 8)"
     case "$n" in
         ''|*[!0-9]*) n=8 ;;
     esac
-    if [ "$n" -gt 22 ]; then
-        n=22
+    if [ "$n" -gt 31 ]; then
+        n=31
     fi
     n="${WORKVM_HOST_CARD_PEST_PROCESSES:-$n}"
     case "$n" in

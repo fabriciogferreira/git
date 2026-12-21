@@ -1,6 +1,182 @@
 # Media — DOP-1140
 
-_filter=default · 46 items_
+_filter=default · 59 items_
+
+## 01a29879-4db7-731b-932e-7035285a8f62
+
+- at: `2026-12-21T12:00:16.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a29877-79d0-71bf-aaf2-6ff6d4c5267b
+
+- at: `2026-12-21T11:58:16.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a29877-6e10-7305-b5d6-99dba359f661
+
+- at: `2026-12-21T11:58:13.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+@Fabrício G. Ferreiraa voltando para correção (2ª validação). As 4 divergências anteriores foram resolvidas. Pendente:
+- O save da tela revalida unicidade e alvos de TODOS os itens existentes. Um funil com dado legado (status recriado, etapa só com caixa diferente, restrição para outro funil) passa a dar 422 em todo save. Validar só o novo ou alterado e incluir um teste de "salvar sem mudanças".
+- Não bloqueantes: o bloqueio de etapa da tela aceita etapa de outro funil; o update de anexo não filtra por frame_id.
+Detalhes no review: https://github.com/olie-ai/api-main/pull/789
+
+## 01a29877-6750-71f3-a89d-c1b84bfca3a1
+
+- at: `2026-12-21T11:58:11.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1140: api-main handoff](https://github.com/olie-ai/api-main/pull/789) recebeu uma revisão 
+
+## Revalidação (head 74db51df) — ainda precisa de correção
+
+As 4 divergências do review anterior foram alinhadas: etiqueta/status em uso, `sort_config`, etiqueta duplicada e alvo de restrição em outro funil. Os cores compartilhados entre `execute()` e o persist da tela resolvem o "uma regra só" nesses pontos. Tenancy ok e CI verde.
+
+### Bloqueante: dado legado pode impedir o funil de salvar pela tela
+
+A cada save, a tela revalida unicidade e alvos de **todos** os itens reenviados no payload, inclusive os que não mudaram:
+- `UpdateFunnelStatus::persistConfigurationStatus` → `saveWithUniqueness`
+- `UpdateFunnelTag::saveWithUniqueness`
+- `UpdateFunnelStep::persistConfigurationStep` → `assertUniqueName`
+- `resolveTarget*` para toda restrição reenviada. O `MergePartialProjectFunnelPayload` reenvia as existentes, então o save parcial também é afetado.
+
+A tela antiga aceitava esses dados, então eles podem existir em produção:
+- **Status:** `funnel_statuses` não tem índice único e a tela não checava. Status apagado e recriado com mesmo nome/cor → como o check usa `withTrashed`, o funil passa a dar 422 em todo save (mensagem em inglês).
+- **Etapas:** nomes que diferem só por maiúscula/minúscula ("Contato"/"contato").
+- **Etiquetas:** mesmo nome com cor `null` (o índice único deixa NULL repetir).
+- **Restrições:** alvo em outro funil do mesmo frame era aceito. Alvo numérico desconhecido era ignorado (`continue`) e agora lança erro.
+
+Correção sugerida: validar unicidade e alvo só quando o item é novo ou o campo mudou (`isDirty('name', 'color')`, alvo alterado). Incluir teste de caracterização "funil com dado legado + salvar sem alterações = 200".
+
+### Não bloqueantes
+- `StoreFunnelStepBlocking::persistConfigurationBlockings` (`:41`) aceita etapa de outro funil do mesmo frame. O `execute()` REST já recusa ("must belong to the same funnel"). Alinhar como foi feito nas restrições.
+- `StoreFunnelAttachment::persistConfigurationAttachments` (`:44`) faz o `update` sem `frame_id`. Hoje o controller cobre com `exists`, mas o método é público: somar `where('frame_id', FrameContext::getFrameId())`.
+- Apagar a etiqueta X e criar outra X idêntica no mesmo save agora falha, porque a antiga só é removida depois da criação da nova.
+- A chave i18n `repeated_tags_are_not_allowed` no front (#856) ficou morta. Etiqueta duplicada, `sort_config` e alvo inválido agora caem no modal genérico de `validation_errors`, com mensagens em inglês.
+
+## 01a28922-727f-7016-b183-48e3869b1c95
+
+- at: `2026-12-18T12:31:05.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Changelog (IA)</b> alterada de <s>vazio</s> para <b>Na tela de configuração de funis, as alterações agora seguem as mesmas regras da API e dos agentes de IA, mantendo a experiência atual.</b>. Ação de: Sistema
+
+## 01a28922-4e50-70b2-9172-1dc5e0b143ba
+
+- at: `2026-12-18T12:30:56.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a28898-535f-7308-a3ea-cfcd1693acba
+
+- at: `2026-12-18T10:00:13.000000Z`
+- by: —
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>, este item precisa de atenção pois resta 1 dia para finalizar o sprint atual.
+
+## 01a28681-861f-722c-81a9-6a96584e9e73
+
+- at: `2026-12-18T00:16:05.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a28681-84e8-71f3-9c46-46b88f95d2ea
+
+- at: `2026-12-18T00:16:04.000000Z`
+- by: —
+- type: `1`
+
+Marcado o checklist <b>Pull Request criado</b> da etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a28681-7d3f-7207-9fca-8ce0112cfa52
+
+- at: `2026-12-18T00:16:02.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 3º Correção
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a (worktree sujo até Finalize; branch `feature/DOP-1140-funnel-config-unified-api`) |
+| e2e | skipped (user) — suite completa adiada; proxy do card em 502 na medição |
+| tsc | n/a (change-set só `pt-br.json` + `utilities.js`) |
+| lint | n/a (Format no Finalize) |
+| contraste | n/a |
+| feedback | toast warning para `funnel_tag_in_use` / `funnel_status_in_use` via `FireErrorMessage` |
+| comportamento | formulário já encaminhava ao handler; slugs passam a ter cópia em pt-BR |
+
+Arquivos mexidos mas não convertidos para TypeScript | motivo
+| --- | --- |
+| `packages/ui/src/utils/utilities.js` | utilitário compartilhado já em JS; mudança mínima no mapa `expectedWarning` |
+
+**Back**
+diff: 5affcf3c..fe328c63 (+ worktree sujo até Finalize; sem Pint nesta passada)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | ok (Typecheck pass; analyse no container `hc-olie-dop-1140-app-1`) |
+| mutation | pass (12/12 skip_sha / ledger) |
+| coverage | n/a nesta passada (asserts novos cobertos pelos Pest filtrados) |
+| all test | api-main Pest suite pass no manager Tests; e2e skipped (user) |
+
+Bloqueantes Vinicius: (A) tags preservadas após edição pré-duplicata; (B) `assertShape` compartilhado no persist da tela; (C) front mapeia slugs in-use. Review `6351019880` e comentário `7753617714` marcados `local: resolvido` (Resolve/audit públicos no Finalize Phase B).
+
+## 01a28681-7c7b-714e-a8b7-7542b4ca2ab9
+
+- at: `2026-12-18T00:16:02.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Decisões — 3º Correção
+
+| decisão | opções | escolha | motivo |
+| --- | --- | --- | --- |
+| UX dos slugs `funnel_tag_in_use` / `funnel_status_in_use` | Mapear slugs em `expectedWarning` + pt-BR; só exibir campo humano `error` | Mapear slugs + `request_errors` em pt-BR | Padrão já usado por outros bloqueios de negócio; toast warning estável sem mudar o formulário |
+| Validação de forma do `sort_config` na tela | Só `assertUsable`; extrair `assertShape` com as mesmas `rules()` do `execute()` | `assertShape` antes de `assertUsable` em `fillConfigurationStep` | Bloqueante: `[]` e payload malformado devem falhar como no REST |
+
+## 01a28681-6ce3-7303-a586-0bd6a74af548
+
+- at: `2026-12-18T00:15:58.000000Z`
+- by: —
+- type: `1`
+
+[develop ⬅ feature/DOP-1140-funnel-config-unified-api] [DOP-1140: olie-fronts handoff](https://github.com/olie-ai/olie-fronts/pull/856) foi aberto no GitHub pelo usuário [@fabriciogferreira](https://github.com/fabriciogferreira) no repositório [olie-fronts](https://github.com/olie-ai/olie-fronts)
+
+
+Conteúdo: Card `DOP-1140`.
+
+Handoff for `olie-fronts` (`feature/DOP-1140-funnel-config-unified-api` → `develop`).
+
+## 01a28681-6c30-7191-82e9-0a726a8de0f3
+
+- at: `2026-12-18T00:15:58.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Requests por repositório</b> alterada de <s>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/789 |</s> para <b>|  | prs |
+| --- | --- |
+| api-main | https://github.com/olie-ai/api-main/pull/789 |
+| olie-fronts | https://github.com/olie-ai/olie-fronts/pull/856 |</b>. Ação de: Aplicação n8n olietech
 
 ## 01a28586-a035-7341-90ff-36273f16ab4b
 

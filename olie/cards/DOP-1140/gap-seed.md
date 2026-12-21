@@ -1,14 +1,68 @@
 # Gap seed — DOP-1140
 
 - status: `ready`
-- measured_at: 2026-12-17T16:52:34
-- tip: `fe328c6312c5a6ba3c6b27d5690e714e5a7d7ed7`
+- measured_at: 2026-12-21T09:34:12
+- tip: `74db51df79fa66a5b5aefd6476c45b203ad3318e`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/api-main`
+- worktree: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/git/olie/cards/DOP-1140`
 
-**agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[]. Report exactly one exit: **No tests to add** or **Tests to add** (title + description each). Do not MCP-rebuild the card. Do not implement unless user sends `add`.
+**agent_action:** Compare requirements (project.md excerpt + notebook titles + spec_dir files) with tests[] from every changed repo (Pest, Vitest, Playwright, Cypress, other suite files). Report exactly one exit: **No tests to add** or **Tests to add** (title + description + repo/layer each). Missing front tests are gaps even when Pest is complete. Do not MCP-rebuild the card. Do not implement unless user sends `add`.
 
-## App files (change-set)
+## Repos (change-set)
+
+- `api-main` (pest, changed, 45 path(s))
+  - `app/Http/Controllers/FunnelController.php`
+  - `app/Services/ProjectFunnel/FunnelAttachment/StoreFunnelAttachment.php`
+  - `app/Services/ProjectFunnel/FunnelStatus/DeleteFunnelStatus.php`
+  - `app/Services/ProjectFunnel/FunnelStatus/RestoreFunnelStatus.php`
+  - `app/Services/ProjectFunnel/FunnelStatus/StoreFunnelStatus.php`
+  - `app/Services/ProjectFunnel/FunnelStatus/UpdateFunnelStatus.php`
+  - `app/Services/ProjectFunnel/FunnelStepBlocking/DeleteFunnelStepBlocking.php`
+  - `app/Services/ProjectFunnel/FunnelStepBlocking/StoreFunnelStepBlocking.php`
+  - `app/Services/ProjectFunnel/FunnelTag/DeleteFunnelTag.php`
+  - `app/Services/ProjectFunnel/FunnelTag/RestoreFunnelTag.php`
+  - `app/Services/ProjectFunnel/FunnelTag/StoreFunnelTag.php`
+  - `app/Services/ProjectFunnel/FunnelTag/UpdateFunnelTag.php`
+  - `app/Services/ProjectFunnel/ReplaceProjectFunnelAccess.php`
+  - `app/Services/ProjectFunnel/ReplaceProjectFunnelTemplateProjects.php`
+  - `app/Services/ProjectFunnel/SaveProjectFunnelConfiguration.php`
+  - `app/Services/ProjectFunnel/StepAssistant/DeleteStepAssistant.php`
+  - `app/Services/ProjectFunnel/StepAssistant/StoreStepAssistant.php`
+  - `app/Services/ProjectFunnel/StepAssistant/UpdateStepAssistant.php`
+  - `app/Services/ProjectFunnel/StepRestriction/DeleteStepRestriction.php`
+  - `app/Services/ProjectFunnel/StepRestriction/StoreStepRestriction.php`
+  - `app/Services/ProjectFunnel/StepRestriction/UpdateStepRestriction.php`
+  - `app/Services/ProjectFunnel/Steps/DeleteFunnelStep.php`
+  - `app/Services/ProjectFunnel/Steps/DeleteStepChecklist.php`
+  - `app/Services/ProjectFunnel/Steps/FunnelStepSortConfigRules.php`
+  - `app/Services/ProjectFunnel/Steps/LinkFunnelStepAttachments.php`
+  - `app/Services/ProjectFunnel/Steps/ReorderFunnelSteps.php`
+  - `app/Services/ProjectFunnel/Steps/StoreFunnelStep.php`
+  - `app/Services/ProjectFunnel/Steps/StoreStepChecklist.php`
+  - `app/Services/ProjectFunnel/Steps/UpdateFunnelStep.php`
+  - `app/Services/ProjectFunnel/StoreProjectFunnel.php`
+  - `app/Services/ProjectFunnel/UpdateProjectFunnel.php`
+  - `routes/applications/management.php`
+  - `tests/Feature/Mcp/Tools/StepAssistantToolsTest.php`
+  - `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php`
+  - `tests/Feature/ProjectFunnel/CreateProjectFunnelCharacterizationTest.php`
+  - `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php`
+  - `tests/Feature/ProjectFunnel/FunnelControllerTest.php`
+  - `tests/Feature/ProjectFunnel/FunnelLabelColorTest.php`
+  - `tests/Feature/ProjectFunnel/PatchProjectFunnelTest.php`
+  - `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
+  - … 5 more
+- `olie-fronts` (front, changed, 2 path(s))
+  - `packages/management/src/locales/content/pt-br.json`
+  - `packages/ui/src/utils/utilities.js`
+- `backoffice` (front, clean, 0 path(s))
+- `landing` (front, clean, 0 path(s))
+- `websocket` (front, clean, 0 path(s))
+- `olie-front-tests` (e2e, changed, 1 path(s))
+  - `unit/utils/funnelInUseErrorToast.test.ts`
+
+## App files (api-main change-set)
 
 - `app/Http/Controllers/FunnelController.php`
 - `app/Services/ProjectFunnel/FunnelAttachment/StoreFunnelAttachment.php`
@@ -42,9 +96,9 @@
 - `app/Services/ProjectFunnel/StoreProjectFunnel.php`
 - `app/Services/ProjectFunnel/UpdateProjectFunnel.php`
 
-## Tests (change-set)
+## Tests (change-set, every repo)
 
-### `tests/Feature/Mcp/Tools/StepAssistantToolsTest.php`
+### `api-main` / `tests/Feature/Mcp/Tools/StepAssistantToolsTest.php` (pest)
 - **it:** creates lists gets edits and soft-deletes a step assistant via MCP tools
 - **it:** returns not found for foreign frame funnel, wrong step, or another step assistant
 - **it:** denies mutate without project_funnels.edit and index without view
@@ -62,7 +116,7 @@
 - **it:** registers step assistant tools on ToolProvider
 - **it:** ignores null on edit fields that cannot be cleared
 
-### `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php`
+### `api-main` / `tests/Feature/Mcp/Tools/StepRestrictionToolsTest.php` (pest)
 - **it:** registers the step restriction tools on the management server
 - **it:** registers only read step restriction tools on ToolProvider
 - **it:** requires direction and restriction_type only on the create tool write schema
@@ -96,7 +150,7 @@
 - **it:** rejects each missing or mistyped step-restriction tool argument
 - **it:** runs index and get step-restriction tools as an agent through ToolProvider
 
-### `tests/Feature/ProjectFunnel/CreateProjectFunnelCharacterizationTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/CreateProjectFunnelCharacterizationTest.php` (pest)
 - **describe:** create project funnel characterization (monolith POST /project-funnel)
 - **it:** creates an active funnel in the current frame with the standard envelope
 - **it:** creates an inactive funnel and reports objects_above_limit when the usage limit is reached
@@ -104,7 +158,7 @@
 - **it:** requires authentication
 - **it:** fails validation when name or steps are missing
 
-### `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php` (pest)
 - **it:** saves a complete funnel configuration and keeps the screen response envelope
 - **it:** edits funnel fields, steps, checklists, attachments, tags, statuses, restrictions, assistants and access
 - **it:** force-deletes omitted tags and statuses and hard-deletes omitted restrictions with their saved filter
@@ -134,8 +188,9 @@
 - **it:** saves an automation inactive and reports it when the automation plan limit is reached
 - **it:** links step forward and backward when the screen sends the target as an object with a name
 - **it:** keeps active step restrictions scoped and stamps activity from the loaded funnel
+- **it:** saves a funnel that already holds legacy duplicates without changing them
 
-### `tests/Feature/ProjectFunnel/FunnelControllerTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/FunnelControllerTest.php` (pest)
 - **describe:** legacy project funnel routes handled by FunnelController
 - **it:** keeps POST delete-funnel archiving an empty funnel and returning it
 - **it:** keeps GET get-project-funnels listing funnels matching the search term
@@ -156,14 +211,14 @@
 - **it:** associates the business area sent on save and dissociates it when the payload omits it
 - **it:** saves the sensation amount and the allow_execution flag of a step
 
-### `tests/Feature/ProjectFunnel/FunnelLabelColorTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/FunnelLabelColorTest.php` (pest)
 - **it:** creates a tag without color
 - **it:** creates a status without color nor is_conclusive
 - **it:** keeps the color and is_conclusive of an existing status sent without them
 - **it:** keeps the color of an existing tag sent without it
 - **it:** still clears the color of a status sent with color null
 
-### `tests/Feature/ProjectFunnel/PatchProjectFunnelTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/PatchProjectFunnelTest.php` (pest)
 - **describe:** PATCH /project-funnel keeps what is omitted
 - **it:** renames the funnel and keeps everything else
 - **it:** renames a step sent with only id and name and keeps its configuration
@@ -188,7 +243,7 @@
 - **describe:** POST /project-funnel keeps the full-replace contract
 - **it:** still clears the funnel form, step sort config and blockings when they are omitted
 
-### `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php` (pest)
 - **describe:** project funnel resources
 - **it:** serializes a funnel tag with its step blockings
 - **it:** serializes a funnel status with its step blockings
@@ -207,13 +262,12 @@
 - **it:** serializes a funnel step with its loaded relations
 - **it:** serializes a form and counts its answers only when provided
 
-### `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationCoverageTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationCoverageTest.php` (pest)
 - **it:** boots the configuration save classes used by the screen
 - **it:** saves the screen configuration and then edits tags, statuses, restrictions and assistants
 - **test:** id
 - **it:** keeps an existing assistant when the user cannot edit it and skips create without permission
 - **it:** keeps automations when the user cannot create, update or delete them
-- **test:** id
 - **it:** saves a restriction inactive when the restriction plan limit is reached
 - **it:** saves an inactive funnel when the funnel plan limit is reached
 - **it:** covers tag, status and blocking REST paths used by the configuration services
@@ -222,25 +276,75 @@
 - **it:** lists funnels by id, filters them without view all, unlinks a project and archives an empty funnel
 - **it:** assigns the first configuration order when the frame has no funnel yet
 - **it:** covers the remaining configuration save branches and the uncovered service lines
-- **test:** id
 - **it:** covers the remaining REST branches of the configuration services
 - **it:** covers the remaining uncovered branches of the configuration services
 - **it:** covers the last uncovered attachment, restriction and step-delete lines
 - **it:** scopes active restrictions and stamps activity from the loaded funnel
 - **it:** persists restriction targets and rejects missing targets on the service
 - **it:** persists the configuration fields the screen save writes and removes
+- **it:** covers persistConfigurationTag and persistConfigurationStatus wrappers
+- **it:** kills screen-save defaults, business area toggle, omitted steps and execute allow_execution
 
-### `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationExecuteAlignTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationExecuteAlignTest.php` (pest)
 - **it:** rejects duplicate tag name and color on save with execute validation envelope
+- **it:** rejects two statuses with the same name and color on save
+- **it:** still rejects renaming a status onto a sibling with the same name and color
 - **it:** rejects omitting an in-use tag on save with funnel_tag_in_use
 - **it:** rejects omitting an in-use status on save with funnel_status_in_use
 - **it:** rejects unusable sort_config on save like StoreFunnelStep execute
+- **it:** boots FunnelStepSortConfigRules assertShape for Via coverage
 - **it:** rejects empty sort_config array on screen save like StoreFunnelStep execute
 - **it:** rejects malformed sort_config missing arguments on screen save like StoreFunnelStep execute
 - **it:** rejects a tag restriction whose target belongs to another funnel on the same frame
 - **it:** persists configuration step defaults and rejects duplicate step names like execute
+- **it:** keeps explicit allow_execution false on StoreFunnelStep execute coalesce default
+- **it:** saves a legacy funnel without changes when statuses collide with a trashed twin
+- **it:** saves a legacy funnel without changes when tags share a name and a null color
+- **it:** saves an unchanged step whose sibling name differs only by case
+- **it:** still rejects renaming a step onto a sibling name that differs only by case
+- **it:** saves a legacy restriction whose target belongs to another funnel when the target is unchanged
+- **it:** still rejects changing a restriction target to a tag from another funnel
+- **it:** still rejects renaming a tag onto a sibling with the same name and null color
+- **it:** keeps a legacy funnel savable through PATCH when uniqueness would otherwise fail
+- **it:** rejects a new step blocking whose step belongs to another funnel on the same frame
+- **it:** saves a legacy tag blocking that already points at another funnel when the blocking is unchanged
+- **it:** does not attach an orphan funnel attachment from another frame through persistConfigurationAttachments
+- **it:** replaces a tag with another identical tag in the same save
+- **it:** replaces a status with another identical status in the same save
+- **it:** keeps an omitted unused tag when a later uniqueness check fails on the same save
 
-### `tests/Feature/ProjectFunnel/UpdateProjectFunnelTest.php`
+### `api-main` / `tests/Feature/ProjectFunnel/SaveProjectFunnelTest.php` (pest)
+- **describe:** create project funnel with help text in step
+- **it:** should create a project funnel with steps having help text and null values
+- **describe:** save project funnel tags
+- **it:** should create funnel tags correctly
+- **it:** should update funnel tags correctly
+- **it:** should not update a tag that is soft-deleted
+- **it:** should permanently delete tag when not included in payload
+- **it:** should create and manage step blockings correctly
+- **it:** should reject step blockings for a step from another project funnel
+- **it:** should archive a tag (soft delete)
+- **it:** should restore an archived tag
+- **describe:** save project funnel status
+- **it:** should create funnel status correctly
+- **it:** should update funnel status correctly
+- **it:** should not edit a funnel status that is soft-deleted
+- **it:** should permanently delete funnel status if not included in payload
+- **it:** should create and manage step blockings correctly for statuses
+- **it:** should reject step blockings for a step from another project funnel (statuses)
+- **it:** should archive a funnel status (soft delete)
+- **it:** should restore an archived funnel status
+- **describe:** save show cost info
+- **it:** should create a project funnel with show_cost_info default true when not sent
+- **it:** should create a project funnel with show_cost_info false when sent
+- **it:** should update show_cost_info when re-saving the funnel
+- **describe:** save project funnel prefix
+- **it:** should create a project funnel with custom prefix when provided
+- **it:** should update prefix when editing funnel and prefix is sent
+- **describe:** save project funnel access sync
+- **it:** grants listed access on create and clears it when access is omitted on a full save
+
+### `api-main` / `tests/Feature/ProjectFunnel/UpdateProjectFunnelTest.php` (pest)
 - **describe:** PUT /api/management/project-funnels/{id} (UpdateProjectFunnel)
 - **it:** should update funnel_config_template_id
 - **it:** returns the updated funnel through the resource shape
@@ -290,8 +394,9 @@
 - **describe:** UpdateProjectFunnel / ProjectFunnelRequest rule pins (mutation)
 - **it:** pins UpdateProjectFunnel validation rule lists
 - **it:** pins ProjectFunnelRequest validation rule lists
+- **it:** writes configuration-screen fields through UpdateProjectFunnel::persistConfigurationFields
 
-### `tests/Feature/StepRestriction/StepRestrictionCrudTest.php`
+### `api-main` / `tests/Feature/StepRestriction/StepRestrictionCrudTest.php` (pest)
 - **it:** keeps mutation scoped production classes imported
 - **it:** snapshots validation rules on step-restriction services
 - **it:** lists filter_objects rules and required_if targets on form requests
@@ -326,6 +431,12 @@
 - **it:** loads target relations and filters by the active scope
 - **it:** exposes saved-filter item keys on the resource and omits items when the relation is not loaded
 - **it:** keeps route guards, request funnel scope, and loaded filter arguments observable
+- **it:** persists configuration-screen restrictions with name targets, filters, updates and omit-delete
+
+### `olie-front-tests` / `unit/utils/funnelInUseErrorToast.test.ts` (vitest)
+- **describe:** FireErrorMessage — funnel tag/status in use
+- **it:** maps funnel_tag_in_use to a warning toast with the pt-BR request_errors text
+- **it:** maps funnel_status_in_use to a warning toast with the pt-BR request_errors text
 
 ## Notebook titles
 
@@ -341,7 +452,7 @@
 ```markdown
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-17T16:48:05-03:00_
+_Dumped at 2026-12-21T09:12:36-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
@@ -351,6 +462,10 @@ Agent source of truth for board identity: [`project.slim.json`](./project.slim.j
 - code: `DOP-1140`
 - parent_id: `01a0a6a0-3912-72a7-a3f7-4fd66d89a9c9`
 - funnel: `286` Dev - Olie Principal
+
+## Branch
+
+- `feature/DOP-1140-funnel-config-unified-api` (from [`media.md`](./media.md) timeline; do not fetch form 394)
 
 ## Description
 

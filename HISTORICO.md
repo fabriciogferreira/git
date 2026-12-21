@@ -6,6 +6,25 @@
 - **por que é um problema:** todo card OS- (ou outro prefixo) ligado também ao Dev - Olie Principal quebrava Card Spec / dump do Open; colleague-review e correction paravam em Spec ausente.
 - **resolvido como:** `catalog_funnel_steps` em `lib/olie_card_dump.py` ignora `project_funnel_id` de outro funil e só valida/grava a etapa do catálogo do `--project`. Cited stage (`cited_stage_row` / `refresh_cited_card_folder`) usa o mesmo filtro, senão `steps[0]` podia ser Em andamento. Etapa desconhecida **no** funil Dev continua abortando. Testes em `lib/dev_funnel_test.py` e `lib/olie_card_dump_cited_test.py`.
 
+## Coverage: nproc-1 sem teto 18
+
+- **problema:** o Coverage paralelo ficou em `nproc-1` com teto 18 depois do jarvis antigo; Mutation já usava `nproc-1` sem teto.
+- **por que é um problema:** no i9-13900K (`nproc=32`) o Coverage deixava 13 threads ociosas em relação ao Mutation.
+- **resolvido como:** `workvm_coverage_slot_processes` passa a `nproc-1` sem teto, igual Mutation (neste host: 31). Override `WORKVM_COVERAGE_PROCESSES` permanece. Guards de suíte vazia / Clover 0% continuam. Docs ARTIFACT, ORCHESTRATION e prompts Coverage dos três projetos. Teste `lib/tests/worker_defaults_test.sh`.
+
+## Tests: não reexecutar Pest já verde
+
+- **problema:** re-rodar o manager **Tests** depois de um Pest `pass` (por exemplo com fronts/e2e ainda vermelhos) disparava de novo `php artisan test` / a suíte completa.
+- **por que é um problema:** no Olie a suíte Pest leva minutos; o re-run existia para os outros repos, e o backend já verde pagava o mesmo custo.
+- **resolvido como:** `lib/tests/run.py` no modo full (olie, locav, televisao) reaproveita o `pass` Pest da `latest.json` anterior quando tip + fingerprint da árvore da API batem. Artefato antigo sem fingerprint reaproveita se tip e dirty forem iguais. Os outros repos continuam rodando. Force: `WORKVM_TESTS_FORCE_PEST=1`. Test Changed não reaproveita. Teste `lib/tests/pest_reuse_test.py`. Contrato em `lib/tests/ARTIFACT.md`.
+
+## Pest: teto de 31 processes
+
+- **problema:** o default do Pest paralelo ficou em 22 (`min(nproc, 22)` / `WORKVM_HOST_CARD_PEST_PROCESSES=22`) por SIGSEGV no jarvis antigo com nproc=24.
+- **por que é um problema:** o host atual é i9-13900K com nproc=32; o teto 22 deixa 10 threads ociosas no Tests e no `workvm-host-card-pest`.
+- **resolvido como:** teto **31** em `bin/workvm-host-card-pest`, `lib/tests/run.py`, `actions/tests.sh` e no warm de DBs (`olie/sandbox/host-card-pest-db.sh`, prewarm). Override `WORKVM_HOST_CARD_PEST_PROCESSES` permanece. Coverage e Mutation seguem `nproc-1`. Locav host-card Pest continua serial. Teste `lib/tests/worker_defaults_test.sh`.
+
+
 ## Mutation: sem baseline separado por *Test.php
 
 - **problema:** o medidor rodava `php artisan test` em cada via antes do `pest --mutate`. O Pest já reexecuta a suíte e não muta se o exit for ≠ 0. O score lia `baseline/*.log`; packed vermelho sem UNTESTED virava `pass` 100%.

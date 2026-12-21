@@ -47,15 +47,27 @@ export async function openFrameSettings(page: Page) {
             ).toBeVisible({ timeout: 15_000 })
 
             const response = await configsPromise
-            if (response && (await contentAddedDebounceCard(page).count()) > 0) {
-                const body = (await response.json().catch(() => null)) as FrameConfigurationsPayload | null
-                const debounce = body?.configurations?.content_added_debounce_seconds
+            const body = response
+                ? ((await response.json().catch(() => null)) as FrameConfigurationsPayload | null)
+                : null
+            if (body && (await contentAddedDebounceCard(page).count()) > 0) {
+                const debounce = body.configurations?.content_added_debounce_seconds
                 if (debounce != null) {
                     await expect(contentAddedDebounceInput(page)).toHaveValue(
                         String(debounce),
                         { timeout: 10_000 }
                     )
                 }
+            }
+            // Defaults render before GET returns; wait until the transcription
+            // switch matches the stored value so a later save is not overwritten
+            // by a late hydrate.
+            const audio = body?.configurations?.audio_transcription_enabled
+            if (typeof audio === 'boolean' && (await audioTranscriptionSwitch(page).count()) > 0) {
+                await expect(audioTranscriptionSwitch(page)).toBeChecked({
+                    checked: audio,
+                    timeout: 10_000,
+                })
             }
 
             return
@@ -245,9 +257,14 @@ export async function saveCompanyAudioTranscription(page: Page, value: boolean) 
     const toggle = audioTranscriptionSwitch(page)
 
     if ((await toggle.isChecked()) !== value) {
-        await toggle.click({ force: true })
+        // SettingsSwitchRow is controlled (`:checked` + `@change`). A forced
+        // click can flip the native input without updating the Vue draft.
+        await page.locator('label[for="audio_transcription_enabled"]').click()
         await expect(toggle).toBeChecked({ checked: value })
     }
+
+    const save = card.getByRole('button', { name: /Salvar|Save/i })
+    await expect(save).toBeEnabled({ timeout: 10_000 })
 
     const response = page.waitForResponse(
         r =>
@@ -257,7 +274,7 @@ export async function saveCompanyAudioTranscription(page: Page, value: boolean) 
         { timeout: 30_000 }
     )
 
-    await card.getByRole('button', { name: /Salvar|Save/i }).click({ force: true })
+    await save.click({ force: true })
 
     return response
 }

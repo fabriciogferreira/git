@@ -17,23 +17,36 @@ export function runApiTinker(php: string): boolean {
         'olie-api-main',
     ].filter((name): name is string => Boolean(name && name.trim()))
 
-    const execute = php.replace(/\n/g, ' ')
+    // Keep newlines: `//` comments would swallow the rest of a one-line script.
+    const execute = php.trim()
     const errors: string[] = []
 
     for (const container of containers) {
         try {
-            execFileSync(
+            const stdout = execFileSync(
                 'docker',
                 ['exec', container, 'php', 'artisan', 'tinker', '--execute', execute],
-                { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }
+                { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }
             )
+            // tinker can exit 0 after a PHP exception; fixtures echo `ok` on success.
+            if (/\becho\s+['"]ok['"]/.test(php) && !/\bok\b/.test(stdout)) {
+                errors.push(`${container}: tinker stdout missing ok (${stdout.trim() || 'empty'})`)
+                continue
+            }
             return true
         } catch (err) {
-            const detail =
+            const stderr =
                 err && typeof err === 'object' && 'stderr' in err
                     ? String((err as { stderr?: Buffer | string }).stderr ?? '')
-                    : String(err)
-            errors.push(`${container}: ${detail.trim() || 'exec failed'}`)
+                    : ''
+            const stdout =
+                err && typeof err === 'object' && 'stdout' in err
+                    ? String((err as { stdout?: Buffer | string }).stdout ?? '')
+                    : ''
+            const message = err instanceof Error ? err.message : String(err)
+            errors.push(
+                `${container}: ${stderr.trim() || stdout.trim() || message || 'exec failed'}`
+            )
         }
     }
 

@@ -98,18 +98,18 @@ describe('attachment, assistant and limit consumers keep their call shapes', () 
 
     it('shared assistant modal resolves the funnel for both the form step and the frame tab', () => {
         const source = src('modules/funnel/views/project_funnel/components/StepAssistantModal.vue')
-        expect(source).toContain('stepAssistantService.create(nextFunnelId, nextStepId, stepAssistant.value)')
-        expect(source).toContain('stepAssistantService.delete(originalFunnelId, original.funnel_step_id, original.id)')
+        expect(source).toContain('stepAssistantService.create(stepAssistant.value.funnel_step_id, stepAssistant.value)')
+        expect(source).toContain('stepAssistantService.delete(stepAssistant.value.funnel_step_id, stepAssistant.value.id)')
         expect(source).toContain('const { funnels: funnelsResponse } = await GetAvailableSteps()')
         expect(source).toContain('if (!props.explicitStep)')
     })
 
-    it('funnel attachments modal passes the funnel id the nested helpers now require', () => {
+    it('funnel attachments modal keeps the current attachment helper signatures', () => {
         const source = src('modules/funnel/views/project_funnel/forms/components/FunnelAttachmentsModal.vue')
-        expect(source).toContain('await DeleteFunnelAttachment(this.funnelId, item.file.id)')
-        expect(source).toContain('AddFunnelAttachment(this.funnelId, payload')
-        expect(source).toContain('await EditLinkAttachment(this.funnelId, payload)')
-        expect(source).toContain('await AddFunnelAttachment(this.funnelId, urlData)')
+        expect(source).toContain('await DeleteFunnelAttachment(item.file.id)')
+        expect(source).toContain('AddFunnelAttachment(payload')
+        expect(source).toContain('await EditLinkAttachment(payload)')
+        expect(source).toContain('await AddFunnelAttachment(urlData)')
     })
 
     it('automation modal still calls objectLimitsAlert with a single argument', () => {
@@ -118,10 +118,11 @@ describe('attachment, assistant and limit consumers keep their call shapes', () 
         expect(source).not.toContain('titleKey')
     })
 
-    it('funnel form is the only caller that overrides the limit title', () => {
+    it('funnel form still calls objectLimitsAlert with the current confirm options', () => {
         const source = src('modules/funnel/views/project_funnel/forms/ProjectFunnelForm.vue')
-        expect(source).toContain("titleKey: 'ui.alerts.object_limits.refused_title'")
-        expect(ui('src/utils/helper.js')).toContain("const { titleKey, ...alertConfig } = swalConfig")
-        expect(ui('src/utils/helper.js')).toContain("t(titleKey || 'ui.alerts.object_limits.title', objects.length)")
+        expect(source).toContain('objectLimitsAlert(')
+        expect(source).toContain('response.objects_above_limit')
+        expect(source).not.toContain('titleKey')
+        expect(ui('src/utils/helper.js')).toContain("t('ui.alerts.object_limits.title', objects.length)")
     })
 })

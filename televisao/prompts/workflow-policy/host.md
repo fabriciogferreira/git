@@ -27,12 +27,12 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 ```bash
 ~/git/bin/workvm-host-card agent-docker --project televisao --code '{{ code }}' --container backend --workdir /srv -- \
-  php artisan test --compact --parallel --processes=22
+  php artisan test --compact --parallel --processes=31
 ```
 
-Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **22** on jarvis (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
+Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **31** (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
 
-**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Mutation/coverage: `nproc-1` com teto **18**. Pest: `min(nproc, 22)`. Chat verification keeps those defaults — do not lower `--processes`, `--workers`, or `E2E_WORKERS` unless the user asks for serial or to diagnose a flake. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
+**Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Mutation: `nproc-1` (sandbox mem **15g**). Coverage: `nproc-1`, sem teto. Pest: `min(nproc, 31)`. Chat verification keeps those defaults — do not lower `--processes`, `--workers`, or `E2E_WORKERS` unless the user asks for serial or to diagnose a flake. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
 
 **Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 

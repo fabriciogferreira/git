@@ -76,7 +76,7 @@ async function stubSession(page: Page) {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(apiBody(request.url(), request.method())),
+            body: JSON.stringify(apiBody(request.url(), request.method(), request.postData())),
         })
     })
 }
@@ -85,7 +85,7 @@ async function stubSession(page: Page) {
  * The kanban reads project_funnels.length and steps before it paints the toolbar.
  * A bare { response: true } throws and the error dialog covers the page.
  */
-function apiBody(url: string, method: string): Record<string, unknown> {
+function apiBody(url: string, method: string, requestBody?: string | null): Record<string, unknown> {
     const path = new URL(url).pathname
     const funnel = {
         id: 'f1',
@@ -96,7 +96,7 @@ function apiBody(url: string, method: string): Record<string, unknown> {
         show_cost_info: false,
     }
 
-    const funnelStub = stubbedProjectFunnelBody(url, method, [funnel])
+    const funnelStub = stubbedProjectFunnelBody(url, method, [funnel], requestBody)
     if (funnelStub) {
         return funnelStub
     }

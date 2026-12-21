@@ -117,6 +117,7 @@ services:
       PEST_TIA_LOCALLY: "1"
     networks: [sb_net]
     mem_limit: ${SB_MEM:-1g}
+    memswap_limit: ${SB_MEM:-1g}
     cpus: ${SB_CPUS:-1.0}
     depends_on:
       mysql:
