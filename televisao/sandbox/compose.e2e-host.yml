@@ -15,6 +15,9 @@ services:
     ipc: host
     user: "0:0"
     restart: "no"
+    # Igual mut-* / olie-e2e: teto 15g para Chromium não derrubar o host.
+    mem_limit: ${E2E_MEM:-15g}
+    memswap_limit: ${E2E_MEM:-15g}
     environment:
       TZ: America/Sao_Paulo
       E2E_BASE_URL: ${E2E_BASE_URL}
@@ -42,6 +45,8 @@ services:
     ipc: host
     user: "0:0"
     restart: "no"
+    mem_limit: ${E2E_MEM:-15g}
+    memswap_limit: ${E2E_MEM:-15g}
     environment:
       E2E_BASE_URL: ${E2E_MEET_BASE_URL:-${E2E_BASE_URL}}
       E2E_API_URL: ${E2E_API_URL}

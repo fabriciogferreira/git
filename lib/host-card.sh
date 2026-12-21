@@ -67,16 +67,22 @@ workvm_host_card_write_resource_env() {
 
 workvm_host_card_apply_compose_limits() {
     local compose_dir="$1"
-    local f
+    local f base
     if [ -n "${WORKVM_HOST_CARD_MEM:-}" ] || [ -n "${WORKVM_HOST_CARD_CPUS:-}" ]; then
         workvm_host_card_log "teto de recurso: MEM=${WORKVM_HOST_CARD_MEM:-∅} CPUS=${WORKVM_HOST_CARD_CPUS:-∅}"
         return 0
     fi
-    workvm_host_card_log "sem cpus/mem_limit — containers disputam o host"
+    workvm_host_card_log "sem cpus/mem_limit — containers disputam o host (e2e mantém 15g)"
     for f in "$compose_dir"/compose.yaml "$compose_dir"/compose.*.yml; do
         [ -f "$f" ] || continue
+        base="$(basename "$f")"
+        # Playwright (olie-e2e / televisao-*-e2e): keep mem_limit like mut-* (15g).
+        # Stripping here left Chromium uncapped and systemd-oomd killed Cursor.
+        if [ "$base" = "compose.e2e-host.yml" ]; then
+            continue
+        fi
         # remove hard caps do slim/front (mem_limit / cpus)
-        sed -i -E '/^[[:space:]]*(mem_limit|cpus):/d' "$f"
+        sed -i -E '/^[[:space:]]*(mem_limit|memswap_limit|cpus):/d' "$f"
     done
 }
 

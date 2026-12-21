@@ -203,6 +203,11 @@ PY
 
     workvm_host_card_heal_card_stack_networks "$pname" hc-televisao-data || true
 
+    # setup.sh runs migrate before config:clear. Stale bootstrap/cache/config.php
+    # from the shared live clone can point migrate at another DB while the card
+    # DB stays empty — then ensure_db_seed hits missing tables.
+    rm -f "${api}/bootstrap/cache/config.php"
+
     workvm_host_card_log "compose up ($pname) — build backend se preciso"
     # prune + retry se address pools esgotados (mut/cov / close só-stop).
     workvm_host_card_compose_up "$compose_dir" "$pname" \
@@ -226,14 +231,23 @@ PY
 }
 
 # Seed the card DB when empty (login e2e users: doctor1@, clinic-admin@, …).
+# Also migrate if schema is missing (stale config cache / skipped seed flag).
 workvm_host_card_televisao_ensure_db_seed() {
     local id="$1"
     local container="hc-${id}-backend-1"
-    local users
+    local users has_migrations
 
     if ! docker exec "$container" php -v >/dev/null 2>&1; then
         workvm_host_card_log "ensure_db_seed: container ausente (${container})"
         return 1
+    fi
+    has_migrations="$(
+        docker exec "$container" php artisan tinker --execute 'echo Schema::hasTable("migrations") ? "1" : "0";' 2>/dev/null \
+            | tr -d '[:space:]' | grep -oE '^[01]$' | tail -n1 || true
+    )"
+    if [ "${has_migrations:-0}" != "1" ]; then
+        workvm_host_card_log "DB sem schema (card namespaced) — php artisan migrate --force"
+        docker exec "$container" php artisan migrate --force --no-interaction || return 1
     fi
     users="$(
         docker exec "$container" php artisan tinker --execute 'echo \App\Models\User::count();' 2>/dev/null \

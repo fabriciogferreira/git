@@ -1,6 +1,6 @@
 # DOP-1291 — [Config IA] 1.14 Front da configuração de funil passa a usar as rotas REST e as rotas antigas ficam obsoletas
 
-_Dumped at 2026-12-20T18:12:45-03:00_
+_Dumped at 2026-12-21T18:41:53-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

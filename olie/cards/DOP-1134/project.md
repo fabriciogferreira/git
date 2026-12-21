@@ -1,6 +1,6 @@
 # DOP-1134 — Configuração de funis reorganizada por partes no padrão REST (base para agentes de IA)
 
-_Dumped at 2026-12-21T09:12:44-03:00_
+_Dumped at 2026-12-21T18:41:55-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
@@ -58,3 +58,4 @@ _N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` 
 - `DOP-1301` — [Config IA] 1.11 Acesso ao funil (id `01a22d6f-356d-7127-97bd-b140bbbbaf7f`)
 - `DOP-1302` — [Config IA] 1.12 Modelos de projeto do funil (id `01a22d7d-f254-71b6-a53d-cfd1cb4fee36`)
 - `DOP-1306` — [Config IA] 1.13 Assistentes da etapa (id `01a23373-e538-7004-bb6f-5544170727a7`)
+- `DOP-1329` — [Config IA] 1.15 Polimento: padronização e limpeza da configuração de funis (id `01a29911-8e9f-70cb-93c4-1601e54b4ed0`)

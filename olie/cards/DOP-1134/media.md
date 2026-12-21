@@ -1,6 +1,36 @@
 # Media — DOP-1134
 
-_filter=default · 34 items_
+_filter=default · 37 items_
+
+## 01a29912-c7d8-702d-a9c9-fb7884e3ef03
+
+- at: `2026-12-21T14:47:54.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz> <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> fiz uma revisão geral do épico, ta na página "Revisão do épico (21/12/2026)" no Caderno
+
+Resumo: estamos no caminho certo, a base ta boa. Mas ainda tem pontas soltas de padronização, uns bugs e código antigo pra limpar
+
+Juntei tudo no DOP-1329 (1.15 Polimento), ta no backlog, vamos trabalhar nisso depois
+
+Fabrício, tem uma seção sobre o 1.6 x 1.14 pra ajudar na sua decisão de oq fica em cada um
+
+## 01a29911-9841-70d6-b30d-9db4c34ddedc
+
+- at: `2026-12-21T14:46:36.000000Z`
+- by: —
+- type: `1`
+
+Projeto filho <b>[Config IA] 1.15 Polimento: padronização e limpeza da configuração de funis</b> vinculado. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a298fc-0d9b-7353-9936-b1289d534f4e
+
+- at: `2026-12-21T14:23:05.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 79</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
 
 ## 01a2505b-dcce-70a7-bce9-87a7dff3bf09
 

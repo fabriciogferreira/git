@@ -1,6 +1,14 @@
 # Media — DOP-1291
 
-_filter=default · 17 items_
+_filter=default · 18 items_
+
+## 01a298fc-01e5-7287-8b60-eae1f4e0198c
+
+- at: `2026-12-21T14:23:02.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 79</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
 
 ## 01a28898-3c98-70b5-b5b3-fd8ae4b607cd
 
