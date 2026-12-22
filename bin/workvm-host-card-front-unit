@@ -3,7 +3,7 @@
 # Problema (DOP-1291): o agente rodou `yarn test:unit` no host. Yarn não existe
 # no PATH do card; o container do management tem Yarn mas não monta a suíte
 # unit/; o e2e monta Playwright, não `unit/`. O caminho certo é o mesmo do
-# manager Tests: node:22 efêmero, npm, OLIE_FRONTS_ROOT=/fronts.
+# manager Tests: node:22 efêmero, npm.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,33 +12,44 @@ source "$ROOT/lib/host-card.sh"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-front-unit — Vitest privado (olie-front-tests) em Docker + npm
+workvm-host-card-front-unit — Vitest privado em Docker + npm
 
-  workvm-host-card-front-unit --project olie --code <CODE> [--] [vitest args…]
+  workvm-host-card-front-unit --project olie|televisao --code <CODE> [--suite front|meet] [--] [vitest args…]
 
 Não rode yarn/npm/vitest no host. Não use o container front-management nem
-olie-e2e: o primeiro não monta a suíte unit/; o segundo monta só Playwright.
+o e2e: o primeiro não monta a suíte unit/; o segundo monta só Playwright.
 
 Ex.:
   workvm-host-card-front-unit --project olie --code DOP-1291
-  workvm-host-card-front-unit --project olie --code DOP-1291 -- unit/modules/funnel/stepAssistantRest.test.ts
+  workvm-host-card-front-unit --project televisao --code TV-274
+  workvm-host-card-front-unit --project televisao --code TV-274 --suite meet
+  workvm-host-card-front-unit --project televisao --code TV-274 -- unit/utils/formatLocalDateTime.test.ts
 EOF
 }
 
 project=""
 code=""
+suite="front"
 extra=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --project) project="${2:-}"; shift 2 ;;
         --code) code="${2:-}"; shift 2 ;;
+        --suite) suite="${2:-}"; shift 2 ;;
         --) shift; extra+=("$@"); break ;;
         *) extra+=("$1"); shift ;;
     esac
 done
 
-if [ "$project" != "olie" ] || [ -z "$code" ]; then
+case "$project" in
+    olie|televisao) ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+if [ -z "$code" ]; then
     usage >&2
     exit 2
 fi
@@ -51,5 +62,18 @@ if [ ! -d "$wt" ]; then
     exit 2
 fi
 
-workvm_host_card_log "front-unit $id → docker node:22 + npm run test:unit ${extra[*]:-}"
-exec python3 "$ROOT/lib/tests/olie_front_unit.py" --wt-root "$wt" -- "${extra[@]}"
+if [ "$project" = "olie" ]; then
+    workvm_host_card_log "front-unit $id → docker node:22 + npm run test:unit ${extra[*]:-}"
+    exec python3 "$ROOT/lib/tests/olie_front_unit.py" --wt-root "$wt" -- "${extra[@]}"
+fi
+
+case "$suite" in
+    front|meet) ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+
+workvm_host_card_log "front-unit $id ($suite) → docker node:22 + npm run test:unit ${extra[*]:-}"
+exec python3 "$ROOT/lib/tests/tv_front_unit.py" --wt-root "$wt" --suite "$suite" -- "${extra[@]}"

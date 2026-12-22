@@ -34,7 +34,10 @@ DEFAULT_DAYS = 10
 # See olie/prompts/workflow-policy/private-test-repos.md § Auto-merge.
 PRIVATE_TEST_REPOS: dict[str, tuple[str, ...]] = {
     "olie": ("fabriciogferreira/olie-fronts-tests",),
-    # "televisao": ("fabriciogferreira/televisao-front-tests",),  # later
+    "televisao": (
+        "fabriciogferreira/televisao-front-tests",
+        "fabriciogferreira/televisao-meet-front-tests",
+    ),
 }
 
 

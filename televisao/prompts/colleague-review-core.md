@@ -22,7 +22,7 @@ Read `televisao/cards/{{ code }}/{project.md,media.md,notebook/}` (raiz do meta-
 
 ## 3. What you may change
 
-No product repos. Private Playwright only (**Running Playwright** / private e2e in `workflow-policy/host.md` — workspace `televisao-front-e2e` / `televisao-meet-front-e2e`). Add/extend specs for front behavior the card asked; do not rewrite covering tests. Chat-only results; never cite private suite on card/PR. Closing meta: commit/push e2e + new media analyses on card `git/` worktree.
+No product repos. Private Vitest/Playwright only (workspace `televisao-front-e2e` / `televisao-meet-front-e2e` — **frontend-testing.md** / **Private E2E suites** in `workflow-policy/host.md`). Add/extend specs for front behavior the card asked; do not rewrite covering tests. Chat-only results; never cite private suite on card/PR. Leave dirty suite clones for manager **Finalize** (commit+push, no company PR). New media analyses stay on the card `git/` worktree.
 
 **Generate, do not format or typecheck.** Specs only. No Pint, Prettier, php-cs-fixer, Biome `--write`. No PHPStan/`tsc`. Ask before formatting.
 

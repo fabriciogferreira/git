@@ -1,6 +1,6 @@
 # Test gap analysis
 
-Review card {{ code }}. Compare the card’s requirements with the tests already written for this change set — Pest on `televisao-api`, plus front unit and private Playwright when those repos changed.
+Review card {{ code }}. Compare the card’s requirements with the tests already written for this change set — Pest on `televisao-api`, plus front unit (`bun test` and private Vitest) and private Playwright when those repos changed.
 
 **You do not collect the seed.** The user runs **Gap** in `~/git/manager.sh` (→ `actions/gap.sh` → `bin/workvm-host-card-gap`). That needs **Open** + **Card Spec** first. You only **read** the artifact and report one of two exits.
 
@@ -36,8 +36,8 @@ Analyze **every** side the change set touched:
 | Area | What counts as tests |
 | --- | --- |
 | `televisao-api` | `*Test.php` under `tests/` (Pest/PHPUnit) |
-| fronts / meet | unit tests those repos already use |
-| `televisao-front-e2e` / `televisao-meet-front-e2e` | Playwright specs in the private suites |
+| fronts / meet | unit tests those company repos already use (`bun test`) |
+| `televisao-front-e2e` / `televisao-meet-front-e2e` | Vitest `unit/` + Playwright specs in the private suites |
 
 Skip an area the change set did not touch. Skip the whole prompt only when no product/test repo changed. A front-only card still runs Gap.
 

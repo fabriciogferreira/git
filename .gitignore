@@ -53,8 +53,9 @@ lib/**/*.pyc
 # Local compose secrets / machine-specific overrides
 projects/**/.env
 # Marker do stub MCP (servidores em ~/.cursor/mcp.json); local da VM
-# Private fronts suite is a personal clone (fabriciogferreira/olie-fronts-tests),
-# not versioned in meta — do not !unignore olie/olie-front-tests.
+# Private fronts suites are personal clones (fabriciogferreira/*-tests),
+# not versioned in meta — do not !unignore olie/olie-front-tests or
+# televisao/televisao-*-e2e.
 projects/**/.cursor/mcp.workvm-user
 
 # Clones em olie/<repo>/ ficam de fora. Definição do projeto + front-tests + overlay versionados.
@@ -106,7 +107,7 @@ opbed/*
 opbed/**/.env
 opbed/**/.cursor/mcp.workvm-user
 
-# televisao: definição + e2e; clones televisao-api|front|meet-* ficam fora.
+# televisao: definição; clones televisao-api|front|meet-* e suítes privadas ficam fora.
 !televisao/
 televisao/*
 !televisao/README.md
@@ -120,10 +121,6 @@ televisao/*
 !televisao/cards/*/*.md
 !televisao/overlay/
 !televisao/overlay/**
-!televisao/televisao-front-e2e/
-!televisao/televisao-front-e2e/**
-!televisao/televisao-meet-front-e2e/
-!televisao/televisao-meet-front-e2e/**
 !televisao/sandbox/
 !televisao/sandbox/**
 televisao/**/.env

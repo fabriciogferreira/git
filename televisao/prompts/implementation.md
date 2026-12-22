@@ -31,7 +31,7 @@ Per repo the card touches: preserve dirty work; update base (`project.md`); **de
 
 ### 3. Plan (Plan mode)
 
-`SwitchMode` → **plan**. Investigate read-only. `CreatePlan` (or ignored local dir — not a product doc). Include: objective, AC, codebase findings, interference, test gaps (private Playwright roots per **Running Playwright** / private e2e in `workflow-policy/host.md`; Pest on `televisao-api` when present), ordered checklist, risks, **Issues encountered during development**. Front/API cards also: means, request/perf impacts, screens+why, foreseen problems (plan/chat only — not card content).
+`SwitchMode` → **plan**. Investigate read-only. `CreatePlan` (or ignored local dir — not a product doc). Include: objective, AC, codebase findings, interference, test gaps (Pest on `televisao-api`; company `bun test` when the front already has it; private Vitest/Playwright per **frontend-testing.md**), ordered checklist, risks, **Issues encountered during development**. Front/API cards also: means, request/perf impacts, screens+why, foreseen problems (plan/chat only — not card content).
 
 **Stop.** Do not code until the user sends `next` (or explicitly waives controlled mode).
 
@@ -39,7 +39,7 @@ Per repo the card touches: preserve dirty work; update base (`project.md`); **de
 
 Default: one checklist item per `next`. Mark complete only after that item’s verification. Update the plan/issues log. On new scope/risk, stop and adjust the plan before continuing.
 
-Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`televisao-front` / `televisao-meet-front`:** Playwright specs in the matching meta-repo suite (private — chat only; never cite in card/PR). Run via **Running Playwright** in `workflow-policy/host.md`, keeping `E2E_WORKERS` default **12**. **`televisao-api`:** Pest when installed (`--processes` default `min(nproc, 31)`); Drift only on PHPUnit files this card edits — do not install Pest/Drift if missing (stop/report). API contract changes: update Scribe annotations in the same change; regenerate at Finalize (**Scribe** in `workflow-policy/host.md`). Do not run Pint — manager **Format** makes the style commit. Do not lower `--processes`, `--workers`, or `E2E_WORKERS`.
+Quality (short): smallest correct change; no unrelated refactors; tests for behavior; UX contraste/feedback/comportamento when UI touched. **`televisao-front`:** extend existing company `bun test` when the card edits that repo; personal Vitest in `televisao-front-e2e` `unit/` via `workvm-host-card-front-unit`; Playwright in the same private suite. **`televisao-meet-front`:** private Vitest/Playwright in `televisao-meet-front-e2e` (`--suite meet`). Never cite private suites in card/PR. Keep `E2E_WORKERS` default **12**. Do not run `yarn`/`npm`/`vitest` on the host. **`televisao-api`:** Pest when installed (`--processes` default `min(nproc, 31)`); Drift only on PHPUnit files this card edits — do not install Pest/Drift if missing (stop/report). API contract changes: update Scribe annotations in the same change; regenerate at Finalize (**Scribe** in `workflow-policy/host.md`). Do not run Pint — manager **Format** makes the style commit. Do not lower `--processes`, `--workers`, or `E2E_WORKERS`.
 
 Preview reports: reproduce on the hosted preview when the card says so; implement/test against the local stack in `project.md`.
 

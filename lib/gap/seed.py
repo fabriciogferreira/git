@@ -320,7 +320,11 @@ def is_suite_test(rel: str) -> bool:
 def test_kind(repo: str, rel: str) -> str:
     if is_backend_test(rel):
         return "pest"
-    if repo.endswith("e2e") or repo == "olie-front-tests" or rel.endswith(".spec.ts"):
+    if (
+        repo.endswith("e2e")
+        or repo in ("olie-front-tests", "televisao-front-e2e", "televisao-meet-front-e2e")
+        or rel.endswith(".spec.ts")
+    ):
         if rel.startswith("unit/"):
             return "vitest"
         if rel.endswith(".spec.ts"):

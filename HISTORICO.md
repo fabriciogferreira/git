@@ -1,5 +1,11 @@
 # Histórico
 
+## Televisão: suítes privadas Playwright + Vitest (branch por card)
+
+- **problema:** as suítes `televisao-front-e2e` / `televisao-meet-front-e2e` viviam versionadas no meta-repo, com uma ponta compartilhada entre cards. Migração de rota num card derrubava Tests nos outros. A Olie já extraiu isso para `fabriciogferreira/olie-fronts-tests` (Playwright + Vitest, branch por card).
+- **por que é um problema:** TV-274 e cards seguintes precisam escrever testes pessoais sem misturar ponta de suíte no meta, e sem colocar Vitest/Playwright pessoal nos remotes da empresa (`televisao-front` já tem `bun test` no CI).
+- **resolvido como:** clones privados `fabriciogferreira/televisao-front-tests` e `televisao-meet-front-tests` (pastas locais continuam `televisao-*-e2e`). `post-clone` / host-card ensure clonam e fazem checkout da branch do card. Manager Tests roda Vitest (Docker `node:22` + npm) + Playwright. Finalize commita e faz push da suíte, sem PR da empresa. Prompts/policy em `workflow-policy/frontend-testing.md` e `private-test-repos.md`. Testes `lib/tests/tv_front_unit_test.py`, `lib/pre_qa/plan_test.py`, `lib/gap/seed_test.py`.
+
 ## Card Spec: dump recusa etapa de outro funil no mesmo card
 
 - **problema:** no OS-575 o menu **Card Spec** saía com `current funnel_step id 1558 ('Em andamento') is not in Dev - Olie Principal catalog`. O card está em **QA/CR** (`1452`) no funil Dev (`286`) e em **Em andamento** (`1558`) no funil **Olie - Suporte** (`304`). `slim_project` validava todas as `funnel_steps` contra o catálogo Dev. O caso L/T em HISTORICO (“catálogo de funil por projeto”) era outro: projeto errado, não segundo funil no mesmo card Olie.

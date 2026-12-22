@@ -55,7 +55,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 1. Short plan in chat (what you will add/fix). Then implement:
    - `tests_only` → tests for Gap **Tests to add** (command `add`);
    - `simple_fix` → tiny non-contract patch.
-2. Keep changes in the working tree until ready. Prefer leaving them uncommitted for manager **Finalize** (it commits via `finalize-commits.json`, then Format as a separate commit, then Scribe, then push). Private e2e specs OK in meta clone. If you must commit yourself, commit **only** those tests/simple fixes on the card branch. Do not rewrite the author’s tests, do not create a new branch, do not push unless the user asks.
+2. Keep changes in the working tree until ready. Prefer leaving them uncommitted for manager **Finalize** (it commits via `finalize-commits.json`, then Format as a separate commit, then Scribe, then push). Private suite specs/unit OK in the card clones (`televisao-*-e2e`); Finalize commits+pushes those tips with no company PR. If you must commit yourself, commit **only** those tests/simple fixes on the card branch. Do not rewrite the author’s tests, do not create a new branch, do not push unless the user asks.
 3. **Generate, do not format or typecheck.** No Pint/Prettier/Biome `--write`; no PHPStan/`tsc`. Style = manager **Format** (Finalize runs it on Pass). Ask before formatting.
 4. You may run **only** the new/changed test to validate. Do **not** measure Coverage/Mutation/full Tests.
 5. Ask the user to run manager **Coverage** → **Mutation** → **Tests** → **Typecheck** (backend as applicable). Close gaps via `next coverage` / `correct coverages` / `next mutation` / `correct mutations` / `to correct` / `typecheck.md` — same prompts as author handoff; entry is this reviewer branch.
@@ -69,7 +69,7 @@ Do **not** approve PRs and do **not** move the card. Write `televisao/cards/tv-2
 {"version": 1, "result": "pass"}
 ```
 
-`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones, also write `finalize-commits.json` (one conventional message per dirty directory — same as author). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format + Scribe + push + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
+`result` is `pass`, `fail`, or `reviewer-fix`. On Pass with dirty product clones (and dirty private suite `televisao-*-e2e` when present), also write `finalize-commits.json` (one conventional message per dirty directory — same as author). On Pass or Fail, `finalize-evidence.md` is required for Finalize. After the files exist: **`Pode rodar o script Finalize`** (same phrase as `finalize.md` Phase A) — stop. Do **not** phrase it as “rode o menu” / “rode Finalize”. The **script** (`finalize.md`): Pass → commit + Format + Scribe + push (private suite: commit+push only, no company PR) + `gh pr review --approve` → 'Validação'; `fail` → post Evidência + move-only 'Corrigir'; `reviewer-fix` stays. The agent does not approve.
 
 ## 5. Scoreboard
 

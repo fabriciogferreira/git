@@ -39,7 +39,7 @@ Vale para **todo** projeto do menu Gap (`olie`, `locav`, `televisao`). Olie cole
 `api-main`, `olie-fronts`, `backoffice`, `landing`, `websocket` e a suíte privada
 `olie-front-tests` (Vitest `unit/` + Playwright `tests/`). Locav: Pest + Cypress
 e `*.test.ts` do `locav-front`. Televisão: Pest + `*.test.ts(x)` dos fronts/meet
-+ Playwright das suítes privadas.
++ Vitest `unit/` e Playwright das suítes privadas `televisao-*-e2e`.
 
 Change-set = commits vs base + staged + unstaged + untracked (o card sujo entra).
 API Laravel ainda usa o fallback merged-tip de Coverage.

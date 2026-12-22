@@ -37,13 +37,24 @@ forbid actions/tests.sh 'E2E_WORKERS=6'
 
 need olie/sandbox/compose.e2e-host.yml 'E2E_WORKERS:-12'
 need televisao/sandbox/compose.e2e-host.yml 'E2E_WORKERS:-12'
-need televisao/televisao-front-e2e/run.sh 'E2E_WORKERS:-12'
-forbid televisao/televisao-front-e2e/run.sh 'E2E_WORKERS:-1[^0-9]'
-need televisao/televisao-meet-front-e2e/run.sh 'E2E_WORKERS:-12'
-need televisao/televisao-front-e2e/playwright.config.ts ': 12'
-need televisao/televisao-meet-front-e2e/playwright.config.ts ': 12'
-forbid televisao/televisao-front-e2e/playwright.config.ts ': 3,'
-forbid televisao/televisao-meet-front-e2e/playwright.config.ts ': 3,'
+# Private suites are clones (not versioned in meta). Check the files when the clone exists.
+need_if_present() {
+    local file="$1" pattern="$2"
+    [ -f "$ROOT/$file" ] || return 0
+    need "$file" "$pattern"
+}
+forbid_if_present() {
+    local file="$1" pattern="$2"
+    [ -f "$ROOT/$file" ] || return 0
+    forbid "$file" "$pattern"
+}
+need_if_present televisao/televisao-front-e2e/run.sh 'E2E_WORKERS:-12'
+forbid_if_present televisao/televisao-front-e2e/run.sh 'E2E_WORKERS:-1[^0-9]'
+need_if_present televisao/televisao-meet-front-e2e/run.sh 'E2E_WORKERS:-12'
+need_if_present televisao/televisao-front-e2e/playwright.config.ts ': 12'
+need_if_present televisao/televisao-meet-front-e2e/playwright.config.ts ': 12'
+forbid_if_present televisao/televisao-front-e2e/playwright.config.ts ': 3,'
+forbid_if_present televisao/televisao-meet-front-e2e/playwright.config.ts ': 3,'
 
 need olie/prompts/workflow-policy/host.md 'E2E_WORKERS=12'
 forbid olie/prompts/workflow-policy/host.md 'E2E_WORKERS=6'

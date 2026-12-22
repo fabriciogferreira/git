@@ -22,7 +22,7 @@ If `prs.md` shows **merge conflict: yes** / `CONFLICTING` / `DIRTY` on an OPEN c
 
 ### 3. Branches
 
-Use the card/PR branch in every involved repo (incl. private e2e meta suites — `workflow-policy/host.md`). Preserve dirty work; never invent alternate branch names.
+Use the card/PR branch in every involved repo (incl. private suite clones `televisao-*-e2e` — `workflow-policy/private-test-repos.md`). Preserve dirty work; never invent alternate branch names.
 
 ### 4. Plan (Plan mode)
 
@@ -34,7 +34,7 @@ Use the card/PR branch in every involved repo (incl. private e2e meta suites —
 
 ### 5. TDD + execute
 
-Per fix: Red → Green → verify → refactor → recheck → update plan. Front: Playwright in private suites when needed. API: Pest when editing `televisao-api`. Prefer red tests that match **Testes esperados** first.
+Per fix: Red → Green → verify → refactor → recheck → update plan. Front: company `bun test` when that file already exists; personal Vitest/Playwright in the private suites (**frontend-testing.md**). API: Pest when editing `televisao-api`. Prefer red tests that match **Testes esperados** first.
 
 **Generate, do not format or typecheck.** No PHP CS Fixer, Biome `--write`; no PHPStan/`tsc`. Behavior tests keep official worker defaults (Pest `min(nproc, 31)`, e2e `E2E_WORKERS=12`; **Agent test workers** in `workflow-policy/host.md`). Do not lower `--processes`, `--workers`, or `E2E_WORKERS`. Style = manager **Format**. Ask before formatting. Scribe regenerate when API contract annotations changed (`host.md`).
 

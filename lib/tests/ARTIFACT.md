@@ -47,7 +47,7 @@ Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 | `televisao-api` | Pest no `hc-<id>-backend-1` (`/srv`) | só `*Test.php` alterados |
 | `televisao-front` / `televisao-meet-front` | `bunx biome check .` | igual |
 | `televisao-meet-core` | `bun test` | igual |
-| `televisao-*-e2e` | Playwright quando o front correspondente mudou | só specs alterados |
+| `televisao-*-e2e` | **Vitest** (`unit/`) + **Playwright** quando o front correspondente ou a suíte mudou. Vitest: Docker `node:22` + npm (`TELEVISAO_FRONT_ROOT` / `TELEVISAO_MEET_FRONT_ROOT=/fronts`). Agente: `workvm-host-card-front-unit --project televisao` | Vitest se `unit/` (ou front) mudou; Playwright se `*.spec.ts` mudou |
 
 Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV monta live),
 usa `$GIT_ROOT/televisao/<repo>` — o mesmo fallback do `resolve_api_main`. Sem isso

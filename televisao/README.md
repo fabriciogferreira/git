@@ -6,7 +6,7 @@
 | Prompts | `prompts/` | **Sim** |
 | Overlay de mídia | `overlay/` (`cursor/` vira `.cursor` no clone) | **Sim** |
 | Análises de mídia | `cards/{CARD_CODE}/{MEDIA_ID}.md` | **Sim** |
-| E2E Playwright | `televisao-front-e2e/`, `televisao-meet-front-e2e/` | **Sim** |
+| Suítes privadas (Playwright + Vitest) | `televisao-front-e2e/`, `televisao-meet-front-e2e/` (clones de `fabriciogferreira/televisao-*-tests`) | **Não** |
 | Clones | `televisao-api/`, `televisao-front/`, `televisao-meet-*` | **Não** |
 
 Compose fica no api (`televisao-api`). Setup: `./project-setup.sh televisao`.

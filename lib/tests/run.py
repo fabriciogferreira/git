@@ -35,6 +35,11 @@ if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
 
 from olie_front_unit import build_olie_front_unit_cmd, resolve_suite_dir as resolve_olie_front_unit_suite
+from tv_front_unit import (
+    build_tv_front_unit_cmd,
+    resolve_fronts_dir as resolve_tv_fronts_dir,
+    resolve_suite_dir as resolve_tv_front_unit_suite,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 2
@@ -1346,6 +1351,34 @@ def ensure_tv_e2e_container(ctx: Ctx, name: str, e2e_dir: Path) -> str | None:
     return None
 
 
+def _tv_suite_key(kind: str) -> str:
+    return "meet" if kind == "e2e_tv_meet" else "front"
+
+
+def _tv_paths_touch_unit(paths: list[str], prefix: str) -> bool:
+    for p in paths:
+        rel = p[len(prefix) :] if p.startswith(prefix) else p
+        if rel.startswith("unit/") or rel in ("package.json", "package-lock.json"):
+            return True
+    return False
+
+
+def run_tv_front_unit(ctx: Ctx, kind: str, log_path: Path) -> int:
+    """Vitest unit/component against televisao-front or meet-front sources."""
+    suite = _tv_suite_key(kind)
+    suite_dir = resolve_tv_front_unit_suite(ctx.wt_root, suite)
+    fronts = resolve_tv_fronts_dir(ctx.wt_root, suite)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    folder = "televisao-meet-front-e2e" if suite == "meet" else "televisao-front-e2e"
+    if not (suite_dir / "package.json").is_file():
+        log_path.write_text(f"{folder} package.json ausente\n", encoding="utf-8")
+        return 2
+    Path(CACHE_ROOT / "npm").mkdir(parents=True, exist_ok=True)
+    cmd = build_tv_front_unit_cmd(suite_dir, fronts, suite, cache_root=CACHE_ROOT)
+    log(f"[{folder}] vitest unit → {log_path.name}")
+    return run_logged(cmd, log_path)
+
+
 def run_e2e_tv(
     ctx: Ctx,
     name: str,
@@ -1354,7 +1387,7 @@ def run_e2e_tv(
     fronts_changed: bool,
     res: dict[str, Any],
 ) -> None:
-    """Playwright for televisao-*-e2e compose containers."""
+    """Vitest + Playwright for televisao-*-e2e private suites."""
     prefix = TV_FRONT_E2E_PREFIX if kind == "e2e_tv_front" else TV_MEET_E2E_PREFIX
     # paths are relative to the e2e package root when git_dir is the package itself.
     specs = sorted(
@@ -1366,23 +1399,67 @@ def run_e2e_tv(
         p[len(prefix):] for p in paths if p.startswith(prefix) and p.endswith((".spec.ts", ".spec.js"))
     )
     specs = sorted(set(specs))
+    unit_hit = _tv_paths_touch_unit(paths, prefix)
+    run_unit = fronts_changed or unit_hit
+    run_pw = False
     if ctx.mode == "changed":
-        if not specs:
-            res.update(status="skipped", reason="nenhum spec e2e alterado")
+        run_pw = bool(specs)
+        if not run_unit and not run_pw:
+            res.update(status="skipped", reason="nenhum spec e2e nem unit/ alterado")
             return
-    elif not (fronts_changed or specs):
-        res.update(status="skipped", reason="sem front alterado nem spec e2e alterado")
+    else:
+        if not (fronts_changed or specs or unit_hit):
+            res.update(status="skipped", reason="sem front alterado nem suite front-tests")
+            return
+        run_pw = True
+        run_unit = True
+
+    codes: list[int] = []
+    logs: list[str] = []
+    if run_unit:
+        unit_log = ctx.run_dir / f"{name}-unit.log"
+        unit_code = run_tv_front_unit(ctx, kind, unit_log)
+        codes.append(unit_code)
+        logs.append(str(unit_log))
+        res["unit_exit_code"] = unit_code
+        if unit_code != 0:
+            log(f"[{name}] vitest exit={unit_code}")
+
+    suite_env = (os.environ.get("E2E_SUITE") or "full").strip().lower()
+    if run_pw and suite_env in ("off", "none", "skip", "unit") and ctx.mode != "changed":
+        res["suite"] = suite_env
+        res["playwright_exit_code"] = 0
+        log(f"[{name}] playwright skipped (E2E_SUITE={suite_env})")
+        run_pw = False
+
+    if not run_pw:
+        if any(c == 2 for c in codes):
+            res["status"] = "error"
+        elif any(c != 0 for c in codes):
+            res["status"] = "fail"
+        else:
+            res["status"] = "pass"
+        res["log"] = logs[-1] if logs else str(ctx.run_dir / f"{name}.log")
+        res["runner"] = "vitest+playwright"
         return
 
     e2e_dir = resolve_repo_dir(ctx.project, ctx.wt_root, name, kind)
     seed_err = ensure_tv_db_seed(ctx)
     if seed_err:
         res.update(status="error", reason=seed_err)
+        if logs:
+            res["logs"] = logs
+            res["log"] = logs[-1]
+            res["runner"] = "vitest+playwright"
         return
     if kind == "e2e_tv_meet":
         meet_err = ensure_tv_meet_front(ctx)
         if meet_err:
             res.update(status="error", reason=meet_err)
+            if logs:
+                res["logs"] = logs
+                res["log"] = logs[-1]
+                res["runner"] = "vitest+playwright"
             return
     container = ensure_tv_e2e_container(ctx, name, e2e_dir)
     if not container:
@@ -1393,6 +1470,10 @@ def run_e2e_tv(
                 "ensure/compose up falhou — veja E2E_COMPOSE_DIRS / Docker"
             ),
         )
+        if logs:
+            res["logs"] = logs
+            res["log"] = logs[-1]
+            res["runner"] = "vitest+playwright"
         return
 
     # Prefer WORKVM_TV_E2E_WORKERS / E2E_WORKERS; default 12 (menu Tests).
@@ -1447,8 +1528,18 @@ def run_e2e_tv(
             res["files"] = specs
         code = run_logged(argv, log_path)
 
-    res["exit_code"] = code
-    res["status"] = "pass" if code == 0 else "fail"
+    codes.append(code)
+    logs.append(str(log_path))
+    res["playwright_exit_code"] = code
+    res["exit_code"] = next((c for c in codes if c != 0), 0)
+    res["log"] = logs[-1]
+    res["runner"] = "vitest+playwright"
+    if any(c == 2 for c in codes):
+        res["status"] = "error"
+    elif any(c != 0 for c in codes):
+        res["status"] = "fail"
+    else:
+        res["status"] = "pass"
 
 
 def run_repos(ctx: Ctx) -> list[dict[str, Any]]:

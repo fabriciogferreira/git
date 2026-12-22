@@ -80,6 +80,7 @@ if [ -z "$code" ]; then
 fi
 
 id="$(workvm_host_card_id "$project" "$code")"
+export WORKVM_HOST_CARD_GIT="$(workvm_host_card_dir "$project" "$id")/worktree/git"
 meta="$(workvm_host_card_meta_path "$project" "$id")"
 if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager)"

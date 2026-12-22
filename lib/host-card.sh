@@ -5,6 +5,8 @@
 
 # shellcheck source=safe-fs.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/safe-fs.sh"
+# shellcheck source=private_test_repos.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/private_test_repos.sh"
 
 workvm_host_card_root() {
     printf '%s\n' "${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
@@ -1778,6 +1780,78 @@ EOF
     workvm_host_card_log "rule host-card-e2e-path → clone olie-front-tests/meta"
 }
 
+# Rule alwaysApply no meta Televisão: specs vão no clone do card, não em
+# ~/git/televisao/televisao-*-e2e (fora do workspace → pedido de permissão).
+workvm_host_card_write_televisao_e2e_path_rule() {
+    local dir="$1"
+    local meta_wt rule_rel rule_body dest parent exclude suite
+
+    meta_wt="${dir}/worktree/git"
+    rule_rel=".cursor/rules/host-card-e2e-path.mdc"
+    rule_body="$(cat <<'EOF'
+---
+description: Host-card — write private front tests under workspace televisao-*-e2e
+alwaysApply: true
+---
+
+# Host-card: televisao private front-tests path
+
+This window is a **host-card** workspace. The private front test suites
+(Playwright + Vitest) are the workspace folders **`televisao-front-e2e`** and
+**`televisao-meet-front-e2e`** (this card’s clones of
+`fabriciogferreira/televisao-front-tests` and
+`fabriciogferreira/televisao-meet-front-tests`), not
+`~/git/televisao/televisao-*-e2e`.
+
+- Create/update specs only under those folders (`tests/…`, `unit/…`).
+- Do **not** write to `~/git/televisao/televisao-front-e2e` or
+  `~/git/televisao/televisao-meet-front-e2e` outside the workspace — that
+  triggers permission prompts.
+- Company `televisao-front` already has `bun test`; personal Vitest/Playwright
+  stay in the private suites (**Private E2E suites** /
+  `workflow-policy/frontend-testing.md`).
+EOF
+)"
+
+    for suite in televisao-front-e2e televisao-meet-front-e2e; do
+        parent="${meta_wt}/televisao/${suite}"
+        [ -d "$parent" ] || continue
+        dest="${parent}/${rule_rel}"
+        mkdir -p "$(dirname "$dest")"
+        if [ ! -f "$dest" ] || [ "$(cat "$dest")" != "$rule_body" ]; then
+            printf '%s\n' "$rule_body" >"$dest"
+        fi
+        exclude="${parent}/.git/info/exclude"
+        if [ -f "${parent}/.git" ]; then
+            # worktree: .git is a file → info/exclude lives in the main repo.
+            exclude="$(git -C "$parent" rev-parse --git-dir 2>/dev/null)/info/exclude"
+        fi
+        if [ -n "$exclude" ] && [ -d "$(dirname "$exclude")" ]; then
+            mkdir -p "$(dirname "$exclude")"
+            if [ ! -f "$exclude" ] || ! grep -qxF "$rule_rel" "$exclude" 2>/dev/null; then
+                printf '%s\n' "$rule_rel" >>"$exclude"
+            fi
+        fi
+    done
+
+    dest="${meta_wt}/${rule_rel}"
+    mkdir -p "$(dirname "$dest")"
+    if [ ! -f "$dest" ] || [ "$(cat "$dest")" != "$rule_body" ]; then
+        printf '%s\n' "$rule_body" >"$dest"
+    fi
+    exclude="${meta_wt}/.git/info/exclude"
+    if [ -f "${meta_wt}/.git" ]; then
+        exclude="$(git -C "$meta_wt" rev-parse --git-dir 2>/dev/null)/info/exclude"
+    fi
+    if [ -n "$exclude" ] && [ -d "$(dirname "$exclude")" ]; then
+        mkdir -p "$(dirname "$exclude")"
+        if [ ! -f "$exclude" ] || ! grep -qxF "$rule_rel" "$exclude" 2>/dev/null; then
+            printf '%s\n' "$rule_rel" >>"$exclude"
+        fi
+    fi
+    workvm_host_card_log "rule host-card-e2e-path → clone televisao-*-e2e/meta"
+}
+
 # .code-workspace do card: meta worktree `git` = worktree/git do card.
 # Olie: só repos do repos.json (allowlist) + meta + e2e se olie-fronts no allowlist.
 # Revisão produção: só meta `git` (sem product clones no Cursor).
@@ -2919,6 +2993,9 @@ workvm_host_card_ensure() {
     # Depois do worktree: api-main no .code-workspace = path do card (não o clone).
     if [ "$project" = "olie" ]; then
         workvm_host_card_write_olie_e2e_path_rule "$dir" || true
+    fi
+    if [ "$project" = "televisao" ]; then
+        workvm_host_card_write_televisao_e2e_path_rule "$dir" || true
     fi
     # PHPStan (etc.) → .git/info/exclude na base e no clone do card (project.conf).
     workvm_host_card_apply_clone_git_excludes "$project" "$dir" || true

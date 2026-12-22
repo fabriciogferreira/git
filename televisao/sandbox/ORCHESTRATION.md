@@ -43,7 +43,7 @@ Exemplos:
 - Miolo `colleague-review-core.md` (card, PRs, mídia, contraste, veredito)
 - `test-gap-analysis.md` (leitura de requisitos × testes; escreve no card)
 - Análise de front + análise de back (só leitura de código)
-- Escrita de specs e2e no meta-repo (`televisao-*-e2e`) sem destruir o DB do app
+- Escrita de specs/unit nas suítes privadas (`televisao-*-e2e`) sem destruir o DB do app
 
 ### Exclusive (não podem compartilhar o mesmo ambiente mutável)
 
@@ -141,7 +141,7 @@ Enquanto gap roda na VM (ou após o veredito), sandboxes separados podem:
 | --- | --- | --- |
 | `sb-backend-tests` | suite API (`artisan test` / Pest) | change-set tocou `televisao-api` |
 | `sb-front-e2e` | Playwright em `televisao-*-e2e` | tocou o front correspondente |
-| `sb-front-unit` | unit do front | houver suite e o card tocou front |
+| `sb-front-unit` | Vitest privado (`unit/`) + bun test da empresa | houver suite e o card tocou front |
 
 Esses três são exclusive **entre si só se compartilharem DB/stack**; com
 sandbox próprio (rede/DB próprios) rodam em paralelo uns com os outros e

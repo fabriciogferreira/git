@@ -8,6 +8,8 @@ Shared Televisão rules split so agents **open only the module the current promp
 | [`workflow-policy/gates.md`](./workflow-policy/gates.md) | Re-run budget, Pest TIA, backend change-set, colleague review outcome, chat commands |
 | [`workflow-policy/board.md`](./workflow-policy/board.md) | Board stages, moves that `finalize.md` owns, bans on hand checklist/curl (author → QA/CR = manager Finalize) |
 | [`workflow-policy/host.md`](./workflow-policy/host.md) | Host-card ensure/open/destroy, e2e runner, language/formatting |
+| [`workflow-policy/frontend-testing.md`](./workflow-policy/frontend-testing.md) | Front layers; private suites `televisao-*-e2e` (Vitest + Playwright) |
+| [`workflow-policy/private-test-repos.md`](./workflow-policy/private-test-repos.md) | Personal GitHub suites, branch per card, Finalize push-only |
 | [`workflow-policy/card-context.md`](./workflow-policy/card-context.md) | Caderno, project media, Card Spec tags, **Card branch** (derive from Spec), deferred decisions, card content vs chat, PR feedback/links |
 | [`workflow-policy/evidence.md`](./workflow-policy/evidence.md) | Decisions + Evidence tables (`finalize-*.md` → script `save-media`) |
 

@@ -61,6 +61,12 @@ api_ready() {
         && curl -fsS --connect-timeout 2 "http://127.0.0.1:8000/up" >/dev/null 2>&1
 }
 
+# Private suites are personal clones, not meta-repo trees.
+# shellcheck source=/dev/null
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/private_test_repos.sh"
+echo "→ televisao: suítes privadas (televisao-*-tests)"
+workvm_ensure_project_private_test_clones televisao "$TV" ""
+
 echo "→ televisao: .env.example → .env (todos os repos)"
 for repo in televisao-api televisao-front televisao-meet-front televisao-meet-core; do
     copy_env_example "${TV}/${repo}"

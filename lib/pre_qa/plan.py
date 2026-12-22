@@ -56,10 +56,13 @@ _BASE = {"olie": "develop", "locav": "preview", "televisao": "preview"}
 # ``private_test_repo_candidates``. Policy: workflow-policy/private-test-repos.md
 _PRIVATE_TEST_REPOS = {
     "olie": ("olie-front-tests",),
+    "televisao": ("televisao-front-e2e", "televisao-meet-front-e2e"),
 }
 
 _PRIVATE_TEST_BASE = {
     "olie-front-tests": "main",
+    "televisao-front-e2e": "main",
+    "televisao-meet-front-e2e": "main",
 }
 
 # Never --force-with-lease these (Finalize only rewrites card-branch tips after rebase).
@@ -129,6 +132,18 @@ def private_test_repo_candidates(worktree: Path, name: str) -> tuple[Path, ...]:
             worktree / "olie-e2e",
             worktree / "git" / "olie" / "olie-front-tests",
             worktree / "git" / "olie" / "olie-e2e",
+        )
+    if name in ("televisao-front-e2e", "televisao-meet-front-e2e"):
+        extra: list[Path] = []
+        card_git = os.environ.get("WORKVM_HOST_CARD_GIT")
+        if card_git:
+            extra.append(Path(card_git) / "televisao" / name)
+        return tuple(
+            extra
+            + [
+                worktree / name,
+                worktree / "git" / "televisao" / name,
+            ]
         )
     return (worktree / name,)
 

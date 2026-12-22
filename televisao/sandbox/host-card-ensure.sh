@@ -14,6 +14,8 @@ workvm_host_card_ensure_hook() {
     meta_repo="$(workvm_host_card_meta_repo)"
     git_root="$(workvm_host_card_git_root)"
     # shellcheck source=/dev/null
+    source "${meta_repo}/lib/private_test_repos.sh"
+    # shellcheck source=/dev/null
     source "${meta_repo}/lib/host-card-proxy.sh"
     # shellcheck source=/dev/null
     source "${meta_repo}/televisao/sandbox/host-card-shared-data.sh"
@@ -117,8 +119,11 @@ EOF
 
     pname="hc-${id}"
     # E2E por card (hc-<id>-televisao-*-e2e-1), não o container fixo do login.
-    # Prefere suíte no meta worktree do card (workspace host-card-e2e-path).
-    local e2e_front e2e_meet
+    # Suíte privada: clone no meta worktree do card (branch = branch do produto).
+    local e2e_front e2e_meet suite_branch=""
+    suite_branch="$(workvm_private_test_card_branch televisao "$code" || true)"
+    workvm_ensure_project_private_test_clones televisao "${dir}/worktree/git/televisao" "$suite_branch" || return 1
+    workvm_ensure_project_private_test_clones televisao "${git_root}/televisao" "" || true
     e2e_front="${dir}/worktree/git/televisao/televisao-front-e2e"
     e2e_meet="${dir}/worktree/git/televisao/televisao-meet-front-e2e"
     [ -d "$e2e_front" ] || e2e_front="${git_root}/televisao/televisao-front-e2e"

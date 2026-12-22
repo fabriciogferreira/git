@@ -239,11 +239,19 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(repos_for("unknown"), ())
         self.assertEqual(private_test_repos_for("olie"), ("olie-front-tests",))
         self.assertEqual(private_test_repos_for("locav"), ())
+        self.assertEqual(
+            private_test_repos_for("televisao"),
+            ("televisao-front-e2e", "televisao-meet-front-e2e"),
+        )
         self.assertTrue(is_private_test_repo("olie-front-tests"))
+        self.assertTrue(is_private_test_repo("televisao-front-e2e"))
         self.assertFalse(is_private_test_repo("api-main"))
         self.assertEqual(private_test_base("olie-front-tests"), "main")
+        self.assertEqual(private_test_base("televisao-front-e2e"), "main")
         self.assertIn("olie-front-tests", all_repos_for("olie"))
         self.assertNotIn("olie-front-tests", repos_for("olie"))
+        self.assertIn("televisao-front-e2e", all_repos_for("televisao"))
+        self.assertNotIn("televisao-front-e2e", repos_for("televisao"))
 
     def test_private_test_repo_path_candidates(self) -> None:
         from pathlib import Path
@@ -258,6 +266,13 @@ class PlanTest(unittest.TestCase):
             self.assertIn(nested, cands)
             self.assertEqual(resolve_repo_path(wt, "olie-front-tests", private=True), nested)
             self.assertIsNone(resolve_repo_path(wt, "api-main"))
+            tv = wt / "git" / "televisao" / "televisao-front-e2e"
+            tv.mkdir(parents=True)
+            (tv / ".git").mkdir()
+            self.assertEqual(
+                resolve_repo_path(wt, "televisao-front-e2e", private=True),
+                tv,
+            )
 
     def test_project_has_assignee(self) -> None:
         self.assertFalse(project_has_assignee({"users": [{"pivot": {"role": "creator"}}]}))

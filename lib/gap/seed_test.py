@@ -324,6 +324,10 @@ class GapSeedTest(unittest.TestCase):
                 e2e / "tests" / "auth.smoke.spec.ts",
                 "test('logs in', async () => {})\n",
             )
+            _write(
+                e2e / "unit" / "utils" / "formatLocalDateTime.test.ts",
+                "it('formats local wall-clock', () => {})\n",
+            )
             spec.mkdir(parents=True)
             _write(spec / "project.md", "# TV-1\n")
 
@@ -350,11 +354,12 @@ class GapSeedTest(unittest.TestCase):
                 "room-binding.test.ts",
             )
             self.assertIn("televisao-front-e2e", by_repo)
-            self.assertEqual(by_repo["televisao-front-e2e"][0]["kind"], "playwright")
-            self.assertEqual(
-                by_repo["televisao-front-e2e"][0]["path"],
-                "tests/auth.smoke.spec.ts",
-            )
+            kinds = {t["kind"] for t in by_repo["televisao-front-e2e"]}
+            self.assertIn("playwright", kinds)
+            self.assertIn("vitest", kinds)
+            paths = {t["path"] for t in by_repo["televisao-front-e2e"]}
+            self.assertIn("tests/auth.smoke.spec.ts", paths)
+            self.assertIn("unit/utils/formatLocalDateTime.test.ts", paths)
 
 
 if __name__ == "__main__":

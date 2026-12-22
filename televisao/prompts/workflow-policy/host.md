@@ -34,7 +34,7 @@ Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`l
 
 **Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Mutation: `nproc-1` (sandbox mem **15g**). Coverage: `nproc-1`, sem teto. Pest: `min(nproc, 31)`. Chat verification keeps those defaults — do not lower `--processes`, `--workers`, or `E2E_WORKERS` unless the user asks for serial or to diagnose a flake. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
 
-**Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private e2e under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card meta worktree when bound — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
+**Paths:** edit meta under workspace `git/` only. Product clones are shared under `$GIT_ROOT/televisao/` (workspace roots `televisao-api` / `televisao-front` / meet). Private suites under workspace `televisao-front-e2e` / `televisao-meet-front-e2e` (card clones of `fabriciogferreira/televisao-*-tests` — never bare `~/git/televisao/…-e2e` outside workspace). Generated `.code-workspace` lives at `$GIT_ROOT/televisao/<id>.code-workspace` (not under another card’s meta).
 
 **Shared `televisao-api` + `.env.testing`:** the file is **tracked**. Do **not** `git update-index --skip-worktree` on it (hides dirt; Cursor/`git pull` then aborts when `preview` changes the file). Host-card Pest DB comes from compose / `phpunit` `force=true` + bridge `DB_DATABASE`, not from a local skip-worktree patch. Ensure/`workvm_pull_repo` restores HEAD and clears that bit when present.
 
@@ -42,9 +42,29 @@ Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`l
 
 **Several cards:** one ensure/workspace per CODE.
 
+## Private E2E suites
+
+Layers / Pest vs unit vs Playwright: `workflow-policy/frontend-testing.md`.
+Suite folders stay **`televisao-front-e2e`** / **`televisao-meet-front-e2e`**.
+Docker service names match those folders.
+
+**Private GitHub repos (personal only):**
+`fabriciogferreira/televisao-front-tests` and
+`fabriciogferreira/televisao-meet-front-tests` — branch per card so route
+migrations do not share one meta tip. Not transferred to `TelevisaoHope`.
+Naming + clone: `workflow-policy/private-test-repos.md`.
+
+Writable root: workspace folders above — never outside-workspace
+`~/git/televisao/televisao-*-e2e` (permission prompts). Chat may mention results;
+**never** cite the private suite / Playwright meta on card, Caderno, company
+repos, or PR bodies. Manager **Finalize** commits + pushes the suite tip when
+dirty (via `finalize-commits.json`); it does **not** open a company PR.
+
+**Private Vitest on the card:** `worktree/git/bin/workvm-host-card-front-unit --project televisao --code '{{ code }}' -- [paths]` (`--suite meet` for meet-front). Docker `node:22` + `npm run test:unit`. Do **not** run `yarn`/`npm`/`vitest` on the host, and do **not** exec the Playwright container for `unit/`.
+
 ## Running Playwright (private)
 
-Suites under meta (`televisao-*-e2e`). Writable root: workspace e2e folder when present. **Chat only** — never cite private Playwright paths on card, Caderno, company repos, or PR bodies. Manager Tests may run Playwright when the matching front changed; results stay out of card content.
+Suites are the private clones (`televisao-*-e2e`). Keep `E2E_WORKERS` default **12**.
 
 ## Scribe
 
