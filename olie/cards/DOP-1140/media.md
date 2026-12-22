@@ -1,6 +1,121 @@
 # Media — DOP-1140
 
-_filter=default · 59 items_
+_filter=default · 66 items_
+
+## 01a29b02-17af-7068-801d-6f0122246a95
+
+- at: `2026-12-21T23:48:55.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa> voltando pra correção, o dado legado ficou certo. Faltam 2 pontos, q escaparam na revisão passada:
+- Excluir de vez etiqueta ou status arquivado não apaga, ele volta ao reabrir o funil
+- Remover uma etapa e criar outra com o mesmo nome no mesmo save dá 422
+
+Detalhes no review: https://github.com/olie-ai/api-main/pull/789
+
+## 01a29b02-0c5d-71c6-b56d-85089bfbf9ce
+
+- at: `2026-12-21T23:48:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a29b01-f83e-7222-b860-7ace8535afaa
+
+- at: `2026-12-21T23:48:47.000000Z`
+- by: —
+- type: `1`
+
+[[api-main](https://github.com/olie-ai/api-main)] [DOP-1140: api-main handoff](https://github.com/olie-ai/api-main/pull/789) recebeu uma revisão 
+
+## Revalidação (head cf529cb9): ainda precisa de correção
+
+O bloqueante anterior foi resolvido: status duplicado, etiqueta sem cor e restrição legada voltam a salvar. Os três não bloqueantes também foram corrigidos, e o rollback do save está certo. Tenancy ok.
+
+Os dois pontos abaixo já existiam no head anterior e não foram pegos na revisão passada. Os dois funcionam na `develop`.
+
+### Bloqueantes
+
+**1. Excluir de vez uma etiqueta ou status arquivado não apaga nada**
+- Onde: `FunnelTag/DeleteFunnelTag.php` (`forceDeleteOmittedConfigurationTags`) e `FunnelStatus/DeleteFunnelStatus.php` (`forceDeleteOmittedConfigurationStatuses`).
+- Causa: a `develop` chamava `forceDelete()` direto na query, que ignora o scope de soft delete e apaga também os arquivados. O PR busca com `->get()`, que filtra os arquivados.
+- Cenário: arquivar a etiqueta e salvar, reabrir o funil, excluir a etiqueta arquivada e salvar. Retorna 200, mas ela volta ao reabrir. O nome também fica preso: criar outra igual dá 422.
+- Correção: `withTrashed()` nas duas consultas, com teste arquivar → salvar → omitir → registro não existe mais.
+
+**2. Reaproveitar o nome de uma etapa no mesmo save dá 422**
+- Onde: `StoreFunnelStep::persistConfigurationStep` e `UpdateFunnelStep::persistConfigurationStep` chamam `assertUniqueName` antes de as etapas omitidas serem apagadas, o que só acontece no fim de `SaveProjectFunnelConfiguration`.
+- Cenários:
+  - remover "Proposta" e criar outra "Proposta";
+  - remover "Proposta" e renomear outra etapa para "Proposta";
+  - trocar os nomes de duas etapas entre si.
+- Correção: o payload traz a lista completa e já é validado com `distinct:ignore_case`. Na checagem, ignorar as etapas omitidas ou que serão renomeadas no mesmo save. Testar os três casos.
+
+### Não bloqueante
+- Trocar nome e cor entre dois status no mesmo save agora dá 422, e antes passava.
+
+## 01a29a13-8bdf-718d-9acf-0dd4702ce937
+
+- at: `2026-12-21T19:28:21.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a29a13-81ab-7213-955d-5d7731936671
+
+- at: `2026-12-21T19:28:19.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 4º Correção
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a (worktree sujo até Finalize; branch `feature/DOP-1140-funnel-config-unified-api`) |
+| e2e | verificado localmente (ok) — 216 passed |
+| tsc | ok |
+| lint | ok |
+| contraste | ok claro+escuro — banner de total zero no wizard de contratação |
+| feedback | loading+erro API ok |
+| comportamento | aceite+overlay+clicável ok — quantidades de licença voltam após carregar a assinatura |
+
+**Back**
+diff: 5affcf3c..74db51df (+ worktree sujo até Finalize; sem Pint nesta passada)
+
+| check | resultado |
+| --- | --- |
+| pint | n/a (Format no Finalize) |
+| phpstan | ok |
+| mutation | 100% no diff; meta 1 pp: sim |
+| coverage | 100% no diff; meta 1 pp: sim |
+| all test | 16020 passed / 16030 total (10 skipped) |
+
+O save da tela deixa de revalidar unicidade e alvo de item reenviado sem mudança, então funil com dado legado volta a gravar. Item novo ou campo alterado continua 422. Bloqueio novo para etapa de outro funil é recusado; bloqueio legado reenviado permanece. Persist de anexo filtra `frame_id`. Omitir etiqueta/status e recriar o mesmo nome/cor no mesmo save passa. Save recusado desfaz a transação. i18n do toast fica para DOP-1291. Review `6439704147` e comentário `7825508875` marcados `local: resolvido` (Resolve/audit públicos no Finalize Phase B).
+
+## 01a29a13-80c8-7121-8026-a6f5f9ae8742
+
+- at: `2026-12-21T19:28:19.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Decisões — 4º Correção
+
+| decisão | opções | escolha | motivo |
+| --- | --- | --- | --- |
+| Unicidade e alvo no save da tela | Revalidar todos os itens reenviados; revalidar só item novo ou campo alterado | Revalidar só o novo ou alterado | Dado legado que a tela antiga aceitava precisa continuar salvando; `execute()` REST permanece estrito |
+| Bloqueio de etapa de outro funil | Recusar sempre; recusar só bloqueio novo e manter o legado reenviado | Recusar o novo e manter o legado reenviado | Alinha a regra nova ao REST sem impedir save de funil que já tinha o bloqueio |
+| i18n de `validation_errors` / chave morta | Traduzir agora; deixar para DOP-1291 | DOP-1291 | O card seguinte troca a UI para REST aninhado; aqui o front fica no mínimo operacional |
+
+## 01a298fc-0bac-710d-8430-0811ba72a277
+
+- at: `2026-12-21T14:23:04.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 79</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
 
 ## 01a29879-4db7-731b-932e-7035285a8f62
 

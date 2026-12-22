@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-21T09:12:36-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-22T14:13:25-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -23,28 +23,28 @@ Forma: `{"<owner>/<repo>#<n>": {"reviews"|"threads"|"comments": {"<id>": {"statu
 ### Checks
 
 - **lint-commits** · workflow `Conventional Commits` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695335/job/154786959583
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682172/job/157051184410
 
 - **tests (shard 1/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154786959948
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157051184590
 
 - **tests (shard 2/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154786959807
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157051184731
 
 - **tests (shard 3/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154786959889
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157051184764
 
 - **tests (shard 4/4)** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154786959801
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157051184821
 
 - **run-phpstan** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154786959447
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157051184241
 
 - **complete-tests** · workflow `Tests` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/api-main/actions/runs/50190695315/job/154792513518
+  - url: https://github.com/olie-ai/api-main/actions/runs/50880682180/job/157057566469
 
 - **security/snyk (guilherme22001)** · workflow `—` · status `SUCCESS` · conclusion `SUCCESS`
-  - url: https://app.snyk.io/org/guilherme22001/pr-checks/ff7bbad1-df38-4b85-b37e-5dbd6d83f7cf
+  - url: https://app.snyk.io/org/guilherme22001/pr-checks/dca463c9-6c81-4f42-a5e3-5489ea997099
 
 ### Reviews
 
@@ -84,6 +84,34 @@ Correção sugerida: validar unicidade e alvo só quando o item é novo ou o cam
 - Apagar a etiqueta X e criar outra X idêntica no mesmo save agora falha, porque a antiga só é removida depois da criação da nova.
 - A chave i18n `repeated_tags_are_not_allowed` no front (#856) ficou morta. Etiqueta duplicada, `sort_config` e alvo inválido agora caem no modal genérico de `validation_errors`, com mensagens em inglês.
 
+- **GuiHSilva** · `CHANGES_REQUESTED` · 2026-12-21T23:48:42Z · review `6450572258`
+- local: `resolvido` — 5º: force-delete arquivado com withTrashed; reuso de nome de etapa no mesmo save; swap nome/cor de status
+
+## Revalidação (head cf529cb9): ainda precisa de correção
+
+O bloqueante anterior foi resolvido: status duplicado, etiqueta sem cor e restrição legada voltam a salvar. Os três não bloqueantes também foram corrigidos, e o rollback do save está certo. Tenancy ok.
+
+Os dois pontos abaixo já existiam no head anterior e não foram pegos na revisão passada. Os dois funcionam na `develop`.
+
+### Bloqueantes
+
+**1. Excluir de vez uma etiqueta ou status arquivado não apaga nada**
+- Onde: `FunnelTag/DeleteFunnelTag.php` (`forceDeleteOmittedConfigurationTags`) e `FunnelStatus/DeleteFunnelStatus.php` (`forceDeleteOmittedConfigurationStatuses`).
+- Causa: a `develop` chamava `forceDelete()` direto na query, que ignora o scope de soft delete e apaga também os arquivados. O PR busca com `->get()`, que filtra os arquivados.
+- Cenário: arquivar a etiqueta e salvar, reabrir o funil, excluir a etiqueta arquivada e salvar. Retorna 200, mas ela volta ao reabrir. O nome também fica preso: criar outra igual dá 422.
+- Correção: `withTrashed()` nas duas consultas, com teste arquivar → salvar → omitir → registro não existe mais.
+
+**2. Reaproveitar o nome de uma etapa no mesmo save dá 422**
+- Onde: `StoreFunnelStep::persistConfigurationStep` e `UpdateFunnelStep::persistConfigurationStep` chamam `assertUniqueName` antes de as etapas omitidas serem apagadas, o que só acontece no fim de `SaveProjectFunnelConfiguration`.
+- Cenários:
+  - remover "Proposta" e criar outra "Proposta";
+  - remover "Proposta" e renomear outra etapa para "Proposta";
+  - trocar os nomes de duas etapas entre si.
+- Correção: o payload traz a lista completa e já é validado com `distinct:ignore_case`. Na checagem, ignorar as etapas omitidas ou que serão renomeadas no mesmo save. Testar os três casos.
+
+### Não bloqueante
+- Trocar nome e cor entre dois status no mesmo save agora dá 422, e antes passava.
+
 ### Threads inline
 
 _nenhuma_
@@ -114,6 +142,18 @@ _nenhuma_
 - Front mínimo: mapa `funnel_tag_in_use` / `funnel_status_in_use` + pt-BR.
 - Gates: Typecheck pass (PHPStan); Tests e2e **skipped (user)** nesta saída.
 
+**fabriciogferreira** · 2026-12-21T19:28:20Z · comment `7923925387`
+
+- local: `resolvido` — Auditoria da 4º Correção; registro da passada anterior, sem pedido de produto
+
+## Auditoria — 4º Correção (DOP-1140)
+
+- Save da tela: unicidade e alvo só no item novo ou alterado; funil com dado legado grava sem mudanças.
+- Bloqueio novo de etapa de outro funil recusado; bloqueio legado reenviado permanece.
+- Persist de anexo filtra `frame_id`; omitir+recriar etiqueta/status no mesmo save passa; save recusado faz rollback.
+- i18n de `validation_errors` permanece em DOP-1291.
+- Gates: Gap No tests to add; Coverage pass; Mutation pass; Tests pass; Typecheck pass.
+
 ## olie-ai/olie-fronts#856
 
 - title: DOP-1140: olie-fronts handoff
@@ -127,10 +167,10 @@ _nenhuma_
 ### Checks
 
 - **Lint** · workflow `CI` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/olie-fronts/actions/runs/50190718951/job/154787039628
+  - url: https://github.com/olie-ai/olie-fronts/actions/runs/50880686053/job/157051197292
 
 - **Lint commit messages** · workflow `CI` · status `COMPLETED` · conclusion `SUCCESS`
-  - url: https://github.com/olie-ai/olie-fronts/actions/runs/50190718951/job/154787039992
+  - url: https://github.com/olie-ai/olie-fronts/actions/runs/50880686053/job/157051196841
 
 ### Reviews
 

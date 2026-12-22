@@ -1,8 +1,8 @@
 # Gap seed — DOP-1140
 
 - status: `ready`
-- measured_at: 2026-12-21T09:34:12
-- tip: `74db51df79fa66a5b5aefd6476c45b203ad3318e`
+- measured_at: 2026-12-22T14:44:51
+- tip: `cf529cb98eae0c5560c5fcf739d702e0bc1af52d`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/api-main`
 - worktree: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-dop-1140/worktree/git/olie/cards/DOP-1140`
@@ -11,7 +11,7 @@
 
 ## Repos (change-set)
 
-- `api-main` (pest, changed, 45 path(s))
+- `api-main` (pest, changed, 49 path(s))
   - `app/Http/Controllers/FunnelController.php`
   - `app/Services/ProjectFunnel/FunnelAttachment/StoreFunnelAttachment.php`
   - `app/Services/ProjectFunnel/FunnelStatus/DeleteFunnelStatus.php`
@@ -24,6 +24,8 @@
   - `app/Services/ProjectFunnel/FunnelTag/RestoreFunnelTag.php`
   - `app/Services/ProjectFunnel/FunnelTag/StoreFunnelTag.php`
   - `app/Services/ProjectFunnel/FunnelTag/UpdateFunnelTag.php`
+  - `app/Services/ProjectFunnel/GetFunnelStatusUsages.php`
+  - `app/Services/ProjectFunnel/GetFunnelTagUsages.php`
   - `app/Services/ProjectFunnel/ReplaceProjectFunnelAccess.php`
   - `app/Services/ProjectFunnel/ReplaceProjectFunnelTemplateProjects.php`
   - `app/Services/ProjectFunnel/SaveProjectFunnelConfiguration.php`
@@ -50,17 +52,16 @@
   - `tests/Feature/ProjectFunnel/CreateProjectFunnelSaveCharacterizationTest.php`
   - `tests/Feature/ProjectFunnel/FunnelControllerTest.php`
   - `tests/Feature/ProjectFunnel/FunnelLabelColorTest.php`
-  - `tests/Feature/ProjectFunnel/PatchProjectFunnelTest.php`
-  - `tests/Feature/ProjectFunnel/ProjectFunnelResourcesTest.php`
-  - … 5 more
-- `olie-fronts` (front, changed, 2 path(s))
+  - … 9 more
+- `olie-fronts` (front, changed, 4 path(s))
   - `packages/management/src/locales/content/pt-br.json`
+  - `packages/management/src/modules/billing/views/invoice/invoice_pay_wizard/PaymentSection.vue`
+  - `packages/management/src/modules/billing/views/subscription/subscription_wizard_modal/SeatSelectionStep.vue`
   - `packages/ui/src/utils/utilities.js`
 - `backoffice` (front, clean, 0 path(s))
 - `landing` (front, clean, 0 path(s))
 - `websocket` (front, clean, 0 path(s))
-- `olie-front-tests` (e2e, changed, 1 path(s))
-  - `unit/utils/funnelInUseErrorToast.test.ts`
+- `olie-front-tests` (e2e, clean, 0 path(s))
 
 ## App files (api-main change-set)
 
@@ -76,6 +77,8 @@
 - `app/Services/ProjectFunnel/FunnelTag/RestoreFunnelTag.php`
 - `app/Services/ProjectFunnel/FunnelTag/StoreFunnelTag.php`
 - `app/Services/ProjectFunnel/FunnelTag/UpdateFunnelTag.php`
+- `app/Services/ProjectFunnel/GetFunnelStatusUsages.php`
+- `app/Services/ProjectFunnel/GetFunnelTagUsages.php`
 - `app/Services/ProjectFunnel/ReplaceProjectFunnelAccess.php`
 - `app/Services/ProjectFunnel/ReplaceProjectFunnelTemplateProjects.php`
 - `app/Services/ProjectFunnel/SaveProjectFunnelConfiguration.php`
@@ -284,6 +287,27 @@
 - **it:** persists the configuration fields the screen save writes and removes
 - **it:** covers persistConfigurationTag and persistConfigurationStatus wrappers
 - **it:** kills screen-save defaults, business area toggle, omitted steps and execute allow_execution
+- **it:** keeps unchanged restriction targets for enum, string, status and step-name payloads
+- **it:** kills remaining configuration-save mutation survivors
+- **it:** covers remaining persist branches left untested after the last mutation measure
+- **it:** covers remaining in-scope persist lines after the latest mutation measure
+- **it:** covers remaining untested save, persist and restriction branches after the last mutation measure
+- **it:** covers remaining untested uniqueness, default and response branches after mutation
+- **it:** covers remaining untested persist, order, restriction and response lines after mutation
+- **it:** covers remaining untested status, tag, automation and restriction lines after mutation
+- **it:** covers remaining untested persist casts, order, automation load and restriction params after mutation
+- **it:** covers remaining untested omit, automation delete, filter persist and response loads after mutation
+- **it:** covers remaining untested status wrappers, filter create path and step target compares after mutation
+- **it:** covers remaining untested persist branches, rollback, attachments and status casts after mutation
+- **it:** covers remaining untested persist deletes, step order, checklists and restriction keeps after mutation
+- **it:** covers remaining untested template persist, automation limit retry and restriction load after mutation
+- **it:** covers remaining untested omitted status recreate, step order and restriction type change after mutation
+- **it:** covers remaining untested swapped step order, assistant update and filter persist after mutation
+- **it:** covers remaining untested response loads, automation components and filter rewrite after mutation
+- **it:** kills remaining in-scope persist mutants in one configuration batch
+- **it:** kills remaining persist name-lookup and over-limit automation mutants
+- **it:** kills remaining sort-shape and restriction-limit update mutants
+- **it:** kills remaining unchanged legacy tag and step target mutants
 
 ### `api-main` / `tests/Feature/ProjectFunnel/SaveProjectFunnelConfigurationExecuteAlignTest.php` (pest)
 - **it:** rejects duplicate tag name and color on save with execute validation envelope
@@ -312,6 +336,17 @@
 - **it:** replaces a tag with another identical tag in the same save
 - **it:** replaces a status with another identical status in the same save
 - **it:** keeps an omitted unused tag when a later uniqueness check fails on the same save
+- **it:** loads step forward and backward relations after configuration links
+- **it:** force-deletes an archived tag omitted after a later save and frees the name
+- **it:** force-deletes an archived status omitted after a later save and frees the name
+- **it:** reuses a step name after omitting the previous step on the same save
+- **it:** renames a remaining step onto a name freed by omitting another step on the same save
+- **it:** swaps two step names on the same save
+- **it:** still rejects two equal step names in the screen-save payload
+- **it:** still rejects renaming a step onto a sibling that keeps the same name
+- **it:** swaps name and color between two statuses on the same save
+- **it:** rejects omitting an archived tag that is still attached to a project
+- **it:** rejects omitting an archived status that is still referenced by an automation
 
 ### `api-main` / `tests/Feature/ProjectFunnel/SaveProjectFunnelTest.php` (pest)
 - **describe:** create project funnel with help text in step
@@ -432,11 +467,44 @@
 - **it:** exposes saved-filter item keys on the resource and omits items when the relation is not loaded
 - **it:** keeps route guards, request funnel scope, and loaded filter arguments observable
 - **it:** persists configuration-screen restrictions with name targets, filters, updates and omit-delete
+- **it:** kills persist restriction mutation survivors with string targets, filters and omit-delete
+- **it:** covers persist restriction branches for unchanged targets, type change, empty filters and plan limit
+- **it:** covers remaining persist restriction lines with enum types omitted filters and cleared targets
+- **it:** covers remaining persist restriction comparisons with string types and omitted targets
+- **it:** covers remaining persist restriction unchanged targets, active cast and plan-limit retry
+- **it:** covers remaining persist restriction name lookup, filter defaults and omitted tag targets
+- **it:** covers remaining persist restriction type changes, empty filters and omitted status targets
+- **it:** covers remaining persist restriction null targets, name lookup and plan-limit retry
+- **it:** covers remaining persist restriction filter update, active cast and omitted tag targets
+- **it:** covers remaining persist restriction filter create path and numeric step targets
+- **it:** covers remaining persist restriction status keep, empty filter and plan-limit merge
+- **it:** covers remaining persist restriction unchanged tag status and unknown step name
+- **it:** covers remaining persist restriction load, tag null targets and plan-limit inactive
+- **it:** covers remaining persist restriction direction, active cast and type change
+- **it:** covers remaining persist restriction filter flag, direction and same tag keep
+- **it:** covers remaining persist restriction status init, type identity and filter rewrite
+- **it:** kills remaining persist restriction mutants in one batch
+- **it:** kills remaining persist restriction limit-update mutant
+- **it:** keeps unchanged deleted tag status and step targets on persist
 
-### `olie-front-tests` / `unit/utils/funnelInUseErrorToast.test.ts` (vitest)
-- **describe:** FireErrorMessage — funnel tag/status in use
-- **it:** maps funnel_tag_in_use to a warning toast with the pt-BR request_errors text
-- **it:** maps funnel_status_in_use to a warning toast with the pt-BR request_errors text
+### `api-main` / `tests/Service/ProjectFunnel/GetFunnelStatusUsagesTest.php` (pest)
+- **it:** requires a funnel_status argument
+- **it:** reports not in use when the status has no external references
+- **it:** lists projects whose funnel assignment still has the status
+- **it:** lists step restrictions that target the status
+- **it:** lists automations whose components still reference an archived status
+- **it:** lists automations whose components reference the status
+- **it:** builds a funnel_status_in_use exception with the usages payload
+
+### `api-main` / `tests/Service/ProjectFunnel/GetFunnelTagUsagesTest.php` (pest)
+- **it:** requires a funnel_tag argument
+- **it:** reports not in use when the tag has no external references
+- **it:** lists projects that still have an archived tag attached
+- **it:** lists projects that still have the tag attached
+- **it:** lists step restrictions that target the tag
+- **it:** lists automations whose components still reference an archived tag
+- **it:** lists automations whose components reference the tag
+- **it:** builds a funnel_tag_in_use exception with the usages payload
 
 ## Notebook titles
 
@@ -452,7 +520,7 @@
 ```markdown
 # DOP-1140 — [Config IA] 1.6 Tela de configuração de funil passa a usar os mesmos serviços
 
-_Dumped at 2026-12-21T09:12:36-03:00_
+_Dumped at 2026-12-22T14:13:25-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
@@ -473,7 +541,7 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 
 ## Current funnel step
 
-- `1450` Em progresso (catalog: **Em progresso**)
+- `1451` Corrigir (catalog: **Corrigir**)
 
 ## Tags
 

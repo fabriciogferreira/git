@@ -1,5 +1,6 @@
 # Histórico
 
+<<<<<<< Updated upstream
 ## Finalize: suíte privada em `main` não era commitada
 
 - **problema:** no OS-575 o Finalize colleague Pass saiu `pass`, moveu o card para Validação e aprovou o PR, mas `olie-front-tests` ficou sujo em `main` com `tests/features/form-unsaved-markdown.spec.ts`. A suíte não tinha a branch `bugfix/OS-575-prevent-form-text-loss`; o ensure caiu em `main`. `commit_dirty_repos` pulava qualquer clone cujo checkout não era a branch do card.
@@ -11,6 +12,13 @@
 - **problema:** no Open do DOP-1291 o `workvm_host_card_sync_meta_clone` falhou com `Entry 'televisao/televisao-front-e2e/.cursor/mcp.json' not uptodate`. O clone do card ainda tinha as suítes e2e versionadas e stubs MCP com `skip-worktree`; `git status` estava limpo. O `checkout -f -B main` recusou avançar, o ensure seguiu com o meta antigo (sem `public_dns_slug`) e o open caiu.
 - **por que é um problema:** o login já restaura skip-worktree antes do pull (`workvm_mcp_prepare_repo_pull`); o sync do meta do card não. Qualquer card atrás da main, com stub local nesses paths, fica preso no commit velho e o hook do card quebra em função que só existe na main nova.
 - **resolvido como:** `workvm_host_card_sync_meta_clone` carrega `lib/common.sh` se preciso, chama `workvm_mcp_prepare_repo_pull` no `worktree/git` antes do fetch/checkout e `workvm_reapply_skip_worktree_repo` depois. Teste `lib/host_card_sync_meta_clone_test.sh`. Sessão DOP-1291.
+=======
+## Olie: vendor do card seguia o lock da develop, não o do worktree
+
+- **problema:** no DOP-1140 o `workvm-host-card-pest` fazia `config:clear` e o artisan caía com `Class "Intervention\Image\ImageServiceProvider" not found`. O worktree do card ainda pede `intervention/image` 2.7.2; a `develop` em `~/git/olie/api-main` já está em 4.4.4. O ensure carimbava o vendor do card com o sha do lock da **base** e recopiáva esse vendor quando o stamp não era o da develop. Depois do `config:clear`, o `packages.php` do card ainda registra `ImageServiceProvider`, que a v4 não tem.
+- **por que é um problema:** Pest, artisan e o save da tela no card ficam mortos mesmo com o código do PR intacto. Cards irmãos com o lock antigo (DOP-1141 etc.) quebrariam no próximo Open.
+- **resolvido como:** `workvm_host_card_sync_card_vendor` usa o sha do `composer.lock` do worktree do card. Lock igual ao da base → copia o vendor da base. Lock diferente → `composer install` no vendor do card. Pest chama `workvm_host_card_assert_card_vendor_matches_lock` antes do `config:clear`. Teste `lib/host_card_card_vendor_lock_test.sh`. Policy em `workflow-policy/host.md`. Sessão DOP-1140.
+>>>>>>> Stashed changes
 
 ## Olie: Open falhava sem clone de `olie-fronts-tests`
 
@@ -24,12 +32,15 @@
 - **por que é um problema:** Gap, Coverage, Mutation, Tests, Typecheck e a review leem o clone do card. Medir o pacote antigo inventa change-set, pede Gap de novo e pode mandar o card a Validação/Corrigir com o diff errado.
 - **resolvido como:** `workvm_host_card_resolve_repo_branch` usa primeiro o PR atual do Card Spec (`branch_from_card_spec`); se `prs.md` não tiver `branch:`, resolve `headRefName` com `gh pr view`. O match por código fica só como fallback. Open/ensure, Gap, Coverage, Mutation, Tests e Typecheck passam por esse resolve. Teste em `lib/host_card_align_shared_branches_test.sh`. `workflow-policy/host.md` e o bootstrap de `colleague-review.md` atualizados. Sessão DL-102.
 
+<<<<<<< Updated upstream
 ## Host-card Olie: Tests yarn EACCES e e2e sem E2E_AUTH_TOKEN
 
 - **problema:** no OS-575 o menu Tests saiu `needs_work`. O lint de `olie-fronts` falhou com `EACCES: permission denied, unlink '.../node_modules/.yarn-integrity'` (`node_modules` `root:root` `755`). A suite Playwright falhou 132 testes: `loginAsE2EUser` esperava o heading `Logar no gerencial` e a tela era **Continuar como**, porque o container `olie-e2e` estava com `E2E_AUTH_TOKEN` vazio. O Open reescreve o compose `.env` sem o token, o mint no ensure seguia em falha silenciosa (`seguindo sem token`), e o `front-management` rodava `yarn install` como root no bind do worktree.
 - **por que é um problema:** parece regressão do card. Sem o token, dezenas de specs com `storageState` tentam login de UI em `/auth` já autenticado. Sem `node_modules` gravável, Tests e Typecheck do front nem começam. O `chown` de `lib/tests/run.py` só cobria o lint Locav (`bun`).
 - **resolvido como:** `compose.front.yml` sobe o Vite como `HOST_UID` com `HOME=/tmp`. O ensure faz `chown` de `node_modules` antes do compose up, preserva `E2E_AUTH_TOKEN` no rewrite do `.env`, retenta o mint e aborta se o token não gravar ou o e2e subir vazio. `lib/tests/run.py` e `lib/typecheck/run.py` chamam `ensure_node_modules_writable` (raiz + `packages/*/node_modules`) antes do install yarn/pnpm/npm. Tests recrea o e2e se o `.env` tem token e o container não; se ambos vazios, `error`. Contrato em `lib/tests/ARTIFACT.md` e `workflow-policy/host.md`. Sessão OS-575.
 
+=======
+>>>>>>> Stashed changes
 
 ## Coverage/Mutation: sync do sandbox ignorava `*Test.php` untracked
 
