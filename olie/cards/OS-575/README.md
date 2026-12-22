@@ -1,6 +1,6 @@
 # Card dump — OS-575
 
-_Generated 2026-12-21T09:22:33-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-22T14:12:28-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 

@@ -14,8 +14,9 @@ updating the shared tip.
    (`fabriciogferreira/…`). Do **not** transfer to `TelevisaoHope` or share with
    the company org — product stays in company remotes; this suite is personal.
 2. Use **branches** aligned with product card branches.
-3. Host-card ensure / manager Tests check out the matching suite branch (or
-   fall back to `main`).
+3. Host-card ensure / manager Tests check out the matching suite branch. If
+   that branch does not exist yet, create it locally from `main` — do **not**
+   leave reviewer work on `main`.
 
 Repos:
 
@@ -43,7 +44,7 @@ compatibility; they are not the GitHub repo name. Local folder names also stay
 | Situation | Suite branch |
 | --- | --- |
 | Card `feature/tv-274-…` | same name on the private suite |
-| No suite branch yet | fall back to `main` |
+| No suite branch yet | create local card branch from `main` |
 | After product merge / card Concluído | merge suite branch → `main` (see auto-merge) |
 
 Do **not** put private suite paths, Playwright meta, or this repo name on company
@@ -75,10 +76,12 @@ Agents write specs in the **clone** at the card workspace
 `televisao-front-e2e` / `televisao-meet-front-e2e`. Never re-version the suite
 inside meta.
 
-**Finalize (manager):** when a suite clone is dirty on the card branch, Phase A
-must include that folder name in `finalize-commits.json`. The Finalize script
-**commits + pushes** that tip (same card branch name). It does **not** open a
-company PR. Path resolution prefers the card meta clone
+**Finalize (manager):** when a suite clone is dirty, Phase A must include that
+folder name in `finalize-commits.json`. If the clone is still on `main`,
+Finalize checks out the card branch, then **commits + pushes** that tip (same
+card branch name). It does **not** open a company PR. A Validação re-run after
+a Pass that skipped this commit repairs leftover dirty suite work. Path
+resolution prefers the card meta clone
 (`worktree/git/televisao/televisao-*-e2e`).
 
 ## Related

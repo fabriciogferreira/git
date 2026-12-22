@@ -775,6 +775,56 @@ def find_named_step(
     return None
 
 
+_PRIVATE_SUITE_PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "preview"})
+
+
+def align_private_suite_to_card_branch(path: Path, branch: str) -> str | None:
+    """Put a private suite clone on the card branch. Returns an error or None.
+
+    Problema: ensure cai em ``main`` quando a suíte ainda não tem a branch do
+    card. ``commit_dirty_repos`` pulava checkout ≠ card branch e o Finalize
+    seguia pass, deixando specs do revisor sem commit.
+    """
+    if not branch or branch in _PRIVATE_SUITE_PROTECTED_BRANCHES:
+        return f"refusing to use {branch!r} as private suite card branch"
+    current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
+    if current == branch:
+        return None
+    has_local = (
+        run(
+            ["git", "-C", str(path), "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
+        ).returncode
+        == 0
+    )
+    has_remote = (
+        run(
+            [
+                "git",
+                "-C",
+                str(path),
+                "show-ref",
+                "--verify",
+                "--quiet",
+                f"refs/remotes/origin/{branch}",
+            ]
+        ).returncode
+        == 0
+    )
+    if has_local:
+        checked = run(["git", "-C", str(path), "checkout", branch])
+    elif has_remote:
+        checked = run(["git", "-C", str(path), "checkout", "-B", branch, f"origin/{branch}"])
+    else:
+        checked = run(["git", "-C", str(path), "checkout", "-B", branch])
+    if checked.returncode != 0:
+        err = ((checked.stderr or "") + (checked.stdout or "")).strip()
+        return err[:400] or f"could not checkout private suite onto {branch}"
+    now = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
+    if now != branch:
+        return f"private suite still on {now or '(detached)'}; expected {branch}"
+    return None
+
+
 def commit_dirty_repos(
     *,
     project: str,
@@ -794,9 +844,29 @@ def commit_dirty_repos(
         if path is None:
             continue
         current = run(["git", "-C", str(path), "branch", "--show-current"]).stdout.strip()
-        if current != branch:
-            continue
         porcelain = run(["git", "-C", str(path), "status", "--porcelain"]).stdout
+        if current != branch:
+            # Product clones on the wrong branch stay skipped (shared TV/Locav).
+            # Private suites often sit on main until the card branch exists.
+            if not private or not porcelain.strip():
+                continue
+            if dry_run:
+                align_error = None
+            else:
+                align_error = align_private_suite_to_card_branch(path, branch)
+            if align_error:
+                results.append(
+                    {
+                        "repo": name,
+                        "status": "needs_work",
+                        "error": align_error,
+                        "private_test": True,
+                    }
+                )
+                continue
+            current = branch
+            if not dry_run:
+                porcelain = run(["git", "-C", str(path), "status", "--porcelain"]).stdout
         if not porcelain.strip():
             results.append(
                 {
@@ -2052,7 +2122,46 @@ def main(argv: list[str] | None = None) -> int:
                 artifact["agent_actions"] = agent_actions
                 write_artifact(args.out_dir, artifact)
                 return 1
+            # Repair leftover dirty private suite after a Pass that moved
+            # while the suite was still on main (commit skipped).
+            commits = commit_dirty_repos(
+                project=args.project,
+                code=code,
+                worktree=args.api_worktree,
+                branch=branch,
+                cards_root=args.cards_root,
+                dry_run=args.dry_run,
+            )
+            artifact["commits"] = commits
+            if any(item.get("status") == "needs_work" for item in commits):
+                artifact["status"] = "needs_work"
+                hint = commit_needs_work_hint(commits)
+                agent_actions.append(
+                    f"Fix {COMMIT_FILENAME} ({hint}), then re-run Finalize. "
+                    "api-main scope must be one lowercase word (CaptainHook scopeCase=lower)."
+                )
+                artifact["agent_actions"] = agent_actions
+                write_artifact(args.out_dir, artifact)
+                return 1
             repos = detect_repos(args.api_worktree, branch, args.project)
+            if repos and tip_changed_after_handoff(commits, None, None):
+                pushes = push_repos(repos, dry_run=args.dry_run)
+                artifact["pushes"] = pushes
+                if any(item.get("status") == "needs_work" for item in pushes):
+                    artifact["status"] = "needs_work"
+                    failed = [
+                        f"{item.get('repo')}: {item.get('error') or 'push failed'}"
+                        for item in pushes
+                        if item.get("status") == "needs_work"
+                    ]
+                    agent_actions.append(
+                        "Push failed after Validação leftover commit "
+                        f"({'; '.join(failed)}). Fix remote access / divergence, "
+                        "then re-run Finalize."
+                    )
+                    artifact["agent_actions"] = agent_actions
+                    write_artifact(args.out_dir, artifact)
+                    return 1
             approvals = approve_open_prs(repos, dry_run=args.dry_run)
             artifact["approvals"] = approvals
             approve_problem = approvals_blocker(approvals)

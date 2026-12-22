@@ -1,6 +1,207 @@
 # Media — OS-575
 
-_filter=default · 133 items_
+_filter=default · 149 items_
+
+## 01a29e39-6951-7299-b482-dc0fff8c30dc
+
+- at: `2026-12-22T14:48:12.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a29dc5-1b68-730e-8da9-fa31231f12a6
+
+- at: `2026-12-22T12:41:10.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Dias em andamento</b> alterada de <s>35</s> para <b>36</b>. Ação de: Sistema. Automação: #678 - Olie - Suporte-Em andamento
+
+## 01a29da4-93e9-7122-911e-d7d03e0eedae
+
+- at: `2026-12-22T12:05:38.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a29b0d-f47f-7344-90a8-2c38496b8788
+
+- at: `2026-12-22T00:01:52.000000Z`
+- by: —
+- type: `1`
+
+[[olie-fronts](https://github.com/olie-ai/olie-fronts)] [OS-575 S: Campos de Texto em formulário sendo "limpos"](https://github.com/olie-ai/olie-fronts/pull/855) recebeu uma revisão 
+
+## Validação (head 54f8c038): precisa de correção
+
+O ponto do QA anterior melhorou: ao digitar e trocar de aba do projeto, o aviso apareceu nas 91 tentativas em que o texto entrou no editor. Adicionar etiqueta e voltar de outra aba do navegador mantêm o texto, e não há aviso falso quando nada mudou.
+
+Os dois pontos abaixo foram reproduzidos na tela, 2 de 2 vezes cada.
+
+### Bloqueantes
+
+**1. Marcar um item do checklist apaga o texto não salvo, sem aviso**
+- Cenário: aba Formulários, em etapa com checklist. Editar o Markdown sem salvar e marcar um item. O formulário fecha e o texto se perde.
+- Causa: `StepChecklists.vue:120` chama `updateProjectHandler(true)`, que zera o projeto em `ProjectDetails.vue` e desmonta o formulário. É o mesmo problema que foi corrigido na etiqueta.
+- Pelo código, avançar ou voltar etapa (`ProjectFunnelDetailsSection.vue:78`) faz a mesma chamada. Esse caso não foi testado na tela.
+- Correção: usar `false` no checklist. Ao mudar de etapa, confirmar as alterações pendentes antes de mover.
+
+**2. Voltar à aba do navegador com erro na busca das respostas derruba o editor**
+- Cenário: editar o Markdown sem salvar, ir para outra aba e voltar com a API respondendo erro. O editor vira alerta. Se a próxima busca der certo, o texto volta, mas trocar de aba do projeto não avisa mais e ele se perde.
+- Causa: `v-if="isError"` em `PivotAnswersForm.vue` vale mesmo durante a edição.
+- Correção: não trocar o formulário pelo alerta enquanto `isEditing`, e manter o rastreio das alterações.
+- Pode ser a causa do relato original do cliente, mas isso não foi comprovado.
+
+### Não bloqueante
+- Ao digitar até uns 100 ms depois de abrir a edição, o foco pula para o botão Negrito e algumas teclas se perdem. Focar direto a área de texto resolve.
+
+## 01a29b0d-ebe3-72ca-9410-e150039f04e3
+
+- at: `2026-12-22T00:01:50.000000Z`
+- by: Guilherme Henrique da Silva
+- type: `1`
+
+<u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz> voltando pra correção. Etiqueta e troca de aba ficaram certas, mas testando na tela ainda perde texto em 2 casos:
+- Marcar um item do checklist com texto não salvo fecha o formulário e perde tudo, sem aviso
+- Voltar pra aba do navegador com a API dando erro troca o editor por um alerta, e depois disso o aviso para de funcionar
+
+Detalhes no review: https://github.com/olie-ai/olie-fronts/pull/855
+
+## 01a29b0d-ea60-70bc-85a7-e1a85519f8f5
+
+- at: `2026-12-22T00:01:50.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a29905-7514-7375-8e68-ff25c0da25f8
+
+- at: `2026-12-21T14:33:21.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a29905-7162-701a-90cc-f95d04195599
+
+- at: `2026-12-21T14:33:20.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em progresso</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@848bd6a4-9813-4e2f-a3bb-feea54117284:Vinicius Cruz>
+
+## 01a298fc-03f3-7307-9ec3-0626a1617f0a
+
+- at: `2026-12-21T14:23:02.000000Z`
+- by: —
+- type: `1`
+
+Vinculada ao grupo <b>[OLIE] Sprint 79</b>. Ação de: <u@78be4cc7-8b9b-4351-b280-4669c7f3901f:Guilherme Henrique da Silva>
+
+## 01a298f1-ae6e-733e-be51-45e6e8999dbd
+
+- at: `2026-12-21T14:11:45.000000Z`
+- by: Vinicius Cruz
+- type: `2`
+- file: `https://olie-main.s3.sa-east-1.amazonaws.com/app/frames/baa6959c-9db5-4e36-ab79-7b53dfa63483/media_files/AgrMb9KO5nmfRJWoQNep6FxcLhaGv0IYDPsd-screencast-from-2026-12-21-10-52-59.webm`
+
+## 01a298e6-b30c-71ed-af02-85f657276da4
+
+- at: `2026-12-21T13:59:45.000000Z`
+- by: Vinicius Cruz
+- type: `1`
+
+- Eu corrigi um problema que acontece no campo de formatação do formulário que acontecia quando eu fazia uma alteração e desfazia ela com ctrl + z, depois de desfeita a alteração o aviso ainda estava aparecendo quando trocava de aba. Agora quando uma alteração é desfeita o aviso não aparece mais
+- Fiz uma melhoria de ui adicionando o nome do formulário no aviso e uma melhoria no botão de cancelar do formulário
+
+
+
+Sobre o problema encontrado eu não consegui reproduzir, fiz um vídeo tentando reproduzir (obs: essa gravação foi feita antes de ter aplicado a correção do outro problema):
+
+## 01a298ad-dd46-70d8-bff1-080590effe0c
+
+- at: `2026-12-21T12:57:40.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Olie Principal</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a298ad-dbb8-70a7-8f6d-bef0ab735ae4
+
+- at: `2026-12-21T12:57:40.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor</b> alterada de <s>vazio</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a298ad-d9f2-7394-bc7c-db9bdaa9d488
+
+- at: `2026-12-21T12:57:40.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | falhou (26 failed / 197 passed / 13 skipped; 2 flaky). Troca de aba do Markdown ficou flaky; contraste do aviso não achou o campo na suíte completa |
+| tsc | falhou (install do management: EACCES em node_modules; vue-tsc não rodou) |
+| lint | falhou (mesmo EACCES; yarn lint não rodou) |
+| contraste | ok claro+escuro no diálogo de respostas não salvas |
+| feedback | loading ok (etiqueta sem skeleton); erro de API n/a neste fluxo |
+| comportamento | falhou (troca de aba do projeto pode sair sem aviso e perder o Markdown não salvo) |
+| gap | Tests to add: rascunho imediato; fechar modal; sair do Caderno; Cancelar; Atualizar |
+| coverage | n/a (sem backend) |
+| mutation | n/a (sem backend) |
+| tests | needs_work (front lint error; suíte privada fail) |
+| typecheck | error (mesmo EACCES; vue-tsc não rodou) |
+
+## 01a298ac-c29f-73b3-a59d-bbfaf485f9cd
+
+- at: `2026-12-21T12:56:28.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+QA/CR — pontos encontrados
+
+O texto não salvo no campo Markdown do formulário pode ser perdido ao trocar de aba do projeto.
+
+Como reproduzir:
+1. Abrir um projeto, ir em Formulários e editar um campo de texto livre (Markdown).
+2. Clicar no editor e começar a digitar logo em seguida, sem esperar.
+3. Trocar para outra aba do projeto, por exemplo Caderno.
+
+Esperado: o aviso de respostas não salvas aparece e o usuário permanece no formulário, ou pode salvar, descartar ou continuar editando.
+
+Observado: em várias tentativas a troca de aba ocorre sem aviso e o rascunho some. Se a digitação começa um pouco depois de abrir o editor, o aviso aparece e o rascunho permanece.
+
+O cenário de voltar de outra aba do navegador manteve o texto quando o rascunho ainda era tratado como alteração. Adicionar etiqueta também manteve o rascunho, sem recarregar a tela em skeleton.
+
+O botão Cancelar descarta a edição. O Caderno avisa ao sair com alterações não salvas. O diálogo de respostas não salvas ficou legível no tema claro e no escuro.
+
+Testes esperados
+
+1. Digitar no Markdown imediatamente após abrir a edição e trocar de aba do projeto. Esperado: o aviso de respostas não salvas aparece e o rascunho permanece. Hoje isso falha em parte das tentativas.
+2. Fechar o modal do formulário pelo X, pelo Esc ou clicando fora, com respostas alteradas e ainda não salvas. Esperado: o aviso aparece antes de descartar.
+3. Alterar uma página do Caderno sem salvar e trocar de aba do projeto. Esperado: o aviso de alterações não salvas aparece; Continuar editando mantém o texto.
+4. Editar o Markdown, clicar em Cancelar. Esperado: o rascunho é descartado e o formulário volta à resposta salva.
+5. Editar o Markdown sem salvar e clicar em Atualizar nas respostas. Esperado: o rascunho permanece.
+6. Voltar de outra aba do navegador com Markdown ainda não salvo. Esperado: o texto permanece.
+7. Adicionar uma etiqueta no projeto com Markdown ainda não salvo. Esperado: o texto permanece e a tela não some em skeleton.
+8. Reexecutar a suíte de testes do front depois da correção. Esperado: lint e checagem de tipos do management concluem; os testes de formulário, Caderno e aviso de respostas não salvas passam.
+
+## 01a2989d-d910-7039-ba20-8b8b6edceb70
+
+- at: `2026-12-21T12:40:11.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Dias em andamento</b> alterada de <s>34</s> para <b>35</b>. Ação de: Sistema. Automação: #678 - Olie - Suporte-Em andamento
 
 ## 01a29376-9a67-70a4-9f8b-aeb8309961b5
 

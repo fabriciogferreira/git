@@ -6,12 +6,17 @@ services:
     image: node:22
     profiles: ["slim"]
     working_dir: /app
+    # root no bind do worktree deixa node_modules 0:0; Tests/Typecheck
+    # rodam yarn como uid do host e levam EACCES em .yarn-integrity.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     command: sh -c "yarn install --frozen-lockfile && yarn workspace @olie/management dev"
     volumes:
       - ${SB_FRONTS}:/app
       - ${SB_FRONT_ENV}:/app/packages/management/.env.development.local:ro
     environment:
       NODE_ENV: development
+      HOME: /tmp
+      YARN_CACHE_FOLDER: /tmp/yarn-cache
     ports:
       - "127.0.0.1:${SB_PORT_FRONT}:5172"
     networks: [sb_net]

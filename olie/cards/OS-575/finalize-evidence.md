@@ -1,17 +1,17 @@
-### Evidência — 1º QA/CR pelo Fabrício G. Ferreiraa
+### Evidência — 2º QA/CR pelo Fabrício G. Ferreiraa
 
 **Front**
 | check | resultado |
 | --- | --- |
 | deploy | n/a |
-| e2e | falhou (26 failed / 197 passed / 13 skipped; 2 flaky). Troca de aba do Markdown ficou flaky; contraste do aviso não achou o campo na suíte completa |
-| tsc | falhou (install do management: EACCES em node_modules; vue-tsc não rodou) |
-| lint | falhou (mesmo EACCES; yarn lint não rodou) |
+| e2e | verificado localmente (ok) |
+| tsc | ok |
+| lint | ok |
 | contraste | ok claro+escuro no diálogo de respostas não salvas |
-| feedback | loading ok (etiqueta sem skeleton); erro de API n/a neste fluxo |
-| comportamento | falhou (troca de aba do projeto pode sair sem aviso e perder o Markdown não salvo) |
-| gap | Tests to add: rascunho imediato; fechar modal; sair do Caderno; Cancelar; Atualizar |
+| feedback | loading+erro API ok (etiqueta sem skeleton; editor permanece se a busca das respostas falha durante a edição) |
+| comportamento | aceite+overlay+clicável ok (troca de aba, etiqueta, checklist, avançar etapa e Cancelar) |
+| gap | Tests to add (feitos): checklist da etapa; erro de API durante a edição; avançar etapa; Cancelar |
 | coverage | n/a (sem backend) |
 | mutation | n/a (sem backend) |
-| tests | needs_work (front lint error; suíte privada fail) |
-| typecheck | error (mesmo EACCES; vue-tsc não rodou) |
+| tests | skipped (user) |
+| typecheck | ok |

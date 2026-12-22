@@ -1,5 +1,11 @@
 # Histórico
 
+## Finalize: suíte privada em `main` não era commitada
+
+- **problema:** no OS-575 o Finalize colleague Pass saiu `pass`, moveu o card para Validação e aprovou o PR, mas `olie-front-tests` ficou sujo em `main` com `tests/features/form-unsaved-markdown.spec.ts`. A suíte não tinha a branch `bugfix/OS-575-prevent-form-text-loss`; o ensure caiu em `main`. `commit_dirty_repos` pulava qualquer clone cujo checkout não era a branch do card.
+- **por que é um problema:** o Pass parece completo e as specs do revisor não entram no remoto da suíte. Re-rodar Finalize em Validação só reaprovava o PR.
+- **resolvido como:** o ensure cria a branch local do card a partir de `main` quando ela ainda não existe, inclusive com working tree sujo. `commit_dirty_repos` alinha a suíte privada à branch do card antes de commitar. Re-run em Validação com `review-outcome` pass commita leftover sujo e faz push, depois aprova. Testes: `lib/pre_qa/run_private_suite_commit_test.py`, `lib/private_test_repos_test.sh`. Contrato em `lib/pre_qa/ARTIFACT.md` e `workflow-policy/private-test-repos.md`. Sessão OS-575.
+
 ## Host-card: sync do meta clone abortava em stub MCP skip-worktree
 
 - **problema:** no Open do DOP-1291 o `workvm_host_card_sync_meta_clone` falhou com `Entry 'televisao/televisao-front-e2e/.cursor/mcp.json' not uptodate`. O clone do card ainda tinha as suítes e2e versionadas e stubs MCP com `skip-worktree`; `git status` estava limpo. O `checkout -f -B main` recusou avançar, o ensure seguiu com o meta antigo (sem `public_dns_slug`) e o open caiu.
@@ -17,6 +23,13 @@
 - **problema:** na colleague review do DL-102 o Open e o Gap alinharam `LocavApi`/`locav-front` a `feature/DL-102-locav-cards` (PRs #222/#326, change-set misturado). Os campos atuais do card são LocavApi#223 e LocavFront#327 em `feature/DL-102-relatorio-contabil-mensal`. `workvm_host_card_resolve_card_branch` devolvia a primeira branch cujo nome contém `DL-102`; o fallback do PR no Card Spec só rodava quando **nenhuma** branch tinha o código. O dump `prs.md` ainda veio com `gh` HTTP 503, sem linha `branch:`.
 - **por que é um problema:** Gap, Coverage, Mutation, Tests, Typecheck e a review leem o clone do card. Medir o pacote antigo inventa change-set, pede Gap de novo e pode mandar o card a Validação/Corrigir com o diff errado.
 - **resolvido como:** `workvm_host_card_resolve_repo_branch` usa primeiro o PR atual do Card Spec (`branch_from_card_spec`); se `prs.md` não tiver `branch:`, resolve `headRefName` com `gh pr view`. O match por código fica só como fallback. Open/ensure, Gap, Coverage, Mutation, Tests e Typecheck passam por esse resolve. Teste em `lib/host_card_align_shared_branches_test.sh`. `workflow-policy/host.md` e o bootstrap de `colleague-review.md` atualizados. Sessão DL-102.
+
+## Host-card Olie: Tests yarn EACCES e e2e sem E2E_AUTH_TOKEN
+
+- **problema:** no OS-575 o menu Tests saiu `needs_work`. O lint de `olie-fronts` falhou com `EACCES: permission denied, unlink '.../node_modules/.yarn-integrity'` (`node_modules` `root:root` `755`). A suite Playwright falhou 132 testes: `loginAsE2EUser` esperava o heading `Logar no gerencial` e a tela era **Continuar como**, porque o container `olie-e2e` estava com `E2E_AUTH_TOKEN` vazio. O Open reescreve o compose `.env` sem o token, o mint no ensure seguia em falha silenciosa (`seguindo sem token`), e o `front-management` rodava `yarn install` como root no bind do worktree.
+- **por que é um problema:** parece regressão do card. Sem o token, dezenas de specs com `storageState` tentam login de UI em `/auth` já autenticado. Sem `node_modules` gravável, Tests e Typecheck do front nem começam. O `chown` de `lib/tests/run.py` só cobria o lint Locav (`bun`).
+- **resolvido como:** `compose.front.yml` sobe o Vite como `HOST_UID` com `HOME=/tmp`. O ensure faz `chown` de `node_modules` antes do compose up, preserva `E2E_AUTH_TOKEN` no rewrite do `.env`, retenta o mint e aborta se o token não gravar ou o e2e subir vazio. `lib/tests/run.py` e `lib/typecheck/run.py` chamam `ensure_node_modules_writable` (raiz + `packages/*/node_modules`) antes do install yarn/pnpm/npm. Tests recrea o e2e se o `.env` tem token e o container não; se ambos vazios, `error`. Contrato em `lib/tests/ARTIFACT.md` e `workflow-policy/host.md`. Sessão OS-575.
+
 
 ## Coverage/Mutation: sync do sandbox ignorava `*Test.php` untracked
 

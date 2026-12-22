@@ -1,8 +1,8 @@
 # Gap seed — OS-575
 
 - status: `ready`
-- measured_at: 2026-12-21T09:44:49
-- tip: `d2e2e09ccdd3e4e284be36ae80f5f8cbf964dfde`
+- measured_at: 2026-12-22T14:20:31
+- tip: `5501e7edef77ceac7e287bdafa8ca522d1a78bd5`
 - api_main: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-os-575/worktree/api-main`
 - worktree: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-os-575/worktree`
 - spec_dir: `/home/fabricio/.local/share/workvm/host-cards/olie/olie-os-575/worktree/git/olie/cards/OS-575`
@@ -12,25 +12,32 @@
 ## Repos (change-set)
 
 - `api-main` (pest, clean, 0 path(s))
-- `olie-fronts` (front, changed, 13 path(s))
+- `olie-fronts` (front, changed, 21 path(s))
   - `packages/management/src/layouts/ExternalContainer.vue`
   - `packages/management/src/locales/content/en.json`
   - `packages/management/src/locales/content/pt-br.json`
   - `packages/management/src/modules/project/views/ProjectDetails.vue`
   - `packages/management/src/modules/project/views/ProjectSharedView.vue`
+  - `packages/management/src/modules/project/views/components/details/funnel/ProjectFunnelDetailsSection.vue`
+  - `packages/management/src/modules/project/views/components/details/funnel/StepChecklists.vue`
   - `packages/management/src/modules/project/views/components/details/header/ProjectHeaderInfo.vue`
+  - `packages/management/src/modules/project/views/components/funnel_kanban/FunnelDraggable.vue`
   - `packages/management/src/modules/project/views/components/funnel_kanban/ProjectCardDropdown.vue`
+  - `packages/ui/src/components/forms/DynamicFormFieldInput.vue`
+  - `packages/ui/src/components/forms/inputs/AttachmentInput.vue`
+  - `packages/ui/src/components/forms/inputs/RichTextInput.vue`
   - `packages/ui/src/components/forms/pivot_component/PivotAnswersForm.vue`
   - `packages/ui/src/components/forum/BaseForum.vue`
   - `packages/ui/src/components/forum/composables/useForum.js`
+  - `packages/ui/src/components/general/inputs/rich_text_editor/RichTextEditor.vue`
   - `packages/ui/src/components/modals/dynamic_modal/DynamicModal.vue`
   - `packages/ui/src/components/modals/dynamic_modal/UnsavedChangesPrompt.vue`
+  - `packages/ui/src/composables/useRichTextEditorTracking.ts`
   - `packages/ui/src/composables/useUnsavedChangesPrompt.ts`
 - `backoffice` (front, clean, 0 path(s))
 - `landing` (front, clean, 0 path(s))
 - `websocket` (front, clean, 0 path(s))
-- `olie-front-tests` (e2e, changed, 1 path(s))
-  - `tests/features/form-unsaved-markdown.spec.ts`
+- `olie-front-tests` (e2e, clean, 0 path(s))
 
 ## App files (api-main change-set)
 
@@ -38,15 +45,7 @@ _none_
 
 ## Tests (change-set, every repo)
 
-### `olie-front-tests` / `tests/features/form-unsaved-markdown.spec.ts` (playwright)
-- **describe:** form unsaved markdown
-- **test:** keeps unsaved markdown after a real browser tab switch
-- **test:** keeps unsaved markdown after adding a tag
-- **test:** warns before leaving the forms tab with unsaved answers
-- **test:** warns when markdown is typed immediately after opening the editor
-- **test:** keeps immediately typed markdown after a real browser tab switch
-- **test:** unsaved prompt stays readable in light and dark theme
-
+_none_
 ## Notebook titles
 
 - Caderno
@@ -56,7 +55,7 @@ _none_
 ```markdown
 # OS-575 — S: Campos de Texto em formulário sendo "limpos"
 
-_Dumped at 2026-12-21T09:22:33-03:00_
+_Dumped at 2026-12-22T14:12:28-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

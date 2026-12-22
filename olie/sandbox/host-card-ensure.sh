@@ -56,6 +56,21 @@ workvm_host_card_olie_stack_has_front() {
     return 1
 }
 
+# yarn do front-management (mesmo como uid do host) não grava em árvore 0:0.
+workvm_host_card_olie_chown_front_modules() {
+    local fronts="$1"
+    [ -d "$fronts" ] || return 0
+    workvm_host_card_log "chown olie-fronts node_modules → $(id -u):$(id -g)"
+    docker run --rm \
+        -v "${fronts}:/app" \
+        alpine:3.20 \
+        sh -c 'for d in /app/node_modules /app/packages/*/node_modules; do
+            [ -e "$d" ] || continue
+            chown -R '"$(id -u):$(id -g)"' "$d"
+            chmod -R u+rwX "$d"
+        done'
+}
+
 # Infere back vs front: branch do CODE no olie-fronts, ou Card Spec claro de front.
 # Default: só back (mais barato) quando não há sinal de front.
 workvm_host_card_olie_infer_stack_groups() {
@@ -345,10 +360,16 @@ PY
 
     local pname="hc-${id}"
     local db_suffix api_db testing_db redis_prefix
+    local prev_e2e_token="" prev_e2e_uid=""
     db_suffix="$(workvm_host_card_olie_db_suffix "$dns_slug")"
     api_db="api_${db_suffix}"
     testing_db="testing_${db_suffix}"
     redis_prefix="hc_${db_suffix}_"
+    # Reescrever .env apagava o token; o compose up seguinte subia o e2e vazio.
+    if [ -f "$compose_dir/.env" ]; then
+        prev_e2e_token="$(grep -E '^E2E_AUTH_TOKEN=' "$compose_dir/.env" | tail -1 || true)"
+        prev_e2e_uid="$(grep -E '^E2E_USER_ID=' "$compose_dir/.env" | tail -1 || true)"
+    fi
     {
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_WORKTREE=%s\n' "$wt"
@@ -377,6 +398,10 @@ PY
         printf 'APP_KEY=%s\n' "$app_key"
         printf 'COMPOSE_FILE=compose.yaml:compose.gui.yml:compose.front.yml:compose.host-card-shared-data.yml:compose.e2e-host.yml\n'
     } >"$compose_dir/.env"
+    if [ -n "$prev_e2e_token" ] && [ -n "$prev_e2e_uid" ]; then
+        printf '%s\n%s\n' "$prev_e2e_token" "$prev_e2e_uid" >>"$compose_dir/.env"
+        workvm_host_card_log "E2E_AUTH_TOKEN preservado no rewrite do compose .env"
+    fi
 
     workvm_host_card_apply_compose_limits "$compose_dir"
 
@@ -473,6 +498,7 @@ PY
     local -a up_services=(app)
     if [ "$want_front" = 1 ]; then
         up_services+=(http front-management olie-e2e)
+        workvm_host_card_olie_chown_front_modules "${card_wt}/olie-fronts" || return 1
         workvm_host_card_log "compose up ($pname profile=slim groups=$stack_groups → ${up_services[*]})"
     else
         workvm_host_card_log "compose up ($pname profile=slim groups=$stack_groups → app; para front)"
@@ -526,8 +552,18 @@ PY
             source .env
             set +a
             export COMPOSE_PROJECT_NAME="$pname"
-            docker compose --profile slim up -d --force-recreate --no-deps http olie-e2e
-        ) || workvm_host_card_log "recreate http/e2e após token falhou (seguindo)"
+            docker compose --profile slim up -d --force-recreate --no-deps http olie-e2e front-management
+        ) || {
+            workvm_host_card_log "recreate http/e2e/front após token falhou"
+            return 1
+        }
+        local e2e_token_len
+        e2e_token_len="$(docker inspect "hc-${id}-olie-e2e-1" --format '{{range .Config.Env}}{{println .}}{{end}}' \
+            | awk -F= '/^E2E_AUTH_TOKEN=/{print length($2)}')"
+        if [ -z "$e2e_token_len" ] || [ "$e2e_token_len" = 0 ]; then
+            workvm_host_card_log "olie-e2e subiu sem E2E_AUTH_TOKEN"
+            return 1
+        fi
     fi
 
     # Proxy DNS é obrigatório para e2e (E2E_* → *.{slug}.olie.localhost → :80).
@@ -661,8 +697,10 @@ echo "updated {$n}\n";
 
         # Framed Sanctum token → E2E_AUTH_TOKEN (loginAsE2EUser pula /auth+identify).
         workvm_host_card_log "mint E2E_AUTH_TOKEN (tester@olie.ai / devframe)"
-        local mint_out token_line uid_line
-        mint_out="$(docker compose --profile slim exec -T -e DEVELOPMENT_FRAME=devframe app php -r "$(cat <<'PHPEOF'
+        local mint_out token_line uid_line mint_err mint_ok=0 mint_try
+        mint_err="$(mktemp)"
+        for mint_try in 1 2 3 4 5; do
+            mint_out="$(docker compose --profile slim exec -T -e DEVELOPMENT_FRAME=devframe app php -r "$(cat <<'PHPEOF'
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -676,26 +714,35 @@ $plain = $user->createToken("e2e-host-card", ["management:access"], null, $frame
 echo "E2E_AUTH_TOKEN=" . $plain . "\n";
 echo "E2E_USER_ID=" . $user->id . "\n";
 PHPEOF
-)" 2>/dev/null)" || mint_out=""
-        token_line="$(printf '%s\n' "$mint_out" | grep '^E2E_AUTH_TOKEN=' | tail -1 || true)"
-        uid_line="$(printf '%s\n' "$mint_out" | grep '^E2E_USER_ID=' | tail -1 || true)"
-        if [ -n "$token_line" ] && [ -n "$uid_line" ]; then
-            # Upsert into compose .env (olie-e2e interpolates ${E2E_AUTH_TOKEN}).
-            # Sanctum plainTextToken is `id|hash` — must be single-quoted: pest
-            # (`workvm-host-card-pest`) does `source .env` and bare `|` is a pipe.
-            local token_val uid_val
-            token_val="${token_line#E2E_AUTH_TOKEN=}"
-            uid_val="${uid_line#E2E_USER_ID=}"
-            token_val="${token_val#\'}"
-            token_val="${token_val%\'}"
-            uid_val="${uid_val#\'}"
-            uid_val="${uid_val%\'}"
-            grep -v '^E2E_AUTH_TOKEN=' .env | grep -v '^E2E_USER_ID=' >.env.hostcard.tmp || true
-            mv .env.hostcard.tmp .env
-            printf "E2E_AUTH_TOKEN='%s'\nE2E_USER_ID='%s'\n" "$token_val" "$uid_val" >>.env
-            workvm_host_card_log "E2E_AUTH_TOKEN gravado no compose .env (quoted)"
-        else
-            workvm_host_card_log "mint E2E_AUTH_TOKEN falhou (seguindo sem token)"
+)" 2>"$mint_err")" || mint_out=""
+            token_line="$(printf '%s\n' "$mint_out" | grep '^E2E_AUTH_TOKEN=' | tail -1 || true)"
+            uid_line="$(printf '%s\n' "$mint_out" | grep '^E2E_USER_ID=' | tail -1 || true)"
+            if [ -n "$token_line" ] && [ -n "$uid_line" ]; then
+                mint_ok=1
+                break
+            fi
+            workvm_host_card_log "mint E2E_AUTH_TOKEN tentativa ${mint_try}/5 falhou"
+            sleep 2
+        done
+        if [ "$mint_ok" != 1 ]; then
+            workvm_host_card_log "mint E2E_AUTH_TOKEN falhou: $(tr '\n' ' ' <"$mint_err" | cut -c1-240)"
+            rm -f "$mint_err"
+            exit 1
         fi
+        rm -f "$mint_err"
+        # Upsert into compose .env (olie-e2e interpolates ${E2E_AUTH_TOKEN}).
+        # Sanctum plainTextToken is `id|hash` — must be single-quoted: pest
+        # (`workvm-host-card-pest`) does `source .env` and bare `|` is a pipe.
+        local token_val uid_val
+        token_val="${token_line#E2E_AUTH_TOKEN=}"
+        uid_val="${uid_line#E2E_USER_ID=}"
+        token_val="${token_val#\'}"
+        token_val="${token_val%\'}"
+        uid_val="${uid_val#\'}"
+        uid_val="${uid_val%\'}"
+        grep -v '^E2E_AUTH_TOKEN=' .env | grep -v '^E2E_USER_ID=' >.env.hostcard.tmp || true
+        mv .env.hostcard.tmp .env
+        printf "E2E_AUTH_TOKEN='%s'\nE2E_USER_ID='%s'\n" "$token_val" "$uid_val" >>.env
+        workvm_host_card_log "E2E_AUTH_TOKEN gravado no compose .env (quoted)"
     ) || return 1
 }

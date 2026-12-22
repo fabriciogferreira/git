@@ -1,6 +1,6 @@
 # OS-575 — S: Campos de Texto em formulário sendo "limpos"
 
-_Dumped at 2026-12-21T09:22:33-03:00_
+_Dumped at 2026-12-22T14:12:28-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

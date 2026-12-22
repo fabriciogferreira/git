@@ -29,7 +29,7 @@ from tests.run import (  # noqa: E402
     CACHE_ROOT,
     PNPM_PRELUDE,
     _docker_node,
-    ensure_bun_modules_writable,
+    ensure_node_modules_writable,
     _has_git,
     _node_script,
     align_shared_branches,
@@ -285,7 +285,7 @@ def run_bun_typecheck(
     else:
         script = "bunx tsc --noEmit"
     # Sem node_modules o binário do checker não existe e o gate sai 127.
-    ensure_bun_modules_writable(repo)
+    ensure_node_modules_writable(repo)
     script = f"bun install --frozen-lockfile || exit 2; {script}"
     bun = shutil.which("bun")
     if bun:
@@ -307,6 +307,8 @@ def run_bun_typecheck(
 
 
 def run_tsc(kind: str, commands: list[tuple[str, str]], repo: Path, log_path: Path, res: dict[str, Any], changed: list[str]) -> None:
+    if kind in ("yarn", "pnpm", "npm"):
+        ensure_node_modules_writable(repo)
     argv = node_argv(kind, repo, commands)
     code = run_logged(argv, log_path)
     text = read_log(log_path)

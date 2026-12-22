@@ -312,22 +312,47 @@ def _node_script(prelude: str, install: str, steps: list[tuple[str, str]]) -> st
     return "\n".join(p for p in parts if p)
 
 
-def ensure_bun_modules_writable(repo_dir: Path) -> None:
-    """node_modules vazio pode pertencer a root. O install roda como o usuário do host."""
-    modules = repo_dir / "node_modules"
-    if not modules.exists() or os.access(modules, os.W_OK):
+def _node_modules_dirs(repo_dir: Path) -> list[Path]:
+    dirs: list[Path] = []
+    root = repo_dir / "node_modules"
+    if root.exists():
+        dirs.append(root)
+    packages = repo_dir / "packages"
+    if packages.is_dir():
+        for child in packages.iterdir():
+            nested = child / "node_modules"
+            if nested.exists():
+                dirs.append(nested)
+    return dirs
+
+
+def ensure_node_modules_writable(repo_dir: Path) -> None:
+    """node_modules de root quebra install como uid do host (yarn EACCES)."""
+    stale = [path for path in _node_modules_dirs(repo_dir) if not os.access(path, os.W_OK)]
+    if not stale:
         return
-    subprocess.run(
+    targets = " ".join(
+        shlex.quote("/app/" + str(path.relative_to(repo_dir))) for path in stale
+    )
+    uid, gid = os.getuid(), os.getgid()
+    cp = subprocess.run(
         [
             "docker", "run", "--rm",
             "-v", f"{repo_dir}:/app",
-            "oven/bun:1",
+            "alpine:3.20",
             "sh", "-c",
-            f"chown -R {os.getuid()}:{os.getgid()} /app/node_modules && chmod -R u+rwX /app/node_modules",
+            f"chown -R {uid}:{gid} {targets} && chmod -R u+rwX {targets}",
         ],
         capture_output=True,
         text=True,
     )
+    if cp.returncode != 0:
+        err = ((cp.stderr or "") + (cp.stdout or "")).strip()[-400:]
+        log(f"[node_modules] chown falhou em {repo_dir}: {err or cp.returncode}")
+
+
+# Locav typecheck/lint ainda importa o nome antigo.
+ensure_bun_modules_writable = ensure_node_modules_writable
 
 
 def _docker_node(image: str, repo_dir: Path, script: str, caches: dict[str, str]) -> list[str]:
@@ -778,6 +803,8 @@ def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) ->
 
 
 def run_node(ctx: Ctx, kind: str, name: str, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
+    if kind in ("yarn", "pnpm", "npm"):
+        ensure_node_modules_writable(repo_dir)
     argv = build_node(kind, name, repo_dir, paths, ctx.mode)
     if argv is None:
         res.update(status="skipped", reason="nada a rodar no modo changed")
@@ -801,7 +828,7 @@ def _host_or_docker_bun(repo_dir: Path, script: str) -> list[str]:
     # Locav lint chama `eslint` via node_modules. Sem install, o script sai 127.
     prepared = script
     if script == "bun run lint":
-        ensure_bun_modules_writable(repo_dir)
+        ensure_node_modules_writable(repo_dir)
         prepared = "bun install --frozen-lockfile || exit 2; bun run lint"
     bun = shutil.which("bun") or shutil.which("bunx")
     if bun and Path(bun).name == "bun":
@@ -990,6 +1017,65 @@ def ensure_olie_e2e_config_bind(ctx: Ctx) -> str | None:
     return f"olie-e2e Up mas playwright.config.ts ainda stale após recreate ({reason})"
 
 
+def _compose_env_value(compose_dir: Path, key: str) -> str:
+    env_file = compose_dir / ".env"
+    if not env_file.is_file():
+        return ""
+    prefix = f"{key}="
+    value = ""
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        if line.startswith(prefix):
+            value = line[len(prefix) :].strip().strip("'\"")
+    return value
+
+
+def _container_env_value(container: str, key: str) -> str:
+    cp = subprocess.run(
+        ["docker", "exec", container, "printenv", key],
+        text=True,
+        capture_output=True,
+    )
+    if cp.returncode != 0:
+        return ""
+    return (cp.stdout or "").strip()
+
+
+def ensure_olie_e2e_auth_token(ctx: Ctx) -> str | None:
+    """loginAsE2EUser precisa do token; sem ele a suite cai no /auth com storageState."""
+    container = f"hc-{ctx.card_id}-olie-e2e-1"
+    compose_dir = Path(str(ctx.meta.get("compose_dir") or ""))
+    pname = str(ctx.meta.get("compose_project") or f"hc-{ctx.card_id}")
+    file_token = _compose_env_value(compose_dir, "E2E_AUTH_TOKEN") if compose_dir.is_dir() else ""
+    live_token = _container_env_value(container, "E2E_AUTH_TOKEN") if _container_running(container) else ""
+    if live_token:
+        return None
+    if not file_token:
+        return (
+            "E2E_AUTH_TOKEN vazio no compose .env e no container olie-e2e. "
+            "Re-Open o card para o ensure mintar o token."
+        )
+    if not compose_dir.is_dir() or not (compose_dir / "compose.e2e-host.yml").is_file():
+        return "E2E_AUTH_TOKEN no .env mas compose.e2e-host.yml ausente para recreate"
+    log("[olie-e2e] force-recreate (E2E_AUTH_TOKEN ausente no container)")
+    cp = subprocess.run(
+        [
+            "docker", "compose", "-p", pname, "up", "-d",
+            "--force-recreate", "--no-deps", "olie-e2e",
+        ],
+        cwd=str(compose_dir),
+        text=True,
+        capture_output=True,
+    )
+    if cp.returncode != 0:
+        tail = ((cp.stderr or "") + (cp.stdout or ""))[-800:]
+        return f"olie-e2e recreate por token falhou: {tail}"
+    for _ in range(30):
+        if _container_running(container) and _container_env_value(container, "E2E_AUTH_TOKEN"):
+            return None
+        time.sleep(1)
+    return "olie-e2e Up mas E2E_AUTH_TOKEN continua vazio após recreate"
+
+
 def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any]) -> None:
     specs = sorted(
         _strip_e2e_prefix(p)
@@ -1049,6 +1135,12 @@ def run_e2e(ctx: Ctx, paths: list[str], fronts_changed: bool, res: dict[str, Any
                 "(workvm-host-card add --group front)",
                 log=logs[-1] if logs else None,
             )
+            if logs:
+                res["log"] = logs[-1]
+            return
+        token_err = ensure_olie_e2e_auth_token(ctx)
+        if token_err:
+            res.update(status="error", reason=token_err, log=logs[-1] if logs else None)
             if logs:
                 res["log"] = logs[-1]
             return

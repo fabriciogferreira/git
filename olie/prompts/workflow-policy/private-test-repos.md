@@ -14,8 +14,9 @@ contract — and the reverse after updating the shared tip.
    (`fabriciogferreira/…`). Do **not** transfer to `olie-ai` or share with the
    company org — product stays in company remotes; this suite is personal.
 2. Use **branches** aligned with product card branches.
-3. Host-card ensure / manager Tests check out the matching suite branch (or
-   fall back to `main`).
+3. Host-card ensure / manager Tests check out the matching suite branch. If
+   that branch does not exist yet, create it locally from `main` — do **not**
+   leave reviewer work on `main`.
 
 Pilot repo: **`fabriciogferreira/olie-fronts-tests`** (Playwright + Vitest for
 `olie-fronts`).
@@ -45,7 +46,7 @@ they are not the GitHub repo name.
 | Situation | Suite branch |
 | --- | --- |
 | Card `feature/DOP-1291-…` | same name on `olie-fronts-tests` |
-| No suite branch yet | fall back to `main` |
+| No suite branch yet | create local card branch from `main` |
 | After product merge / card Concluído | merge suite branch → `main` (see auto-merge) |
 
 Do **not** put private suite paths, Playwright meta, or this repo name on company
@@ -92,12 +93,14 @@ Hook point + TODO in `lib/host_card_purge_done.py`
 Agents write specs in the **clone** at `olie/olie-front-tests` (remote
 `fabriciogferreira/olie-fronts-tests`). Never re-version the suite inside meta.
 
-**Finalize (manager):** when the suite clone is dirty on the card branch, Phase A
-must include an `olie-front-tests` entry in `finalize-commits.json`. The
-Finalize script **commits + pushes** that tip (same card branch name). It does
-**not** open a company PR, toggle checklist, fill PR forms, or approve — the
-suite stays personal. Path resolution: `worktree/olie-front-tests` or
-`worktree/git/olie/olie-front-tests` (see `lib/pre_qa/plan.py`).
+**Finalize (manager):** when the suite clone is dirty, Phase A must include an
+`olie-front-tests` entry in `finalize-commits.json`. If the clone is still on
+`main` (card branch not created yet), Finalize checks out the card branch,
+then **commits + pushes** that tip (same card branch name). It does **not**
+open a company PR, toggle checklist, fill PR forms, or approve — the suite
+stays personal. A Validação re-run after a Pass that skipped this commit
+repairs leftover dirty suite work. Path resolution: `worktree/olie-front-tests`
+or `worktree/git/olie/olie-front-tests` (see `lib/pre_qa/plan.py`).
 
 ## Related
 

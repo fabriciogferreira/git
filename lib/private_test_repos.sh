@@ -60,7 +60,14 @@ workvm_ensure_private_test_clone() {
             ;;
     esac
 
+    current="$(git -C "$dest" branch --show-current 2>/dev/null || true)"
+
+    # Dirty work must follow the card branch. Leaving it on main makes
+    # Finalize skip the suite (checkout != card branch) and still pass.
     if [ -n "$(git -C "$dest" status --porcelain 2>/dev/null)" ]; then
+        if [ -n "$branch_hint" ] && [ "$current" != "$branch_hint" ]; then
+            git -C "$dest" checkout -B "$branch_hint" >/dev/null 2>&1 || true
+        fi
         return 0
     fi
 
@@ -73,6 +80,27 @@ workvm_ensure_private_test_clone() {
         else
             git -C "$dest" merge --ff-only "origin/${branch_hint}" >/dev/null 2>&1 || true
         fi
+        return 0
+    fi
+
+    if [ -n "$branch_hint" ] && git -C "$dest" show-ref --verify --quiet "refs/heads/${branch_hint}"; then
+        if [ "$current" != "$branch_hint" ]; then
+            git -C "$dest" checkout "$branch_hint"
+        fi
+        return 0
+    fi
+
+    # No suite branch yet: create the card branch from main instead of
+    # staying on main (reviewer specs would otherwise never be committed).
+    if [ -n "$branch_hint" ]; then
+        if git -C "$dest" show-ref --verify --quiet "refs/remotes/origin/main"; then
+            if [ "$current" != "main" ]; then
+                git -C "$dest" checkout -B main origin/main
+            else
+                git -C "$dest" merge --ff-only origin/main >/dev/null 2>&1 || true
+            fi
+        fi
+        git -C "$dest" checkout -B "$branch_hint"
         return 0
     fi
 
