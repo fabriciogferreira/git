@@ -1318,6 +1318,22 @@ workvm_host_card_meta_worktree() {
     printf '%s/worktree/git\n' "$(workvm_host_card_dir "$1" "$2")"
 }
 
+# Carrega host-card-proxy.sh do worktree/git do card quando o arquivo existe.
+# Problema: o hook do card já vem do worktree, mas ${meta_repo} ainda era ~/git
+# — um fix de DNS no card não valia no próximo ensure.
+workvm_host_card_source_proxy_lib() {
+    local project="${1:-}"
+    local id="${2:-}"
+    local lib
+    lib="$(workvm_host_card_meta_repo)/lib/host-card-proxy.sh"
+    if [ -n "$project" ] && [ -n "$id" ]; then
+        lib="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+            lib/host-card-proxy.sh "$lib")"
+    fi
+    # shellcheck source=/dev/null
+    source "$lib"
+}
+
 # Prefere ficheiro versionado no worktree/git do card; senão o fallback (live).
 # Problema: Mutation/Coverage liam score.py do ROOT do bin (= ~/git) enquanto o
 # agente só pode editar o worktree → fix no card não valia na próxima medição.
@@ -3043,15 +3059,15 @@ workvm_host_card_ensure() {
         fi
     fi
 
-    local dns_slug api_dns front_dns
+    local dns_slug public_dns_slug api_dns front_dns
     dns_slug="$(python3 -c "import json;print(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('dns_slug') or '')" 2>/dev/null || true)"
+    workvm_host_card_source_proxy_lib "$project" "$id"
     if [ -z "$dns_slug" ]; then
-        # shellcheck source=host-card-proxy.sh
-        source "$(workvm_host_card_meta_repo)/lib/host-card-proxy.sh"
         dns_slug="$(workvm_host_card_dns_slug "$code")"
     fi
-    api_dns="http://api.${dns_slug}.olie.localhost"
-    front_dns="http://devframe.${dns_slug}.olie.localhost"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
+    api_dns="http://api.${public_dns_slug}.olie.localhost"
+    front_dns="http://devframe.${public_dns_slug}.olie.localhost"
 
     local stack_groups_out
     stack_groups_out="$(python3 -c "import json;print(' '.join(json.load(open('$(workvm_host_card_meta_path "$project" "$id")')).get('stack_groups') or []))" 2>/dev/null || true)"
@@ -3062,6 +3078,7 @@ workvm_host_card_ensure() {
     printf 'resumed=%s\n' "$resumed"
     printf 'port_base=%s\n' "$port_base"
     printf 'dns_slug=%s\n' "$dns_slug"
+    printf 'public_dns_slug=%s\n' "$public_dns_slug"
     printf 'api_url=http://127.0.0.1:%s\n' "$port_base"
     printf 'front_url=http://127.0.0.1:%s\n' "$((port_base + 1))"
     printf 'api_dns=%s\n' "$api_dns"

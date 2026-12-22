@@ -1,6 +1,6 @@
 # Card Development Workflow
 
-Implement card `{{ code }}`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree — `Read` one path when required.
+Implement card `tv-274`. Read Card Spec → plan → code. Shared policy: open only the module you need (`workflow-policy.md` index). **Do not** `@`-attach ledgers or the whole `workflow-policy/` tree — `Read` one path when required.
 
 If tooling fails/stalls: stop, offer `resolva` / `documente` / `resolva permanentemente` (**Tooling failures** in `workflow-policy/tools.md`) — treat it as a signal that **this prompt needs updating**. Exception: `olie-flow-ai` `needsAuth` with desktop authenticated → **MCP auth** (no `mcp_auth`).
 
@@ -47,6 +47,6 @@ Preview reports: reproduce on the hosted preview when the card says so; implemen
 
 Checklist complete + report (paths, tests, Playwright/Pest/Scribe notes, open issues).
 
-**Caderno — Como validar em produção (required):** write **only** `televisao/cards/{{ code }}/finalize-notebook-como-validar.json` (no MCP notebook tools). Shape: `{"version":1,"name":"Como validar em produção","markdown":"…"}` with **3–7** steps for the hosted preview (where to click, what to observe, expected result). No passwords, no localhost, no private e2e jargon. **Manager Finalize** creates/updates the Caderno page from that file (`ARTIFACT.md`). Production review prefers this page when planning.
+**Caderno — Como validar em produção (required):** write **only** `televisao/cards/tv-274/finalize-notebook-como-validar.json` (no MCP notebook tools). Shape: `{"version":1,"name":"Como validar em produção","markdown":"…"}` with **3–7** steps for the hosted preview (where to click, what to observe, expected result). No passwords, no localhost, no private e2e jargon. **Manager Finalize** creates/updates the Caderno page from that file (`ARTIFACT.md`). Production review prefers this page when planning.
 
 **Do not** commit/push/PR or hint at it — next is `implementation-validation.md` (`next prompt`). Evidence table is Finalize’s job (`workflow-policy/evidence.md`).

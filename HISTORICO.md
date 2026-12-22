@@ -1,5 +1,29 @@
 # Histórico
 
+## Tests Televisão: Pest lê cache/fila de `.env.testing`
+
+- **problema:** o runner do gate injetava `CACHE_STORE` no `docker exec`, e o compose host-card também gravava `CACHE_STORE` / `QUEUE_CONNECTION` no `backend`. Env do processo vence `.env.testing`, então a suíte não via o driver atualizado no arquivo (`CACHE_STORE=database`, `QUEUE_CONNECTION=redis`).
+- **por que é um problema:** o teste deixava de usar o serviço declarado no `.env.testing`; qualquer troca nesse arquivo exigia outro override no manager.
+- **resolvido como:** `_pest_argv_compose` não passa `CACHE_STORE` no Televisão. Compose host-card deixa de injetar `CACHE_STORE` e `QUEUE_CONNECTION`. Sandbox `testing-db-cache` não patcha mais `CACHE_STORE` no `phpunit.xml`. Locav continua com `-e CACHE_STORE=array`.
+
+## Tests Televisão: fila database + cache database (sem array/sync)
+
+- **problema:** no TV-274 o gate Tests falhou 13 Pest de face discrepancy (`ConsultationFaceDiscrepancyStarted` / e-mail não disparados) com `QUEUE_CONNECTION=database` e nenhum worker. `artisan test --parallel` no container ainda via `CACHE_STORE=redis` do compose host-card → `face-check:slot` compartilhado → HTTP 503 `unavailable` no lugar de 422. Trocar o ambiente para `array`/`sync` fazia a suíte passar e deixava de simular `.env` / `.env.testing`.
+- **por que é um problema:** o teste deixava de exercitar lock e fila reais; 503 vs 422 e listener `ShouldQueue` só aparecem no driver de produção.
+- **resolvido como:** testes que afirmam efeito de listener enfileirado chamam `$this->processQueuedJobs()` (`queue:work --stop-when-empty`) e mantêm `QUEUE_CONNECTION=database`. Compose host-card Televisão usa `CACHE_STORE=database`; manager Pest e sandbox `testing-db-cache` passam o mesmo driver. Isolamento paralelo continua no DB por token. Locav permanece em `CACHE_STORE=array`.
+
+## Mutation pack: `mutates()` em cada via Pest (não só a maior)
+
+- **problema:** no TV-274 o packed Mutation listou 8 vias e o Pest rodou **32 passed / 142 assertions** nas duas medições — exatamente `ConsultationStoreTest.php`. O inject gravava `mutates()` só na via Pest maior de cada FQCN. `pest --mutate --testsuite=workvm-mutation` (sem `--path` / `--class`) chama `only('__pest_mutate_only')`, então as outras vias da suíte não executavam. O mutante in-scope `44fd92a44a67c8ff` L67 `RemoveMethodCall` (lock da clínica) ficou UNTESTED mesmo com `ConsultationScheduleServiceTest` no pack.
+- **por que é um problema:** o score copia o mesmo `packed.log` para todas as vias. Qualquer card com mais de um `*Test.php` no change-set mede só o arquivo maior e pode falhar (ou passar) mutantes que os outros testes matariam.
+- **resolvido como:** `lib/mutation/mutates_inject.py` injeta `mutates()` em **cada** via Pest da suíte, com os FQCNs daquele job. PHPUnit continua skip. Teste `lib/mutation/mutates_inject_test.py`. Contrato em `lib/mutation/ARTIFACT.md`. Sessão TV-274.
+
+## Host-card: Caddy cai com dois projetos no mesmo CODE (`tv-274`)
+
+- **problema:** `olie-tv-274` (portas 26000) e `televisao-tv-274` (26400) geravam o mesmo `dns_slug=tv-274`. O writer em `lib/host-card-proxy.sh` emitia dois blocos `http://api.tv-274.olie.localhost`. Caddy saía com `ambiguous site definition`; `workvm-host-card-proxy` ficava `Exited (1)`. Playwright em `devframe.tv-274.olie.localhost` dava `ERR_CONNECTION_REFUSED` enquanto `:26401` respondia 200. HISTORICO já cobria proxy down por Caddyfile-as-directory; esta causa é slug duplicado entre projetos.
+- **por que é um problema:** o DNS público era derivado só do código do card. Qualquer CODE repetido em dois produtos derruba o Caddy compartilhado e o e2e de todos os cards em `:80`. Renomear `dns_slug` quebraria DB/redis (`db_tv_274`, `hc_tv_274_`).
+- **resolvido como:** `dns_slug` continua sendo identidade de DB. `workvm_host_card_public_dns_slug` mantém o slug curto no card mais antigo (`created_at`) e usa o `id` do card nos colisores mais novos (`televisao-tv-274`). O writer do Caddyfile publica o slug público e `assert_caddyfile_unique_sites` falha se ainda houver Host duplicado. Ensure hooks gravam `public_dns_slug` + `api_dns`/`front_dns` e carregam `lib/host-card-proxy.sh` do worktree do card. Teste `lib/tests/host_card_public_dns_test.sh`.
+
 ## Televisão: suítes privadas Playwright + Vitest (branch por card)
 
 - **problema:** as suítes `televisao-front-e2e` / `televisao-meet-front-e2e` viviam versionadas no meta-repo, com uma ponta compartilhada entre cards. Migração de rota num card derrubava Tests nos outros. A Olie já extraiu isso para `fabriciogferreira/olie-fronts-tests` (Playwright + Vitest, branch por card).

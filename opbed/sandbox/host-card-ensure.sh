@@ -6,13 +6,13 @@ workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
     local meta_repo git_root compose_dir port_base api front
-    local code dns_slug pname app_url front_url
+    local code dns_slug public_dns_slug pname app_url front_url
     local host_uid host_gid ssh_dir olie_mgmt olie_mcp
 
     meta_repo="$(workvm_host_card_meta_repo)"
     git_root="$(workvm_host_card_git_root)"
     # shellcheck source=/dev/null
-    source "${meta_repo}/lib/host-card-proxy.sh"
+    workvm_host_card_source_proxy_lib opbed "$id"
     # shellcheck source=/dev/null
     source "${meta_repo}/opbed/sandbox/host-card-shared-data.sh"
 
@@ -26,10 +26,11 @@ workvm_host_card_ensure_hook() {
     port_base="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['port_base'])")"
     code="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['code'])")"
     dns_slug="$(workvm_host_card_dns_slug "$code")"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
     host_uid="$(id -u)"
     host_gid="$(id -g)"
-    app_url="http://api.${dns_slug}.olie.localhost"
-    front_url="http://devframe.${dns_slug}.olie.localhost"
+    app_url="http://api.${public_dns_slug}.olie.localhost"
+    front_url="http://devframe.${public_dns_slug}.olie.localhost"
     ssh_dir="${HOME}/.ssh"
 
     if [ ! -d "$api" ]; then
@@ -100,9 +101,9 @@ workvm_host_card_ensure_hook() {
 
     workvm_host_card_apply_compose_limits "$compose_dir"
 
-    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$port_base" <<'PY'
+    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$public_dns_slug" "$port_base" <<'PY'
 import json, sys
-path, pname, compose_dir, slug, port_base = sys.argv[1:6]
+path, pname, compose_dir, slug, public_slug, port_base = sys.argv[1:7]
 port_base = int(port_base)
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
@@ -110,8 +111,9 @@ meta["compose_project"] = pname
 meta["compose_dir"] = compose_dir
 meta["stack"] = "opbed-host"
 meta["dns_slug"] = slug
-meta["api_dns"] = f"http://api.{slug}.olie.localhost"
-meta["front_dns"] = f"http://devframe.{slug}.olie.localhost"
+meta["public_dns_slug"] = public_slug
+meta["api_dns"] = f"http://api.{public_slug}.olie.localhost"
+meta["front_dns"] = f"http://devframe.{public_slug}.olie.localhost"
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base + 1}"
 with open(path, "w", encoding="utf-8") as f:

@@ -30,7 +30,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
   php artisan test --compact --parallel --processes=31
 ```
 
-Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`lib/tests/run.py`) also forces `CACHE_STORE=array` on `docker exec` — compose `backend` uses `CACHE_STORE=redis`, which would share `throttle:6,1` across Pest `--parallel` workers (429 on public lead/complaint/sign-up). Cap processes at **31** (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan. Manual Pest via `agent-docker` should pass `-e CACHE_STORE=array` the same way.
+Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Televisão Pest reads `CACHE_STORE` and `QUEUE_CONNECTION` from `.env.testing` (`APP_ENV=testing`); manager/`docker exec` must not override those keys. Cap processes at **31** (`WORKVM_HOST_CARD_PEST_PROCESSES`). Do **not** pass `--ci` to artisan.
 
 **Manager Tests / Typecheck:** outside Cursor (systemd). Agent only reads `latest.json`. Televisão e2e defaults to `E2E_WORKERS=12` — override with `E2E_WORKERS` / `WORKVM_TV_E2E_WORKERS`. Mutation: `nproc-1` (sandbox mem **15g**). Coverage: `nproc-1`, sem teto. Pest: `min(nproc, 31)`. Chat verification keeps those defaults — do not lower `--processes`, `--workers`, or `E2E_WORKERS` unless the user asks for serial or to diagnose a flake. Host-card runners are **per card** (`hc-<id>-televisao-front-e2e-1` / `…-meet-front-e2e-1` via `compose.e2e-host.yml`); close/stop of the card tears them down with the stack. The fixed names `televisao-front-e2e` / `televisao-meet-front-e2e` are login/`project-start` only.
 
@@ -39,6 +39,8 @@ Bridge injects `DB_DATABASE=<meta.testing_database>` for Pest. Manager Tests (`l
 **Shared `televisao-api` + `.env.testing`:** the file is **tracked**. Do **not** `git update-index --skip-worktree` on it (hides dirt; Cursor/`git pull` then aborts when `preview` changes the file). Host-card Pest DB comes from compose / `phpunit` `force=true` + bridge `DB_DATABASE`, not from a local skip-worktree patch. Ensure/`workvm_pull_repo` restores HEAD and clears that bit when present.
 
 **Teardown (automatic):** Finalize production Pass→Concluído leaves the host-card in place. Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-televisao-data` while other cards need it.
+
+**Proxy DNS (Caddy `workvm-host-card-proxy` on :80):** e2e and browser use `*.{public_slug}.olie.localhost`, not raw `:port_base`. `{public_slug}` is usually the card code (`tv-274`); if another project already holds that code, this newer card uses its id (`televisao-tv-274`). `dns_slug` stays the DB/redis suffix (`db_tv_274`). Mass `ERR_CONNECTION_REFUSED` on those hosts while `curl :26401` works means the shared proxy is down. Caddy `ambiguous site definition` means two cards published the same public slug. Fix: `source` `lib/host-card.sh` + `lib/host-card-proxy.sh` from workspace `git/`, then `workvm_host_card_proxy_ensure`. See `HISTORICO.md`.
 
 **Several cards:** one ensure/workspace per CODE.
 

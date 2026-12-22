@@ -201,8 +201,9 @@ gera mutantes se o exit for ≠ 0. Suíte vermelha / infra / mutate incompleto
 
 1. Suite efêmera `workvm-mutation` (`lib/mutation/phpunit_temp.py`) — ParaTest
    aceita 1 path.
-2. `mutates(FQCN)` injetado **só no sandbox** (`lib/mutation/mutates_inject.py`);
-   strip ao fim. **Não** commit no produto.
+2. `mutates(FQCN)` injetado **só no sandbox**, em **cada** via Pest da suíte
+   (`lib/mutation/mutates_inject.py`; Pest `--mutate` sem `--path`/`--class`
+   só corre `__pest_mutate_only`). Strip ao fim. **Não** commit no produto.
 3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` (sandbox mem **15g**; nunca
    `--processes=N`). Fan-out do log → `mutate/<via>/<FQCN>.log` para o score.
 4. Opt-out: `WORKVM_MUTATION_PACK=0` → legado 1 `--class` por run + dedupe

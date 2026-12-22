@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Inject / strip Pest `mutates(FQCN)` blocks in sandbox *Test.php (not product).
 
-Packed mutation (suite workvm-mutation + --parallel) needs mutates() on vias —
-multi --class is unreliable. Markers keep inject idempotent; sync/destroy of the
-sandbox drops the dirt. Never commit these annotations to the product branch.
+Packed mutation (suite workvm-mutation + --parallel) needs mutates() on *every*
+Pest via in the suite. Pest `--mutate` without `--path` / `--class` /
+`--everything` calls `only('__pest_mutate_only')`, so files without mutates()
+(or covers()) never run. Injecting only the largest via drops the rest of the
+pack (TV-274: packed baseline was ConsultationStoreTest alone). Markers keep
+inject idempotent; sync/destroy of the sandbox drops the dirt. Never commit
+these annotations to the product branch.
 
 PHPUnit-style *Test.php (no it/describe/beforeEach/test/covers) cannot host
-mutates(); those vias are skipped and FQCNs reassigned to a Pest via when
-possible. Locav Feature suites are mostly PHPUnit — pack may inject 0 files;
-the host-card bin must fall back to --class.
+mutates(); those vias are skipped. An FQCN listed only on PHPUnit vias stays
+orphan (caller falls back to --class). Locav Feature suites are mostly PHPUnit
+— pack may inject 0 files; the host-card bin must fall back to --class.
 """
 
 from __future__ import annotations
@@ -87,12 +91,16 @@ def inject_pack_block(text: str, fqcns: list[str]) -> str:
     return body[: m.start()] + block + body[m.start() :]
 
 
-def primary_via_for_classes(
+def pest_vias_for_inject(
     jobs: list[dict],
     *,
     repo: Path | None = None,
 ) -> dict[str, list[str]]:
-    """Map via → FQCNs. Each FQCN assigned to the largest Pest-capable Via.
+    """Map every Pest-capable via → its FQCNs (not only the largest via).
+
+    Pest ``mutates()`` / ``covers()`` mark tests ``__pest_mutate_only`` and,
+    when mutation is on without CLI paths/classes, restrict the suite to that
+    group. Each packed via must therefore receive mutates() or it is skipped.
 
     When ``repo`` is set, vias without a Pest insert point are ignored so
     PHPUnit shells never become pack inject targets. If no Pest via lists an
@@ -112,33 +120,42 @@ def primary_via_for_classes(
                 path.read_text(encoding="utf-8", errors="replace")
             )
 
-    # fqcn -> (bytes, via)
-    best: dict[str, tuple[int, str]] = {}
+    via_map: dict[str, list[str]] = {}
     for job in jobs:
         via = job.get("test") or ""
         if not via:
             continue
         if repo is not None and not pest_ok.get(via, False):
             continue
-        nbytes = int(job.get("bytes") or 0)
+        bucket = via_map.setdefault(via, [])
+        seen = set(bucket)
         for fqcn in job.get("classes") or []:
-            if not fqcn:
+            if not fqcn or fqcn in seen:
                 continue
-            cur = best.get(fqcn)
-            if cur is None or nbytes > cur[0] or (nbytes == cur[0] and via < cur[1]):
-                best[fqcn] = (nbytes, via)
-    via_map: dict[str, list[str]] = {}
-    for fqcn, (_b, via) in sorted(best.items(), key=lambda kv: (kv[1][1], kv[0])):
-        via_map.setdefault(via, []).append(fqcn)
-    return via_map
+            seen.add(fqcn)
+            bucket.append(fqcn)
+        if not bucket:
+            via_map.pop(via, None)
+            continue
+        bucket.sort()
+    return {via: via_map[via] for via in sorted(via_map)}
+
+
+def primary_via_for_classes(
+    jobs: list[dict],
+    *,
+    repo: Path | None = None,
+) -> dict[str, list[str]]:
+    """Deprecated alias: packed inject now covers every Pest via."""
+    return pest_vias_for_inject(jobs, repo=repo)
 
 
 def apply_jobs_to_repo(repo: Path, jobs: list[dict]) -> dict[str, object]:
-    """Inject mutates into Pest vias; skip PHPUnit-style files without raising.
+    """Inject mutates into every Pest via; skip PHPUnit-style files without raising.
 
     Returns ``{"injected": {via: [fqcn…]}, "skipped": {via: reason}, "orphan_fqcns": […]}``.
     """
-    via_map = primary_via_for_classes(jobs, repo=repo)
+    via_map = pest_vias_for_inject(jobs, repo=repo)
     written: dict[str, list[str]] = {}
     skipped: dict[str, str] = {}
 

@@ -8,7 +8,7 @@ workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
     local meta_repo git_root compose_dir port_base wt api front
-    local code dns_slug front_env pname app_url front_url meet_front meet_url
+    local code dns_slug public_dns_slug front_env pname app_url front_url meet_front meet_url
     local host_uid host_gid db_suffix api_db testing_db redis_prefix
 
     meta_repo="$(workvm_host_card_meta_repo)"
@@ -16,7 +16,7 @@ workvm_host_card_ensure_hook() {
     # shellcheck source=/dev/null
     source "${meta_repo}/lib/private_test_repos.sh"
     # shellcheck source=/dev/null
-    source "${meta_repo}/lib/host-card-proxy.sh"
+    workvm_host_card_source_proxy_lib televisao "$id"
     # shellcheck source=/dev/null
     source "${meta_repo}/televisao/sandbox/host-card-shared-data.sh"
 
@@ -28,10 +28,11 @@ workvm_host_card_ensure_hook() {
     port_base="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['port_base'])")"
     code="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['code'])")"
     dns_slug="$(workvm_host_card_dns_slug "$code")"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
     host_uid="$(id -u)"
     host_gid="$(id -g)"
-    app_url="http://api.${dns_slug}.olie.localhost"
-    front_url="http://devframe.${dns_slug}.olie.localhost"
+    app_url="http://api.${public_dns_slug}.olie.localhost"
+    front_url="http://devframe.${public_dns_slug}.olie.localhost"
     meet_url="http://127.0.0.1:$((port_base + 2))"
 
     if [ ! -d "$api" ]; then
@@ -169,10 +170,10 @@ EOF
 
     workvm_host_card_apply_compose_limits "$compose_dir"
 
-    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$port_base" \
+    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$public_dns_slug" "$port_base" \
         "$api_db" "$testing_db" "$redis_prefix" <<'PY'
 import json, sys
-path, pname, compose_dir, slug, port_base, api_db, testing_db, redis_prefix = sys.argv[1:9]
+path, pname, compose_dir, slug, public_slug, port_base, api_db, testing_db, redis_prefix = sys.argv[1:10]
 port_base = int(port_base)
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
@@ -181,11 +182,12 @@ meta["compose_dir"] = compose_dir
 meta["stack"] = "televisao-host"
 meta["shared_data"] = "hc-televisao-data"
 meta["dns_slug"] = slug
+meta["public_dns_slug"] = public_slug
 meta["db_database"] = api_db
 meta["testing_database"] = testing_db
 meta["redis_prefix"] = redis_prefix
-meta["api_dns"] = f"http://api.{slug}.olie.localhost"
-meta["front_dns"] = f"http://devframe.{slug}.olie.localhost"
+meta["api_dns"] = f"http://api.{public_slug}.olie.localhost"
+meta["front_dns"] = f"http://devframe.{public_slug}.olie.localhost"
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base + 1}"
 meta["meet_front_url"] = f"http://127.0.0.1:{port_base + 2}"
@@ -223,7 +225,15 @@ PY
     # that flag lives on the shared live clone, while the card has a new DB →
     # empty users and e2e seeds fail (Doctor/ModelNotFound).
     workvm_host_card_televisao_ensure_db_seed "$id" || return 1
-    workvm_host_card_proxy_ensure || workvm_host_card_log "proxy DNS falhou — use portas diretas"
+    # Proxy DNS é obrigatório para e2e (E2E_* → *.{slug}.olie.localhost → :80).
+    if ! workvm_host_card_proxy_ensure; then
+        workvm_host_card_log "proxy DNS falhou no 1º ensure — retry após fix Caddyfile"
+        workvm_host_card_proxy_fix_caddyfile_path 2>/dev/null || true
+        workvm_host_card_proxy_ensure \
+            || workvm_host_card_log "ERROR proxy DNS down — e2e em *.olie.localhost vai recusar conexão; portas :${port_base}/:$((port_base + 1)) ainda OK"
+    elif ! workvm_host_card_proxy_probe "$public_dns_slug"; then
+        workvm_host_card_log "WARNING proxy Up mas probe falhou em devframe.${public_dns_slug}.olie.localhost — confira Caddyfile / portas"
+    fi
 
     # Derruba os containers fixos do login (nome por projeto) se ainda existirem —
     # o card agora tem hc-<id>-televisao-*-e2e-1 no próprio compose.

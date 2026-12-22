@@ -62,7 +62,7 @@ class MutatesInjectTest(unittest.TestCase):
         self.assertNotIn(mod.BEGIN, stripped)
         self.assertNotIn("mutates(Foo::class);", stripped)
 
-    def test_primary_via_picks_largest(self) -> None:
+    def test_inject_maps_every_pest_via(self) -> None:
         jobs = [
             {
                 "test": "tests/Feature/SmallTest.php",
@@ -77,9 +77,11 @@ class MutatesInjectTest(unittest.TestCase):
                 "classes": ["App\\Services\\Foo", "App\\Jobs\\Bar"],
             },
         ]
-        m = mod.primary_via_for_classes(jobs)
+        m = mod.pest_vias_for_inject(jobs)
+        self.assertEqual(m["tests/Feature/SmallTest.php"], ["App\\Services\\Foo"])
         self.assertEqual(m["tests/Feature/BigTest.php"], ["App\\Jobs\\Bar", "App\\Services\\Foo"])
-        self.assertNotIn("tests/Feature/SmallTest.php", m)
+        # alias keeps callers working; must not collapse to the largest via
+        self.assertEqual(mod.primary_via_for_classes(jobs), m)
 
     def test_apply_and_fanout(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -153,6 +155,44 @@ class AuthTest extends \\Tests\\TestCase
                 pest.read_text(encoding="utf-8"),
             )
             self.assertNotIn("mutates(", shell.read_text(encoding="utf-8"))
+
+    def test_apply_injects_every_pest_via(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "api"
+            small = repo / "tests/Feature/SmallTest.php"
+            big = repo / "tests/Feature/BigTest.php"
+            small.parent.mkdir(parents=True)
+            small.write_text(SAMPLE_TEST, encoding="utf-8")
+            big.write_text(SAMPLE_TEST, encoding="utf-8")
+            jobs = [
+                {
+                    "test": "tests/Feature/SmallTest.php",
+                    "safe": "small",
+                    "bytes": 10,
+                    "classes": ["App\\Services\\Foo"],
+                },
+                {
+                    "test": "tests/Feature/BigTest.php",
+                    "safe": "big",
+                    "bytes": 100,
+                    "classes": ["App\\Services\\Foo", "App\\Jobs\\Bar"],
+                },
+            ]
+            result = mod.apply_jobs_to_repo(repo, jobs)
+            injected = result["injected"]
+            assert isinstance(injected, dict)
+            self.assertEqual(
+                injected["tests/Feature/SmallTest.php"],
+                ["App\\Services\\Foo"],
+            )
+            self.assertEqual(
+                injected["tests/Feature/BigTest.php"],
+                ["App\\Jobs\\Bar", "App\\Services\\Foo"],
+            )
+            self.assertIn("mutates(Foo::class);", small.read_text(encoding="utf-8"))
+            self.assertIn("mutates(Bar::class);", big.read_text(encoding="utf-8"))
+            self.assertIn("mutates(Foo::class);", big.read_text(encoding="utf-8"))
 
     def test_phpunit_only_orphans_without_crash(self) -> None:
         phpunit = (

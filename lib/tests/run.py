@@ -581,18 +581,18 @@ def _pest_argv_compose(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str
         ]
 
     testing_db = str(ctx.meta.get("testing_database") or "testing")
-    # compose.host.yml sets CACHE_STORE=redis on backend; PHPUnit's array env
-    # loses without force=true → shared Redis throttle:6,1 across --parallel
-    # workers → 429 on public lead/complaint/sign-up (TV/Locav Tests gate).
-    return [
+    argv = [
         "docker", "exec", "-w", workdir,
         "-e", f"DB_DATABASE={testing_db}",
         "-e", "APP_ENV=testing",
-        "-e", "CACHE_STORE=array",
         "-e", "PEST_TIA_LOCALLY=0",
-        container,
-        *artisan,
     ]
+    # Locav compose still injects Redis; Televisão Pest reads CACHE_STORE
+    # from `.env.testing`.
+    if ctx.project != "televisao":
+        argv.extend(["-e", "CACHE_STORE=array"])
+    argv.extend([container, *artisan])
+    return argv
 
 
 def _sandbox_state(sb_bin: str, sid: str) -> str:

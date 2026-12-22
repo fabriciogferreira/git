@@ -30,22 +30,23 @@ workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
     local meta_repo git_root compose_dir port_base app
-    local code dns_slug pname app_url
+    local code dns_slug public_dns_slug pname app_url
     local host_uid host_gid
 
     meta_repo="$(workvm_host_card_meta_repo)"
     git_root="$(workvm_host_card_git_root)"
     # shellcheck source=/dev/null
-    source "${meta_repo}/lib/host-card-proxy.sh"
+    workvm_host_card_source_proxy_lib fabriciogferreira "$id"
 
     compose_dir="${dir}/compose"
     app="${git_root}/fabriciogferreira/fabriciogferreira"
     port_base="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['port_base'])")"
     code="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['code'])")"
     dns_slug="$(workvm_host_card_dns_slug "$code")"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
     host_uid="$(id -u)"
     host_gid="$(id -g)"
-    app_url="http://devframe.${dns_slug}.olie.localhost"
+    app_url="http://devframe.${public_dns_slug}.olie.localhost"
 
     if [ ! -d "$app" ]; then
         workvm_host_card_log "clone ausente: ${app}"
@@ -77,9 +78,9 @@ workvm_host_card_ensure_hook() {
         workvm_host_card_apply_compose_limits "$compose_dir"
     fi
 
-    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$port_base" <<'PY'
+    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$public_dns_slug" "$port_base" <<'PY'
 import json, sys
-path, pname, compose_dir, slug, port_base = sys.argv[1:6]
+path, pname, compose_dir, slug, public_slug, port_base = sys.argv[1:7]
 port_base = int(port_base)
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
@@ -87,10 +88,11 @@ meta["compose_project"] = pname
 meta["compose_dir"] = compose_dir
 meta["stack"] = "fabriciogferreira-host"
 meta["dns_slug"] = slug
+meta["public_dns_slug"] = public_slug
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base}"
-meta["api_dns"] = f"http://devframe.{slug}.olie.localhost"
-meta["front_dns"] = f"http://devframe.{slug}.olie.localhost"
+meta["api_dns"] = f"http://devframe.{public_slug}.olie.localhost"
+meta["front_dns"] = f"http://devframe.{public_slug}.olie.localhost"
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")

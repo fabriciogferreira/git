@@ -131,7 +131,7 @@ workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
     local meta_repo git_root compose_dir port_base wt api_vendor
-    local code dns_slug front_env fronts
+    local code dns_slug public_dns_slug front_env fronts
     local stack_groups want_front=0 selected_repos=""
 
     meta_repo="$(workvm_host_card_meta_repo)"
@@ -141,7 +141,7 @@ workvm_host_card_ensure_hook() {
     # shellcheck source=/dev/null
     source "${meta_repo}/olie/sandbox/project.sh"
     # shellcheck source=/dev/null
-    source "${meta_repo}/lib/host-card-proxy.sh"
+    workvm_host_card_source_proxy_lib olie "$id"
     # shellcheck source=/dev/null
     source "${meta_repo}/olie/sandbox/host-card-shared-data.sh"
 
@@ -157,6 +157,7 @@ workvm_host_card_ensure_hook() {
     # shellcheck disable=SC2086
     workvm_host_card_olie_stack_has_front $stack_groups && want_front=1
     dns_slug="$(workvm_host_card_dns_slug "$code")"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
 
     if [ ! -d "${clone_root}/api-main" ]; then
         workvm_host_card_log "clone ausente: ${clone_root}/api-main (rode project-setup olie no host)"
@@ -224,7 +225,7 @@ PY
     front_env="${dir}/front.env.development.local"
     WORKVM_HC_SRC="${card_wt}/olie-fronts/packages/management/.env.development" \
         WORKVM_HC_SRC_FALLBACK="${fronts_base}/packages/management/.env.development" \
-        WORKVM_HC_DEST="$front_env" WORKVM_HC_SLUG="$dns_slug" python3 <<'PY'
+        WORKVM_HC_DEST="$front_env" WORKVM_HC_SLUG="$public_dns_slug" python3 <<'PY'
 import os
 from pathlib import Path
 src = Path(os.environ["WORKVM_HC_SRC"])
@@ -345,7 +346,7 @@ PY
         printf 'SB_FRONTS=%s\n' "$fronts"
         printf 'SB_FRONT_ENV=%s\n' "$front_env"
         printf 'SB_E2E=%s\n' "$e2e_dir"
-        printf 'SB_DNS_SLUG=%s\n' "$dns_slug"
+        printf 'SB_DNS_SLUG=%s\n' "$public_dns_slug"
         printf 'SB_DB_DATABASE=%s\n' "$api_db"
         printf 'SB_MONGO_DATABASE=%s\n' "$api_db"
         printf 'SB_REDIS_PREFIX=%s\n' "$redis_prefix"
@@ -407,13 +408,13 @@ services:
     environment:
       APP_KEY: \${APP_KEY}
       DEVELOPMENT_FRAME: devframe
-      MANAGEMENT_URL: http://{subdomain}.${dns_slug}.olie.localhost
+      MANAGEMENT_URL: http://{subdomain}.${public_dns_slug}.olie.localhost
       RECAPTCHA_SECRET: 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
   http:
     environment:
       APP_KEY: \${APP_KEY}
       DEVELOPMENT_FRAME: devframe
-      MANAGEMENT_URL: http://{subdomain}.${dns_slug}.olie.localhost
+      MANAGEMENT_URL: http://{subdomain}.${public_dns_slug}.olie.localhost
       RECAPTCHA_SECRET: 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
 EOF
     # shellcheck disable=SC2016
@@ -422,10 +423,10 @@ EOF
 
     local stack_label="olie-slim+shared-data"
     [ "$want_front" = 1 ] && stack_label="olie-slim+front+shared-data"
-    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$port_base" "$wt" "$api_vendor" \
+    python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$public_dns_slug" "$port_base" "$wt" "$api_vendor" \
         "$api_db" "$testing_db" "$redis_prefix" "$stack_label" <<'PY'
 import json, sys
-path, pname, compose_dir, slug, port_base, wt, vendor, api_db, testing_db, redis_prefix, stack = sys.argv[1:12]
+path, pname, compose_dir, slug, public_slug, port_base, wt, vendor, api_db, testing_db, redis_prefix, stack = sys.argv[1:13]
 port_base = int(port_base)
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
@@ -433,8 +434,9 @@ meta["compose_project"] = pname
 meta["compose_dir"] = compose_dir
 meta["stack"] = stack
 meta["dns_slug"] = slug
-meta["api_dns"] = f"http://api.{slug}.olie.localhost"
-meta["front_dns"] = f"http://devframe.{slug}.olie.localhost"
+meta["public_dns_slug"] = public_slug
+meta["api_dns"] = f"http://api.{public_slug}.olie.localhost"
+meta["front_dns"] = f"http://devframe.{public_slug}.olie.localhost"
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base + 1}"
 meta["api_worktree"] = wt
@@ -523,16 +525,16 @@ PY
         workvm_host_card_proxy_fix_caddyfile_path 2>/dev/null || true
         workvm_host_card_proxy_ensure \
             || workvm_host_card_log "ERROR proxy DNS down — e2e em *.olie.localhost vai recusar conexão; portas :${port_base}/:$((port_base + 1)) ainda OK"
-    elif ! workvm_host_card_proxy_probe "$dns_slug"; then
-        workvm_host_card_log "WARNING proxy Up mas probe falhou em devframe.${dns_slug}.olie.localhost — confira Caddyfile / portas"
+    elif ! workvm_host_card_proxy_probe "$public_dns_slug"; then
+        workvm_host_card_log "WARNING proxy Up mas probe falhou em devframe.${public_dns_slug}.olie.localhost — confira Caddyfile / portas"
     fi
 
-    workvm_host_card_log "API  http://api.${dns_slug}.olie.localhost  (→ :${port_base})"
+    workvm_host_card_log "API  http://api.${public_dns_slug}.olie.localhost  (→ :${port_base})"
     if [ "$want_front" = 1 ]; then
         # Playwright MCP aponta para o e2e deste card
         workvm_host_card_set_e2e_container "$id"
-        workvm_host_card_log "Front http://devframe.${dns_slug}.olie.localhost  (→ :$((port_base + 1)))"
-        workvm_host_card_log "e2e  hc-${id}-olie-e2e-1  (E2E_* → ${dns_slug}.olie.localhost)"
+        workvm_host_card_log "Front http://devframe.${public_dns_slug}.olie.localhost  (→ :$((port_base + 1)))"
+        workvm_host_card_log "e2e  hc-${id}-olie-e2e-1  (E2E_* → ${public_dns_slug}.olie.localhost)"
     else
         workvm_host_card_log "Front/e2e off (stack_groups=back) — use: workvm-host-card add --project olie --code ${code} --group front"
     fi
