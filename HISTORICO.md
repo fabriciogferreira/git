@@ -1,5 +1,11 @@
 # Histórico
 
+## Olie: Open falhava sem clone de `olie-fronts-tests`
+
+- **problema:** depois de tirar `olie/olie-front-tests` do meta, o Open do OS-575 chegou no compose e o `olie-e2e` abortou no bind de `playwright.config.ts`. O Docker criou diretórios root em `playwright.config.ts` e `tests/` porque o path no worktree do card era só leftover (`node_modules`, `test-results`). O LCV-14, sem leftover, já falhava antes com `olie-front-tests ausente`.
+- **por que é um problema:** a suíte passou a ser o clone privado `fabriciogferreira/olie-fronts-tests`. O ensure da Olie só testava se a pasta existia; a Televisão já clonava. Sem o clone, cards front não sobem e cards back-only também param no mesmo check.
+- **resolvido como:** `olie/sandbox/host-card-ensure.sh` chama `workvm_ensure_project_private_test_clones` no worktree do card (branch do `olie-fronts` do card, senão `main`) e no `~/git/olie`. Exige `playwright.config.ts` arquivo + `tests/`. `olie/post-clone.sh` clona no login/setup. Policy em `private-test-repos.md`.
+
 ## Coverage/Mutation: sync do sandbox ignorava `*Test.php` untracked
 
 - **problema:** no LCV-38 o Coverage saiu `error`: Pest não reportou batch-0 (sem clover/Total). O log era `Test file ".../ContractDueReportSupportTest.php" not found`. O scorer viu a Via untracked no worktree do card (`dirty` no `latest.json`), mas `workvm_*_sync_if_needed` decidia “tip limpo” com `git status --porcelain --untracked-files=no`. Com HEAD já stamped, o rsync era pulado e o arquivo novo não existia no sandbox `cov-*`.

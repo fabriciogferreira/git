@@ -110,8 +110,8 @@ Suite folder: **`olie-front-tests`** (ex-`olie-e2e`). Docker service may still b
 **Private GitHub repo (pilot, personal only):**
 `fabriciogferreira/olie-fronts-tests` — branch per card so route migrations do
 not share one meta tip. Not transferred to `olie-ai`. Naming + migration:
-`workflow-policy/private-test-repos.md`. Until host-card clones that repo, keep
-writing under the workspace meta folder below.
+`workflow-policy/private-test-repos.md`. Host-card ensure clones that repo into
+the workspace meta folder below.
 
 Writable root: workspace folder `olie-front-tests` if present — never outside-workspace
 `~/git/olie/olie-front-tests` (permission prompts). Chat may mention results; **never**

@@ -84,8 +84,8 @@ Hook point + TODO in `lib/host_card_purge_done.py`
 | Push migrated tree from meta | Done |
 | Remove versioned fake tree from meta; path is a **clone** | Done (path still `olie/olie-front-tests` for SB_E2E) |
 | Document naming + branch idea | This file + suite `README.md` |
-| Host-card checkout suite branch = product card branch | **TODO** |
-| `CLONE_REPOS` / ensure always clones this remote | **TODO** |
+| Host-card checkout suite branch = product card branch | Done (ensure; fallback `main`) |
+| `CLONE_REPOS` / ensure always clones this remote | Done (`post-clone` + host-card ensure) |
 | Finalize commit + push suite tip (no company PR) | **Done** (`lib/pre_qa`) |
 | Purge-done auto-merge suite branch → `main` | **TODO** (hook stubbed) |
 

@@ -167,4 +167,10 @@ echo "→ workvm stack: compose up, key, migrate (+ seed se banco vazio), restar
     docker compose up -d
 )
 
+# Private suite is a personal clone, not a meta-repo tree.
+# shellcheck source=/dev/null
+source "$REPO_ROOT/lib/private_test_repos.sh"
+echo "→ olie: suíte privada (olie-fronts-tests)"
+workvm_ensure_project_private_test_clones olie "$OLIE" ""
+
 echo "✓ Pós-clone Olie concluído"

@@ -144,6 +144,8 @@ workvm_host_card_ensure_hook() {
     workvm_host_card_source_proxy_lib olie "$id"
     # shellcheck source=/dev/null
     source "${meta_repo}/olie/sandbox/host-card-shared-data.sh"
+    # shellcheck source=/dev/null
+    source "${meta_repo}/lib/private_test_repos.sh"
 
     compose_dir="${dir}/compose"
     # Base = clones em ~/git/olie; runtime = worktrees do card (+ vendor/nm).
@@ -272,12 +274,22 @@ PY
     fi
 
     # Front-tests no worktree do meta-repo do card (não o ~/git ao vivo).
-    local e2e_dir="${card_wt}/git/olie/olie-front-tests"
+    # A suíte saiu do meta: clone pessoal fabriciogferreira/olie-fronts-tests.
+    local e2e_dir suite_branch=""
+    if [ -d "${card_wt}/olie-fronts/.git" ] || [ -f "${card_wt}/olie-fronts/.git" ]; then
+        suite_branch="$(git -C "${card_wt}/olie-fronts" branch --show-current 2>/dev/null || true)"
+    fi
+    if [ -z "$suite_branch" ]; then
+        suite_branch="$(workvm_private_test_card_branch olie "$code" || true)"
+    fi
+    workvm_ensure_project_private_test_clones olie "${card_wt}/git/olie" "$suite_branch" || return 1
+    workvm_ensure_project_private_test_clones olie "$clone_root" "" || true
+    e2e_dir="${card_wt}/git/olie/olie-front-tests"
     if [ ! -d "$e2e_dir" ]; then
         e2e_dir="${card_wt}/git/olie/olie-e2e"
     fi
-    if [ ! -d "$e2e_dir" ]; then
-        workvm_host_card_log "olie-front-tests ausente no meta worktree: ${card_wt}/git/olie/olie-front-tests"
+    if [ ! -f "${e2e_dir}/playwright.config.ts" ] || [ ! -d "${e2e_dir}/tests" ]; then
+        workvm_host_card_log "olie-front-tests incompleto no meta worktree: ${e2e_dir} (clone fabriciogferreira/olie-fronts-tests)"
         return 1
     fi
     # O container grava relatório com outro uid (igual project-start e2e).
