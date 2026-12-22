@@ -360,6 +360,24 @@ def score_test_file(
     sha = item.get("sha") or ""
 
     gate_log = suite_log
+    if gate_log and mutate_logs:
+        packed_gate = suite_gate(gate_log)
+        packed_incomplete = bool(
+            packed_gate
+            and packed_gate[0] == "blocked"
+            and "incomplete" in packed_gate[1]
+        )
+        if packed_incomplete:
+            for c in classes:
+                fqcn = c["fqcn"]
+                candidate = (
+                    mutate_logs.get(fqcn)
+                    or mutate_logs.get(fqcn.replace("\\", "_"))
+                    or ""
+                )
+                if candidate and mutation_phase_started(strip_ansi(candidate)):
+                    gate_log = candidate
+                    break
     if not gate_log:
         for c in classes:
             fqcn = c["fqcn"]

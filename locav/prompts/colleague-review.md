@@ -1,6 +1,6 @@
 # Colleague Card Review — coordinator
 
-Review card `lcv-38` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
+Review card `dl-235` in 'QA/CR'. Product review = `colleague-review-core.md`. You do **not** measure Coverage/Mutation/Tests and do **not** MCP-rebuild Card Spec. Manager owns measure; this paste **orchestrates** (ask the user to run menus / `next coverage` …) and may fix only `tests_only` / `simple_fix` on the **Reviewer** branch.
 
 **Agent = texto/arquivos only.** Write `finalize-evidence.md`, `review-outcome.json`, Testes esperados / disclaimer / findings into those files (and the chat scoreboard). **Never** call `save-media-tool`, `move-project-to-funnel-step-tool`, notebook create/edit, or any other board-write MCP from this paste — including “postar no card”, disclaimer, or Testes esperados. The user runs manager **Finalize**; the **script** posts media and moves the card (`finalize.md`, `workflow-policy/evidence.md`). Do not request MCP approval for card writes.
 
@@ -11,7 +11,7 @@ Outcome: **Colleague review outcome** in `workflow-policy/gates.md`. Tooling fai
 | Need | Source |
 | --- | --- |
 | Host-card | Manager **Open**, then **Prepare** (starts the execution on 'QA/CR') |
-| Card Spec | `locav/cards/lcv-38/` (raiz do meta-repo) — missing → **stop** |
+| Card Spec | `locav/cards/dl-235/` (raiz do meta-repo) — missing → **stop** |
 | Gap (backend and/or front) / Coverage / Mutation (if backend) / Tests | Manager artifacts under `~/.local/share/project-card-manager/…` |
 
 Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
@@ -29,7 +29,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 **Forbidden:** measuring Coverage/Mutation/Tests yourself.
 
-1. **Core** — run `colleague-review-core.md` for `lcv-38` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
+1. **Core** — run `colleague-review-core.md` for `dl-235` (pass bounce + dump path). Collect Pass/Fail + `findings[]` with class.
 2. **Gap** — when `LocavApi` and/or `locav-front` changed: if manager seed missing, ask the user to run manager **Gap**, then read it; produce **Tests to add** / **No tests to add** (`test-gap-analysis.md` exits). Gap items that prove a product bug are `product_change` companions, not a reason to skip Corrigir.
 3. **Classify** — merge core findings + Gap into one list. Rubric (`colleague-review-core.md` §6 / `gates.md`): doubt → `product_change`. Core Fail or any `product_change` → **Corrigir branch**. Else if only `tests_only` / `simple_fix` (or none) → **Reviewer branch**.
 
@@ -48,8 +48,8 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 3. **Mandatory test packet** (in `finalize-evidence.md` and the chat scoreboard — **not** via MCP) — merge product scenarios **and** gate debt:
    - Block **Testes esperados**: each item = scenario + expected pass/fail (product + Gap titles turned into scenarios).
    - Scoreboard/chat: Gap list; Coverage / Mutation / Tests / Typecheck status + concrete gaps from artifacts (cite `needs_work` items; **do not** invent %). After the author’s fix they re-measure on the new tip.
-4. Evidence — write `locav/cards/lcv-38/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Never** `save-media-tool` here; the **Finalize script** posts it.
-5. Write `locav/cards/lcv-38/review-outcome.json` with `"result": "fail"`.
+4. Evidence — write `locav/cards/dl-235/finalize-evidence.md` (`workflow-policy/evidence.md`), including gate rows from artifacts (`ok` / `falhou` / `pending` / `skipped`). **Never** `save-media-tool` here; the **Finalize script** posts it.
+5. Write `locav/cards/dl-235/review-outcome.json` with `"result": "fail"`.
 6. Scoreboard (§5). End with **`Pode rodar o script Finalize`** and **stop**. The script posts Evidência and moves to 'Corrigir'. Do **not** say “rode Finalize” / “rode o menu”.
 
 ## 3b. Reviewer branch — only `tests_only` / `simple_fix` (Core Pass)
@@ -65,7 +65,7 @@ Do **not** sandbox-measure or MCP-rebuild the dump. Do not move here.
 
 ## 4. Outcome file
 
-Do **not** approve PRs and do **not** move the card. Write `locav/cards/lcv-38/review-outcome.json`:
+Do **not** approve PRs and do **not** move the card. Write `locav/cards/dl-235/review-outcome.json`:
 
 ```json
 {"version": 1, "result": "pass"}

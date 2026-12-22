@@ -1,5 +1,11 @@
 # Histórico
 
+## Mutation pack: fallback `--class` quando o via é PHPUnit
+
+- **problema:** no DL-235 o Mutation saiu `needs_work` / `blocked`. `tests/Feature/Reports/MonthlyPaymentsReportTest.php` é PHPUnit; o inject pulou a via (`injected: {}`, FQCNs órfãs `AppServiceProvider` e `FinancialLedgerService`). O pack mesmo assim rodou `pest --mutate` sem `--class`; a suíte passou (12 testes) e o Pest exigiu `covers()`/`mutates()`. `workvm_mutation_run_packed_on_sandbox` devolvia `0` após `exit=1`, então o `if ! pack` não caía no `--class`.
+- **por que é um problema:** Locav é majoritariamente PHPUnit. Sem o fallback, todo card com Feature test PHPUnit fica `blocked` e a colleague review não mede mutantes in-scope. Reescrever o teste do autor para Pest não é o contrato.
+- **resolvido como:** o pack aborta se inject=0 ou há FQCN órfã, e devolve o exit do Pest; o caller apaga `packed.log` e roda 1 `--class` por run. O score usa os logs `--class` quando o packed ficou incompleto. Inject registra skip PHPUnit. Testes: `lib/mutation/mutates_inject_test.py`, `lib/mutation/score_test.py`. Contrato em `lib/mutation/ARTIFACT.md`. Sessão DL-235.
+
 ## Locav e Televisão: janelas de cards compartilhavam o mesmo clone
 
 - **problema:** trocar a branch de `LocavApi` ou `locav-front` numa janela Cursor de um card trocava a mesma branch nas outras janelas. O mesmo valia para os clones de produto da Televisão. Todas as janelas apontavam para `~/git/locav/…` e `~/git/televisao/…`.

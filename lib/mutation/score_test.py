@@ -262,6 +262,31 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
             self.assertEqual(art.status, "pass")
             self.assertEqual(art.files[0]["result"], "100%")
 
+    def test_incomplete_packed_yields_to_class_fallback_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            repo = self._repo(tmp)
+            plan = self._plan(repo)
+            run_dir = tmp / "run"
+            mutate = run_dir / "mutate"
+            _write(mutate / "packed.log", PACKED_INCOMPLETE)
+            _write(
+                mutate / "tests_Feature_FooTest.php" / "App_Foo.log",
+                PACKED_GREEN_CLEAN,
+            )
+            art = mut.write_artifact(
+                project="olie",
+                code="DOP-1291",
+                api_main=repo,
+                ledger_path=tmp / "ledger.md",
+                plan=plan,
+                run_dir=run_dir,
+                out_dir=tmp / "out",
+                update_ledger=False,
+            )
+            self.assertEqual(art.status, "pass")
+            self.assertEqual(art.files[0]["result"], "100%")
+
     def test_class_mutate_log_red_without_packed_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             tmp = Path(raw)
@@ -291,6 +316,9 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
         self.assertNotIn("baseline [$sid]", text)
         self.assertNotIn("ok.safes", text)
         self.assertIn("pack mutate", text)
+        self.assertIn("inject incompleto (PHPUnit/órfãs)", text)
+        self.assertIn('return "$mrc"', text)
+        self.assertIn("rm -f \"$run_dir/mutate/packed.log\"", text)
 
 
 if __name__ == "__main__":

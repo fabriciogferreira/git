@@ -1,6 +1,6 @@
 # DL-235 — Relatório: Pagamentos a receber e pagamentos recebidos em um determinado período
 
-_Dumped at 2026-12-22T13:04:00-03:00_
+_Dumped at 2026-12-22T13:16:37-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

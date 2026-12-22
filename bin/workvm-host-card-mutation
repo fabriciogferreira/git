@@ -35,7 +35,8 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
   Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Mutate empacotado
   (suite workvm-mutation + mutates() no sandbox + pest --mutate --parallel,
   nproc-1). Pest já roda a suíte inicial e não muta se ela falhar —
-  sem baseline separado por *Test.php. Opt-out pack:
+  sem baseline separado por *Test.php. Via PHPUnit / inject=0 / FQCN órfã
+  aborta o pack e cai para 1 --class por run. Opt-out pack:
   WORKVM_MUTATION_PACK=0 (volta a 1 --class por run). Override processos:
   WORKVM_MUTATION_PROCESSES. Pool vivo (KEEP_POOL=1). Escape serial no
   host-card: WORKVM_MUTATION_HOST_SERIAL=1 (sempre --class; sem inject).
@@ -424,6 +425,27 @@ PY
         --jobs-json "$jobs_json" \
         >"$run_dir/mutate/packed.inject.json"
 
+    # PHPUnit não hospeda mutates(); inject=0 ou FQCN órfã → pack não muta.
+    # Caller cai para 1 --class por run (Pest aceita PHPUnit com --class).
+    if ! python3 - "$run_dir/mutate/packed.inject.json" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(1)
+result = json.loads(path.read_text(encoding="utf-8"))
+injected = result.get("injected") or {}
+orphans = result.get("orphan_fqcns") or []
+raise SystemExit(0 if injected and not orphans else 1)
+PY
+    then
+        workvm_host_card_log "pack [$sid] inject incompleto (PHPUnit/órfãs) — abort pack"
+        python3 "$MUTATES_INJECT_PY" strip \
+            --repo "$repo_host" \
+            --jobs-json "$jobs_json" 2>/dev/null || true
+        return 1
+    fi
+
     cfg_host="$repo_host/$cfg_name"
     local -a py_extra=()
     if [ "${WORKVM_MUTATION_FULL_SOURCE:-0}" = "1" ]; then
@@ -460,17 +482,19 @@ PY
     workvm_mutation_copy_sb_job_log "$sid" "$job_id" "$packed_log"
     printf '\n# exit=%s job=%s sandbox=%s pack=1\n' "$mrc" "$job_id" "$sid" >>"$packed_log"
 
-    python3 "$MUTATES_INJECT_PY" fanout \
-        --packed-log "$packed_log" \
-        --run-dir "$run_dir" \
-        --jobs-json "$jobs_json"
+    if [ "$mrc" -eq 0 ]; then
+        python3 "$MUTATES_INJECT_PY" fanout \
+            --packed-log "$packed_log" \
+            --run-dir "$run_dir" \
+            --jobs-json "$jobs_json"
+    fi
 
     # Best-effort cleanup so KEEP_POOL tip não fica com mutates() sujo.
     python3 "$MUTATES_INJECT_PY" strip \
         --repo "$repo_host" \
         --jobs-json "$jobs_json" 2>/dev/null || true
     rm -f "$cfg_host"
-    return 0
+    return "$mrc"
 }
 
 export -f workvm_mutation_run_classes_on_sandbox
@@ -628,6 +652,8 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
         workvm_mutation_sync_if_needed "$pack_sid" "$tip" || true
         if ! workvm_mutation_run_packed_on_sandbox "$pack_sid"; then
             workvm_host_card_log "pack falhou — fallback 1 --class/run no slot $pack_sid"
+            # Score prefere packed.log; um pack incompleto bloquearia o --class.
+            rm -f "$run_dir/mutate/packed.log"
             i=0
             while [ "$i" -lt "$job_count" ]; do
                 test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"

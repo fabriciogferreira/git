@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `locav` → card.
-2. Script: change-set `*Test.php` → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1`.
+2. Script: change-set `*Test.php` → packed `pest --mutate --covered-only --parallel` (opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. PHPUnit vias cannot host `mutates()`; inject=0 or orphan FQCNs fall back to `--class` (Pest mutates PHPUnit with `--class`). Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1`.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:

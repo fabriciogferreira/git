@@ -1,6 +1,6 @@
 # Card dump — DL-235
 
-_Generated 2026-12-22T13:04:00-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
+_Generated 2026-12-22T13:16:37-03:00 by `workvm-olie-card-dump` / manager **Card Spec**._
 
 Agent: read these files instead of calling get-project / notebook / media MCP.
 

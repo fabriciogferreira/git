@@ -218,6 +218,10 @@ class AuthTest extends \\Tests\\TestCase
             ]
             result = mod.apply_jobs_to_repo(repo, jobs)
             self.assertEqual(result["injected"], {})
+            self.assertEqual(
+                result["skipped"]["tests/Feature/Charge/ChargeDestroyTest.php"],
+                "no Pest insert point (PHPUnit-style)",
+            )
             self.assertIn(
                 "App\\Http\\Controllers\\ChargeController",
                 result["orphan_fqcns"],

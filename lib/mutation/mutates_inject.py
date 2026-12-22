@@ -158,6 +158,15 @@ def apply_jobs_to_repo(repo: Path, jobs: list[dict]) -> dict[str, object]:
     via_map = pest_vias_for_inject(jobs, repo=repo)
     written: dict[str, list[str]] = {}
     skipped: dict[str, str] = {}
+    for job in jobs:
+        via = job.get("test") or ""
+        if not via or via in via_map:
+            continue
+        path = repo / via
+        if path.is_file() and not has_pest_insert_point(
+            path.read_text(encoding="utf-8", errors="replace")
+        ):
+            skipped[via] = "no Pest insert point (PHPUnit-style)"
 
     # FQCNs that appear on ok jobs but got no Pest via.
     claimed: set[str] = {fqcn for fqcns in via_map.values() for fqcn in fqcns}
