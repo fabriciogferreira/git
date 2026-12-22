@@ -63,7 +63,9 @@ Default `--jobs auto`: um sandbox `cov-<code>-0` (profile `mutation`),
 `WORKVM_COVERAGE_JOBS|1`, `WORKVM_COVERAGE_KEEP_POOL=1`. Locav/Televisão
 também usam o pool (PCOV na imagem `:sandbox`). Escape serial no host-card:
 `WORKVM_COVERAGE_HOST_SERIAL=1`. Contrato de logs (`pest/batch-N.log` +
-`.vias`) não muda — só o wall clock.
+`.vias`) não muda — só o wall clock. O sync para o sandbox só é pulado quando
+o porcelain do worktree está vazio, inclusive untracked (`*Test.php` novo
+entra no lote Via e precisa existir no sandbox).
 
 `WORKVM_COVERAGE_VIA_PACKS` (default `1`): um job denso de `pest --coverage`
 (paralelismo = Pest `--parallel`). `0` = legado (um job por conjunto Via).

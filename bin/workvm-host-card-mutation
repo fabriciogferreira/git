@@ -240,7 +240,8 @@ workvm_mutation_copy_sb_job_log() {
     [ -f "$jdir/stderr.log" ] && cat "$jdir/stderr.log" >>"$dest"
 }
 
-# Skip rsync+testing-db ensure when tip already synced and api-main is clean.
+# Skip rsync+testing-db ensure when tip already synced and api-main is clean
+# (including no untracked files — a new Via *Test.php must reach the sandbox).
 # Problema: warm Mutation fazia sync×2 por slot mesmo com tip estável (mesmo
 # padrão do Coverage #1).
 workvm_mutation_sync_if_needed() {
@@ -248,7 +249,7 @@ workvm_mutation_sync_if_needed() {
     local tip_sha="$2"
     local stamp="${XDG_DATA_HOME:-$HOME/.local/share}/workvm/sandboxes/${sid}/synced_tip"
     local dirty="" stamped=""
-    dirty="$(git -C "$api_main" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    dirty="$(workvm_host_card_worktree_dirty "$api_main")"
     stamped="$(cat "$stamp" 2>/dev/null || true)"
     if [ -z "$dirty" ] && [ -n "$tip_sha" ] && [ "$stamped" = "$tip_sha" ]; then
         workvm_host_card_log "sync skip $sid (tip=$tip_sha clean)"

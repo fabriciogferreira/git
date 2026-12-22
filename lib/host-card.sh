@@ -26,6 +26,14 @@ workvm_host_card_log() {
     printf 'workvm-host-card: %s\n' "$*" >&2
 }
 
+# Porcelain of staged + unstaged + untracked. Coverage/Mutation skip sandbox
+# rsync only when this is empty. `--untracked-files=no` treated a new *Test.php
+# as a clean tip, so Pest ran without the Via file (LCV-38).
+workvm_host_card_worktree_dirty() {
+    local repo="$1"
+    git -C "$repo" status --porcelain --untracked-files=all 2>/dev/null || true
+}
+
 # Batimento enquanto um comando bloqueante roda (job de sandbox só devolve a
 # saída no fim). Problema: mutation/coverage ficavam mudos por minutos e
 # pareciam travados. Uso: start "rótulo" … comando … stop.

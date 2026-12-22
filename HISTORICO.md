@@ -1,5 +1,11 @@
 # Histórico
 
+## Coverage/Mutation: sync do sandbox ignorava `*Test.php` untracked
+
+- **problema:** no LCV-38 o Coverage saiu `error`: Pest não reportou batch-0 (sem clover/Total). O log era `Test file ".../ContractDueReportSupportTest.php" not found`. O scorer viu a Via untracked no worktree do card (`dirty` no `latest.json`), mas `workvm_*_sync_if_needed` decidia “tip limpo” com `git status --porcelain --untracked-files=no`. Com HEAD já stamped, o rsync era pulado e o arquivo novo não existia no sandbox `cov-*`.
+- **por que é um problema:** a colleague review deixa testes do revisor uncommitted até o Finalize. Sem o arquivo no sandbox, Coverage/Mutation falham e o gate mente (`error` / 0% fictício). Re-rodar o menu sozinho não resolve.
+- **resolvido como:** `workvm_host_card_worktree_dirty` usa porcelain com untracked; Coverage e Mutation chamam esse helper antes de pular o sync. Teste `lib/host_card_worktree_dirty_test.sh`. Contrato em `lib/coverage/ARTIFACT.md` e `lib/mutation/ARTIFACT.md`. Sessão LCV-38.
+
 ## Mutation pack: fallback `--class` quando o via é PHPUnit
 
 - **problema:** no DL-235 o Mutation saiu `needs_work` / `blocked`. `tests/Feature/Reports/MonthlyPaymentsReportTest.php` é PHPUnit; o inject pulou a via (`injected: {}`, FQCNs órfãs `AppServiceProvider` e `FinancialLedgerService`). O pack mesmo assim rodou `pest --mutate` sem `--class`; a suíte passou (12 testes) e o Pest exigiu `covers()`/`mutates()`. `workvm_mutation_run_packed_on_sandbox` devolvia `0` após `exit=1`, então o `if ! pack` não caía no `--class`.
