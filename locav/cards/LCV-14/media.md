@@ -1,6 +1,80 @@
 # Media — LCV-14
 
-_filter=default · 26 items_
+_filter=default · 35 items_
+
+## 01a29e59-a0ba-7298-b9da-32092801f6ab
+
+- at: `2026-12-22T15:23:23.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor(es)</b> alterada de <s>Matheus Andrade</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a29e0b-9fbf-739a-ae3e-53b5496eb222
+
+- at: `2026-12-22T13:58:11.000000Z`
+- by: Matheus Andrade
+- type: `1`
+
+Já estava adicionado no código mesmo o card não sendo marcado como finalizado
+
+## 01a29e0a-77ca-7216-8e7e-51a4cec02d11
+
+- at: `2026-12-22T13:56:55.000000Z`
+- by: —
+- type: `1`
+
+Card movido para QA/CR. Revisores:
+
+<u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29e0a-76e5-72dc-8e0b-73209fb3cc7f
+
+- at: `2026-12-22T13:56:55.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29e0a-6a22-732c-9d4f-e3c78057159b
+
+- at: `2026-12-22T13:56:52.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29e09-35e7-70ad-9fb9-e695c93122e5
+
+- at: `2026-12-22T13:55:33.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Planejamento</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29a06-e584-71ed-9d2f-93efa34325f9
+
+- at: `2026-12-21T19:14:32.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>https://github.com/enterscience/LocavFront/pull/326</s> para <b>vazio</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29a06-c048-70c2-84e6-47b7f7a4fcd1
+
+- at: `2026-12-21T19:14:23.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (front)</b> alterada de <s>https://github.com/enterscience/LocavApi/pull/222</s> para <b>vazio</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29a06-1ba4-733c-b92a-0daf823a23f4
+
+- at: `2026-12-21T19:13:41.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor(es)</b> alterada de <s>vazio</s> para <b>Matheus Andrade</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
 
 ## 01a28934-e82b-71cc-897e-03b12e053fd7
 

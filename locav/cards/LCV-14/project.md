@@ -1,6 +1,6 @@
 # LCV-14 — Adicionar 'indenização' no relatŕoio de 'pagamentos a receber'
 
-_Dumped at 2026-12-18T10:40:47-03:00_
+_Dumped at 2026-12-22T13:50:22-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
