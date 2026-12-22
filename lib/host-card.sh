@@ -810,6 +810,28 @@ workvm_host_card_silence_meta_clone_always_apply() {
     fi
 }
 
+# host-card.sh não carrega common.sh; o CLI do card também não. Sem isto,
+# prepare/reapply de skip-worktree não existem no sync do meta clone.
+workvm_host_card_source_common() {
+    local meta_repo
+
+    if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
+        return 0
+    fi
+    meta_repo="$(workvm_host_card_meta_repo)"
+    if [ -f "${meta_repo}/lib/common.sh" ]; then
+        # shellcheck source=common.sh
+        source "${meta_repo}/lib/common.sh"
+        return 0
+    fi
+    if [ -f "$(workvm_host_card_git_root)/lib/common.sh" ]; then
+        # shellcheck source=/dev/null
+        source "$(workvm_host_card_git_root)/lib/common.sh"
+        return 0
+    fi
+    return 1
+}
+
 workvm_host_card_sync_meta_clone() {
     local dir="$1"
     local src wt live short card branch project
@@ -834,12 +856,23 @@ workvm_host_card_sync_meta_clone() {
         return 0
     fi
     workvm_host_card_log "meta clone → main $short (sync do meta ao vivo)"
+    # Stubs MCP com skip-worktree deixam `git status` limpo, mas o checkout
+    # aborta com "Entry … not uptodate" quando a main apaga ou muda o path
+    # (DOP-1291: televisao-*-e2e/.cursor/mcp.json). Restaura HEAD no mesmo
+    # inode e tira o bit antes do fetch/checkout; reaplica depois.
+    workvm_host_card_source_common || true
+    if declare -F workvm_mcp_prepare_repo_pull >/dev/null; then
+        workvm_mcp_prepare_repo_pull "$wt"
+    fi
     # Objetos da main viva entram por fetch local; checkout -B aponta `main` para
     # ela e tira o clone de qualquer detached HEAD legado. Tracked dirty no card
     # some; untracked (rascunho e2e) fica. -c core.hooksPath desliga hooks do ~/git
     # (checkout roda post-checkout).
     git -C "$wt" fetch --quiet "$src" main || return 1
     git -C "$wt" -c core.hooksPath=/dev/null checkout --quiet -f -B main FETCH_HEAD || return 1
+    if declare -F workvm_reapply_skip_worktree_repo >/dev/null; then
+        workvm_reapply_skip_worktree_repo "$wt"
+    fi
     workvm_host_card_silence_meta_clone_always_apply "$dir" || true
 }
 
