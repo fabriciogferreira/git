@@ -300,9 +300,13 @@ workvm_host_card_card_spec_dir() {
     return 1
 }
 
-# Branch do PR atual no Card Spec quando o nome não contém o código do card.
+# Branch do PR atual no Card Spec. media.md (mais recente primeiro) dá a URL;
+# prs.md dá `branch:`. Se o dump do PR falhou (gh 503) ou não trouxe a branch,
+# consulta `gh pr view`.
 # Problema: LCV-38 tinha PRs em feature/LCV-39-relatorio-vencimentos; resolve
-# por código não achava nada e o clone Locav ficava no checkout de outro card.
+# por código não achava nada. DL-102 tinha duas branches com o código
+# (`…-locav-cards` e `…-relatorio-contabil-mensal`); o primeiro match ganhava
+# e Gap/Open mediam o pacote antigo, não o PR 223/327.
 workvm_host_card_branch_from_card_spec() {
     local project="$1"
     local code="$2"
@@ -312,7 +316,7 @@ workvm_host_card_branch_from_card_spec() {
     spec="$(workvm_host_card_card_spec_dir "$project" "$code" || true)"
     [ -n "$spec" ] || return 1
     python3 - "$spec" "$repo" <<'PY'
-import re, sys
+import json, re, subprocess, sys
 from pathlib import Path
 
 spec, repo = Path(sys.argv[1]), sys.argv[2]
@@ -327,7 +331,7 @@ if not side:
 
 media = spec / "media.md"
 prs = spec / "prs.md"
-if not media.is_file() or not prs.is_file():
+if not media.is_file():
     raise SystemExit(1)
 
 text = media.read_text(encoding="utf-8")
@@ -342,20 +346,54 @@ url = match.group(1).rstrip("/")
 pr = re.search(r"/([^/]+)/([^/]+)/pull/(\d+)$", url)
 if not pr:
     raise SystemExit(1)
-header = f"## {pr.group(1)}/{pr.group(2)}#{pr.group(3)}"
-body = prs.read_text(encoding="utf-8")
-idx = body.find(header)
-if idx < 0:
+
+if prs.is_file():
+    header = f"## {pr.group(1)}/{pr.group(2)}#{pr.group(3)}"
+    body = prs.read_text(encoding="utf-8")
+    idx = body.find(header)
+    if idx >= 0:
+        chunk = body[idx:]
+        nxt = chunk.find("\n## ", 1)
+        if nxt > 0:
+            chunk = chunk[:nxt]
+        branch = re.search(r"- branch: `([^`]+)`", chunk)
+        if branch:
+            print(branch.group(1))
+            raise SystemExit(0)
+
+try:
+    raw = subprocess.check_output(
+        ["gh", "pr", "view", url, "--json", "headRefName"],
+        stderr=subprocess.DEVNULL,
+        timeout=30,
+    )
+except (OSError, subprocess.SubprocessError):
     raise SystemExit(1)
-chunk = body[idx:]
-nxt = chunk.find("\n## ", 1)
-if nxt > 0:
-    chunk = chunk[:nxt]
-branch = re.search(r"- branch: `([^`]+)`", chunk)
-if not branch:
+name = (json.loads(raw).get("headRefName") or "").strip()
+if not name:
     raise SystemExit(1)
-print(branch.group(1))
+print(name)
 PY
+}
+
+# Branch do produto no clone do card: PR atual do Card Spec, senão nome com o código.
+workvm_host_card_resolve_repo_branch() {
+    local project="$1"
+    local code="$2"
+    local repo="$3"
+    local src="$4"
+    local path="${5:-}"
+    local branch=""
+
+    branch="$(workvm_host_card_branch_from_card_spec "$project" "$code" "$repo" || true)"
+    if [ -z "$branch" ] && [ -n "$src" ]; then
+        branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
+    fi
+    if [ -z "$branch" ] && [ -n "$path" ]; then
+        branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
+    fi
+    [ -n "$branch" ] || return 1
+    printf '%s\n' "$branch"
 }
 
 # Compat: nome antigo usado em logs/chamadas.
@@ -380,12 +418,9 @@ workvm_host_card_checkout_card_branch() {
     fi
     name="$(basename "$dst")"
 
-    branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
-    if [ -z "$branch" ]; then
-        # PR name may omit the card code (LCV-38 → feature/LCV-39-…).
-        branch="$(workvm_host_card_branch_from_card_spec \
-            "$(basename "$(dirname "$src")")" "$code" "$name" || true)"
-    fi
+    # PR do Card Spec vence o match por código (duas branches DL-102-*).
+    branch="$(workvm_host_card_resolve_repo_branch \
+        "$(basename "$(dirname "$src")")" "$code" "$name" "$src" "$dst" || true)"
     if [ -z "$branch" ]; then
         workvm_host_card_log "$name: sem branch com $code — clone em HEAD"
         return 0
@@ -493,13 +528,7 @@ workvm_host_card_align_shared_branches() {
             workvm_host_card_fetch_base "$src" || true
             workvm_host_card_seal_clone "$src" "$path"
         fi
-        branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
-        if [ -z "$branch" ]; then
-            branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
-        fi
-        if [ -z "$branch" ]; then
-            branch="$(workvm_host_card_branch_from_card_spec "$project" "$code" "$repo" || true)"
-        fi
+        branch="$(workvm_host_card_resolve_repo_branch "$project" "$code" "$repo" "$src" "$path" || true)"
         if [ -n "$branch" ]; then
             target="$branch"
         else

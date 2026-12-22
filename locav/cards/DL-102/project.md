@@ -1,6 +1,6 @@
 # DL-102 — Relatório contabil mensal
 
-_Dumped at 2026-12-18T11:21:58-03:00_
+_Dumped at 2026-12-22T13:40:12-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

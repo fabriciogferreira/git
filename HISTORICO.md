@@ -1,10 +1,18 @@
 # Histórico
 
+<<<<<<< Updated upstream
 ## Olie: Open falhava sem clone de `olie-fronts-tests`
 
 - **problema:** depois de tirar `olie/olie-front-tests` do meta, o Open do OS-575 chegou no compose e o `olie-e2e` abortou no bind de `playwright.config.ts`. O Docker criou diretórios root em `playwright.config.ts` e `tests/` porque o path no worktree do card era só leftover (`node_modules`, `test-results`). O LCV-14, sem leftover, já falhava antes com `olie-front-tests ausente`.
 - **por que é um problema:** a suíte passou a ser o clone privado `fabriciogferreira/olie-fronts-tests`. O ensure da Olie só testava se a pasta existia; a Televisão já clonava. Sem o clone, cards front não sobem e cards back-only também param no mesmo check.
 - **resolvido como:** `olie/sandbox/host-card-ensure.sh` chama `workvm_ensure_project_private_test_clones` no worktree do card (branch do `olie-fronts` do card, senão `main`) e no `~/git/olie`. Exige `playwright.config.ts` arquivo + `tests/`. `olie/post-clone.sh` clona no login/setup. Policy em `private-test-repos.md`.
+=======
+## Locav: Open/Gap escolhia `DL-102-locav-cards` em vez do PR atual
+
+- **problema:** na colleague review do DL-102 o Open e o Gap alinharam `LocavApi`/`locav-front` a `feature/DL-102-locav-cards` (PRs #222/#326, change-set misturado). Os campos atuais do card são LocavApi#223 e LocavFront#327 em `feature/DL-102-relatorio-contabil-mensal`. `workvm_host_card_resolve_card_branch` devolvia a primeira branch cujo nome contém `DL-102`; o fallback do PR no Card Spec só rodava quando **nenhuma** branch tinha o código. O dump `prs.md` ainda veio com `gh` HTTP 503, sem linha `branch:`.
+- **por que é um problema:** Gap, Coverage, Mutation, Tests, Typecheck e a review leem o clone do card. Medir o pacote antigo inventa change-set, pede Gap de novo e pode mandar o card a Validação/Corrigir com o diff errado.
+- **resolvido como:** `workvm_host_card_resolve_repo_branch` usa primeiro o PR atual do Card Spec (`branch_from_card_spec`); se `prs.md` não tiver `branch:`, resolve `headRefName` com `gh pr view`. O match por código fica só como fallback. Open/ensure, Gap, Coverage, Mutation, Tests e Typecheck passam por esse resolve. Teste em `lib/host_card_align_shared_branches_test.sh`. `workflow-policy/host.md` e o bootstrap de `colleague-review.md` atualizados. Sessão DL-102.
+>>>>>>> Stashed changes
 
 ## Coverage/Mutation: sync do sandbox ignorava `*Test.php` untracked
 

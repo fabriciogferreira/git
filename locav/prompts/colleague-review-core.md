@@ -30,7 +30,7 @@ Card findings via OlieFlowAi: product behavior only — no ledger/prompt jargon.
 
 ## 4. Branches
 
-Prefer Open checkout. Else author’s card branch; never rename/commit on it. Unrelated dirty work → stop.
+Prefer Open checkout. Confirm HEAD is the current Card Spec PR branch, not another branch that only shares the card code. Else author’s card branch; never rename/commit on it. Unrelated dirty work → stop.
 
 **Stale after author rebase:** if `git status -sb` shows ahead/behind vs `origin/<card-branch>`, the local tip is wrong for review. Sync to `origin/<branch>` before reading the diff (re-**Open**/ensure, or `workvm-host-card-git checkout -B <branch> origin/<branch>`). Do not review pre-rebase local commits; do not invent a develop→delete→recreate dance.
 

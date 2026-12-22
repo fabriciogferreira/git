@@ -1,6 +1,115 @@
 # Media — DL-102
 
-_filter=default · 59 items_
+_filter=default · 68 items_
+
+## 01a29e1a-5dc1-70dd-bd6b-e45d4ae43736
+
+- at: `2026-12-22T14:14:17.000000Z`
+- by: —
+- type: `1`
+
+Card movido para QA/CR. Revisores:
+
+<u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a29e1a-5ce3-738c-a98d-13b91258ae4f
+
+- at: `2026-12-22T14:14:17.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29a05-ddda-7398-b8be-0d8aad0edcac
+
+- at: `2026-12-21T19:13:25.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Em andamento</b> do funil <b>Dev - Locav</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29888-715d-7354-a4bd-9ba1253b7740
+
+- at: `2026-12-21T12:16:48.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>https://github.com/enterscience/LocavFront/pull/326</s> para <b>https://github.com/enterscience/LocavApi/pull/223</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a29888-7132-737e-8c25-06f5145be57e
+
+- at: `2026-12-21T12:16:48.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (front)</b> alterada de <s>https://github.com/enterscience/LocavApi/pull/222</s> para <b>https://github.com/enterscience/LocavFront/pull/327</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a28a60-bd72-70af-afdc-d442baac1404
+
+- at: `2026-12-18T18:18:45.000000Z`
+- by: —
+- type: `1`
+
+Card movido para correção. Resolver:
+
+<u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a28a60-b7eb-71a1-923a-339fedd748b6
+
+- at: `2026-12-18T18:18:44.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5003 - [LCV] Play Out - Revisão
+
+## 01a28a60-b642-726c-9799-d308a2cdde96
+
+- at: `2026-12-18T18:18:43.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Corrigir</b> do funil <b>Dev - Locav</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a28a60-b4fd-7217-a557-972ca23859ca
+
+- at: `2026-12-18T18:18:43.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º QA/CR pelo Fabricio
+
+**Disclaimer (revisão excepcional):** card DL-102 reuniu LCV-40/33/35/37/36/41/42/38/30/14, DL-235 e DL-102 num único pacote fora do fluxo card a card. Core de produto **não** foi executado. O revisor não se responsabiliza por regressões de negócio; o retorno a Corrigir lista dívida de gates/PRs.
+
+**Front**
+| check | resultado |
+| --- | --- |
+| deploy | n/a |
+| e2e | n/a |
+| tsc | empty (skipped — nada para checar tipo neste repo) |
+| lint | skipped (Tests — repo não alterado pelo card) |
+| contraste | n/a |
+| feedback | n/a |
+| comportamento | n/a |
+
+**Back**
+diff: branch `feature/DL-102-locav-cards` (tip origin `183e23a`; working tree dirty com migração Pest validada em `preview` `c99a25c` e reaplicada na branch do card — ainda sem commit)
+| check | resultado |
+| --- | --- |
+| pint | pending (Finalize) |
+| phpstan | empty (skipped — nada para checar tipo neste repo) |
+| mutation | pass em `preview` (88 pass / 0 fail / 3 skip_sha / 0 blocked) |
+| coverage | falhou — needs_work em `preview --all` (10 pass / 27 fail / 111 skip_sha / 10 no_related_test); longe de 100% → **não** foram adicionados tests só para fechar Coverage |
+| all test | pass em `preview` com Pest (1186 passed / 2 skipped); revalidação na tip limpa da DL-102 após commit da migração ainda pendente |
+| gap | seed ready (manager) |
+
+## Testes esperados
+
+1. Commitar a migração Pest + fixes de baseline (`CompensationUpdateTest` stock_material_id; `AutomaticChargeTest` cache array) na `feature/DL-102-locav-cards` — esperado: tip limpo sem working tree sujo.
+2. Reexecutar Tests / Mutation no tip commitado da DL-102 — esperado: pass.
+3. Cobrir controllers/modelos com Coverage fail (Auth, User, Vehicle*, Stock, Material, Kit, ConstructionSite, Occurrence, Order, Payment, Charge, Compensation, Devolution, PickingList, Permission, Reports, MailService, ChargeMontlyJob, OrderSimple, CompensationFull, DateTimeService, StatusService, Payment model) — esperado: Coverage pass por arquivo **ou** decisão explícita de dívida aceita pelo autor.
+4. Criar Vias para `no_related_test`: SystemController, ReportDayByDay/Financial/Rented/RentedDetail, ItselfFull, PasswordResetCode, QueryBuilder, ApiResponseTrait, Manufacturable — esperado: sem `no_related_test`.
+5. Resolver conflitos de merge nos PRs do card — esperado: PRs mergeáveis.
+6. Reexecutar Coverage no tip corrigido — esperado: `status=pass` se a equipe optar por fechar a dívida; caso contrário documentar aceite da dívida no card.
 
 ## 01a28987-f448-7350-9c7b-908bfc9c1850
 
