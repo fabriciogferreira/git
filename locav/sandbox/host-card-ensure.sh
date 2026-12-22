@@ -26,7 +26,7 @@ workvm_host_card_ensure_hook() {
     workvm_host_card_locav_provision_card_databases "$dns_slug" || return 1
 
     python3 - "$dir/meta.json" "$dns_slug" "$api_db" "$testing_db" "$redis_prefix" "$public_dns_slug" <<'PY'
-import json, sys
+import json, os, sys
 path, slug, api_db, testing_db, redis_prefix = sys.argv[1:6]
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
@@ -37,6 +37,7 @@ meta["db_database"] = api_db
 meta["testing_database"] = testing_db
 meta["redis_prefix"] = redis_prefix
 meta["stack"] = "locav-shared-data-only"
+meta["api_worktree"] = os.path.join(os.path.dirname(path), "worktree")
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")

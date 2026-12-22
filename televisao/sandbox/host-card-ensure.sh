@@ -21,7 +21,8 @@ workvm_host_card_ensure_hook() {
     source "${meta_repo}/televisao/sandbox/host-card-shared-data.sh"
 
     compose_dir="${dir}/compose"
-    wt="${git_root}/televisao"
+    # Per-card clones (Olie-style). Live ~/git/televisao stays the login base.
+    wt="${dir}/worktree"
     api="${wt}/televisao-api"
     front="${wt}/televisao-front"
     meet_front="${wt}/televisao-meet-front"
@@ -36,11 +37,11 @@ workvm_host_card_ensure_hook() {
     meet_url="http://127.0.0.1:$((port_base + 2))"
 
     if [ ! -d "$api" ]; then
-        workvm_host_card_log "clone ausente: ${api} (rode project-setup televisao no host)"
+        workvm_host_card_log "clone do card ausente: ${api} (prepare_product_isolation)"
         return 1
     fi
     if [ ! -d "$front" ]; then
-        workvm_host_card_log "clone ausente: ${front}"
+        workvm_host_card_log "clone do card ausente: ${front}"
         return 1
     fi
 
@@ -172,7 +173,7 @@ EOF
 
     python3 - "$dir/meta.json" "$pname" "$compose_dir" "$dns_slug" "$public_dns_slug" "$port_base" \
         "$api_db" "$testing_db" "$redis_prefix" <<'PY'
-import json, sys
+import json, os, sys
 path, pname, compose_dir, slug, public_slug, port_base, api_db, testing_db, redis_prefix = sys.argv[1:10]
 port_base = int(port_base)
 with open(path, encoding="utf-8") as f:
@@ -191,6 +192,7 @@ meta["front_dns"] = f"http://devframe.{public_slug}.olie.localhost"
 meta["api_url"] = f"http://127.0.0.1:{port_base}"
 meta["front_url"] = f"http://127.0.0.1:{port_base + 1}"
 meta["meet_front_url"] = f"http://127.0.0.1:{port_base + 2}"
+meta["api_worktree"] = os.path.join(os.path.dirname(path), "worktree")
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")

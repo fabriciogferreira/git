@@ -89,13 +89,25 @@ fi
 
 api_worktree="$(python3 -c "import json;print(json.load(open('$meta')).get('api_worktree') or '')")"
 if [ -z "$api_worktree" ]; then
-    # Olie: clones no worktree do card. Locav/Televisão: clones live em GIT_ROOT/<project>.
+    # Clones do card em worktree/; Locav/TV antigos sem clone ainda caem no live.
+    card_wt="$(workvm_host_card_dir "$project" "$id")/worktree"
     case "$project" in
         olie)
-            api_worktree="$(workvm_host_card_dir "$project" "$id")/worktree"
+            api_worktree="$card_wt"
             ;;
-        locav|televisao)
-            api_worktree="$(workvm_host_card_git_root)/$project"
+        locav)
+            if [ -d "${card_wt}/LocavApi/.git" ] || [ -f "${card_wt}/LocavApi/.git" ]; then
+                api_worktree="$card_wt"
+            else
+                api_worktree="$(workvm_host_card_git_root)/$project"
+            fi
+            ;;
+        televisao)
+            if [ -d "${card_wt}/televisao-api/.git" ] || [ -f "${card_wt}/televisao-api/.git" ]; then
+                api_worktree="$card_wt"
+            else
+                api_worktree="$(workvm_host_card_git_root)/$project"
+            fi
             ;;
     esac
 fi

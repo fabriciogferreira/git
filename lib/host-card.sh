@@ -154,8 +154,7 @@ workvm_host_card_project_api_base() {
 }
 
 # Vendor no clone base: reusa se stamp == sha do lock; senão composer install
-# (mesmo núcleo do olie/post-clone.sh) e grava stamp. Olie copia para o card;
-# locav/televisão usam o clone compartilhado.
+# (mesmo núcleo do olie/post-clone.sh) e grava stamp. O card copia vendor da base.
 workvm_host_card_ensure_base_vendor() {
     local api="$1"
     local lock_sha stamp vendor install_cmd
@@ -375,6 +374,11 @@ workvm_host_card_checkout_card_branch() {
 
     branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
     if [ -z "$branch" ]; then
+        # PR name may omit the card code (LCV-38 → feature/LCV-39-…).
+        branch="$(workvm_host_card_branch_from_card_spec \
+            "$(basename "$(dirname "$src")")" "$code" "$name" || true)"
+    fi
+    if [ -z "$branch" ]; then
         workvm_host_card_log "$name: sem branch com $code — clone em HEAD"
         return 0
     fi
@@ -440,15 +444,23 @@ workvm_host_card_default_branch() {
     esac
 }
 
-# Clone compartilhado sem branch deste card volta para preview.
-# Problema: o clone fica na branch de outro card (TV-41 mediu meet-front em
-# refactor/TV-289-...). O diff contra preview trata o repo como alterado, e o
-# Finalize não commita porque o checkout não está na branch do card.
-# Locav usa o mesmo clone ao vivo (LocavApi / locav-front).
+# Product repos cloned per card (Olie already does this in prepare_olie_isolation).
+workvm_host_card_product_repos() {
+    case "$1" in
+        locav) printf '%s\n' LocavApi locav-front ;;
+        televisao) printf '%s\n' televisao-api televisao-front televisao-meet-front televisao-meet-core ;;
+        *) return 1 ;;
+    esac
+}
+
+# Align the card's product clones. Live ~/git/<project> stays the login base.
+# Problema: o clone compartilhado ficava na branch de outro card (TV-41 mediu
+# meet-front em refactor/TV-289-...). Checkout no clone ao vivo também trocava
+# a branch de todas as janelas Locav/Televisão. Cada card tem clone em worktree/.
 workvm_host_card_align_shared_branches() {
     local project="$1"
     local code="$2"
-    local git_root default repo path branch cur target want have
+    local git_root default repo path src branch cur target want have id dir
     local -a repos=()
 
     case "$project" in
@@ -459,14 +471,24 @@ workvm_host_card_align_shared_branches() {
     [ -n "$code" ] || return 0
     default="$(workvm_host_card_default_branch "$project")" || return 0
     git_root="$(workvm_host_card_git_root)"
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    workvm_host_card_prepare_product_isolation "$project" "$dir" "$code" || true
 
     for repo in "${repos[@]}"; do
-        path="${git_root}/${project}/${repo}"
+        src="${git_root}/${project}/${repo}"
+        path="${dir}/worktree/${repo}"
         if [ ! -d "${path}/.git" ] && [ ! -f "${path}/.git" ]; then
             continue
         fi
-        workvm_host_card_fetch_base "$path" || true
-        branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
+        if [ -d "${src}/.git" ] || [ -f "${src}/.git" ]; then
+            workvm_host_card_fetch_base "$src" || true
+            workvm_host_card_seal_clone "$src" "$path"
+        fi
+        branch="$(workvm_host_card_resolve_card_branch "$src" "$code" || true)"
+        if [ -z "$branch" ]; then
+            branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
+        fi
         if [ -z "$branch" ]; then
             branch="$(workvm_host_card_branch_from_card_spec "$project" "$code" "$repo" || true)"
         fi
@@ -658,21 +680,59 @@ workvm_host_card_clone_repo() {
 # Silence alwaysApply on the card meta copy only (local skip-worktree).
 # Olie keeps card meta alwaysApply — product clones sit under worktree/, no
 # ~/git parent walk.
+# Rules hidden while Locav/TV workspaces pointed at ~/git clones. Isolated
+# worktrees no longer parent-walk ~/git, so the card meta copy must stay visible.
+workvm_host_card_restore_meta_clone_always_apply() {
+    local dir="$1"
+    local wt hide_dir f base meta_repo n=0
+
+    wt="${dir}/worktree/git"
+    hide_dir="${wt}/.cursor/rules.hostcard-hidden"
+    [ -d "$hide_dir" ] || return 0
+    if ! declare -F workvm_git_unskip_worktree >/dev/null; then
+        meta_repo="$(workvm_host_card_meta_repo)"
+        if [ -f "${meta_repo}/lib/common.sh" ]; then
+            # shellcheck source=common.sh
+            source "${meta_repo}/lib/common.sh"
+        elif [ -f "$(workvm_host_card_git_root)/lib/common.sh" ]; then
+            # shellcheck source=/dev/null
+            source "$(workvm_host_card_git_root)/lib/common.sh"
+        fi
+    fi
+    mkdir -p "${wt}/.cursor/rules"
+    shopt -s nullglob
+    for f in "${hide_dir}"/*.mdc; do
+        base="$(basename "$f")"
+        if declare -F workvm_git_unskip_worktree >/dev/null; then
+            workvm_git_unskip_worktree "$wt" ".cursor/rules/${base}" 2>/dev/null || true
+        fi
+        mv -f "$f" "${wt}/.cursor/rules/${base}"
+        n=$((n + 1))
+    done
+    shopt -u nullglob
+    if [ "$n" -gt 0 ]; then
+        workvm_host_card_log "meta clone rules: ${n} .mdc restaurado(s) de .cursor/rules.hostcard-hidden"
+    fi
+}
+
 workvm_host_card_silence_meta_clone_always_apply() {
     local dir="$1"
     local project="${2:-}"
     local wt rules_dir f meta_repo n=0
 
     wt="${dir}/worktree/git"
-    [ -d "${wt}/.cursor/rules" ] || return 0
     if [ -z "$project" ] && [ -f "${dir}/meta.json" ]; then
         project="$(python3 -c "import json;print(json.load(open('${dir}/meta.json')).get('project') or '')" 2>/dev/null || true)"
     fi
     case "$project" in
-        olie | "")
+        olie | locav | televisao | "")
+            # Product clones sit under worktree/; ~/git is not a parent-walk root.
+            # Restore rules a previous shared-clone ensure may have hidden.
+            workvm_host_card_restore_meta_clone_always_apply "$dir" || true
             return 0
             ;;
     esac
+    [ -d "${wt}/.cursor/rules" ] || return 0
 
     if ! declare -F workvm_git_skip_worktree >/dev/null; then
         meta_repo="$(workvm_host_card_meta_repo)"
@@ -1283,6 +1343,86 @@ workvm_host_card_remove_api_isolation() {
     workvm_host_card_remove_olie_isolation "$@"
 }
 
+# Locav/Televisão: clone --local of each product repo into dir/worktree/<repo>.
+# Same isolation as Olie. Live ~/git/<project>/<repo> stays the login base;
+# Cursor and compose mount the card clone so two windows do not share HEAD.
+workvm_host_card_prepare_product_isolation() {
+    local project="$1"
+    local dir="$2"
+    local code="${3:-}"
+    local git_root repo src dst required
+
+    case "$project" in
+        locav | televisao) ;;
+        *) return 0 ;;
+    esac
+    git_root="$(workvm_host_card_git_root)"
+    mkdir -p "${dir}/worktree"
+
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        src="${git_root}/${project}/${repo}"
+        dst="${dir}/worktree/${repo}"
+        if [ ! -d "${src}/.git" ] && [ ! -f "${src}/.git" ]; then
+            workvm_host_card_log "base ausente, skip: $src"
+            continue
+        fi
+        workvm_host_card_clone_repo "$src" "$dst" "$code" || {
+            workvm_host_card_log "clone do card falhou: $repo"
+            return 1
+        }
+        if [ -f "${dst}/artisan" ]; then
+            mkdir -p \
+                "${dst}/storage/logs" \
+                "${dst}/storage/framework/cache" \
+                "${dst}/storage/framework/sessions" \
+                "${dst}/storage/framework/views" \
+                "${dst}/bootstrap/cache"
+            if [ ! -f "${dst}/.env" ]; then
+                if [ -f "${src}/.env" ]; then
+                    cp -f "${src}/.env" "${dst}/.env"
+                elif [ -f "${src}/.env.example" ]; then
+                    cp -f "${src}/.env.example" "${dst}/.env"
+                fi
+            fi
+        fi
+        if [ -d "${src}/vendor" ]; then
+            workvm_host_card_copy_heavy "${src}/vendor" "${dst}/vendor" \
+                || workvm_host_card_log "copy vendor $repo falhou"
+        fi
+        if [ -d "${src}/node_modules" ]; then
+            workvm_host_card_copy_heavy "${src}/node_modules" "${dst}/node_modules" \
+                || workvm_host_card_log "copy node_modules $repo falhou"
+        fi
+    done < <(workvm_host_card_product_repos "$project")
+
+    case "$project" in
+        locav) required="LocavApi locav-front" ;;
+        televisao) required="televisao-api televisao-front" ;;
+    esac
+    for repo in $required; do
+        dst="${dir}/worktree/${repo}"
+        if [ ! -d "${dst}/.git" ] && [ ! -f "${dst}/.git" ]; then
+            workvm_host_card_log "clone do card obrigatório ausente: $dst"
+            return 1
+        fi
+    done
+
+    if [ -f "${dir}/meta.json" ]; then
+        python3 - "${dir}/meta.json" "${dir}/worktree" <<'PY'
+import json, sys
+path, wt = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    meta = json.load(f)
+meta["api_worktree"] = wt
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2)
+    f.write("\n")
+PY
+    fi
+    workvm_host_card_restore_meta_clone_always_apply "$dir" || true
+}
+
 workvm_host_card_normalize_code() {
     # DOP-1165 → dop-1165
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed -E 's/-+/-/g; s/^-//; s/-$//'
@@ -1723,7 +1863,6 @@ workvm_host_card_resolve_api_main() {
             if [ -d "${dir}/worktree/televisao-api" ]; then
                 WORKVM_HC_API_MAIN="${dir}/worktree/televisao-api"
             else
-                # Host-card TV monta o clone compartilhado (ensure hook).
                 WORKVM_HC_API_MAIN="${git_root}/televisao/televisao-api"
             fi
             ;;
@@ -1799,8 +1938,8 @@ PY
         return 0
     fi
 
-    # Outros: existência dos clones shared sob GIT_ROOT/<project> (não sob o
-    # meta clone do card — lá só há e2e/prompts versionados).
+    # Locav/Televisão: template lists product folders; bind points them at
+    # the card clone under worktree/. Live bases must still exist to clone from.
     WORKVM_HC_SRC="$src" WORKVM_HC_DEST="$dest" \
         WORKVM_HC_PROJECT_DIR="$project_dir" WORKVM_HC_CODE="$code" \
         WORKVM_HC_PROJECT="$project" python3 <<'PY'
@@ -1966,9 +2105,9 @@ EOF
 # .code-workspace do card: meta worktree `git` = worktree/git do card.
 # Olie: só repos do repos.json (allowlist) + meta + e2e se olie-fronts no allowlist.
 # Revisão produção: só meta `git` (sem product clones no Cursor).
-# Outros: clones shared em GIT_ROOT/<project> (não no meta_repo do script —
-# prefer_meta/BASH_SOURCE pode ser o clone de outro card); e2e privado
-# prefere worktree/git/<project>/*-e2e do card quando existir.
+# Locav/Televisão: product folders = card clones under worktree/<repo>.
+# Fallback to live GIT_ROOT/<project> only when that card clone is missing.
+# e2e privado prefere worktree/git/<project>/*-e2e do card quando existir.
 workvm_host_card_bind_workspace_worktree() {
     local project="$1"
     local workspace="$2"
@@ -1980,7 +2119,7 @@ workvm_host_card_bind_workspace_worktree() {
     [ -d "${wt_root}/git" ] || return 0
     git_root="$(workvm_host_card_git_root)"
     project_dir="${git_root}/${project}"
-    # Before Cursor reloads folders: drop duplicate alwaysApply on shared-clone cards.
+    # Isolated product clones: keep meta alwaysApply (no ~/git parent-walk).
     workvm_host_card_silence_meta_clone_always_apply "$dir" "$project" || true
 
     if [ "$project" = "olie" ]; then
@@ -2047,7 +2186,7 @@ if project == "olie":
             folders.append({"name": "olie-front-tests", "path": str(e2e)})
             seen.add("olie-front-tests")
 else:
-    # Clones shared sob GIT_ROOT/<project>; e2e → meta do card se houver.
+    # Product clones under worktree/<repo>; e2e → meta do card se houver.
     # prompts já estão em git/<project>/prompts — sem root extra.
     raw0 = {}
     if ws.is_file():
@@ -2060,22 +2199,21 @@ else:
         rel = ent.get("path") or ""
         if not rel or name in ("git", "prompts") or rel in (".", "..", "../"):
             continue
-        target = Path(rel)
-        if target.is_absolute():
-            if not target.exists():
-                continue
+        folder_name = name or Path(rel).name
+        card_clone = root / folder_name
+        card_e2e = meta / project / (Path(rel).name if not Path(rel).is_absolute() else folder_name)
+        live_rel = Path(rel).name if Path(rel).is_absolute() else rel
+        live = (project_dir / live_rel).resolve()
+        if (folder_name.endswith("-e2e") or str(rel).endswith("-e2e")) and card_e2e.is_dir():
+            target = card_e2e.resolve()
+        elif card_clone.is_dir() and (card_clone / ".git").exists():
+            target = card_clone.resolve()
+        elif live.exists():
+            target = live
         else:
-            card_e2e = meta / project / rel
-            live = (project_dir / rel).resolve()
-            # Suíte privada: root do workspace = clone do card (host-card-e2e-path).
-            if (name.endswith("-e2e") or rel.endswith("-e2e")) and card_e2e.is_dir():
-                target = card_e2e.resolve()
-            elif live.exists():
-                target = live
-            else:
-                continue
-        folders.append({"name": name or target.name, "path": str(target)})
-        seen.add(name or target.name)
+            continue
+        folders.append({"name": folder_name, "path": str(target)})
+        seen.add(folder_name)
 
 if meta.is_dir() and ((meta / ".git").exists()):
     folders.append({"name": "git", "path": str(meta)})
@@ -2925,6 +3063,10 @@ workvm_host_card_open() {
         if [ "$ws_mode" != "meta-only" ] && [ -n "$wt_api" ]; then
             scm_api="${wt_api}/api-main"
         fi
+    elif [ "$project" = "locav" ] || [ "$project" = "televisao" ]; then
+        if workvm_host_card_resolve_api_main "$project" "$id"; then
+            scm_api="$WORKVM_HC_API_MAIN"
+        fi
     elif [ -n "$wt_api" ]; then
         scm_api="${wt_api}/api-main"
     fi
@@ -3039,7 +3181,6 @@ workvm_host_card_ensure() {
             return 1
         fi
     fi
-    workvm_host_card_align_shared_branches "$project" "$code" || true
     # Antes do Cursor: MCP + proxy (VM fazia isso no project-start/login).
     if ! workvm_host_card_ensure_olie_mcp "$project" "$id"; then
         if [ "$resumed" = "1" ]; then
@@ -3081,6 +3222,12 @@ workvm_host_card_ensure() {
         olie|locav|televisao)
             api_base="$(workvm_host_card_project_api_base "$project")" || return 1
             workvm_host_card_ensure_base_vendor "$api_base" || return 1
+            ;;
+    esac
+    # Clone product repos before the hook so Televisão compose mounts the card tree.
+    case "$project" in
+        locav|televisao)
+            workvm_host_card_prepare_product_isolation "$project" "$dir" "$code" || return 1
             ;;
     esac
     if ! workvm_host_card_run_hook "$project" ensure "$id" "$dir"; then
@@ -3140,6 +3287,10 @@ workvm_host_card_ensure() {
             if [ "$(workvm_host_card_olie_workspace_mode "$dir" "$code")" != "meta-only" ]; then
                 scm_api_ensure="${dir}/worktree/api-main"
             fi
+        elif [ "$project" = "locav" ]; then
+            scm_api_ensure="${dir}/worktree/LocavApi"
+        elif [ "$project" = "televisao" ]; then
+            scm_api_ensure="${dir}/worktree/televisao-api"
         else
             scm_api_ensure="${dir}/worktree/api-main"
         fi

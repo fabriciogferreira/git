@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Shared-clone cards must hide meta-clone .cursor/rules/*.mdc from Cursor discovery.
+# Isolated product clones keep meta-clone .cursor/rules; restore if a shared-clone
+# ensure previously hid them. Other shared-clone projects still hide duplicates.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=host-card.sh
@@ -22,15 +23,22 @@ description: demo heavy rule
 alwaysApply: true
 ---
 
-# Demo body that must not stay discoverable
+# Demo body that must stay discoverable
 EOF
 git -C "${tmp}/worktree/git" add .cursor/rules/demo.mdc
 git -C "${tmp}/worktree/git" commit -qm demo
 
 workvm_host_card_silence_meta_clone_always_apply "$tmp" locav
-test ! -f "${tmp}/worktree/git/.cursor/rules/demo.mdc"
-test -f "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/demo.mdc"
-grep -q 'Demo body' "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/demo.mdc"
+test -f "${tmp}/worktree/git/.cursor/rules/demo.mdc"
+grep -q 'Demo body' "${tmp}/worktree/git/.cursor/rules/demo.mdc"
+
+# Previous shared-clone hide is restored on the next isolated ensure.
+mkdir -p "${tmp}/worktree/git/.cursor/rules.hostcard-hidden"
+mv "${tmp}/worktree/git/.cursor/rules/demo.mdc" \
+    "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/demo.mdc"
+workvm_host_card_silence_meta_clone_always_apply "$tmp" locav
+test -f "${tmp}/worktree/git/.cursor/rules/demo.mdc"
+test ! -f "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/demo.mdc"
 
 # Olie must not hide
 cat >"${tmp}/worktree/git/.cursor/rules/olie.mdc" <<'EOF'

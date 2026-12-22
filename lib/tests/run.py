@@ -167,11 +167,11 @@ def _has_pkg(path: Path) -> bool:
 
 
 def resolve_repo_dir(project: str, wt_root: Path, name: str, kind: str) -> Path:
-    """Prefer card worktree; Locav/Televisão fall back to shared ~/git/<project>/<repo>.
+    """Prefer card worktree; Locav/Televisão fall back to ~/git/<project>/<repo>.
 
-    Televisão host-cards mount live clones (ensure), not per-card product worktrees —
-    without this fallback Tests/Typecheck finish in seconds with empty
-    `clone ausente no card`. Same pattern as workvm_host_card_resolve_api_main.
+    Open clones product repos into the card worktree. The live-path fallback
+    covers a card that has not been re-opened since that isolation.
+    Same pattern as workvm_host_card_resolve_api_main.
     """
     if kind == "e2e":
         return wt_root / "git"

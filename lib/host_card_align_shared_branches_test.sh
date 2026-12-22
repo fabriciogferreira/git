@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Clone compartilhado sem branch do card volta para preview; com branch do card, fica nela.
-# Locav também lê o PR do Card Spec quando o nome da branch não contém o código.
+# Card product clones: no card branch → preview; card branch stays. Live bases stay put.
+# Locav also reads the PR branch from Card Spec when the name omits the card code.
 set -euo pipefail
 
 ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
@@ -10,6 +10,7 @@ ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export GIT_ROOT="$TMP/git"
+export WORKVM_HOST_CARD_ROOT="$TMP/host-cards"
 
 init_repo() {
     local path="$1"
@@ -32,14 +33,17 @@ printf 'dirty\n' >"$GIT_ROOT/televisao/televisao-meet-front/README"
 
 workvm_host_card_align_shared_branches televisao TV-41
 
+TV_DIR="$(workvm_host_card_dir televisao "$(workvm_host_card_id televisao TV-41)")"
+[[ "$(git -C "$TV_DIR/worktree/televisao-api" branch --show-current)" == "feature/tv-41-support-chat" ]]
+[[ "$(git -C "$TV_DIR/worktree/televisao-meet-front" branch --show-current)" == "preview" ]]
+[[ "$(git -C "$TV_DIR/worktree/televisao-meet-core" branch --show-current)" == "preview" ]]
+[[ -z "$(git -C "$TV_DIR/worktree/televisao-meet-front" status --porcelain)" ]]
+# Live login clones are not the card checkout.
 [[ "$(git -C "$GIT_ROOT/televisao/televisao-api" branch --show-current)" == "feature/tv-41-support-chat" ]]
-[[ "$(git -C "$GIT_ROOT/televisao/televisao-meet-front" branch --show-current)" == "preview" ]]
-[[ "$(git -C "$GIT_ROOT/televisao/televisao-meet-core" branch --show-current)" == "preview" ]]
-[[ -z "$(git -C "$GIT_ROOT/televisao/televisao-meet-front" status --porcelain)" ]]
-git -C "$GIT_ROOT/televisao/televisao-meet-front" stash list | grep -q "before preview"
+[[ "$(git -C "$GIT_ROOT/televisao/televisao-meet-front" branch --show-current)" == "refactor/TV-289-replace-image" ]]
+[[ -n "$(git -C "$GIT_ROOT/televisao/televisao-meet-front" status --porcelain)" ]]
 
-# Locav: clone ao vivo; branch do PR pode não conter o código do card.
-export WORKVM_HOST_CARD_ROOT="$TMP/host-cards"
+# Locav: branch do PR pode não conter o código do card.
 for repo in LocavApi locav-front; do
     init_repo "$GIT_ROOT/locav/$repo"
 done
@@ -67,14 +71,17 @@ EOF
 
 workvm_host_card_align_shared_branches locav LCV-38
 
-[[ "$(git -C "$GIT_ROOT/locav/LocavApi" branch --show-current)" == "feature/LCV-39-relatorio-vencimentos" ]]
-[[ "$(git -C "$GIT_ROOT/locav/locav-front" branch --show-current)" == "feature/LCV-39-relatorio-vencimentos" ]]
-
-# Sem código no branch e sem Card Spec → preview.
-rm -rf "$spec"
-git -C "$GIT_ROOT/locav/LocavApi" checkout -q feature/DL-102-locav-cards
-workvm_host_card_align_shared_branches locav LCV-38
-[[ "$(git -C "$GIT_ROOT/locav/LocavApi" branch --show-current)" == "preview" ]]
+LCV_DIR="$(workvm_host_card_dir locav "$(workvm_host_card_id locav LCV-38)")"
+[[ "$(git -C "$LCV_DIR/worktree/LocavApi" branch --show-current)" == "feature/LCV-39-relatorio-vencimentos" ]]
+[[ "$(git -C "$LCV_DIR/worktree/locav-front" branch --show-current)" == "feature/LCV-39-relatorio-vencimentos" ]]
+[[ "$(git -C "$GIT_ROOT/locav/LocavApi" branch --show-current)" == "feature/DL-102-locav-cards" ]]
 [[ "$(git -C "$GIT_ROOT/locav/locav-front" branch --show-current)" == "preview" ]]
+
+# Sem código no branch e sem Card Spec → preview no clone do card.
+rm -rf "$spec"
+workvm_host_card_align_shared_branches locav LCV-38
+[[ "$(git -C "$LCV_DIR/worktree/LocavApi" branch --show-current)" == "preview" ]]
+[[ "$(git -C "$LCV_DIR/worktree/locav-front" branch --show-current)" == "preview" ]]
+[[ "$(git -C "$GIT_ROOT/locav/LocavApi" branch --show-current)" == "feature/DL-102-locav-cards" ]]
 
 echo OK

@@ -19,7 +19,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Card branch tip after author rebase:** ensure’s `workvm_host_card_checkout_card_branch` aligns each product clone to `origin/<card-branch>` when that remote tip exists (not a no-op “already on branch”). Colleague review must not read a stale local tip (`ahead`/`behind` vs origin) — re-**Open**/ensure or `workvm-host-card-git checkout -B <branch> origin/<branch>`. No need to bounce via `develop` + delete the local branch.
 
-**Locav shared clones:** Open/ensure/`align_shared_branches` checks out `LocavApi` and `locav-front` to the card branch (nome com o código, senão o branch do PR atual no Card Spec) or `preview` when this card has no branch. After Card Spec dump, Open aligns again.
+**Per-card clones:** Open/ensure clones `LocavApi` and `locav-front` into this card’s `worktree/` (`git clone --local` from `~/git/locav/…`). The Cursor workspace and gates use those clones. Switching a branch in one card window does not move another card. `align_shared_branches` checks out the **card** clone to the card branch (nome com o código, senão o branch do PR atual no Card Spec) or `preview` when this card has no branch. After Card Spec dump, Open aligns again. Login clones under `~/git/locav/` stay the base.
 
 **Shell:** first call with `required_permissions: ["all"]`. Sandbox symptoms (mcp.json Permission denied, fake DNS, hidden `docker.sock`, exit 75, **Permission denied on ledgers**, **`gh` token invalid / Forbidden while the user terminal’s `gh` works** — sandbox cannot read the OS keyring) → retry `all` → `request_smart_mode_approval` → `agent-ensure` / `agent-docker` / **`agent-host`** (`ledger-upsert` for Mutation/Coverage equivalents). Not “host broken”; do **not** ask `gh auth login` for that keyring false negative. Real host: sock exists, `all` unrestricted, no `docker` group → `usermod -aG docker` + re-login (`host-setup.md`).
 
@@ -34,7 +34,7 @@ CLI: `~/git/bin/workvm-host-card`. Contract: `~/git/host-cards-no-vm.md`.
 
 **Manager Tests / Typecheck:** run outside Cursor (`actions/tests.sh` / `typecheck.sh` → systemd unit). Agent only reads `latest.json` (`tests-parallel.md` / `typecheck.md`).
 
-**Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in card worktrees (`api_worktree=`), not shared `~/git/locav/LocavApi` alone when a card is open.
+**Paths:** edit meta under workspace `git/` only (`host-card-meta-repo-path.mdc`). Product work in this card’s worktrees (`api_worktree=` → `worktree/LocavApi` / `worktree/locav-front`), not the login clones `~/git/locav/LocavApi` / `locav-front`.
 
 **Teardown (automatic):** Finalize production Pass→Concluído leaves the host-card in place. Login (`project-start`) **purge-done** destroys local Concluído ≥10d with clean worktrees (`WORKVM_HOST_CARD_PURGE_DONE=0` disables). Do **not** run destroy / `finish card` from chat or the manager. Close/Stop only pause. Do not tear down `hc-locav-data` while other cards need it.
 

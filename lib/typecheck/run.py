@@ -166,6 +166,46 @@ def apply_judge(res: dict[str, Any], exit_code: int, findings: list[dict], parse
         res["reason"] = reason
 
 
+def run_phpstan_locav_sandbox(
+    repo: Path,
+    files: list[str],
+    log_path: Path,
+    res: dict[str, Any],
+    changed: list[str],
+    config: str,
+) -> None:
+    phpstan = repo / "vendor" / "bin" / "phpstan"
+    if not phpstan.is_file():
+        res.update(status="skipped", reason="vendor/bin/phpstan ausente no clone do card")
+        return
+    cfg = config if (repo / config).is_file() else "phpstan.neon"
+    if not (repo / cfg).is_file():
+        res.update(status="skipped", reason="sem phpstan.neon no repo")
+        return
+    workdir = "/work/LocavApi"
+    argv = [
+        "docker", "run", "--rm",
+        "-v", f"{repo}:{workdir}",
+        "-w", workdir,
+        "locav/api-sandbox:latest",
+        "vendor/bin/phpstan", "analyse",
+        f"--configuration={cfg}",
+        "--error-format=json",
+        "--no-progress",
+        "--memory-limit=1G",
+        *files,
+    ]
+    code = run_logged(argv, log_path)
+    payload = extract_json_object(read_log(log_path))
+    findings = phpstan_findings(payload) if payload else []
+    parsed = payload is not None and (code == 0 or bool(findings))
+    apply_judge(res, code, findings, parsed, (workdir, str(repo)), changed)
+    res["tool"] = "phpstan"
+    cache = repo / "storage" / "phpstan"
+    if cache.is_dir():
+        shutil.rmtree(cache, ignore_errors=True)
+
+
 def run_phpstan(
     repo: Path,
     files: list[str],
@@ -175,11 +215,16 @@ def run_phpstan(
     changed: list[str],
     config: str = "phpstan.app.dist",
 ) -> None:
+    # Prefer known workdirs when inspect fails (televisao /srv, locav Sail).
+    workdir = container_workdir(container, repo) if container_running(container) else None
+    # Locav host-card has no hc-<id>-app. locav-backend mounts the login clone,
+    # which is a different tree from the card worktree.
+    if not workdir and "LocavApi" in str(repo):
+        run_phpstan_locav_sandbox(repo, files, log_path, res, changed, config)
+        return
     if not container_running(container):
         res.update(status="error", reason=f"container parado: {container}")
         return
-    # Prefer known workdirs when inspect fails (televisao /srv, locav Sail).
-    workdir = container_workdir(container, repo)
     if not workdir:
         for candidate in ("/srv", "/var/www/html", "/app"):
             probe = subprocess.run(

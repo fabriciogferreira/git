@@ -1,6 +1,30 @@
 # Media — DL-235
 
-_filter=default · 41 items_
+_filter=default · 44 items_
+
+## 01a29e59-b486-735d-8795-029b04eca102
+
+- at: `2026-12-22T15:23:28.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Revisor(es)</b> alterada de <s>vazio</s> para <b>Fabrício G. Ferreiraa</b>. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a2989d-7837-7361-b018-530979ff6c1d
+
+- at: `2026-12-21T12:39:46.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (back)</b> alterada de <s>https://github.com/enterscience/LocavFront/pull/326</s> para <b>https://github.com/enterscience/LocavApi/pull/224</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
+
+## 01a2989d-7819-7179-8b6b-167ff244630f
+
+- at: `2026-12-21T12:39:46.000000Z`
+- by: —
+- type: `1`
+
+Campo <b>Pull Request (front)</b> alterada de <s>https://github.com/enterscience/LocavApi/pull/222</s> para <b>https://github.com/enterscience/LocavFront/pull/328</b>. Ação de: <u@92945b42-7208-429f-9fe2-2da87cc8c252:Matheus Andrade>
 
 ## 01a28934-e808-7349-802e-48522046444e
 
@@ -28,7 +52,7 @@ Sugiro que o Allan faça os testes em validação e avalie correções diretamen
 - by: Davi Torelli
 - type: `1`
 
-# Observação (importante)
+;
 
 ## 01a28931-eb88-70cb-9fae-491defa45063
 

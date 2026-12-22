@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Shared-clone workspace (Televisão/Locav): dest + folders sob GIT_ROOT, não
-# sob meta_repo do script (card Olie aberto → open TV sem televisao-api).
+# Locav/Televisão workspace: dest under GIT_ROOT, product folders = card worktree clones.
 set -euo pipefail
 
 ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
@@ -16,18 +15,20 @@ mkdir -p "$OTHER_META/televisao/televisao-front-e2e"
 printf '%s\n' '{"folders":[{"name":"git","path":".."},{"name":"televisao-api","path":"televisao-api"},{"name":"televisao-front","path":"televisao-front"},{"name":"televisao-front-e2e","path":"televisao-front-e2e"}]}' \
     >"$OTHER_META/televisao/workspace.code-workspace"
 
-# Live GIT_ROOT com clones shared + template.
+# Live GIT_ROOT com clones base + template.
 LIVE="$TMP/git"
 mkdir -p "$LIVE/televisao/televisao-api/.git" \
     "$LIVE/televisao/televisao-front/.git" \
     "$LIVE/televisao/televisao-front-e2e"
 cp "$OTHER_META/televisao/workspace.code-workspace" "$LIVE/televisao/workspace.code-workspace"
 
-# Card TV sob host-cards root.
+# Card TV sob host-cards root, com clones de produto isolados.
 export WORKVM_HOST_CARD_ROOT="$TMP/host-cards"
 export GIT_ROOT="$LIVE"
 CARD_DIR="$(workvm_host_card_dir televisao televisao-tv-99)"
-mkdir -p "$CARD_DIR/worktree/git/televisao/televisao-front-e2e"
+mkdir -p "$CARD_DIR/worktree/git/televisao/televisao-front-e2e" \
+    "$CARD_DIR/worktree/televisao-api/.git" \
+    "$CARD_DIR/worktree/televisao-front/.git"
 # Meta do card precisa parecer repo git (bind exige .git).
 mkdir -p "$CARD_DIR/worktree/git/.git"
 
@@ -58,14 +59,14 @@ from pathlib import Path
 ws, live, card = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 raw = json.load(ws.open())
 by = {f["name"]: f["path"] for f in raw["folders"]}
-assert by["televisao-api"] == str((live / "televisao/televisao-api").resolve())
-assert by["televisao-front"] == str((live / "televisao/televisao-front").resolve())
+assert by["televisao-api"] == str((card / "worktree/televisao-api").resolve()), by["televisao-api"]
+assert by["televisao-front"] == str((card / "worktree/televisao-front").resolve()), by["televisao-front"]
 # e2e privado → worktree do card, não o meta de outro card
 assert by["televisao-front-e2e"] == str(
     (card / "worktree/git/televisao/televisao-front-e2e").resolve()
 ), by["televisao-front-e2e"]
 assert by["git"] == str((card / "worktree/git").resolve())
-assert "televisao-api" in by and "televisao-front" in by
+assert by["televisao-api"] != str((live / "televisao/televisao-api").resolve())
 PY
 
 printf 'host_card_workspace_shared_test: ok\n'

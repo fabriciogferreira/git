@@ -59,5 +59,5 @@ Artefato v1 (`skip_no_backend`, `tests[]` sem `repo`) está stale: re-rodar **Ga
 ## Resolve da API (Televisão/Locav)
 
 `bin/workvm-host-card-gap` usa `workvm_host_card_resolve_api_main` (igual Coverage/Mutation):
-worktree do card se existir, senão `$GIT_ROOT/<project>/<repo>` (`televisao-api` /
-`LocavApi`). Passa `--worktree` para o seed achar fronts e a suíte privada.
+clone do card em `worktree/<repo>` se existir, senão `$GIT_ROOT/<project>/<repo>`
+(`televisao-api` / `LocavApi`). Passa `--worktree` para o seed achar fronts e a suíte privada.

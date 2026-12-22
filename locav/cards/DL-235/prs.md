@@ -1,6 +1,6 @@
 # PRs do card
 
-_Dumped at 2026-12-18T10:41:01-03:00 · 2 PR(s) linkado(s) no card (mídia, Caderno, forms)._
+_Dumped at 2026-12-22T13:04:00-03:00 · 4 PR(s) linkado(s) no card (mídia, Caderno, forms)._
 
 Cada review, thread e comentário tem a linha `local: aberto` ou `local: resolvido`.
 O estado mora em `prs-status.json`: a correção grava resolvido ao fechar o ponto, e o próximo dump não apaga.
@@ -44,6 +44,33 @@ _nenhuma_
 
 _nenhum_
 
+## enterscience/LocavApi#224
+
+- title: feat(DL-235): relatório mensal de pagamentos a receber e recebidos
+- state: `OPEN`
+- reviewDecision: `—`
+- branch: `feature/DL-235-relatorio-pagamentos-mensais`
+- url: https://github.com/enterscience/LocavApi/pull/224
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `CLEAN`
+
+### Checks
+
+- **Unit testing** · workflow `tests` · status `COMPLETED` · conclusion `SUCCESS`
+  - url: https://github.com/enterscience/LocavApi/actions/runs/50802444087/job/156779715522
+
+### Reviews
+
+_nenhuma review_
+
+### Threads inline
+
+_nenhuma_
+
+### Comentários gerais
+
+_nenhum_
+
 ## enterscience/LocavApi#222
 
 - title: DL-102: adicionar relatórios financeiros e corrigir cobranças, pagamentos e reposição de estoque
@@ -70,6 +97,39 @@ _nenhum_
     - 2026-12-17 21:00:25.789 UTC [2918] ERROR:  current transaction is aborted, commands ignored until end of transaction block
     - 2026-12-17 21:00:25.790 UTC [2918] ERROR:  current transaction is aborted, commands ignored until end of transaction block
     - Tests:    1 failed, 1272 passed (4094 assertions)
+
+### Reviews
+
+_nenhuma review_
+
+### Threads inline
+
+_nenhuma_
+
+### Comentários gerais
+
+_nenhum_
+
+## enterscience/LocavFront#328
+
+- title: feat(DL-235): tela mensal de pagamentos a receber e recebidos
+- state: `OPEN`
+- reviewDecision: `—`
+- branch: `feature/DL-235-relatorio-pagamentos-mensais`
+- url: https://github.com/enterscience/LocavFront/pull/328
+- mergeable: `MERGEABLE`
+- mergeStateStatus: `CLEAN`
+
+### Checks
+
+- **build** · workflow `Build` · status `COMPLETED` · conclusion `SUCCESS`
+  - url: https://github.com/enterscience/LocavFront/actions/runs/50802566459/job/156780139886
+
+- **build-and-lint** · workflow `Bun Build` · status `COMPLETED` · conclusion `SUCCESS`
+  - url: https://github.com/enterscience/LocavFront/actions/runs/50802566356/job/156780139710
+
+- **build-and-lint** · workflow `Bun Build` · status `COMPLETED` · conclusion `SUCCESS`
+  - url: https://github.com/enterscience/LocavFront/actions/runs/50802211538/job/156778914779
 
 ### Reviews
 

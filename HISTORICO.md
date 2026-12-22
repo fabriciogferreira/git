@@ -1,5 +1,11 @@
 # Histórico
 
+## Locav e Televisão: janelas de cards compartilhavam o mesmo clone
+
+- **problema:** trocar a branch de `LocavApi` ou `locav-front` numa janela Cursor de um card trocava a mesma branch nas outras janelas. O mesmo valia para os clones de produto da Televisão. Todas as janelas apontavam para `~/git/locav/…` e `~/git/televisao/…`.
+- **por que é um problema:** dois cards abertos ao mesmo tempo não conseguiam ficar cada um na própria branch. Gap, Tests, Typecheck e a colleague review liam o checkout do outro card.
+- **resolvido como:** a Olie já evita isso com clone por card em `worktree/`. Locav e Televisão passam a fazer o mesmo: `prepare_product_isolation` faz `git clone --local` de cada repo de produto para `dir/worktree/<repo>`, o bind do workspace e o compose da Televisão montam esses clones, e `align_shared_branches` faz checkout só no clone do card. Os clones de login em `~/git/<project>/` continuam a base. Rules do meta clone voltam a ficar visíveis (o worktree do card não faz parent-walk em `~/git`). Testes: `lib/host_card_product_isolation_test.sh`, `lib/host_card_align_shared_branches_test.sh`, `lib/host_card_workspace_shared_test.sh`, `lib/host_card_meta_rules_dedupe_test.sh`.
+
 ## Locav: Open deixava o clone na branch de outro card
 
 - **problema:** o Open do LCV-38 retomou o card e o Card Spec, mas `LocavApi` ficou em `feature/DL-102-locav-cards` e `locav-front` em `preview`. O ensure imprimiu `workvm_host_card_dns_slug: comando não encontrado`. Os PRs do card estão em `feature/LCV-39-relatorio-vencimentos`, nome que não contém `LCV-38`.
