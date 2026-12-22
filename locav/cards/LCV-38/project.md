@@ -1,6 +1,6 @@
 # LCV-38 — Relatório de vencimento - Saber o vencimentos que vão ocorrer dentro de um período de tempo
 
-_Dumped at 2026-12-18T10:40:29-03:00_
+_Dumped at 2026-12-22T12:59:51-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 

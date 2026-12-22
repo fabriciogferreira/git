@@ -6,14 +6,17 @@
 workvm_host_card_ensure_hook() {
     local id="$1"
     local dir="$2"
-    local meta_repo code dns_slug db_suffix api_db testing_db redis_prefix
+    local meta_repo code dns_slug public_dns_slug db_suffix api_db testing_db redis_prefix
 
     meta_repo="$(workvm_host_card_meta_repo)"
+    # shellcheck source=/dev/null
+    workvm_host_card_source_proxy_lib locav "$id"
     # shellcheck source=/dev/null
     source "${meta_repo}/locav/sandbox/host-card-shared-data.sh"
 
     code="$(python3 -c "import json;print(json.load(open('${dir}/meta.json'))['code'])")"
     dns_slug="$(workvm_host_card_dns_slug "$code")"
+    public_dns_slug="$(workvm_host_card_public_dns_slug "$id" "$dns_slug")"
     db_suffix="$(workvm_host_card_locav_db_suffix "$dns_slug")"
     api_db="db_${db_suffix}"
     testing_db="db_${db_suffix}_test"
@@ -22,13 +25,14 @@ workvm_host_card_ensure_hook() {
     workvm_host_card_locav_ensure_shared_data || return 1
     workvm_host_card_locav_provision_card_databases "$dns_slug" || return 1
 
-    python3 - "$dir/meta.json" "$dns_slug" "$api_db" "$testing_db" "$redis_prefix" <<'PY'
+    python3 - "$dir/meta.json" "$dns_slug" "$api_db" "$testing_db" "$redis_prefix" "$public_dns_slug" <<'PY'
 import json, sys
 path, slug, api_db, testing_db, redis_prefix = sys.argv[1:6]
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
 meta["shared_data"] = "hc-locav-data"
 meta["dns_slug"] = slug
+meta["public_dns_slug"] = sys.argv[6]
 meta["db_database"] = api_db
 meta["testing_database"] = testing_db
 meta["redis_prefix"] = redis_prefix

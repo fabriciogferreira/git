@@ -1,6 +1,6 @@
 # LCV-39 — Perfil do cliente - Adicionar forma de pagamento
 
-_Dumped at 2026-12-17T21:24:01-03:00_
+_Dumped at 2026-12-22T13:00:22-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
@@ -21,7 +21,7 @@ Exemplo para título:
 
 ## Current funnel step
 
-- `1730` Em andamento (catalog: **Em andamento**)
+- `1733` Validação (catalog: **Validação**)
 
 ## Tags
 

@@ -1,5 +1,11 @@
 # Histórico
 
+## Locav: Open deixava o clone na branch de outro card
+
+- **problema:** o Open do LCV-38 retomou o card e o Card Spec, mas `LocavApi` ficou em `feature/DL-102-locav-cards` e `locav-front` em `preview`. O ensure imprimiu `workvm_host_card_dns_slug: comando não encontrado`. Os PRs do card estão em `feature/LCV-39-relatorio-vencimentos`, nome que não contém `LCV-38`.
+- **por que é um problema:** Gap, Coverage, Mutation, Tests e a colleague review leem o clone compartilhado. Medir DL-102/`preview` inventa change-set e pode mandar o card para Validação sem o diff certo. Sem `dns_slug` o hook Locav não grava DB/prefixo do card.
+- **resolvido como:** o hook Locav carrega `lib/host-card-proxy.sh` antes de `dns_slug` e grava `public_dns_slug`. `workvm_host_card_align_shared_branches` passa a valer para Locav (`LocavApi`, `locav-front`), busca `origin`, alinha o tip e, se o nome não tiver o código, usa o branch do PR atual em `media.md`/`prs.md`. Open realinha depois do dump. Gap, Coverage e Mutation também alinham. Teste em `lib/host_card_align_shared_branches_test.sh`.
+
 ## Tests Televisão: Pest lê cache/fila de `.env.testing`
 
 - **problema:** o runner do gate injetava `CACHE_STORE` no `docker exec`, e o compose host-card também gravava `CACHE_STORE` / `QUEUE_CONNECTION` no `backend`. Env do processo vence `.env.testing`, então a suíte não via o driver atualizado no arquivo (`CACHE_STORE=database`, `QUEUE_CONNECTION=redis`).

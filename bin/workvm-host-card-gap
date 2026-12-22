@@ -66,6 +66,7 @@ if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
     exit 1
 fi
+workvm_host_card_align_shared_branches "$project" "$code" || true
 
 # Mesmo path que Coverage/Mutation: worktree do card, senão GIT_ROOT/<project>/…
 # (Televisão = televisao-api compartilhado; não confiar em meta.api_worktree Olie).

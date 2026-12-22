@@ -1969,7 +1969,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     code = args.code.strip().upper()
-    if args.project == "televisao":
+    if args.project in ("televisao", "locav"):
         script = ROOT / "lib" / "host-card.sh"
         if script.is_file():
             subprocess.run(

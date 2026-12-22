@@ -134,12 +134,12 @@ def git_root() -> Path:
 
 
 def align_shared_branches(project: str, code: str) -> None:
-    """Move shared Televisão clones with no card branch onto preview.
+    """Move shared Televisão/Locav clones onto the card branch or preview.
 
     Another card's checkout otherwise looks changed against preview, and
     Finalize skips the repo because it is not on the card branch.
     """
-    if project != "televisao":
+    if project not in ("televisao", "locav"):
         return
     script = ROOT / "lib" / "host-card.sh"
     if not script.is_file():

@@ -105,6 +105,7 @@ if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
     exit 1
 fi
+workvm_host_card_align_shared_branches "$project" "$code" || true
 
 # Libs de scoring + sandbox CLI = meta do card (onde o agente edita), não o
 # ~/git do bootstrap. workvm-sandbox resolve olie/sandbox/project.sh via

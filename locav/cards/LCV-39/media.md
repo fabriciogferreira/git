@@ -1,6 +1,82 @@
 # Media — LCV-39
 
-_filter=default · 36 items_
+_filter=default · 44 items_
+
+## 01a2890f-5ede-70c6-a24f-f5fce5531440
+
+- at: `2026-12-18T12:10:15.000000Z`
+- by: —
+- type: `1`
+
+Status <b>No ar</b> do funil <b>Dev - Locav</b> alterado. Ação de: Sistema. Automação: #1367 - [LCV] - Validação
+
+## 01a2890f-3b89-70f3-a8c2-4dd3c4bf3026
+
+- at: `2026-12-18T12:10:06.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>. Automação: #5003 - [LCV] Play Out - Revisão
+
+## 01a2890f-3ab3-7068-bfd1-a2d320c67e6d
+
+- at: `2026-12-18T12:10:06.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>Validação</b> do funil <b>Dev - Locav</b>. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a28901-2b08-7167-82a0-1e3ef80e6ebd
+
+- at: `2026-12-18T11:54:44.000000Z`
+- by: —
+- type: `1`
+
+Status <b>Em revisão</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>. Automação: #5002 - [LCV] Play In - Revisão
+
+## 01a286af-0e81-70a1-a1e1-19231b8e34af
+
+- at: `2026-12-18T01:05:49.000000Z`
+- by: —
+- type: `1`
+
+Card movido para QA/CR. Revisores:
+
+<u@becbdc23-4623-4a20-b591-0824a96c2301:Davi Torelli>
+
+## 01a286af-0d67-7025-bdd7-610d9298359a
+
+- at: `2026-12-18T01:05:48.000000Z`
+- by: —
+- type: `1`
+
+Status <b>vazio</b> do funil <b>Dev - Locav</b> alterado. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>. Automação: #5000 - [LCV] (2) Em andamento
+
+## 01a286af-0c05-71cd-8b94-760d5617b7cb
+
+- at: `2026-12-18T01:05:48.000000Z`
+- by: —
+- type: `1`
+
+Movido para a etapa <b>QA/CR</b> do funil <b>Dev - Locav</b>. Ação de: <u@5703274c-91df-4a99-b84a-218a94815380:Fabrício G. Ferreiraa>
+
+## 01a286af-03ea-7083-b00e-a863753fcf54
+
+- at: `2026-12-18T01:05:46.000000Z`
+- by: Fabrício G. Ferreiraa
+- type: `1`
+
+### Evidência — 1º Correção
+
+**Back**
+diff: 68c2147..working tree (comentários de import; sem Pint)
+| check | resultado |
+| --- | --- |
+| pint | n/a |
+| phpstan | n/a (typecheck empty no change-set) |
+| mutation | n/a (só comentários) |
+| coverage | n/a (só comentários) |
+| all test | 1144 passed / 1144 total |
 
 ## 01a28688-ca75-7151-994f-3f2b75e6bddc
 

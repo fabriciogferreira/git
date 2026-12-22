@@ -273,6 +273,84 @@ workvm_host_card_resolve_card_branch() {
     return 1
 }
 
+# Dump Card Spec do card (worktree do host-card, senão GIT_ROOT).
+workvm_host_card_card_spec_dir() {
+    local project="$1"
+    local code="$2"
+    local code_u id dir candidate
+
+    code_u="$(workvm_host_card_board_code "$code")"
+    id="$(workvm_host_card_id "$project" "$code")"
+    dir="$(workvm_host_card_dir "$project" "$id")"
+    for candidate in \
+        "${dir}/worktree/git/${project}/cards/${code_u}" \
+        "$(workvm_host_card_git_root)/${project}/cards/${code_u}"; do
+        if [ -f "${candidate}/media.md" ] || [ -f "${candidate}/prs.md" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Branch do PR atual no Card Spec quando o nome não contém o código do card.
+# Problema: LCV-38 tinha PRs em feature/LCV-39-relatorio-vencimentos; resolve
+# por código não achava nada e o clone Locav ficava no checkout de outro card.
+workvm_host_card_branch_from_card_spec() {
+    local project="$1"
+    local code="$2"
+    local repo="$3"
+    local spec
+
+    spec="$(workvm_host_card_card_spec_dir "$project" "$code" || true)"
+    [ -n "$spec" ] || return 1
+    python3 - "$spec" "$repo" <<'PY'
+import re, sys
+from pathlib import Path
+
+spec, repo = Path(sys.argv[1]), sys.argv[2]
+side = {
+    "LocavApi": "back",
+    "locav-front": "front",
+    "televisao-api": "back",
+    "televisao-front": "front",
+}.get(repo)
+if not side:
+    raise SystemExit(1)
+
+media = spec / "media.md"
+prs = spec / "prs.md"
+if not media.is_file() or not prs.is_file():
+    raise SystemExit(1)
+
+text = media.read_text(encoding="utf-8")
+pat = re.compile(
+    rf"Campo <b>Pull Request \({side}\)</b> alterada de .*? para <b>(https://github.com/[^<]+)</b>",
+    re.I,
+)
+match = pat.search(text)
+if not match:
+    raise SystemExit(1)
+url = match.group(1).rstrip("/")
+pr = re.search(r"/([^/]+)/([^/]+)/pull/(\d+)$", url)
+if not pr:
+    raise SystemExit(1)
+header = f"## {pr.group(1)}/{pr.group(2)}#{pr.group(3)}"
+body = prs.read_text(encoding="utf-8")
+idx = body.find(header)
+if idx < 0:
+    raise SystemExit(1)
+chunk = body[idx:]
+nxt = chunk.find("\n## ", 1)
+if nxt > 0:
+    chunk = chunk[:nxt]
+branch = re.search(r"- branch: `([^`]+)`", chunk)
+if not branch:
+    raise SystemExit(1)
+print(branch.group(1))
+PY
+}
+
 # Compat: nome antigo usado em logs/chamadas.
 workvm_host_card_resolve_api_card_branch() {
     workvm_host_card_resolve_card_branch "$@"
@@ -366,33 +444,48 @@ workvm_host_card_default_branch() {
 # Problema: o clone fica na branch de outro card (TV-41 mediu meet-front em
 # refactor/TV-289-...). O diff contra preview trata o repo como alterado, e o
 # Finalize não commita porque o checkout não está na branch do card.
+# Locav usa o mesmo clone ao vivo (LocavApi / locav-front).
 workvm_host_card_align_shared_branches() {
     local project="$1"
     local code="$2"
-    local git_root default repo path branch cur target
+    local git_root default repo path branch cur target want have
+    local -a repos=()
 
-    [ "$project" = "televisao" ] || return 0
+    case "$project" in
+        televisao) repos=(televisao-api televisao-front televisao-meet-front televisao-meet-core) ;;
+        locav) repos=(LocavApi locav-front) ;;
+        *) return 0 ;;
+    esac
     [ -n "$code" ] || return 0
     default="$(workvm_host_card_default_branch "$project")" || return 0
     git_root="$(workvm_host_card_git_root)"
 
-    for repo in televisao-api televisao-front televisao-meet-front televisao-meet-core; do
-        path="${git_root}/televisao/${repo}"
+    for repo in "${repos[@]}"; do
+        path="${git_root}/${project}/${repo}"
         if [ ! -d "${path}/.git" ] && [ ! -f "${path}/.git" ]; then
             continue
         fi
+        workvm_host_card_fetch_base "$path" || true
         branch="$(workvm_host_card_resolve_card_branch "$path" "$code" || true)"
+        if [ -z "$branch" ]; then
+            branch="$(workvm_host_card_branch_from_card_spec "$project" "$code" "$repo" || true)"
+        fi
         if [ -n "$branch" ]; then
             target="$branch"
         else
             target="$default"
         fi
         cur="$(git -C "$path" branch --show-current 2>/dev/null || true)"
-        if [ "$cur" = "$target" ]; then
+        want=""
+        have="$(git -C "$path" rev-parse HEAD 2>/dev/null || true)"
+        if git -C "$path" show-ref --verify --quiet "refs/remotes/origin/${target}"; then
+            want="$(git -C "$path" rev-parse "origin/${target}")"
+        fi
+        if [ "$cur" = "$target" ] && { [ -z "$want" ] || [ "$have" = "$want" ]; }; then
             continue
         fi
         if [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]; then
-            workvm_host_card_log "stash local em $repo (antes de $cur → $target)"
+            workvm_host_card_log "stash local em $repo (antes de ${cur:-detached} → $target)"
             git -C "$path" stash push -u -m "workvm-host-card: ${cur:-detached} before ${target}" >/dev/null \
                 || {
                     workvm_host_card_log "stash falhou em $repo — checkout mantido em $cur"
@@ -400,14 +493,14 @@ workvm_host_card_align_shared_branches() {
                 }
         fi
         if [ "$target" = "$default" ]; then
-            if git -C "$path" show-ref --verify --quiet "refs/heads/${default}"; then
-                workvm_host_card_log "$repo sem branch com $code → $default"
-                git -C "$path" checkout "$default" \
-                    || workvm_host_card_log "checkout $default falhou em $repo"
-            elif git -C "$path" show-ref --verify --quiet "refs/remotes/origin/${default}"; then
+            if git -C "$path" show-ref --verify --quiet "refs/remotes/origin/${default}"; then
                 workvm_host_card_log "$repo sem branch com $code → origin/$default"
                 git -C "$path" checkout -B "$default" "origin/${default}" \
                     || workvm_host_card_log "checkout origin/$default falhou em $repo"
+            elif git -C "$path" show-ref --verify --quiet "refs/heads/${default}"; then
+                workvm_host_card_log "$repo sem branch com $code → $default"
+                git -C "$path" checkout "$default" \
+                    || workvm_host_card_log "checkout $default falhou em $repo"
             else
                 workvm_host_card_log "$repo: branch padrão $default ausente"
             fi
@@ -421,6 +514,8 @@ workvm_host_card_align_shared_branches() {
             workvm_host_card_log "$repo → $target"
             git -C "$path" checkout "$target" \
                 || workvm_host_card_log "checkout $target falhou em $repo"
+        else
+            workvm_host_card_log "$repo: branch $target ausente após resolve"
         fi
     done
 }
@@ -2816,6 +2911,8 @@ workvm_host_card_open() {
     workvm_host_card_sync_meta_clone "$dir" || true
     # Card Spec fresco + expand sticky (PRs novos após o ensure).
     workvm_host_card_refresh_card_spec "$project" "$code" "$dir" || true
+    # Dump fresco: branch do PR pode não conter o código (LCV-38 → LCV-39-…).
+    workvm_host_card_align_shared_branches "$project" "$code" || true
     if [ "$project" = "olie" ]; then
         # Sem LLM de novo (já rodou no ensure); só merge script + clone faltante.
         WORKVM_HOST_CARD_LLM_REPOS=off workvm_host_card_expand_repos --project olie --code "$code" || true

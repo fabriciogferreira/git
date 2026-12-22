@@ -104,6 +104,7 @@ if [ ! -f "$meta" ]; then
     workvm_host_card_log "card ausente: $id (rode Open no manager / ensure antes)"
     exit 1
 fi
+workvm_host_card_align_shared_branches "$project" "$code" || true
 
 # Libs de scoring = meta do card (onde o agente edita), não o ~/git do bootstrap.
 SCORE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/score.py" "$SCORE_PY")"
