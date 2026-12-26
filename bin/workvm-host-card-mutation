@@ -25,7 +25,8 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
   workvm-host-card-mutation --project <olie|locav|televisao> --code <CODE> \\
     [--jobs N|auto] [--all] [--ignore-ledger]
 
-  --all / WORKVM_MEASURE_ALL=1: muta a partir de todo *Test.php (não só change-set).
+  --all / WORKVM_MEASURE_ALL=1: muta a partir de todo *Test.php (não só change-set)
+  e sem o filtro de linhas do card (Pest --covered-only na árvore coberta).
   Escape hatch temporário para baseline quando tip==base → empty. LocavApi tem
   ~100+ testes — wall-clock alto. Não use no gate normal do card.
 
@@ -34,7 +35,8 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
 
   Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Mutate empacotado
   (suite workvm-mutation + mutates() no sandbox + pest --mutate --parallel,
-  min(nproc-1, 22)). Pest já roda a suíte inicial e não muta se ela falhar —
+  min(nproc-1, 22)). No gate normal os mutantes ficam em linhas alteradas ∩
+  covered; JSON/plugin inválido aborta. Pest já roda a suíte inicial e não muta se ela falhar —
   sem baseline separado por *Test.php. Via PHPUnit / inject=0 / FQCN órfã
   ou pack com exit ≠ 0 aborta a medição (score blocked); sem fallback
   1 --class por run. Opt-out pack explícito:
@@ -118,12 +120,16 @@ SB_BIN_DEFAULT="${WORKVM_SANDBOX_BIN:-$ROOT/bin/workvm-sandbox}"
 SB_BIN="$(workvm_host_card_prefer_meta_file "$project" "$id" "bin/workvm-sandbox" "$SB_BIN_DEFAULT")"
 PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/phpunit_temp.py" "$ROOT/lib/mutation/phpunit_temp.py")"
 MUTATES_INJECT_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/mutates_inject.py" "$ROOT/lib/mutation/mutates_inject.py")"
+CHANGED_LINES_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/changed_lines.py" "$ROOT/lib/mutation/changed_lines.py")"
+PATCH_MUTATE_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/mutation/patch_mutate_plugin.py" "$ROOT/lib/mutation/patch_mutate_plugin.py")"
 workvm_host_card_log "mutation score ← $SCORE_PY"
 workvm_host_card_log "mutation sandbox ← $SB_BIN"
 [ -f "$SCORE_PY" ] || { workvm_host_card_log "score ausente: $SCORE_PY"; exit 1; }
 [ -x "$SB_BIN" ] || { workvm_host_card_log "workvm-sandbox ausente: $SB_BIN"; exit 1; }
 [ -f "$PHPUNIT_TEMP_PY" ] || { workvm_host_card_log "phpunit_temp ausente: $PHPUNIT_TEMP_PY"; exit 1; }
 [ -f "$MUTATES_INJECT_PY" ] || { workvm_host_card_log "mutates_inject ausente: $MUTATES_INJECT_PY"; exit 1; }
+[ -f "$CHANGED_LINES_PY" ] || { workvm_host_card_log "changed_lines ausente: $CHANGED_LINES_PY"; exit 1; }
+[ -f "$PATCH_MUTATE_PY" ] || { workvm_host_card_log "patch_mutate_plugin ausente: $PATCH_MUTATE_PY"; exit 1; }
 
 compose_dir="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_dir') or '')")"
 pname="$(python3 -c "import json;print(json.load(open('$meta')).get('compose_project') or '')")"
@@ -210,6 +216,29 @@ mkdir -p "$run_dir/mutate/_by_class"
 jobs_json="$run_dir/jobs.json"
 job_count="$(python3 -c "import json;print(len(json.load(open('$jobs_json'))))")"
 
+# Linhas do change-set ∩ covered-only. JSON no run_dir; o plugin lê o env.
+# --all / WORKVM_MEASURE_ALL: Pest stock --covered-only na árvore coberta.
+changed_lines_json="$run_dir/mutate/changed-lines.json"
+changed_lines_sb=".workvm-changed-lines.json"
+changed_lines_filter=1
+case "$(printf '%s' "${WORKVM_MEASURE_ALL:-}" | tr '[:upper:]' '[:lower:]')" in
+    1|true|yes|all)
+        changed_lines_filter=0
+        workvm_host_card_log "changed-lines skip (--all / MEASURE_ALL): mutando a árvore coberta"
+        ;;
+esac
+if [ "$changed_lines_filter" -eq 1 ]; then
+    workvm_host_card_log "changed-lines → $changed_lines_json"
+    python3 "$CHANGED_LINES_PY" \
+        --api-main "$api_main" \
+        --code "$code" \
+        --out "$changed_lines_json" \
+        || { workvm_host_card_log "changed-lines dump falhou"; exit 1; }
+    [ -f "$changed_lines_json" ] || { workvm_host_card_log "changed-lines JSON ausente: $changed_lines_json"; exit 1; }
+    python3 "$CHANGED_LINES_PY" --check "$changed_lines_json" \
+        || { workvm_host_card_log "changed-lines JSON inválido: $changed_lines_json"; exit 1; }
+fi
+
 # Default = 1 sandbox. Multi-slot só com WORKVM_MUTATION_JOBS / --jobs N>1.
 if [ "$jobs_n" = "auto" ]; then
     jobs_n="${WORKVM_MUTATION_JOBS:-1}"
@@ -223,6 +252,62 @@ if [ "$jobs_n" = "auto" ]; then
         jobs_n=1
     fi
 fi
+
+# Copia o JSON para o worktree do sandbox (cwd do Pest = repo root).
+workvm_mutation_install_changed_lines() {
+    local sid="$1" repo_host
+    if [ "${changed_lines_filter:-1}" -ne 1 ]; then
+        return 0
+    fi
+    repo_host="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)"
+    if [ -z "$repo_host" ] || [ ! -d "$repo_host" ]; then
+        workvm_host_card_log "changed-lines [$sid] sandbox repo ausente"
+        return 1
+    fi
+    cp -f "$changed_lines_json" "$repo_host/$changed_lines_sb" \
+        || { workvm_host_card_log "changed-lines [$sid] cópia falhou"; return 1; }
+    [ -f "$repo_host/$changed_lines_sb" ] \
+        || { workvm_host_card_log "changed-lines [$sid] JSON ausente no sandbox"; return 1; }
+}
+
+# Vendor que o Pest do Mutation realmente carrega (bind olie/tv ou vendor do sandbox).
+workvm_mutation_resolve_plugin_vendor() {
+    local sid="${1:-}" repo vendor cand
+    vendor="$(python3 -c "import json;print(json.load(open('$meta')).get('api_vendor') or '')" 2>/dev/null || true)"
+    if [ -n "$vendor" ] && [ -f "$vendor/pestphp/pest-plugin-mutate/src/Tester/MutationTestRunner.php" ]; then
+        printf '%s\n' "$vendor"
+        return 0
+    fi
+    if [ -n "$sid" ]; then
+        repo="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)"
+        if [ -n "$repo" ] && [ -f "$repo/vendor/pestphp/pest-plugin-mutate/src/Tester/MutationTestRunner.php" ]; then
+            printf '%s\n' "$repo/vendor"
+            return 0
+        fi
+    fi
+    if [ -f "$api_main/vendor/pestphp/pest-plugin-mutate/src/Tester/MutationTestRunner.php" ]; then
+        printf '%s\n' "$api_main/vendor"
+        return 0
+    fi
+    case "$project" in
+        televisao)
+            cand="$(workvm_host_card_git_root)/televisao/televisao-api/vendor"
+            if [ -f "$cand/pestphp/pest-plugin-mutate/src/Tester/MutationTestRunner.php" ]; then
+                printf '%s\n' "$cand"
+                return 0
+            fi
+            ;;
+    esac
+    return 1
+}
+
+workvm_mutation_apply_plugin_patch() {
+    local sid="${1:-}" vendor
+    vendor="$(workvm_mutation_resolve_plugin_vendor "$sid")" \
+        || { workvm_host_card_log "mutate plugin patch falhou: vendor/plugin ausente"; return 1; }
+    python3 "$PATCH_MUTATE_PY" --vendor "$vendor" \
+        || { workvm_host_card_log "mutate plugin patch falhou: $vendor"; return 1; }
+}
 
 # Copia stdout/stderr de um job sandbox → log do run_dir.
 # job_id vazio (compose up falhou / subnetted) não pode deixar dest 0-byte:
@@ -332,7 +417,7 @@ workvm_mutation_slot_mem_ok() {
 workvm_mutation_run_classes_on_sandbox() {
     local sid="$1" test_path="$2" safe="$3" class_csv="$4"
     local mlog fqcn safe_class job_id out mrc=0 procs workers
-    local par_env=() par_args=()
+    local par_env=() par_args=() changed_env=()
     procs="$(workvm_mutation_slot_processes "$sid")"
     workers=0
     if [ "$procs" -gt 1 ]; then
@@ -341,7 +426,12 @@ workvm_mutation_run_classes_on_sandbox() {
         par_env=("OMP_NUM_THREADS=${procs}")
         par_args=(--parallel)
     fi
+    if [ "${changed_lines_filter:-1}" -eq 1 ]; then
+        changed_env=(WORKVM_MUTATION_CHANGED_LINES="$changed_lines_sb")
+    fi
     mkdir -p "$run_dir/mutate/$safe" "$run_dir/mutate/_by_class"
+    workvm_mutation_install_changed_lines "$sid" || return 1
+    workvm_mutation_apply_plugin_patch "$sid" || return 1
     IFS=',' read -r -a class_arr <<<"$class_csv"
     for fqcn in "${class_arr[@]}"; do
         [ -n "$fqcn" ] || continue
@@ -363,7 +453,9 @@ workvm_mutation_run_classes_on_sandbox() {
             workvm_host_card_heartbeat_start "mutate [$sid] --class=$fqcn"
             set +e
             out="$("$SB_BIN" job run "$sid" -- \
-                env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
+                env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+                ${changed_env[@]+"${changed_env[@]}"} \
+                ${par_env[@]+"${par_env[@]}"} \
                 vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
                 --mutate --covered-only --ignore-min-score-on-zero-mutations \
                 --class="${fqcn}" \
@@ -384,7 +476,7 @@ workvm_mutation_run_packed_on_sandbox() {
     local sid="$1"
     local repo_host cfg_name=".workvm-mutation-phpunit.xml" cfg_host apps_file vias_file
     local procs workers=0 job_id out mrc=0
-    local par_env=() par_args=()
+    local par_env=() par_args=() changed_env=()
     local packed_log="$run_dir/mutate/packed.log"
     local -a vias=() apps=()
 
@@ -393,6 +485,8 @@ workvm_mutation_run_packed_on_sandbox() {
         workvm_host_card_log "pack [$sid] sem phpunit.xml no sandbox — abort pack"
         return 1
     fi
+    workvm_mutation_install_changed_lines "$sid" || return 1
+    workvm_mutation_apply_plugin_patch "$sid" || return 1
 
     apps_file="$run_dir/mutate/packed.apps"
     vias_file="$run_dir/mutate/packed.vias"
@@ -472,12 +566,17 @@ PY
         par_env=("OMP_NUM_THREADS=${procs}")
         par_args=(--parallel)
     fi
+    if [ "${changed_lines_filter:-1}" -eq 1 ]; then
+        changed_env=(WORKVM_MUTATION_CHANGED_LINES="$changed_lines_sb")
+    fi
     export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
     workvm_host_card_log "pack mutate [$sid] processes=$procs suite=workvm-mutation"
     workvm_host_card_heartbeat_start "pack mutate [$sid]"
     set +e
     out="$("$SB_BIN" job run "$sid" -- \
-        env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc ${par_env[@]+"${par_env[@]}"} \
+        env PEST_TIA_LOCALLY=0 TMPDIR=/tmp/pest-hc \
+        ${changed_env[@]+"${changed_env[@]}"} \
+        ${par_env[@]+"${par_env[@]}"} \
         vendor/bin/pest ${par_args[@]+"${par_args[@]}"} \
         --mutate --covered-only --ignore-min-score-on-zero-mutations \
         --configuration="$cfg_name" \
@@ -501,13 +600,20 @@ PY
         --repo "$repo_host" \
         --jobs-json "$jobs_json" 2>/dev/null || true
     rm -f "$cfg_host"
+    if [ "${changed_lines_filter:-1}" -eq 1 ]; then
+        rm -f "$repo_host/$changed_lines_sb"
+    fi
     return "$mrc"
 }
 
 export -f workvm_mutation_run_classes_on_sandbox
 export -f workvm_mutation_run_packed_on_sandbox
-export SB_BIN run_dir project api_main api_repo
-export PHPUNIT_TEMP_PY MUTATES_INJECT_PY jobs_json
+export -f workvm_mutation_install_changed_lines
+export -f workvm_mutation_resolve_plugin_vendor
+export -f workvm_mutation_apply_plugin_patch
+export SB_BIN run_dir project api_main api_repo meta
+export PHPUNIT_TEMP_PY MUTATES_INJECT_PY PATCH_MUTATE_PY jobs_json
+export changed_lines_json changed_lines_sb changed_lines_filter
 
 # Sandbox pool sempre (PCOV / Locav sem compose app). Escape host-card:
 # WORKVM_MUTATION_HOST_SERIAL=1. Com N=1, vários *Test.php entram em fila no
@@ -691,6 +797,17 @@ else
         set +a
         export COMPOSE_PROJECT_NAME="$pname"
         docker compose --profile slim exec -T app mkdir -p /tmp/pest-hc
+        if [ "$changed_lines_filter" -eq 1 ]; then
+            docker compose --profile slim cp \
+                "$changed_lines_json" \
+                "app:/tmp/pest-hc/$changed_lines_sb" \
+                || { workvm_host_card_log "changed-lines HOST_SERIAL cópia falhou"; exit 1; }
+            docker compose --profile slim exec -T app \
+                test -s "/tmp/pest-hc/$changed_lines_sb" \
+                || { workvm_host_card_log "changed-lines HOST_SERIAL JSON ausente no container"; exit 1; }
+        fi
+        workvm_mutation_apply_plugin_patch \
+            || { workvm_host_card_log "mutate plugin patch falhou"; exit 1; }
         if [ "$project" = "olie" ]; then
             workvm_olie_host_card_pest_warm "$compose_dir" "$pname" "$testing_db" 1 "$api_main" || true
         fi
@@ -739,6 +856,10 @@ else
                     continue
                 fi
                 workvm_host_card_log "mutate --class=$fqcn $test_path"
+                changed_line_env=()
+                if [ "$changed_lines_filter" -eq 1 ]; then
+                    changed_line_env=(-e WORKVM_MUTATION_CHANGED_LINES="/tmp/pest-hc/$changed_lines_sb")
+                fi
                 set +e
                 docker compose --profile slim exec -T \
                     -e TMPDIR=/tmp/pest-hc \
@@ -746,6 +867,7 @@ else
                     -e APP_ENV=testing \
                     ${olie_env[@]+"${olie_env[@]}"} \
                     -e PEST_TIA_LOCALLY=0 \
+                    ${changed_line_env[@]+"${changed_line_env[@]}"} \
                     ${cov_env[@]+"${cov_env[@]}"} \
                     app \
                     vendor/bin/pest --mutate --covered-only --ignore-min-score-on-zero-mutations \

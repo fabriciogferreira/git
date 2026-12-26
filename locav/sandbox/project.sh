@@ -170,11 +170,29 @@ workvm_sandbox_project_after_up() {
     workvm_sandbox_locav_ensure_testing_db_cache "$id" "$wt"
 }
 
+workvm_sandbox_locav_patch_mutate_plugin() {
+    local id="$1"
+    local wt api vendor patcher
+    wt="$(workvm_sandbox_meta_get "$id" worktrees 2>/dev/null || true)"
+    [ -n "$wt" ] || return 0
+    api="${wt}/LocavApi"
+    vendor="${api}/vendor"
+    [ -f "${vendor}/pestphp/pest-plugin-mutate/src/Tester/MutationTestRunner.php" ] || return 0
+    patcher="$(workvm_sandbox_meta_repo)/lib/mutation/patch_mutate_plugin.py"
+    [ -f "$patcher" ] || {
+        workvm_sandbox_log "patch_mutate_plugin ausente: $patcher"
+        return 1
+    }
+    python3 "$patcher" --vendor "$vendor"
+}
+
 workvm_sandbox_project_before_job() {
     local id="$1"
     # TMPDIR dos jobs; ParaTest (pest --parallel) cria worker_* aqui e aborta se faltar.
     workvm_sandbox_locav_ensure_pest_tmpdir "$id" || return 1
     workvm_sandbox_locav_ensure_testing_db_cache "$id"
+    # composer install do before_job restaura o plugin stock; Mutation reaplica o filtro.
+    workvm_sandbox_locav_patch_mutate_plugin "$id"
 }
 
 workvm_sandbox_project_after_sync() {

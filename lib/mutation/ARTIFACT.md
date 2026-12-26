@@ -44,13 +44,23 @@ ${XDG_DATA_HOME:-~/.local/share}/project-card-manager/mutation/<project>/<code>/
 
 Gates: só mutações **in-scope** (hunks do diff). Zero in-scope ou todas mortas → `100%`. Sobreviventes behavior-preserving → agente marca `equivalent` (com ids) no próximo ciclo / ledger — o medidor **não** inventa equivalent sozinho. OOS untested não falha o gate.
 
+## Filtro de linhas do change-set
+
+No gate normal o Pest continua com `--covered-only`, e o plugin intersecta essas linhas com o JSON do card (`lib/mutation/changed_lines.py` → `mutate/changed-lines.json`). Só entram mutantes em linhas executáveis que o diff alterou. Linha coberta e intacta fica de fora.
+
+O comando grava o JSON, valida com `--check` e passa `WORKVM_MUTATION_CHANGED_LINES` no packed, no `PACK=0` e no `HOST_SERIAL`. JSON ausente ou inválido aborta a medição. Sem fallback para mutar o arquivo inteiro.
+
+Antes do mutate, `lib/mutation/patch_mutate_plugin.py` reaplica o helper no `vendor` que o Pest carrega. `composer install` devolve o plugin de fábrica; a Mutation recoloca o patch. Estrutura desconhecida do `MutationTestRunner` também aborta.
+
+`--all` / `WORKVM_MEASURE_ALL=1` é o escape hatch da árvore coberta: o comando **não** gera o JSON e **não** passa o env, então o Pest volta ao `--covered-only` stock. Não use `--all` no gate do card.
+
 ## Fluxo
 
 O sync para o sandbox só é pulado quando o porcelain do worktree está vazio,
 inclusive untracked (`*Test.php` novo precisa existir no sandbox).
 
-1. Usuário: manager → **Mutation**. Replay sem skip: `bin/workvm-host-card-mutation --project … --code … --ignore-ledger` (ou `WORKVM_IGNORE_LEDGER=1` / `manager.sh --ignore-ledger`). Ignora `skip_sha` e muta o change-set como na primeira vez; pass ainda atualiza o ledger. `--all` continua sendo a árvore inteira.
-2. Script: change-set → **mutate packed** (default): suite efêmera `workvm-mutation` + `mutates(FQCN)` só no sandbox + um `pest --mutate --covered-only --parallel` (`min(nproc-1, 22)`; sandbox mem **15g**; `lib/mutation/phpunit_temp.py`, `mutates_inject.py`). Sem baseline separado: o Pest já roda a suíte inicial e não muta se o exit for ≠ 0. O score lê `mutate/packed.log` (ou os logs `--class` se PACK=0 / HOST_SERIAL). Suíte inicial vermelha, infra, log vazio ou suíte verde sem `Mutations`/`Score` → `blocked`, nunca `pass` 100%. Inject `mutates()` em **cada** via Pest da suíte (`it`/`describe`/…; Pest `--mutate` sem `--path`/`--class` só corre `__pest_mutate_only`). Via PHPUnit não hospeda `mutates()`: inject=0 ou FQCN órfã aborta o pack (`blocked`). Pack com exit ≠ 0 também aborta: o score lê `packed.log` e não cede a logs `--class`. Sem fallback automático — o usuário corrige o erro e re-roda Mutation. Opt-in explícito `WORKVM_MUTATION_PACK=0` / `HOST_SERIAL=1` continua 1 `--class` por run. “No tests found” → `empty` no score. Fan-out do log para `mutate/<via>/<FQCN>.log`. Opt-out: `WORKVM_MUTATION_PACK=0` → 1 `--class` por run com dedupe `_by_class` + `flock`. → `latest.json` + upsert **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/mutation-ledger.md` (`olie`|`locav`|`televisao`).
+1. Usuário: manager → **Mutation**. Replay sem skip: `bin/workvm-host-card-mutation --project … --code … --ignore-ledger` (ou `WORKVM_IGNORE_LEDGER=1` / `manager.sh --ignore-ledger`). Ignora `skip_sha` e muta o change-set como na primeira vez; pass ainda atualiza o ledger. `--all` continua sendo a árvore coberta, sem o filtro de linhas do card.
+2. Script: change-set → dump/check do JSON de linhas → patch do plugin mutate → **mutate packed** (default): suite efêmera `workvm-mutation` + `mutates(FQCN)` só no sandbox + um `pest --mutate --covered-only --parallel` (`min(nproc-1, 22)`; sandbox mem **15g**; `lib/mutation/phpunit_temp.py`, `mutates_inject.py`). O plugin restringe os mutantes a `covered ∩ linhas do diff`. Sem baseline separado: o Pest já roda a suíte inicial e não muta se o exit for ≠ 0. O score lê `mutate/packed.log` (ou os logs `--class` se PACK=0 / HOST_SERIAL). Suíte inicial vermelha, infra, log vazio ou suíte verde sem `Mutations`/`Score` → `blocked`, nunca `pass` 100%. Inject `mutates()` em **cada** via Pest da suíte (`it`/`describe`/…; Pest `--mutate` sem `--path`/`--class` só corre `__pest_mutate_only`). Via PHPUnit não hospeda `mutates()`: inject=0 ou FQCN órfã aborta o pack (`blocked`). Pack com exit ≠ 0 também aborta: o score lê `packed.log` e não cede a logs `--class`. Sem fallback automático — o usuário corrige o erro e re-roda Mutation. Opt-in explícito `WORKVM_MUTATION_PACK=0` / `HOST_SERIAL=1` continua 1 `--class` por run. “No tests found” → `empty` no score. Fan-out do log para `mutate/<via>/<FQCN>.log`. Opt-out: `WORKVM_MUTATION_PACK=0` → 1 `--class` por run com dedupe `_by_class` + `flock`. → `latest.json` + upsert **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/mutation-ledger.md` (`olie`|`locav`|`televisao`).
 3. Agente: se `needs_work`, trata **todo** o `in_scope_untested` no mesmo turno
    (kills killable no hunk + `equivalent` verdadeiro via
    `workvm-host-card agent-host … ledger-upsert`). Não pingar um mutante por

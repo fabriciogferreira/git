@@ -2,7 +2,7 @@
 
 Personal WorkVM stack for **in-scope mutation** on `api-main`. Skip when there is no backend.
 
-**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = min(nproc-1, 22); sandbox com mem 15g). That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
+**You do not measure.** The user runs **Mutation** in `~/git/manager.sh` (→ `actions/mutation.sh` → `bin/workvm-host-card-mutation`, default one sandbox `--jobs auto`, **packed** mutate: suite `workvm-mutation` + sandbox-only `mutates()` + Pest `--mutate --parallel` = min(nproc-1, 22); sandbox com mem 15g). Mutants stay on **changed executable lines ∩ covered**. That writes the artifact; you only **read it** and, if needed, **tighten tests** (or record true `equivalent`s).
 
 Contract: `~/git/lib/mutation/ARTIFACT.md`  
 **Do not** `@` / Read ledger stubs or the XDG ledger for planning — Agent source: `latest.json` only. Manager upserts **pass** rows; for true `equivalent`s the agent upserts via bridge (below), never a sandboxed Path write to XDG.  
@@ -11,7 +11,7 @@ Gates: score **in-scope** mutants only (diff hunks). All killed or zero in-scope
 ## What the user does
 
 1. Manager → **Mutation** → project `olie` → card.
-2. Script: change-set `*Test.php` → packed `pest --mutate --covered-only --parallel` (explicit opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run with `_by_class` dedupe) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. Inject=0, orphan FQCNs, or pack exit ≠ 0 abort as `blocked` — no automatic `--class` fallback; fix the error and remesure. Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1` (also `manager.sh --ignore-ledger`) — no `skip_sha`; pass still upserts.
+2. Script: change-set `*Test.php` → dump/check `mutate/changed-lines.json` → reapply `patch_mutate_plugin.py` on the Pest vendor → packed `pest --mutate --covered-only --parallel` with `WORKVM_MUTATION_CHANGED_LINES` (explicit opt-out `WORKVM_MUTATION_PACK=0` → one `--class` per run with `_by_class` dedupe) → score in-scope UNTESTED from `packed.log` / mutate logs → `latest.json` / upsert **pass** rows. The plugin mutates only covered lines that the card diff changed. Missing/invalid JSON, or a mutate-plugin patch that cannot apply, abort the measure — no fallback to mutating the whole file. `--all` / `WORKVM_MEASURE_ALL=1` skips the JSON filter and keeps stock `--covered-only` on the covered tree. Inject=0, orphan FQCNs, or pack exit ≠ 0 abort as `blocked` — no automatic `--class` fallback; fix the error and remesure. Pest already runs the initial suite and skips mutate on exit ≠ 0; a red/incomplete packed run is `blocked`, never `pass`. First-run replay: `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1` (also `manager.sh --ignore-ledger`) — no `skip_sha`; pass still upserts.
 3. User pastes the path (or asks you to open it).
 
 Default artifact:
