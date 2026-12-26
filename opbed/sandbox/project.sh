@@ -4,7 +4,10 @@
 # Opt-out: WORKVM_SANDBOX_SHARED_DATA=0.
 
 workvm_sandbox_project_max() {
-    printf '%s\n' "${WORKVM_SANDBOX_MAX:-2}"
+    # 0 = sem teto. A contagem é global: max=2 com sandboxes cov/mut de outros
+    # cards bloqueava create cov-opbed-* e o Coverage saía error sem Pest.
+    # Cap explícito: WORKVM_SANDBOX_MAX=N.
+    printf '%s\n' "${WORKVM_SANDBOX_MAX:-0}"
 }
 
 # Uncapped by default (manager); keep hooks for WORKVM_SANDBOX_USE_PROJECT_LIMITS=1.
@@ -63,6 +66,18 @@ workvm_opbed_load_testing_db_cache() {
     source "${meta_repo}/opbed/sandbox/testing-db-cache.sh"
 }
 
+# Jobs de Coverage e Mutation passam TMPDIR=/tmp/pest-hc. Sem o diretório,
+# UploadedFile::fake falha ao gravar o temporário e o Coverage sai error.
+workvm_sandbox_opbed_ensure_pest_tmpdir() {
+    local id="$1"
+    workvm_sandbox_container_compose "$id" exec -T backend mkdir -p /tmp/pest-hc
+}
+
+workvm_sandbox_project_before_job() {
+    local id="$1"
+    workvm_sandbox_opbed_ensure_pest_tmpdir "$id"
+}
+
 workvm_sandbox_project_after_up() {
     local id="$1"
     local wt="$2"
@@ -71,6 +86,7 @@ workvm_sandbox_project_after_up() {
     if declare -F workvm_sandbox_meta_set >/dev/null; then
         workvm_sandbox_meta_set "$id" default_service backend
     fi
+    workvm_sandbox_opbed_ensure_pest_tmpdir "$id" || true
 
     workvm_sandbox_opbed_shared_data_enabled || return 0
     workvm_opbed_load_testing_db_cache || return 0
@@ -278,6 +294,7 @@ workvm_sandbox_project_render_compose() {
     redis_prefix="${db_slug}_"
     git_root="$(workvm_sandbox_git_root)"
     vendor_src="${git_root}/opbed/opbed-backend/vendor"
+    api_git="${git_root}/opbed/opbed-backend/.git"
     backend_image="${HC_BACKEND_IMAGE:-opbed-backend:host-card}"
     host_uid="$(id -u)"
     host_gid="$(id -g)"
@@ -307,6 +324,7 @@ workvm_sandbox_project_render_compose() {
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"
         printf 'SB_WORKTREE=%s\n' "$wt"
         printf 'SB_API_VENDOR=%s\n' "$vendor_src"
+        printf 'SB_API_GIT=%s\n' "$api_git"
         printf 'SB_BACKEND_IMAGE=%s\n' "$backend_image"
         printf 'HOST_UID=%s\n' "$host_uid"
         printf 'HOST_GID=%s\n' "$host_gid"

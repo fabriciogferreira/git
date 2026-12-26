@@ -46,20 +46,8 @@ services:
       - ${SB_API}:/srv
     ports:
       - "${SB_PORT_API}:8000"
-    environment:
-      APP_ENV: local
-      APP_DEBUG: "true"
-      APP_URL: ${APP_URL:-http://127.0.0.1:${SB_PORT_API}}
-      DB_CONNECTION: pgsql
-      DB_HOST: pgsql
-      DB_PORT: "5432"
-      DB_DATABASE: ${DB_DATABASE:-opbed_local}
-      DB_USERNAME: ${DB_USERNAME:-root}
-      DB_PASSWORD: ${DB_PASSWORD:-password}
-      SESSION_DRIVER: database
-      QUEUE_CONNECTION: database
-      CACHE_STORE: database
-      BROADCAST_CONNECTION: log
+    # Laravel lê o .env montado. Não injetar APP_ENV/CACHE_STORE/DB_* daqui:
+    # env do processo vence phpunit.xml e .env.testing.
     depends_on:
       pgsql:
         condition: service_healthy
@@ -81,8 +69,11 @@ services:
     ports:
       - "${SB_PORT_FRONT}:3000"
     environment:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       NEXT_PUBLIC_CLIENT_API_URL: ${NEXT_PUBLIC_CLIENT_API_URL:-http://127.0.0.1:${SB_PORT_API}/api}
       NEXT_PRIVATE_API_URL: ${NEXT_PRIVATE_API_URL:-http://backend:8000/api}
+      E2E_API_URL: ${E2E_API_URL:-http://backend:8000/api}
+      E2E_SEED_TOKEN: ${E2E_SEED_TOKEN:-opbed-e2e-seed}
       WORK_VM_LIBVIRT_SSH: ${WORK_VM_LIBVIRT_SSH:-fabricio@192.168.122.1}
       WORK_VM_HOST_IDENTITY: ${WORK_VM_HOST_IDENTITY:-/home/bun/.ssh/workvm_host_ed25519}
       OLIE_MANAGEMENT_TOKEN: ${OLIE_MANAGEMENT_TOKEN:-}

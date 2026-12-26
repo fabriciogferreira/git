@@ -252,6 +252,15 @@ def git_merge_base_ref(api_main: Path) -> str | None:
     return None
 
 
+def _card_code_uses_merge_fallback(code: str) -> bool:
+    """Merge-grep fallback is for card codes (DOP-9999), not project names.
+
+    `--code opbed` matches historical `Merge branch 'opbed-178-…'` subjects.
+    On Opbed, HEAD is already `main` and the change-set is the dirty tree.
+    """
+    return bool(re.fullmatch(r"[A-Za-z]+-\d+", (code or "").strip()))
+
+
 def _skip_merge_subject(subject: str) -> bool:
     s = subject.lower()
     return any(
@@ -340,6 +349,7 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
         bases = git_lines(api_main, "merge-base", base, "HEAD")
         merge_base = bases[0] if bases else None
     candidates: set[str] = set()
+    uncommitted: set[str] = set()
     for args in (
         *(
             [["diff", "--name-only", "--diff-filter=ACMR", three_dot]]
@@ -350,11 +360,20 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
         ["diff", "--name-only", "--diff-filter=ACMR", "HEAD"],
         ["ls-files", "--others", "--exclude-standard"],
     ):
-        candidates.update(git_lines(api_main, *args))
+        found = git_lines(api_main, *args)
+        candidates.update(found)
+        if args[0] != "diff" or (len(args) < 4 or args[3] != three_dot):
+            uncommitted.update(found)
 
     # Merged tip fallback when three-dot is empty but card still has backend.
+    # Skip when the tree is dirty (Opbed on main) or code is not a card token.
     three = git_lines(api_main, *["diff", "--name-only", "--diff-filter=ACMR", three_dot]) if three_dot else []
-    if not three:
+    use_merge_fallback = (
+        not three
+        and not uncommitted
+        and _card_code_uses_merge_fallback(code)
+    )
+    if use_merge_fallback:
         for merge in _merges_for_code(api_main, code, base):
             candidates.update(
                 git_lines(api_main, "diff", "--name-only", f"{merge}^1...{merge}^2")
@@ -392,7 +411,7 @@ def change_set_paths(api_main: Path, code: str) -> tuple[list[str], dict[str, se
             hunks[path] = set()
             continue
         # Merged tip: union merge-parent hunks for this path
-        if not diff.strip():
+        if not diff.strip() and use_merge_fallback:
             lines: set[int] = set()
             for merge in _merges_for_code(api_main, code, base):
                 piece = run(
@@ -454,6 +473,29 @@ def ledger_sha(api_main: Path, path: str, sha_bin: Path) -> str:
     if cp.returncode != 0:
         return ""
     return cp.stdout.strip()
+
+
+def _php_caller_stems(api_main: Path, app: str, fqcn: str) -> list[str]:
+    """Class stems of PHP files that import/use this FQCN (seeders, services)."""
+    stems: list[str] = []
+    app_path = (api_main / app).resolve()
+    for root_name in ("app", "database"):
+        root = api_main / root_name
+        if not root.is_dir():
+            continue
+        for fp in root.rglob("*.php"):
+            try:
+                if fp.resolve() == app_path:
+                    continue
+            except OSError:
+                continue
+            try:
+                body = fp.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if f"use {fqcn}" in body or fqcn in body:
+                stems.append(fp.stem)
+    return stems
 
 
 def map_via_tests(api_main: Path, app_files: list[str], change_tests: list[str]) -> dict[str, list[str]]:
@@ -531,6 +573,29 @@ def map_via_tests(api_main: Path, app_files: list[str], change_tests: list[str])
                     hits.append(t)
                     if len(hits) >= 3:
                         break
+        if not hits:
+            # Support classes (DemoUserConfig) are often only named in a seeder/service.
+            callers = [s for s in _php_caller_stems(api_main, app, fqcn) if len(s) >= 4]
+            if callers:
+                extra: list[str] = []
+                for p in (api_main / "tests").rglob("*Test.php"):
+                    rel = str(p.relative_to(api_main))
+                    if rel not in test_texts and p.is_file():
+                        test_texts[rel] = p.read_text(encoding="utf-8", errors="replace")
+                    extra.append(rel)
+                ordered = list(dict.fromkeys([*change_tests, *extra]))
+                for t in ordered:
+                    stem = Path(t).stem.removesuffix("Test")
+                    body = test_texts.get(t, "")
+                    if any(
+                        stem == caller
+                        or stem.startswith(caller)
+                        or caller in body
+                        for caller in callers
+                    ):
+                        hits.append(t)
+                        if len(hits) >= 3:
+                            break
         mapping[app] = hits
     return mapping
 
@@ -980,8 +1045,8 @@ def render_md(artifact: Artifact) -> str:
         )
     lines.append("")
     lines.append(
-        "Gates: `olie/prompts/coverage-testing.md`. "
-        "Ledger data: `~/.local/share/project-card-manager/ledgers/olie/coverage-ledger.md`."
+        f"Gates: `{artifact.project}/prompts/coverage-testing.md`. "
+        f"Ledger data: `~/.local/share/project-card-manager/ledgers/{artifact.project}/coverage-ledger.md`."
     )
     lines.append("Contract: `lib/coverage/ARTIFACT.md`.")
     lines.append("")

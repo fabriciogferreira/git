@@ -1881,7 +1881,7 @@ workvm_host_card_project_ok() {
 # Funnel projects that use manager Mutation/Coverage (warm-pool bins).
 workvm_host_card_mutation_coverage_project_ok() {
     case "$1" in
-        olie|locav|televisao) return 0 ;;
+        olie|locav|televisao|opbed) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -2141,6 +2141,14 @@ workvm_host_card_resolve_api_main() {
                 WORKVM_HC_API_MAIN="${dir}/worktree/televisao-api"
             else
                 WORKVM_HC_API_MAIN="${git_root}/televisao/televisao-api"
+            fi
+            ;;
+        opbed)
+            WORKVM_HC_API_REPO="opbed-backend"
+            if [ -d "${dir}/worktree/opbed-backend" ]; then
+                WORKVM_HC_API_MAIN="${dir}/worktree/opbed-backend"
+            else
+                WORKVM_HC_API_MAIN="${git_root}/opbed/opbed-backend"
             fi
             ;;
         *)
@@ -3385,7 +3393,7 @@ workvm_host_card_open() {
 # `service "app" is not running` mesmo com `hc-…-backend-1` Up.
 workvm_host_card_php_compose_service() {
     case "$1" in
-        televisao) printf '%s\n' backend ;;
+        televisao|opbed) printf '%s\n' backend ;;
         *) printf '%s\n' app ;;
     esac
 }

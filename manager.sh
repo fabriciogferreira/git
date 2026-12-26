@@ -41,22 +41,8 @@ terminal_init
 # Format saiu do menu — Finalize roda o style commit (actions/format.sh) sozinho.
 # Card Spec: manual ainda; Prepare e Open já rodam workvm_host_card_refresh_card_spec.
 # Expand Repos (Olie): clona/rebind a partir de repos.json quando o Spec/prompt pede mais repos.
-cat > "$MAIN_MENU" <<'EOF'
-Prepare
-Gap
-Coverage
-Mutation
-Test Changed
-Tests
-Typecheck
-Finalize
-Close
-Stop
-Open
-Expand Repos
-Card Spec
-Exit
-EOF
+# Opbed (sem cards): manager_write_main_menu omite Prepare / Card Spec / Expand Repos.
+manager_write_main_menu "$MAIN_MENU" "$MANAGER_CONTEXT_PROJECT"
 
 while true; do
     menu "$MAIN_MENU" "$MAIN_TITLE"

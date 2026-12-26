@@ -12,11 +12,12 @@ usage() {
     cat <<'EOF'
 workvm-host-card-typecheck — checagem de tipo dos repos alterados
 
-  workvm-host-card-typecheck --project olie|locav|televisao --code <CODE>
+  workvm-host-card-typecheck --project olie|locav|televisao|opbed --code <CODE>
 
   Olie:       PHPStan / vue-tsc / pnpm typecheck / tsc (repos alterados)
   Locav:      PHPStan (LocavApi) + bun tsc (locav-front)
   Televisão:  PHPStan (televisao-api) + bun tsc/typecheck (fronts/core)
+  Opbed:      PHPStan + Type Coverage (opbed-backend) + bun tsc (opbed-frontend)
 
 Artefato: typecheck/<project>/<code>/latest.json
 EOF
@@ -41,14 +42,14 @@ done
 # (same class of bug as workvm-host-card-tests).
 project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
 case "$project" in
-    olie|locav|televisao) ;;
+    olie|locav|televisao|opbed) ;;
     *)
-        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE>"
         exit 1
         ;;
 esac
 if [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+    workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE>"
     exit 1
 fi
 

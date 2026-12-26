@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Finalize Opbed: gates do manager → CS Fixer → commit → push main.
+# Sem cards, sem PR, sem board.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/host-card.sh
+source "$ROOT/lib/host-card.sh"
+
+usage() {
+    cat <<'EOF'
+workvm-host-card-opbed-finalize — commit + push Opbed após os gates
+
+  workvm-host-card-opbed-finalize --project opbed --code opbed [--dry-run]
+
+Exige Tests + Typecheck pass/empty (Tests skip só com ledger). Coverage/Mutation quando o backend mudou.
+Mensagens: opbed/finalize-commits.json no meta do card.
+EOF
+}
+
+project=""
+code=""
+extra=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --project) project="${2:-}"; shift 2 ;;
+        --code) code="${2:-}"; shift 2 ;;
+        --dry-run) extra+=(--dry-run); shift ;;
+        *)
+            workvm_host_card_log "arg desconhecido: $1"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
+if [ "$project" != "opbed" ] || [ -z "$code" ]; then
+    workvm_host_card_log "uso: --project opbed --code opbed [--dry-run]"
+    exit 1
+fi
+
+id="$(workvm_host_card_id "$project" "$code")"
+meta="$(workvm_host_card_meta_path "$project" "$id")"
+if [ ! -f "$meta" ]; then
+    workvm_host_card_log "host-card ausente: $id (rode Open / ensure)"
+    exit 1
+fi
+
+run_py="$(workvm_host_card_prefer_meta_file "$project" "$id" \
+    "lib/opbed_finalize/run.py" \
+    "$ROOT/lib/opbed_finalize/run.py")"
+
+exec python3 "$run_py" --project "$project" --code "$code" ${extra[@]+"${extra[@]}"}

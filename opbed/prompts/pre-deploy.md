@@ -1,5 +1,7 @@
 # Pre-deploy (Opbed)
 
+Superseded by `finalize.md` + manager **Finalize**. If this file was pasted, run `finalize.md` instead.
+
 Ship `{{ feature }}` to production by committing and pushing `main`.
 
 There is **no PR**. Push to `main` triggers deploy (`opbed-backend` `.github/workflows/deploy.yml` → Coolify). Shared rules: `~/git/opbed/prompts/workflow-policy.md`.
@@ -18,7 +20,7 @@ Commit and push **only** when this checklist’s applicable checks are green (or
 Ship gate (re-validate after coverage/mutation). Run inside the Docker `backend` service (project Environment rule):
 
 ```bash
-docker compose exec backend php artisan test --compact --ci
+docker compose exec backend php artisan test --ci --compact --parallel --processes=31
 docker compose exec backend ./vendor/bin/pest --type-coverage --min=100
 docker compose exec backend vendor/bin/phpstan analyse --memory-limit=1G
 docker compose exec backend vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --diff --ansi

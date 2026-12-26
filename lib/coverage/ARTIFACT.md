@@ -55,7 +55,7 @@ Pest `--coverage` (PCOV) imprime paths relativos sob `App\` (`Exceptions/…/Foo
 
 ## Medição (manager)
 
-`bin/workvm-host-card-coverage --project olie|locav|televisao --code CODE [--jobs N|auto] [--all] [--ignore-ledger]`.
+`bin/workvm-host-card-coverage --project olie|locav|televisao|opbed --code CODE [--jobs N|auto] [--all] [--ignore-ledger]`.
 
 `--ignore-ledger` / `WORKVM_IGNORE_LEDGER=1`: ignora `skip_sha` e o ratchet (`prev`); mede o change-set como na primeira vez. Pass ainda atualiza o ledger. Não confundir com `--all` (árvore inteira).
 

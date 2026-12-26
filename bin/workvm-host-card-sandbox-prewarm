@@ -13,7 +13,7 @@ usage() {
     cat <<'EOF'
 workvm-host-card-sandbox-prewarm — aquecer pools cov-<code>-i e mut-<code>-i (create only)
 
-  workvm-host-card-sandbox-prewarm --project <olie|locav|televisao> --code <CODE>
+  workvm-host-card-sandbox-prewarm --project <olie|locav|televisao|opbed> --code <CODE>
       [--groups back|front|…]   # front-only → skip
       [--foreground]            # default: adequado a nohup
       [--dry-run]               # só decide/log; não create
@@ -49,7 +49,7 @@ while [ $# -gt 0 ]; do
 done
 
 if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+    workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE>"
     exit 1
 fi
 

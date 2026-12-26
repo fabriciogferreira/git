@@ -22,7 +22,7 @@ Cópia legível também em `<project>/cards/<CODE>/gap-seed.md` (quando Card Spe
 | `version` | `2` (v1 era só `*Test.php` do backend) |
 | `project` / `code` | Card |
 | `measured_at` | ISO local |
-| `api_main` | Árvore Laravel do card (`api-main` / `LocavApi` / `televisao-api`) |
+| `api_main` | Árvore Laravel do card (`api-main` / `LocavApi` / `televisao-api` / `opbed-backend`) |
 | `worktree` | Raiz do host-card (`worktree/`) |
 | `tip` | `git rev-parse HEAD` da API |
 | `status` | `ready` \| `empty` \| `error` (v1 também emitia `skip_no_backend`) |
@@ -35,11 +35,14 @@ Cópia legível também em `<project>/cards/<CODE>/gap-seed.md` (quando Card Spe
 
 `tests[].kind`: `pest` \| `vitest` \| `playwright` \| `cypress` \| `unit`.
 
-Vale para **todo** projeto do menu Gap (`olie`, `locav`, `televisao`). Olie coleta
+Vale para **todo** projeto do menu Gap (`olie`, `locav`, `televisao`, `opbed`). Olie coleta
 `api-main`, `olie-fronts`, `backoffice`, `landing`, `websocket` e a suíte privada
 `olie-front-tests` (Vitest `unit/` + Playwright `tests/`). Locav: Pest + Cypress
 e `*.test.ts` do `locav-front`. Televisão: Pest + `*.test.ts(x)` dos fronts/meet
-+ Vitest `unit/` e Playwright das suítes privadas `televisao-*-e2e`.
++ Vitest `unit/` e Playwright das suítes privadas `televisao-*-e2e`. Opbed: Pest
+em `opbed-backend` + Vitest/Playwright de `opbed-frontend` (clones vivos em
+`~/git/opbed/`; o host-card Opbed não isola esses repos no worktree). Sem Card
+Spec: o seed segue `ready` e o requisito é `{{ feature }}` no chat.
 
 Change-set = commits vs base + staged + unstaged + untracked (o card sujo entra).
 API Laravel ainda usa o fallback merged-tip de Coverage.

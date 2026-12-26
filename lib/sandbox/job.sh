@@ -103,7 +103,7 @@ workvm_sandbox_job_dir() {
 }
 
 workvm_sandbox_job_run() {
-    local sandbox_id="" service="app" detach=0
+    local sandbox_id="" service="" detach=0
     local -a cmd=()
 
     while [ $# -gt 0 ]; do
@@ -132,6 +132,10 @@ workvm_sandbox_job_run() {
     if ! workvm_sandbox_meta_exists "$sandbox_id"; then
         workvm_sandbox_log "sandbox ausente: $sandbox_id"
         return 1
+    fi
+    # Sem --service: usa meta default_service (Opbed/boilerplate = backend; Olie = app).
+    if [ -z "$service" ]; then
+        service="$(workvm_sandbox_container_default_service "$sandbox_id")"
     fi
 
     local state

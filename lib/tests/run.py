@@ -87,18 +87,34 @@ TELEVISAO_REPOS: list[tuple[str, str, str]] = [
     ("televisao-meet-front-e2e", "main", "e2e_tv_meet"),
 ]
 
+OPBED_REPOS: list[tuple[str, str, str]] = [
+    ("opbed-backend", "main", "pest"),
+    ("opbed-frontend", "main", "opbed_front"),
+]
+
 PROJECT_REPOS: dict[str, list[tuple[str, str, str]]] = {
     "olie": OLIE_REPOS,
     "locav": LOCAV_REPOS,
     "televisao": TELEVISAO_REPOS,
+    "opbed": OPBED_REPOS,
 }
 
-# Pest API repo name + docker service/workdir for host-card (olie uses dedicated bin).
+# Fallback names if PROJECT_REPOS has no pest runner (olie uses dedicated bin).
 PEST_API_REPO = {
     "olie": "api-main",
     "locav": "LocavApi",
     "televisao": "televisao-api",
+    "opbed": "opbed-backend",
 }
+
+
+def pest_api_name(project: str) -> str:
+    """Pest repo for this project — every PROJECT_REPOS entry, not only Olie."""
+    for name, _base, kind in PROJECT_REPOS.get(project, []):
+        if kind == "pest":
+            return name
+    return PEST_API_REPO.get(project, "api-main")
+
 
 # Televisão host-card backend mounts at /srv. Locav host-card is
 # shared-data-only (no `hc-*-app-1`); Pest goes to sandbox — do not fall
@@ -106,6 +122,7 @@ PEST_API_REPO = {
 PEST_DOCKER = {
     "locav": {"service": "app", "workdir": "/srv", "fallback": None},
     "televisao": {"service": "backend", "workdir": "/srv", "fallback": None},
+    "opbed": {"service": "backend", "workdir": "/srv", "fallback": None},
 }
 
 
@@ -190,7 +207,7 @@ def resolve_repo_dir(project: str, wt_root: Path, name: str, kind: str) -> Path:
     card = wt_root / name
     if _has_git(card):
         return card
-    if project in ("televisao", "locav"):
+    if project in ("televisao", "locav", "opbed"):
         live = git_root() / project / name
         if _has_git(live):
             return live
@@ -284,6 +301,31 @@ def pest_pass_reusable(
         return prev_fp == fingerprint
     # Artefato antigo sem fingerprint: mesmo tip e mesmo dirty.
     return bool(prev.get("dirty")) == dirty
+
+
+def pest_reuse_block_reason(
+    prev: dict[str, Any] | None,
+    *,
+    tip: str,
+    dirty: bool,
+    fingerprint: str,
+    force: bool,
+    mode: str,
+) -> str:
+    if mode != "full":
+        return "Test Changed não reaproveita"
+    if force:
+        return "WORKVM_TESTS_FORCE_PEST=1"
+    if not prev:
+        return "sem pass Pest na corrida full anterior"
+    if prev.get("tip") != tip:
+        return f"tip {prev.get('tip')} → {tip}"
+    prev_fp = prev.get("fingerprint")
+    if prev_fp and prev_fp != fingerprint:
+        return f"árvore da API mudou ({prev_fp} → {fingerprint})"
+    if not prev_fp and bool(prev.get("dirty")) != dirty:
+        return "dirty mudou (artefato antigo sem fingerprint)"
+    return "não reaproveitável"
 
 
 def reuse_previous_pest_pass(prev: dict[str, Any], res: dict[str, Any], fingerprint: str) -> None:
@@ -602,8 +644,25 @@ def _pest_argv_compose(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str
     else:
         artisan = [
             "php", "-d", "memory_limit=2G", "artisan", "test",
-            "--compact", "--parallel", f"--processes={procs}",
         ]
+        # Laravel artisan test only forwards Pest --ci when it appears
+        # before --parallel. After --parallel it exits: The "--ci" option
+        # does not exist. Same trap as --tia (pestphp/pest#1791).
+        if ctx.project == "opbed":
+            artisan.append("--ci")
+        artisan.extend([
+            "--compact", "--parallel", f"--processes={procs}",
+        ])
+
+    # Opbed: Laravel lê `.env.testing`. Env do processo vence phpunit.xml /
+    # dotenv — não injetar APP_ENV / CACHE_STORE / DB_DATABASE.
+    if ctx.project == "opbed":
+        argv = [
+            "docker", "exec", "-w", workdir,
+            "-e", "PEST_TIA_LOCALLY=0",
+            container, *artisan,
+        ]
+        return argv
 
     testing_db = str(ctx.meta.get("testing_database") or "testing")
     argv = [
@@ -746,7 +805,7 @@ def run_locav_pest_sandbox(
 
 
 def run_pest(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
-    api_name = PEST_API_REPO.get(ctx.project, "api-main")
+    api_name = pest_api_name(ctx.project)
     log_path = ctx.run_dir / f"{api_name}.log"
     res["log"] = str(log_path)
 
@@ -1634,6 +1693,67 @@ def run_e2e_tv(
         res["status"] = "pass"
 
 
+def run_opbed_front(ctx: Ctx, repo_dir: Path, paths: list[str], res: dict[str, Any]) -> None:
+    """Lint + Vitest + Playwright do opbed-frontend no container host-card."""
+    container = f"hc-{ctx.card_id}-frontend-1"
+    log_path = ctx.run_dir / "opbed-frontend.log"
+    res["log"] = str(log_path)
+    res["runner"] = "opbed_front"
+    if not _container_running(container):
+        res.update(
+            status="error",
+            reason=f"container {container} parado; abra/ensure o Opbed ou suba o stack",
+        )
+        return
+
+    lint_paths = [p for p in paths if p.endswith(LINT_EXT)]
+    unit_paths = [
+        p for p in paths
+        if p.endswith((".ts", ".tsx")) and (p.startswith("src/tests/") or p.endswith(".test.ts") or p.endswith(".test.tsx"))
+    ]
+    e2e_paths = [p for p in paths if p.startswith("tests/e2e/") and p.endswith(".spec.ts")]
+
+    steps: list[str] = []
+    if ctx.mode == "changed":
+        if lint_paths:
+            quoted = " ".join(shlex.quote(p) for p in lint_paths)
+            steps.append(f"bunx eslint {quoted}")
+        if unit_paths:
+            quoted = " ".join(shlex.quote(p) for p in unit_paths)
+            steps.append(f"bunx vitest related --run --passWithNoTests {quoted}")
+        if e2e_paths:
+            quoted = " ".join(shlex.quote(p) for p in e2e_paths)
+            steps.append("bunx playwright install chromium")
+            steps.append(f"bunx playwright test {quoted}")
+        if not steps:
+            res.update(status="skipped", reason="nada a rodar no modo changed")
+            return
+        res["files"] = lint_paths + unit_paths + e2e_paths
+    else:
+        steps = [
+            "bun run lint",
+            "bun run test --run",
+            "bunx playwright install chromium",
+            "bunx playwright test",
+        ]
+
+    script = " && ".join(steps)
+    argv = [
+        "docker", "exec", "-w", "/srv",
+        "-e", "E2E_BASE_URL=http://127.0.0.1:3000",
+        "-e", "PLAYWRIGHT_BROWSERS_PATH=/ms-playwright",
+        container, "sh", "-c", script,
+    ]
+    code = run_logged(argv, log_path)
+    res["exit_code"] = code
+    if code == 0:
+        res["status"] = "pass"
+    elif code in (2, 125, 126, 127):
+        res.update(status="error", reason="ambiente: bun/playwright no frontend falhou (veja o log)")
+    else:
+        res["status"] = "fail"
+
+
 def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
     repos_table = PROJECT_REPOS[ctx.project]
     info: dict[str, dict[str, Any]] = {}
@@ -1670,6 +1790,8 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
         fronts_changed = bool(info.get("televisao-front", {}).get("paths")) or bool(
             info.get("televisao-meet-front", {}).get("paths")
         )
+    elif ctx.project == "opbed":
+        fronts_changed = bool(info.get("opbed-frontend", {}).get("paths"))
     else:
         fronts_changed = bool(info.get("locav-front", {}).get("paths"))
 
@@ -1695,7 +1817,7 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
                 worktree_fingerprint(repo_dir) if (repo_dir / ".git").exists() else ""
             )
             res["fingerprint"] = fingerprint
-            api_name = PEST_API_REPO.get(ctx.project, "api-main")
+            api_name = pest_api_name(ctx.project)
             prev = previous_full_pest_pass(ctx.run_dir.parent, api_name)
             force = os.environ.get("WORKVM_TESTS_FORCE_PEST") == "1"
             if (
@@ -1711,6 +1833,16 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
                 reuse_previous_pest_pass(prev or {}, res, fingerprint)
                 log(f"[{name}] skip Pest: {PEST_REUSE_REASON}")
             else:
+                if prev and ctx.mode == "full" and not force:
+                    why = pest_reuse_block_reason(
+                        prev,
+                        tip=str(res.get("tip") or ""),
+                        dirty=bool(res.get("dirty")),
+                        fingerprint=fingerprint,
+                        force=force,
+                        mode=ctx.mode,
+                    )
+                    log(f"[{name}] Pest de novo: {why}")
                 log(f"[{name}] rodando ({kind}, {len(paths)} arquivo(s) alterado(s))...")
                 run_pest(ctx, repo_dir, paths, res)
                 res["fingerprint"] = fingerprint
@@ -1723,6 +1855,8 @@ def run_repos(ctx: Ctx) -> list[dict[str, Any]]:
                 run_e2e_tv(ctx, name, kind, paths, bool(info.get(front_key, {}).get("paths")), res)
             elif kind in ("bun_lint", "biome", "bun_test"):
                 run_bun_cmd(ctx, name, repo_dir, paths, res, kind)
+            elif kind == "opbed_front":
+                run_opbed_front(ctx, repo_dir, paths, res)
             else:
                 run_node(ctx, kind, name, repo_dir, paths, res)
         res["duration_s"] = round(time.time() - started, 1)
@@ -1787,7 +1921,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     if args.project not in PROJECT_REPOS:
-        log(f"tests: projeto sem runners: {args.project} (olie|locav|televisao)")
+        log(f"tests: projeto sem runners: {args.project} (olie|locav|televisao|opbed)")
         return 1
     try:
         meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
@@ -1810,7 +1944,7 @@ def main(argv: list[str] | None = None) -> int:
     repos = run_repos(ctx)
     status, action = aggregate(repos)
 
-    api_name = PEST_API_REPO.get(args.project, "api-main")
+    api_name = pest_api_name(args.project)
     api = next((r for r in repos if r["name"] == api_name), {})
     data = {
         "version": VERSION,

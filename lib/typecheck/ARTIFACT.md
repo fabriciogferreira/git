@@ -35,6 +35,13 @@ arquivo de tipo no change-set.
 | `LocavApi` | skip (sem PHPStan no produto) | — |
 | `locav-front` | `bunx tsc --noEmit` | `.ts`/`.tsx`/`.vue` alterado |
 
+### Opbed
+
+| Repo | Checador | Quando |
+| --- | --- | --- |
+| `opbed-backend` | PHPStan (`phpstan.neon`) + Type Coverage `--min=100` no `hc-<id>-backend-1` | PHP alterado |
+| `opbed-frontend` | `bunx tsc --noEmit` | `.ts`/`.tsx` alterado |
+
 ### Televisão
 
 | Repo | Checador | Quando |

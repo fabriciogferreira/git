@@ -1,5 +1,53 @@
 # Histórico
 
+## Tests: pular Pest já verde em todos os projetos
+
+- **problema:** o manager **Tests** reexecutava o Pest depois de um `pass` quando o re-run era para o front ainda vermelho. A regra tinha sido documentada no Olie; o Opbed (e qualquer projeto novo) precisava do mesmo skip.
+- **por que é um problema:** a suíte Pest leva minutos; o backend já verde pagava de novo enquanto o gate ainda esperava o outro repo.
+- **resolvido como:** `pest_api_name()` lê o runner `pest` em `PROJECT_REPOS` (olie, locav, televisao, opbed). O modo full reaproveita o `pass` da `latest.json` quando tip + fingerprint batem. Se o Pest rodar de novo, o log diz o motivo (`árvore da API mudou`, tip, force). Force: `WORKVM_TESTS_FORCE_PEST=1`. Test Changed não reaproveita. Teste `lib/tests/pest_reuse_test.py`. Prompt `opbed/prompts/tests-parallel.md`.
+
+## Opbed: Playwright no host-card não via o Chromium instalado como root
+
+- **problema:** o gate **Tests** do Opbed passou lint e Vitest e falhou 65 specs Playwright em 1–6 ms com `Executable doesn't exist at /home/bun/.cache/ms-playwright/chromium_headless_shell-1243`. A imagem `Dockerfile.dev` instalava o Chromium como root em `/root/.cache/ms-playwright`; o compose sobe o frontend como `HOST_UID` (1000) e o Playwright procura em `/home/bun/.cache`.
+- **por que é um problema:** o gate nunca media o e2e no host-card. Recriar o container repetia o mesmo furo.
+- **resolvido como:** browsers em `/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`), legíveis pelo uid do host. `Dockerfile.dev` e `compose.host.yml` fixam o path. `lib/tests/run.py` roda `bunx playwright install chromium` antes da suite e injeta o path. CMD do frontend reinstala o Chromium depois do `bun install` do bind-mount.
+
+## Opbed: compose host-card injetava CACHE_STORE e a migration de roles abortava
+
+- **problema:** o `compose.yaml` vivo do card Opbed ainda injetava `APP_ENV` / `DB_DATABASE` / `CACHE_STORE=database` no `backend`. Env do processo vence `.env.testing`. Com `CACHE_STORE=database`, o `cache->forget()` do Spatie aborta a transação da migration `create_permission_tables`, a tabela `roles` some e `members` falha com `relation "roles" does not exist`.
+- **por que é um problema:** o gate **Tests** no host-card não consegue migrar o banco de teste. Coverage/Mutation no sandbox já passam; o host-card não.
+- **resolvido como:** `compose.host.yml` deixa de injetar env Laravel (o `.env` montado basta). O ensure copia o compose do worktree (`prefer_meta_file`). Recriei o `hc-opbed-opbed-backend-1` sem essas vars. `UserUpdateRequestTest` passou 137/137 com `--parallel --processes=31`.
+
+## Opbed: Tests `--ci` depois de `--parallel` derruba o artisan
+
+- **problema:** no manager **Tests** do Opbed, o Pest full suite rodava `php artisan test --compact --parallel --processes=31 --ci` e o artisan saía em 0.3s com `The "--ci" option does not exist.` A suite nem começava.
+- **por que é um problema:** o gate Tests nunca media o backend. `php artisan test --ci --parallel` funciona; `--parallel --ci` cai no mesmo encaminhamento do Pest que já rejeita `--tia` depois de `--parallel` (pestphp/pest#1791).
+- **resolvido como:** `lib/tests/run.py` emite `--ci` logo após `artisan test`, antes de `--compact --parallel`. Teste `lib/tests/opbed_pest_argv_test.py` exige essa ordem. Policy **Agent test workers** / **Pest TIA** e `pre-deploy.md` documentam `--ci` antes de `--parallel`.
+
+## Opbed: chat Pest serial vs manager `--parallel`
+
+- **problema:** no chat do host-card Opbed, o agente rodava `php artisan test --compact` sem `--parallel` (dois arquivos, ~3 min). O manager **Tests** já usa `--parallel --processes=min(nproc,31)`.
+- **por que é um problema:** o TDD no chat fica várias vezes mais lento que o gate, e o Boost/`AGENTS.md` ensinava o comando serial.
+- **resolvido como:** guidelines, `.ai/rules/parallel-tests.md` e `opbed/prompts/workflow-policy.md` (**Agent test workers**) mandam o chat seguir os mesmos flags do manager. ParaTest aceita um path; vários arquivos = um comando `--parallel` por arquivo.
+
+## Opbed: fluxo `i finished` sem cards (Gap → Finalize)
+
+- **problema:** o Opbed não tem cards nem prompt triggers, mas o manager ainda mostrava **Prepare** e os menus **Tests** / **Typecheck** / **Finalize** só listavam olie|locav|televisao. Sem isso o ship (suite, tipo, commit+push) não fechava no host-card.
+- **por que é um problema:** qualquer alteração em `opbed-backend` / `opbed-frontend` / meta precisa do funil; o usuário dispara com `i finished`. Sem runners Opbed o gate não media o produto, e o Finalize Olie tentaria board/PR.
+- **resolvido como:** menu Opbed omite Prepare / Card Spec / Expand Repos. Tests/Typecheck/Finalize aceitam `opbed` com código padrão. Pest no `hc-*-backend-1` sem injetar env Laravel; front lint+Vitest+Playwright. Typecheck: PHPStan + Type Coverage + `tsc`. Finalize (`lib/opbed_finalize`) exige os gates, CS Fixer, commit e push `main`. Prompts `i-finished.md` / `tests-parallel.md` / `typecheck.md` / `finalize.md` + rule `opbed-i-finished.mdc`.
+
+## Opbed: Coverage não listava o projeto e perdia o contexto do host-card
+
+- **problema:** no manager aberto em `opbed / opbed`, **Coverage** pedia o projeto só com `olie|locav|televisao`. O contexto do host-card não auto-respondia e o bin recusava `--project opbed` — o mesmo buraco do Gap, agora no gate de coverage.
+- **por que é um problema:** não dava para medir coverage no Opbed; escolher outro produto media o card errado.
+- **resolvido como:** menu Coverage inclui `opbed` e, sem cards, usa o código padrão `opbed`. `workvm_host_card_mutation_coverage_project_ok` aceita Opbed; o bin synca `opbed-backend`. Escape `HOST_SERIAL` usa o serviço compose `backend`. `--code opbed` não usa o fallback de merge-grep (casava `opbed-178-…`). Sandbox Opbed fica sem teto (`max=0`) porque a contagem é global e sandboxes Olie órfãs bloqueavam `cov-opbed-*`. Pool incompleto aborta em vez de score 0%. `job run` sem `--service` lê `default_service` do sandbox (Opbed = `backend`; o default hardcoded `app` fazia Pest falhar com `service "app" is not running`). `opbed/sandbox/project.sh` cria `/tmp/pest-hc` no `backend` antes de cada job (`TMPDIR` do Coverage; `UploadedFile::fake` quebrava igual à Televisão). O compose do sandbox monta `SB_API_GIT` no path absoluto do clone; Pest Coverage passa `--no-tia` porque `Pest.php` liga TIA com `locally()` mesmo com `PEST_TIA_LOCALLY=0`.
+
+## Opbed: Gap não listava o projeto e perdia o contexto do host-card
+
+- **problema:** no manager aberto em `opbed / opbed`, **Gap** pedia o projeto só com `olie|locav|televisao`. O contexto do host-card não auto-respondia, o seed recusava `--project opbed` e ainda exigia Card Spec — o Opbed não tem cards.
+- **por que é um problema:** não dava para rodar Gap no Opbed; escolher outro produto media o card errado.
+- **resolvido como:** menu Gap inclui `opbed` e, sem cards, usa o código padrão `opbed`. `workvm-host-card-gap` aceita o projeto; `resolve_api_main` aponta `opbed-backend` (worktree do card ou `~/git/opbed/opbed-backend`). Seed coleta Pest + Vitest/Playwright do front e segue sem Card Spec (`{{ feature }}` no chat). Prompt `opbed/prompts/test-gap-analysis.md`. Teste `lib/gap/seed_test.py`.
+
 ## Mutation: teto default 22 processos (`min(nproc-1, 22)`)
 
 - **problema:** no DOP-1291 o packed Mutation com teto **24** passou a suíte Coverage (62 testes, 1409 assertions) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) às 16:14, depois de ~1068/2546 marcas.
@@ -172,7 +220,7 @@
 
 - **problema:** re-rodar o manager **Tests** depois de um Pest `pass` (por exemplo com fronts/e2e ainda vermelhos) disparava de novo `php artisan test` / a suíte completa.
 - **por que é um problema:** no Olie a suíte Pest leva minutos; o re-run existia para os outros repos, e o backend já verde pagava o mesmo custo.
-- **resolvido como:** `lib/tests/run.py` no modo full (olie, locav, televisao) reaproveita o `pass` Pest da `latest.json` anterior quando tip + fingerprint da árvore da API batem. Artefato antigo sem fingerprint reaproveita se tip e dirty forem iguais. Os outros repos continuam rodando. Force: `WORKVM_TESTS_FORCE_PEST=1`. Test Changed não reaproveita. Teste `lib/tests/pest_reuse_test.py`. Contrato em `lib/tests/ARTIFACT.md`.
+- **resolvido como:** `lib/tests/run.py` no modo full (todos os projetos com runner Pest) reaproveita o `pass` Pest da `latest.json` anterior quando tip + fingerprint da árvore da API batem. Artefato antigo sem fingerprint reaproveita se tip e dirty forem iguais. Os outros repos continuam rodando. Force: `WORKVM_TESTS_FORCE_PEST=1`. Test Changed não reaproveita. Teste `lib/tests/pest_reuse_test.py`. Contrato em `lib/tests/ARTIFACT.md`.
 
 ## Pest: teto de 31 processes
 

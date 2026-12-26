@@ -71,7 +71,10 @@ workvm_host_card_ensure_hook() {
     fi
 
     mkdir -p "$compose_dir"
-    cp -f "${meta_repo}/opbed/sandbox/compose.host.yml" "$compose_dir/compose.yaml"
+    compose_src="$(workvm_host_card_prefer_meta_file opbed "$id" \
+        "opbed/sandbox/compose.host.yml" \
+        "${meta_repo}/opbed/sandbox/compose.host.yml")"
+    cp -f "$compose_src" "$compose_dir/compose.yaml"
 
     pname="hc-${id}"
     {

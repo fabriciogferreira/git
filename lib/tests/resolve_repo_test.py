@@ -25,6 +25,18 @@ class ResolveRepoDirTest(unittest.TestCase):
                 got = resolve_repo_dir("televisao", wt, "televisao-front", "biome")
             self.assertEqual(got, live)
 
+    def test_opbed_falls_back_to_git_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "worktree"
+            wt.mkdir()
+            live = root / "git" / "opbed" / "opbed-frontend"
+            live.mkdir(parents=True)
+            (live / ".git").mkdir()
+            with mock.patch.dict(os.environ, {"GIT_ROOT": str(root / "git")}):
+                got = resolve_repo_dir("opbed", wt, "opbed-frontend", "opbed_front")
+            self.assertEqual(got, live)
+
     def test_card_worktree_wins(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

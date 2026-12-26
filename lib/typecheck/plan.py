@@ -41,12 +41,18 @@ def front_packages(paths: list[str]) -> list[str]:
     return packages
 
 
+def php_paths(paths: list[str]) -> list[str]:
+    return [path for path in paths if path.endswith(".php")]
+
+
 def repo_targets(name: str, paths: list[str]) -> list[str]:
     """O que checar neste repo. Lista vazia = pular."""
     if name == "api-main":
         return app_php(paths)
     if name == "televisao-api":
         return app_php(paths) or [p for p in paths if p.endswith(".php") and "tests/" not in p][:50]
+    if name == "opbed-backend":
+        return php_paths(paths)
     if name == "LocavApi":
         # Sem PHPStan no produto hoje — typecheck empty.
         return []
@@ -56,6 +62,8 @@ def repo_targets(name: str, paths: list[str]) -> list[str]:
         return ["typecheck"]
     if name in ("locav-front", "televisao-front", "televisao-meet-front", "televisao-meet-core"):
         return ["typecheck"] if any(is_ts(path) for path in paths) else []
+    if name == "opbed-frontend":
+        return ["typecheck"] if any(is_ts(path) or path.endswith(".tsx") for path in paths) else []
     return []
 
 

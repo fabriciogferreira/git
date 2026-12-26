@@ -11,7 +11,7 @@ Ambientes isolados para Pest/mutation sem brigar pelo Postgres do Card
 ~/git/bin/workvm-sandbox destroy mut-a
 ```
 
-Teto padrão: **2**. Override: `WORKVM_SANDBOX_MAX=N`.
+CLI default: **sem teto** (`WORKVM_SANDBOX_MAX=0`). A contagem do teto é global; um max positivo com sandboxes de outros cards impede criar `cov-opbed-*` / `mut-opbed-*`. Cap explícito: `WORKVM_SANDBOX_MAX=N`.
 
 Service default do job: `backend` (meta `default_service`). Prefira
 `--service backend` nos prompts.

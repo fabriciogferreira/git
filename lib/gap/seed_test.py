@@ -425,6 +425,52 @@ class GapSeedTest(unittest.TestCase):
             self.assertIn("tests/auth.smoke.spec.ts", paths)
             self.assertIn("unit/utils/formatLocalDateTime.test.ts", paths)
 
+    def test_opbed_collects_pest_and_front_without_card_spec(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "worktree"
+            api = wt / "opbed-backend"
+            front = wt / "opbed-frontend"
+            spec = wt / "git" / "opbed"
+            _init_repo(api, "main")
+            _write(api / "app" / "Wallet.php", "<?php\nclass Wallet {}\n")
+            _write(
+                api / "tests" / "Feature" / "WalletTest.php",
+                "<?php\nit('saves a wallet color', function () {});\n",
+            )
+            _init_repo(front, "main")
+            _write(front / "src" / "wallet.ts", "export const n = 1\n")
+            _write(
+                front / "src" / "tests" / "wallet.test.ts",
+                "it('shows wallet color', () => {})\n",
+            )
+            _write(
+                front / "tests" / "e2e" / "wallet" / "saves-color.spec.ts",
+                "test('saves wallet color', async () => {})\n",
+            )
+            spec.mkdir(parents=True)
+
+            data = seed.build(
+                project="opbed",
+                code="opbed",
+                api_main=api,
+                spec_dir=spec,
+                out_dir=root / "out",
+                worktree=wt,
+            )
+            self.assertEqual(data["status"], "ready")
+            self.assertIn("{{ feature }}", data["requirements"]["project_excerpt"])
+            by_repo: dict[str, list] = {}
+            for item in data["tests"]:
+                by_repo.setdefault(item["repo"], []).append(item)
+            self.assertEqual(by_repo["opbed-backend"][0]["kind"], "pest")
+            kinds = {t["kind"] for t in by_repo["opbed-frontend"]}
+            paths = {t["path"] for t in by_repo["opbed-frontend"]}
+            self.assertIn("unit", kinds)
+            self.assertIn("playwright", kinds)
+            self.assertIn("src/tests/wallet.test.ts", paths)
+            self.assertIn("tests/e2e/wallet/saves-color.spec.ts", paths)
+
 
 if __name__ == "__main__":
     unittest.main()

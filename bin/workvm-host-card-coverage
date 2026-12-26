@@ -23,9 +23,9 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao)
+workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao|opbed)
 
-  workvm-host-card-coverage --project <olie|locav|televisao> --code <CODE> \\
+  workvm-host-card-coverage --project <olie|locav|televisao|opbed> --code <CODE> \\
     [--jobs N|auto] [--all] [--ignore-ledger]
 
   --all / WORKVM_MEASURE_ALL=1: mede todo app/**/*.php (não só change-set).
@@ -41,7 +41,7 @@ workvm-host-card-coverage — medir coverage do change-set (olie|locav|televisao
   Escape serial no host-card: WORKVM_COVERAGE_HOST_SERIAL=1.
   WORKVM_COVERAGE_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
   Profile sandbox = mutation (PCOV). Sync --repo = api-main|LocavApi|
-  televisao-api. Pool separado do mut-<code>-i.
+  televisao-api|opbed-backend. Pool separado do mut-<code>-i.
 
 Saída:
   ~/.local/share/project-card-manager/coverage/<project>/<CODE>/latest.json
@@ -73,7 +73,7 @@ while [ $# -gt 0 ]; do
 done
 
 if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto] [--all] [--ignore-ledger]"
+    workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE> [--jobs N|auto] [--all] [--ignore-ledger]"
     exit 1
 fi
 if [ "$measure_all" -eq 1 ]; then
@@ -364,7 +364,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
                 rm -f "$cfg_host" "$clover_host"
                 return 0
             fi
-            pest_cmd=(vendor/bin/pest --compact --fail-on-empty-test-suite)
+            pest_cmd=(vendor/bin/pest --compact --fail-on-empty-test-suite --no-tia)
             if [ "$procs" -gt 1 ]; then
                 workers="$procs"
                 par_env=("OMP_NUM_THREADS=${procs}")
@@ -381,11 +381,11 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
             procs=1
             workers=0
             if [ "$use_text" = "1" ]; then
-                pest_cmd=(vendor/bin/pest --coverage --compact --fail-on-empty-test-suite "${vias[@]}")
+                pest_cmd=(vendor/bin/pest --coverage --compact --fail-on-empty-test-suite --no-tia "${vias[@]}")
             else
                 # Clover no cwd do job (= api-main no sandbox); path fixo por slot.
                 clover_host="$("$SB_BIN" path "$sid" --repo "$api_repo" 2>/dev/null || true)/$CLOVER_NAME"
-                pest_cmd=(vendor/bin/pest --compact --fail-on-empty-test-suite --coverage-clover="$CLOVER_NAME" "${vias[@]}")
+                pest_cmd=(vendor/bin/pest --compact --fail-on-empty-test-suite --no-tia --coverage-clover="$CLOVER_NAME" "${vias[@]}")
             fi
         fi
         export WORKVM_SANDBOX_PARALLEL_WORKERS="$workers"
@@ -486,6 +486,19 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
         done
     fi
 
+    pool_ok=1
+    for sid in "${pool[@]}"; do
+        ready_state="$("$SB_BIN" status "$sid" 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))" 2>/dev/null || true)"
+        if [ "$ready_state" != "ready" ] && [ "$ready_state" != "idle" ]; then
+            workvm_host_card_log "pool $sid não ficou pronto (state=${ready_state:-desconhecido})"
+            pool_ok=0
+        fi
+    done
+    if [ "$pool_ok" -eq 0 ]; then
+        workvm_host_card_log "sandbox pool incompleto — abortando Coverage (sem scoring 0%)"
+        exit 1
+    fi
+
     i=0
     while [ "$i" -lt "$job_count" ]; do
         wave_pids=()
@@ -579,7 +592,7 @@ else
                     -e PEST_TIA_LOCALLY=0 \
                     ${cov_env[@]+"${cov_env[@]}"} \
                     "$php_svc" \
-                    vendor/bin/pest --coverage --compact "${vias[@]}" \
+                    vendor/bin/pest --coverage --compact --no-tia "${vias[@]}" \
                     2>&1 | tee "$log"
                 status=${PIPESTATUS[0]}
             else
@@ -591,7 +604,7 @@ else
                     -e PEST_TIA_LOCALLY=0 \
                     ${cov_env[@]+"${cov_env[@]}"} \
                     "$php_svc" \
-                    vendor/bin/pest --compact --coverage-clover="$clover_cont" "${vias[@]}" \
+                    vendor/bin/pest --compact --no-tia --coverage-clover="$clover_cont" "${vias[@]}" \
                     2>&1 | tee "$log"
                 status=${PIPESTATUS[0]}
                 docker compose --profile slim cp \

@@ -20,9 +20,9 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao)
+workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao|opbed)
 
-  workvm-host-card-mutation --project <olie|locav|televisao> --code <CODE> \\
+  workvm-host-card-mutation --project <olie|locav|televisao|opbed> --code <CODE> \\
     [--jobs N|auto] [--all] [--ignore-ledger]
 
   --all / WORKVM_MEASURE_ALL=1: muta a partir de todo *Test.php (não só change-set)
@@ -44,7 +44,7 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
   WORKVM_MUTATION_PROCESSES. Pool vivo (KEEP_POOL=1). Escape serial no
   host-card: WORKVM_MUTATION_HOST_SERIAL=1 (sempre --class; sem inject).
   WORKVM_MUTATION_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
-  Sync --repo = api-main|LocavApi|televisao-api. Sync skip quando tip já
+  Sync --repo = api-main|LocavApi|televisao-api|opbed-backend. Sync skip quando tip já
   stamped e api-main clean. Sandbox mutation: mem 15g (WORKVM_MUTATION_MEM),
   processos min(nproc-1, 22).
 
@@ -78,7 +78,7 @@ while [ $# -gt 0 ]; do
 done
 
 if ! workvm_host_card_mutation_coverage_project_ok "$project" || [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE> [--jobs N|auto] [--all] [--ignore-ledger]"
+    workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE> [--jobs N|auto] [--all] [--ignore-ledger]"
     exit 1
 fi
 if [ "$measure_all" -eq 1 ]; then

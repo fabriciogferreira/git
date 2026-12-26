@@ -6,6 +6,7 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+. "$SCRIPT_DIR/lib/manager-projects.sh"
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 CARDS_FILE="$DATA_DIR/cards.tsv"
@@ -39,41 +40,47 @@ trap 'exit 143' TERM
 
 terminal_init
 
-if [ ! -f "$CARDS_FILE" ]; then
-    terminal_normal
-    printf "Nenhum card registrado.\n"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 0
-fi
-
-# Mesmo escopo do bin: warm-pool Mutation em olie|locav|televisao.
-printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
-
+# Mesmo escopo do bin: contexto host-card auto-responde se estiver na lista.
+# Opbed não tem cards; o código padrão é o próprio projeto.
+printf 'olie\nlocav\ntelevisao\nopbed\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "Mutation - Select project"
 PROJECT="$MENU_RESULT"
-
 [ "$PROJECT" = "Back" ] && exit 0
 
-awk -F '\t' -v project="$PROJECT" '
-    $1 == project && $2 != "" { print $2 }
-' "$CARDS_FILE" > "$CARD_MENU"
+if manager_project_has_cards "$PROJECT"; then
+    if [ ! -f "$CARDS_FILE" ]; then
+        terminal_normal
+        printf "Nenhum card registrado.\n"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 0
+    fi
 
-if [ ! -s "$CARD_MENU" ]; then
-    terminal_normal
-    printf "Nenhum card registrado para %s.\n" "$PROJECT"
-    printf "Pressione Enter para continuar."
-    read -r _
-    terminal_raw
-    exit 0
+    awk -F '\t' -v project="$PROJECT" '
+        $1 == project && $2 != "" { print $2 }
+    ' "$CARDS_FILE" > "$CARD_MENU"
+
+    if [ ! -s "$CARD_MENU" ]; then
+        terminal_normal
+        printf "Nenhum card registrado para %s.\n" "$PROJECT"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 0
+    fi
+
+    printf 'Back\n' >> "$CARD_MENU"
+    menu "$CARD_MENU" "Mutation - Select card"
+    CODE="$MENU_RESULT"
+    [ "$CODE" = "Back" ] && exit 0
+else
+    CODE=$(manager_project_default_code "$PROJECT") || {
+        terminal_normal
+        printf "Projeto sem Mutation: %s\n" "$PROJECT"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 1
+    }
 fi
-
-printf 'Back\n' >> "$CARD_MENU"
-
-menu "$CARD_MENU" "Mutation - Select card"
-CODE="$MENU_RESULT"
-
-[ "$CODE" = "Back" ] && exit 0
 
 # Preferir bin do meta worktree do card (score.py que o agente edita).
 # host-card.sh é bash — não source direto neste #!/bin/sh.

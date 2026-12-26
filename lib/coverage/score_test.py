@@ -131,6 +131,80 @@ class MergedTipChangeSetTest(unittest.TestCase):
             self.assertIn("app/Services/Billing/Pay.php", paths)
             self.assertIn("tests/Feature/Billing/PayTest.php", paths)
 
+    def test_project_code_on_main_does_not_grep_historical_merges(self) -> None:
+        """Opbed `--code opbed` must not pull `Merge branch 'opbed-178-…'`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init", "-b", "main")
+            _git(repo, "config", "user.email", "test@example.com")
+            _git(repo, "config", "user.name", "Test")
+
+            _write(repo / "README", "base\n")
+            _write(repo / "app" / "Models" / "User.php", "<?php\nclass User {}\n")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "chore: base")
+
+            _git(repo, "checkout", "-b", "opbed-178-adaptar-controllers")
+            _write(
+                repo / "app" / "Http" / "Controllers" / "Controller.php",
+                "<?php\nclass Controller {}\n",
+            )
+            _git(repo, "add", "app")
+            _git(repo, "commit", "-m", "feat: historical controllers")
+            _git(repo, "checkout", "main")
+            _git(
+                repo,
+                "merge",
+                "--no-ff",
+                "opbed-178-adaptar-controllers",
+                "-m",
+                "Merge branch 'opbed-178-adaptar-todas-controllers-para-api-resource'",
+            )
+            origin = _git(repo, "rev-parse", "HEAD")
+            _git(repo, "update-ref", "refs/remotes/origin/main", origin)
+
+            _write(
+                repo / "app" / "Support" / "DemoUserConfig.php",
+                "<?php\nclass DemoUserConfig {}\n",
+            )
+            _write(
+                repo / "app" / "Http" / "Requests" / "UserUpdateRequest.php",
+                "<?php\nclass UserUpdateRequest {}\n",
+            )
+
+            paths, _hunks = score.change_set_paths(repo, "opbed")
+            self.assertIn("app/Support/DemoUserConfig.php", paths)
+            self.assertIn("app/Http/Requests/UserUpdateRequest.php", paths)
+            self.assertNotIn("app/Http/Controllers/Controller.php", paths)
+            self.assertNotIn("app/Models/User.php", paths)
+
+
+class ViaCallerFallbackTest(unittest.TestCase):
+    def test_support_class_maps_via_seeder_named_test(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(
+                repo / "app" / "Support" / "DemoUserConfig.php",
+                "<?php\nnamespace App\\Support;\nclass DemoUserConfig {}\n",
+            )
+            _write(
+                repo / "database" / "seeders" / "UserSeeder.php",
+                "<?php\nuse App\\Support\\DemoUserConfig;\nclass UserSeeder {}\n",
+            )
+            _write(
+                repo / "tests" / "Feature" / "User" / "UserSeederConfigTest.php",
+                "<?php\nit('seeds', function () { getUser(); });\n",
+            )
+            mapping = score.map_via_tests(
+                repo,
+                ["app/Support/DemoUserConfig.php"],
+                ["tests/Feature/User/UserSeederConfigTest.php"],
+            )
+            self.assertEqual(
+                mapping["app/Support/DemoUserConfig.php"],
+                ["tests/Feature/User/UserSeederConfigTest.php"],
+            )
+
 
 class EmptySuiteMeasurementTest(unittest.TestCase):
     def test_pest_suite_empty_detects_no_tests_found(self) -> None:

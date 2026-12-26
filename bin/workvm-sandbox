@@ -63,7 +63,7 @@ case "$cmd" in
             run)
                 # Parse: job run <id> [--service X] -- cmd…
                 sb=""
-                svc=app
+                svc=""
                 while [ $# -gt 0 ]; do
                     case "$1" in
                         --service) svc="$2"; shift 2 ;;
@@ -89,6 +89,9 @@ case "$cmd" in
                 # Drop optional leading --
                 if [ "${1:-}" = "--" ]; then
                     shift
+                fi
+                if [ -z "$svc" ]; then
+                    svc="$(workvm_sandbox_container_default_service "$sb")"
                 fi
                 workvm_sandbox_job_run --sandbox "$sb" --service "$svc" -- "$@"
                 ;;

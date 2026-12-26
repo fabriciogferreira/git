@@ -10,7 +10,10 @@ from pathlib import Path
 
 from tests.run import (
     PEST_REUSE_REASON,
+    PROJECT_REPOS,
+    pest_api_name,
     pest_pass_reusable,
+    pest_reuse_block_reason,
     previous_full_pest_pass,
     reuse_previous_pest_pass,
     tip_and_dirty,
@@ -94,6 +97,63 @@ class PestReuseTest(unittest.TestCase):
             self.assertIsNotNone(row)
             self.assertEqual(row["tip"], "abc")
             self.assertIsNone(previous_full_pest_pass(root, "LocavApi"))
+
+    def test_pest_api_name_covers_every_project(self) -> None:
+        expected = {
+            "olie": "api-main",
+            "locav": "LocavApi",
+            "televisao": "televisao-api",
+            "opbed": "opbed-backend",
+        }
+        self.assertEqual(set(PROJECT_REPOS), set(expected))
+        for project, api_name in expected.items():
+            self.assertEqual(pest_api_name(project), api_name)
+            pest_rows = [name for name, _base, kind in PROJECT_REPOS[project] if kind == "pest"]
+            self.assertEqual(pest_rows, [api_name])
+
+    def test_previous_opbed_pass_reads_latest_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "latest.json").write_text(
+                json.dumps(
+                    {
+                        "mode": "full",
+                        "repos": [
+                            {
+                                "name": "opbed-backend",
+                                "runner": "pest",
+                                "status": "pass",
+                                "tip": "abc",
+                                "fingerprint": "fp1",
+                            },
+                            {
+                                "name": "opbed-frontend",
+                                "runner": "opbed_front",
+                                "status": "fail",
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            row = previous_full_pest_pass(root, pest_api_name("opbed"))
+            self.assertIsNotNone(row)
+            self.assertEqual(row["fingerprint"], "fp1")
+            self.assertIsNone(previous_full_pest_pass(root, "api-main"))
+
+    def test_block_reason_reports_fingerprint_change(self) -> None:
+        prev = {"tip": "abc", "dirty": True, "fingerprint": "aaa111", "status": "pass"}
+        self.assertEqual(
+            pest_reuse_block_reason(
+                prev,
+                tip="abc",
+                dirty=True,
+                fingerprint="bbb222",
+                force=False,
+                mode="full",
+            ),
+            "árvore da API mudou (aaa111 → bbb222)",
+        )
 
     def test_previous_fail_is_not_reused(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

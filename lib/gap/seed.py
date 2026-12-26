@@ -55,13 +55,22 @@ PROJECT_REPOS: dict[str, list[tuple[str, str, str]]] = {
         ("televisao-front-e2e", "main", "e2e_tv_front"),
         ("televisao-meet-front-e2e", "main", "e2e_tv_meet"),
     ],
+    "opbed": [
+        ("opbed-backend", "main", "pest"),
+        ("opbed-frontend", "main", "front"),
+    ],
 }
 
 API_REPO = {
     "olie": "api-main",
     "locav": "LocavApi",
     "televisao": "televisao-api",
+    "opbed": "opbed-backend",
 }
+
+# Projects with no board cards: Gap still collects the change-set; {{ feature }}
+# in chat is the requirement, so a missing Card Spec is not an error.
+CARDLESS_PROJECTS = frozenset({"opbed"})
 
 
 def _load_coverage():
@@ -199,7 +208,7 @@ def resolve_repo_dir(
     card = worktree / name
     if has_git(card):
         return card
-    if project in ("televisao", "locav"):
+    if project in ("televisao", "locav", "opbed"):
         live = git_root() / project / name
         if has_git(live):
             return live
@@ -349,6 +358,20 @@ def test_kind(repo: str, rel: str) -> str:
     if "/cypress/" in f"/{rel}" or rel.endswith(".cy.ts") or rel.endswith(".cy.js"):
         return "cypress"
     return "unit"
+
+
+def cardless_requirements(project: str) -> dict[str, Any]:
+    excerpt = (
+        f"{project} has no Card Spec. Judge the change-set against "
+        "{{ feature }} from the user/chat (implement.md / correct.md)."
+    )
+    return {
+        "project_md": None,
+        "project_excerpt": excerpt,
+        "project_truncated": False,
+        "notebook_index": None,
+        "notebook_titles": [],
+    }
 
 
 def read_requirements(spec_dir: Path) -> dict[str, Any]:
@@ -543,7 +566,10 @@ def build(
     tip = git_out(api_main, "rev-parse", "HEAD") or None
     measured_at = datetime.now().isoformat(timespec="seconds")
 
-    if not (spec_dir / "README.md").is_file() and not (spec_dir / "project.md").is_file():
+    spec_missing = not (spec_dir / "README.md").is_file() and not (
+        spec_dir / "project.md"
+    ).is_file()
+    if spec_missing and project not in CARDLESS_PROJECTS:
         data: dict[str, Any] = {
             "version": ARTIFACT_VERSION,
             "project": project,
@@ -577,6 +603,11 @@ def build(
         api_main=api_main,
         worktree=wt,
     )
+    requirements = (
+        cardless_requirements(project)
+        if project in CARDLESS_PROJECTS
+        else read_requirements(spec_dir)
+    )
 
     if not any_changed:
         data = {
@@ -589,7 +620,7 @@ def build(
             "tip": tip,
             "status": "empty",
             "spec_dir": str(spec_dir),
-            "requirements": read_requirements(spec_dir),
+            "requirements": requirements,
             "tests": [],
             "app_files": [],
             "repos": repos,
@@ -609,7 +640,7 @@ def build(
             "tip": tip,
             "status": "ready",
             "spec_dir": str(spec_dir),
-            "requirements": read_requirements(spec_dir),
+            "requirements": requirements,
             "tests": tests,
             "app_files": app_files,
             "repos": repos,

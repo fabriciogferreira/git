@@ -51,6 +51,10 @@ services:
     volumes:
       - ${SB_WORKTREE}/opbed-backend:/srv
       - ${SB_API_VENDOR}:/srv/vendor
+      # Mesmo path absoluto host↔container: worktree .git aponta
+      # gitdir: $GIT_ROOT/opbed/opbed-backend/.git/worktrees/… — sem isso
+      # Pest TIA falha com "requires git" mesmo com o binário na imagem.
+      - ${SB_API_GIT}:${SB_API_GIT}:ro
       - sb_artifacts:/artifacts
     environment:
       APP_ENV: testing
@@ -66,7 +70,7 @@ services:
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
       SESSION_DRIVER: array
-      # Pest TIA sem tocar Pest.php do clone (meta only). Gates full-suite: --ci.
+      # Pest TIA sem tocar Pest.php do clone (meta only). Gates full-suite: --ci antes de --parallel.
       PEST_TIA_LOCALLY: "1"
     networks: [sb_net]
     mem_limit: ${SB_MEM:-1g}

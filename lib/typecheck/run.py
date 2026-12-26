@@ -73,10 +73,16 @@ TELEVISAO_REPOS: list[tuple[str, str, str]] = [
     ("televisao-meet-core", "preview", "bun_tsc"),
 ]
 
+OPBED_REPOS: list[tuple[str, str, str]] = [
+    ("opbed-backend", "main", "phpstan"),
+    ("opbed-frontend", "main", "bun_tsc"),
+]
+
 PROJECT_REPOS: dict[str, list[tuple[str, str, str]]] = {
     "olie": OLIE_REPOS,
     "locav": LOCAV_REPOS,
     "televisao": TELEVISAO_REPOS,
+    "opbed": OPBED_REPOS,
 }
 
 # Host-card PHP container service name per project.
@@ -84,12 +90,14 @@ PHP_CONTAINER_SERVICE = {
     "olie": "app",
     "locav": "app",
     "televisao": "backend",
+    "opbed": "backend",
 }
 
 PHPSTAN_CONFIG = {
     "api-main": "phpstan.app.dist",
     "televisao-api": "phpstan.neon",
     "LocavApi": "phpstan.neon",
+    "opbed-backend": "phpstan.neon",
 }
 
 YARN_CMD = {
@@ -272,6 +280,36 @@ def run_phpstan(
         shutil.rmtree(cache, ignore_errors=True)
 
 
+def run_opbed_type_coverage(container: str, log_path: Path, res: dict[str, Any]) -> None:
+    """Type Coverage --min=100 depois do PHPStan no opbed-backend."""
+    argv = [
+        "docker", "exec", "-w", "/srv", container,
+        "./vendor/bin/pest", "--type-coverage", "--min=100", "--compact",
+    ]
+    extra = log_path.with_name(log_path.stem + "-type-coverage.log")
+    code = run_logged(argv, extra)
+    text = read_log(extra)
+    if code == 0:
+        res["tool"] = "phpstan+type-coverage"
+        return
+    if code in (125, 126, 127) or not container_running(container):
+        res.update(status="error", reason="ambiente: Type Coverage falhou (veja o log)", exit_code=code)
+        return
+    findings = list(res.get("findings") or [])
+    findings.append({
+        "file": "",
+        "line": None,
+        "code": "type-coverage",
+        "message": (text.strip().splitlines() or ["Type Coverage abaixo de 100%"])[-1],
+        "in_changeset": True,
+    })
+    res["findings"] = findings
+    res["status"] = "fail"
+    res["exit_code"] = code
+    res["tool"] = "phpstan+type-coverage"
+    res["reason"] = "Type Coverage abaixo de 100%"
+
+
 def run_bun_typecheck(
     kind: str,
     repo: Path,
@@ -362,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.project not in PROJECT_REPOS:
-        log(f"typecheck: projeto sem runners: {args.project} (olie|locav|televisao)")
+        log(f"typecheck: projeto sem runners: {args.project} (olie|locav|televisao|opbed)")
         return 1
     try:
         meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
@@ -421,6 +459,8 @@ def main(argv: list[str] | None = None) -> int:
         if kind == "phpstan":
             cfg = PHPSTAN_CONFIG.get(name, "phpstan.neon")
             run_phpstan(repo_dir, targets, container, log_path, res, paths, config=cfg)
+            if args.project == "opbed" and res.get("status") == "pass":
+                run_opbed_type_coverage(container, log_path, res)
         elif kind == "yarn":
             commands = [(pkg, YARN_CMD[pkg]) for pkg in targets]
             res["tool"] = "vue-tsc"

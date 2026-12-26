@@ -25,15 +25,11 @@ If tooling fails: stop, report, wait for `resolva` / `documente` / `resolva perm
 3. **Refactor** if needed; keep tests green.
 4. **Backend — Type Coverage** when production PHP changed: `./vendor/bin/pest --type-coverage --compact`; fill declarations; new contract → new **Red**.
 5. **PHPStan** on backend when PHP changed. New edge → new **Red**.
-6. Re-run the narrowest tests, then the full suite before hand-off.
+6. Re-run the narrowest tests, then the full suite (`php artisan test --compact --parallel --processes=<min(nproc,31)>`) before hand-off.
 
 ## 4. Hand off
 
-When `opbed-backend` `app/` changed → recommend `~/git/opbed/prompts/coverage-testing.md`, then `mutation-testing.md` (required; no auto-skip), then `pre-deploy.md`.
-
-Otherwise → recommend `~/git/opbed/prompts/pre-deploy.md`.
-
-After deploy, recommend `production-review.md` again for `{{ feature }}`.
+When the fix is green, tell the user to send **`i finished`** (funnel again). After deploy, recommend `production-review.md` for `{{ feature }}`.
 
 ### Chat commands
 

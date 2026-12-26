@@ -13,16 +13,16 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/project-card-manager"
 
 usage() {
     cat <<'EOF'
-workvm-host-card-gap — seed de gap analysis (host-card Olie/Locav/Televisão)
+workvm-host-card-gap — seed de gap analysis (host-card Olie/Locav/Televisão/Opbed)
 
-  workvm-host-card-gap --project olie|locav|televisao --code <CODE>
+  workvm-host-card-gap --project olie|locav|televisao|opbed --code <CODE>
 
 Saída:
   ~/.local/share/project-card-manager/gap/<project>/<CODE>/latest.json
   ~/.local/share/project-card-manager/gap/<project>/<CODE>/latest.md
   <project>/cards/<CODE>/gap-seed.md  (quando Card Spec existe)
 
-Requer: Open + Card Spec. Agente lê o artefato (test-gap-analysis.md).
+Requer: Open. Card Spec nos projetos com card. Agente lê o artefato (test-gap-analysis.md).
 EOF
 }
 
@@ -43,14 +43,14 @@ done
 
 project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')"
 case "$project" in
-    olie|locav|televisao) ;;
+    olie|locav|televisao|opbed) ;;
     *)
-        workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+        workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE>"
         exit 1
         ;;
 esac
 if [ -z "$code" ]; then
-    workvm_host_card_log "uso: --project olie|locav|televisao --code <CODE>"
+    workvm_host_card_log "uso: --project olie|locav|televisao|opbed --code <CODE>"
     exit 1
 fi
 
@@ -74,12 +74,20 @@ workvm_host_card_resolve_api_main "$project" "$id" || exit 1
 api_main="$WORKVM_HC_API_MAIN"
 
 # Card Spec dirs are UPPERCASE; cards.tsv / --code may be mixed case.
+# Opbed has no cards: seed still collects the change-set; requirements come
+# from {{ feature }} in chat, not a dump.
 card_git="${dir}/worktree/git"
 cards_default="$ROOT/${project}/cards"
-spec_dir="$(workvm_host_card_resolve_spec_dir "$code" \
-    "$card_git/${project}/cards" \
-    "$HOME/git/${project}/cards" \
-    "$cards_default")"
+if [ "$project" = "opbed" ]; then
+    spec_dir="$card_git/opbed"
+    [ -d "$spec_dir" ] || spec_dir="$HOME/git/opbed"
+    [ -d "$spec_dir" ] || spec_dir="$ROOT/opbed"
+else
+    spec_dir="$(workvm_host_card_resolve_spec_dir "$code" \
+        "$card_git/${project}/cards" \
+        "$HOME/git/${project}/cards" \
+        "$cards_default")"
+fi
 
 safe_code="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')"
 out_dir="$DATA_DIR/gap/$project/$safe_code"

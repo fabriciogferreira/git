@@ -49,7 +49,14 @@ Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 | `televisao-meet-core` | `bun test` | igual |
 | `televisao-*-e2e` | **Vitest** (`unit/`) + **Playwright** quando o front correspondente ou a suíte mudou. Vitest: Docker `node:22` + npm (`TELEVISAO_FRONT_ROOT` / `TELEVISAO_MEET_FRONT_ROOT=/fronts`). Agente: `workvm-host-card-front-unit --project televisao` | Vitest se `unit/` (ou front) mudou; Playwright se `*.spec.ts` mudou |
 
-Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV monta live),
+### Opbed
+
+| Repo | Runner (full) | Test Changed |
+| --- | --- | --- |
+| `opbed-backend` | Pest no `hc-<id>-backend-1` (`/srv`); full suite passa `--ci` **antes** de `--parallel` (artisan rejeita `--ci` depois de `--parallel`); **não** injeta `APP_ENV` / `CACHE_STORE` / `DB_DATABASE` | só `*Test.php` alterados |
+| `opbed-frontend` | `bun run lint` + `bun run test --run` + `bunx playwright install chromium` + Playwright no `hc-<id>-frontend-1`; `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` (imagem builda como root, compose roda como `HOST_UID`) | eslint / vitest related / specs alterados |
+
+Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV/Opbed monta live),
 usa `$GIT_ROOT/televisao/<repo>` — o mesmo fallback do `resolve_api_main`. Sem isso
 o gate fecha `empty` com `clone ausente no card` em segundos. Locav idem
 (`$GIT_ROOT/locav/<repo>`). E2E TV: cópia no meta do card quando existe; senão
@@ -86,5 +93,5 @@ os repos alterados verdes. `error` não é verde: avisar o usuário, não gravar
 
 1. Usuário: manager → **Tests** (ou **Test Changed** para smoke).
 2. Script grava o artefato; Pest verde faz upsert no ledger XDG (`sha:` tip).
-3. Re-run de **Tests** (modo full, todos os projetos): se o repo Pest da corrida full anterior já está `pass` e a árvore da API não mudou (tip + fingerprint do worktree), o Pest **não** roda de novo. O `repos[]` reaproveita `pass` com `reason` `já passou nesta árvore; Pest não reexecutado`. Os outros repos alterados continuam rodando. Force: `WORKVM_TESTS_FORCE_PEST=1`. **Test Changed** não reaproveita.
+3. Re-run de **Tests** (modo full, todos os projetos com runner Pest: olie, locav, televisao, opbed): se o repo Pest da corrida full anterior já está `pass` e a árvore da API não mudou (tip + fingerprint do worktree), o Pest **não** roda de novo. O `repos[]` reaproveita `pass` com `reason` `já passou nesta árvore; Pest não reexecutado`. Os outros repos alterados continuam rodando. Se o Pest rodar de novo, o log diz o motivo. Force: `WORKVM_TESTS_FORCE_PEST=1`. **Test Changed** não reaproveita.
 4. Agente: `pass` → docs + Pre-QA; `needs_work` → corrige `failures`/log; `error` → avisa o usuário (ambiente).

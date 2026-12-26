@@ -2,7 +2,7 @@
 
 Use when the change-set for `{{ feature }}` modified `~/git/opbed/opbed-backend` `app/**/*.php`. Measures **in-scope (diff) lines**, not suite Total %.
 
-**Must** use sandbox:
+**You do not measure.** The user runs manager **Coverage**. That uses the sandbox:
 
 ```bash
 ~/git/bin/workvm-sandbox create --name <id> --project opbed --profile tests --from-commit <tip>

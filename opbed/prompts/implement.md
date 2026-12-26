@@ -23,7 +23,7 @@ Do **not** create a feature branch or a pull request.
 ## 3. TDD
 
 1. Short plan: expected behavior, test files, production files.
-2. **Red:** write or update a behavioral test that fails for the right reason. Backend Pest/Artisan inside Docker `backend` (project Environment rules).
+2. **Red:** write or update a behavioral test that fails for the right reason. Backend Pest/Artisan inside Docker `backend` with `--parallel` (project Environment rules and **Agent test workers** in `workflow-policy.md`).
 3. **Green:** smallest production change that makes the test pass. Follow each repo’s `AGENTS.md` / `.ai/rules` / skills.
 4. **Refactor** if needed; keep tests green.
 5. **Backend — Type Coverage** (when `opbed-backend` production PHP changed):
@@ -43,7 +43,7 @@ docker compose exec backend vendor/bin/phpstan analyse --memory-limit=1G
 New edge from analysis → new **Red** first. Pure type error → fix and re-run PHPStan + tests.
 
 7. Frontend (if changed): follow that clone’s typecheck / tests after the same Red → Green rule.
-8. Re-run the narrow suite, then the full backend suite (`php artisan test --compact`) before hand-off.
+8. Re-run the narrow suite, then the full backend suite (`php artisan test --compact --parallel --processes=<min(nproc,31)>`) before hand-off.
 
 Do **not** implement production behavior without a prior red test (except an explicit user-requested throwaway spike).
 
@@ -51,14 +51,14 @@ Do **not** implement production behavior without a prior red test (except an exp
 
 When TDD is green and Type Coverage / PHPStan / suite pass:
 
-- If `opbed-backend` `app/` changed → recommend `~/git/opbed/prompts/coverage-testing.md`, then `mutation-testing.md` (required; no auto-skip).
-- Otherwise → recommend `~/git/opbed/prompts/pre-deploy.md`.
+- Tell the user the implementation is ready and to send **`i finished`**.
+- Do **not** start Gap / Coverage / Mutation until `i finished`.
 
-Do **not** commit or push unless the user asks, or unless they explicitly run `pre-deploy` / ask to ship.
+Do **not** commit or push. Manager **Finalize** does that at the end of the funnel.
 
 ### Chat commands
 
 | Command | Do this |
 | --- | --- |
-| `next prompt` | Run the next recommended prompt. |
+| `i finished` | Start `i-finished.md`. |
 | `try again` | Resume this prompt from the blocked step. |

@@ -25,6 +25,10 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(repo_targets("landing", ["app/pages/index.vue"]), ["typecheck"])
         self.assertEqual(repo_targets("websocket", ["README.md"]), [])
         self.assertEqual(repo_targets("api-main", ["tests/A.php"]), [])
+        self.assertEqual(repo_targets("opbed-backend", ["app/Foo.php"]), ["app/Foo.php"])
+        self.assertEqual(repo_targets("opbed-backend", ["README.md"]), [])
+        self.assertEqual(repo_targets("opbed-frontend", ["src/app/page.tsx"]), ["typecheck"])
+        self.assertEqual(repo_targets("opbed-frontend", ["README.md"]), [])
 
     def test_phpstan_and_tsc(self) -> None:
         payload = extract_json_object('note\n{"files":{"/var/www/html/app/Foo.php":{"messages":[{"message":"bad","line":4,"identifier":"argument.type"}]}},"errors":["boom"]}\n')

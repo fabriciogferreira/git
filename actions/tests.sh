@@ -16,6 +16,7 @@
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 
 . "$SCRIPT_DIR/lib/terminal.sh"
+. "$SCRIPT_DIR/lib/manager-projects.sh"
 
 MODE=full
 LABEL="Tests"
@@ -39,38 +40,49 @@ trap 'exit 143' TERM
 
 terminal_init
 
-if [ ! -f "$CARDS_FILE" ]; then
-    terminal_normal
-    printf "Nenhum card registrado.\n"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 0
-fi
-
-printf 'olie\nlocav\ntelevisao\nBack\n' > "$PROJECT_MENU"
+# Opbed não tem cards; o código padrão é o próprio projeto.
+printf 'olie\nlocav\ntelevisao\nopbed\nBack\n' > "$PROJECT_MENU"
 menu "$PROJECT_MENU" "$LABEL - Select project"
 PROJECT="$MENU_RESULT"
 [ "$PROJECT" = "Back" ] && exit 0
 
-awk -F '\t' -v project="$PROJECT" '
-    $1 == project && $2 != "" { print $2 }
-' "$CARDS_FILE" > "$CARD_MENU"
+if manager_project_has_cards "$PROJECT"; then
+    if [ ! -f "$CARDS_FILE" ]; then
+        terminal_normal
+        printf "Nenhum card registrado.\n"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 0
+    fi
 
-if [ ! -s "$CARD_MENU" ]; then
-    terminal_normal
-    printf "Nenhum card registrado para %s.\n" "$PROJECT"
-    printf "Pressione Enter para continuar."
-    read -r _
-    exit 0
+    awk -F '\t' -v project="$PROJECT" '
+        $1 == project && $2 != "" { print $2 }
+    ' "$CARDS_FILE" > "$CARD_MENU"
+
+    if [ ! -s "$CARD_MENU" ]; then
+        terminal_normal
+        printf "Nenhum card registrado para %s.\n" "$PROJECT"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 0
+    fi
+
+    printf 'Back\n' >> "$CARD_MENU"
+    menu "$CARD_MENU" "$LABEL - Select card"
+    CODE="$MENU_RESULT"
+    [ "$CODE" = "Back" ] && exit 0
+
+    # Mesmo código maiúsculo do Card Spec / cards.tsv do Open.
+    CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
+else
+    CODE=$(manager_project_default_code "$PROJECT") || {
+        terminal_normal
+        printf "Projeto sem Tests: %s\n" "$PROJECT"
+        printf "Pressione Enter para continuar."
+        read -r _
+        exit 1
+    }
 fi
-
-printf 'Back\n' >> "$CARD_MENU"
-menu "$CARD_MENU" "$LABEL - Select card"
-CODE="$MENU_RESULT"
-[ "$CODE" = "Back" ] && exit 0
-
-# Mesmo código maiúsculo do Card Spec / cards.tsv do Open.
-CODE=$(printf '%s' "$CODE" | tr '[:lower:]' '[:upper:]')
 SAFE_CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '_')
 ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/latest.json"
 [ "$MODE" = "changed" ] && ART_JSON="$DATA_DIR/tests/$PROJECT/$SAFE_CODE/changed.json"
