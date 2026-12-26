@@ -1,6 +1,6 @@
 # DOP-1291 — [Config IA] 1.14 Front da configuração de funil passa a usar as rotas REST e as rotas antigas ficam obsoletas
 
-_Dumped at 2026-12-21T19:52:24-03:00_
+_Dumped at 2026-12-26T14:40:55-03:00_
 
 Agent source of truth for board identity: [`project.slim.json`](./project.slim.json) (id, code, name, description, parent_id, children, current step, tags, docs form).
 
@@ -35,8 +35,8 @@ _N:N project ↔ funnel tag. Branch `grupo` uses tags whose `project_funnel_id` 
 
 ### [Olie] [Desenvolvimento] Documentação da api (`form_id` 762)
 
-- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): —
-- **Adicione informações sobre o que precisa ser atualizado** (`4164`): —
+- **Precisa atualizar a documentação do api-main no Postman?** (`4163`): Sim
+- **Adicione informações sobre o que precisa ser atualizado** (`4164`): Documentar as rotas REST de configuração de funil no management (`project-funnels` e nested: steps, tags, statuses, checklists, attachments, assistants, restrictions, blockings, reorder/archive/restore) e marcar as rotas legadas de save/get em lote como obsoletas na coleção Postman.
 
 ## Parent
 

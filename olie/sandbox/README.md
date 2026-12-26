@@ -54,7 +54,7 @@ falham mesmo com o binário na imagem.
 
 | Recurso | Como |
 | --- | --- |
-| Código | worktree sob `~/git/olie/.sandboxes/<id>/` (`api-main`, `olie-fronts`); `vendor` bind-mount da host-card (`SB_API_VENDOR`) |
+| Código | worktree sob `~/git/olie/.sandboxes/<id>/` (`api-main`, `olie-fronts`); `vendor` bind-mount do vendor do card (`SB_API_VENDOR` em `mut-<code>-*` / `cov-<code>-*`; fora da host-card, clone base) |
 | DB / Redis / Mongo | stack compartilhado `hc-olie-data` (mesmo dos host-cards); por sandbox: `api_sb_<id>` / `testing_sb_<id>`(+`_test_*`) + `REDIS_PREFIX`; `phpunit.xml` do worktree aponta para o testing próprio. Opt-out: `WORKVM_SANDBOX_SHARED_DATA=0` (volta instância slim por sandbox) |
 | Rede | bridge `sb-<id>_sb_net` + externa `hc-olie-data` (e2e **sem** `network_mode: host`) |
 | Portas host | só após `gui attach` (`compose.gui.yml`) |

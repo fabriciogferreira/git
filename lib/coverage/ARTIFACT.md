@@ -85,7 +85,7 @@ após o job):
    parseia Clover (fallback: tabela Pest legada). Opt-out texto:
    `WORKVM_COVERAGE_TEXT=1`.
 
-`--parallel` default: `nproc-1`, sem teto (igual Mutation; neste host nproc=32 → 31).
+`--parallel` default: `nproc-1`, sem teto (neste host nproc=32 → 31). Mutation usa `min(nproc-1, 22)`.
 Override explícito: `WORKVM_COVERAGE_PROCESSES=N`. Opt-out parallel: `=1`
 (mesmo temp/suite/source). Suite vazia: o driver aborta / descarta Clover;
 `score.py` marca `error` (`pest_suite_empty`) em vez de gaps fictícios.

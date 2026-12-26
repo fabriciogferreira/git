@@ -195,7 +195,8 @@ sandbox `mut-<code>-0`, sync + `PEST_TIA_LOCALLY=0`, KEEP_POOL=1.
 Escape host-card: `WORKVM_MUTATION_HOST_SERIAL=1` (sempre 1 `--class`/run).
 Sem baseline separado: o próprio `pest --mutate` roda a suíte inicial e não
 gera mutantes se o exit for ≠ 0. Suíte vermelha / infra / mutate incompleto
-→ score `blocked`.
+/ inject=0 / FQCN órfã / pack exit ≠ 0 → score `blocked`. Sem fallback
+automático 1 `--class` por run; o usuário corrige o erro e re-roda Mutation.
 
 **Default (PACK=1):** um único `pest --mutate`:
 
@@ -204,7 +205,7 @@ gera mutantes se o exit for ≠ 0. Suíte vermelha / infra / mutate incompleto
 2. `mutates(FQCN)` injetado **só no sandbox**, em **cada** via Pest da suíte
    (`lib/mutation/mutates_inject.py`; Pest `--mutate` sem `--path`/`--class`
    só corre `__pest_mutate_only`). Strip ao fim. **Não** commit no produto.
-3. `--covered-only --parallel` + `OMP_NUM_THREADS=nproc-1` (sandbox mem **15g**; nunca
+3. `--covered-only --parallel` + `OMP_NUM_THREADS=min(nproc-1, 22)` (sandbox mem **15g**; nunca
    `--processes=N`). Fan-out do log → `mutate/<via>/<FQCN>.log` para o score.
 4. Opt-out: `WORKVM_MUTATION_PACK=0` → legado 1 `--class` por run + dedupe
    `_by_class`. Multi-`--class` no mesmo pest continua **não** confiável.

@@ -99,6 +99,11 @@ PACKED_INCOMPLETE = """
 # exit=0 job=ok sandbox=mut-dop-1291-0 pack=1
 """
 
+PACKED_INJECT_ABORT = """
+pack inject incompleto (PHPUnit/órfãs); no --class fallback
+# exit=1 pack=1
+"""
+
 
 class MutationScoreWithoutBaselineTest(unittest.TestCase):
     def _repo(self, tmp: Path) -> Path:
@@ -217,6 +222,13 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             art, _ledger = self._artifact(Path(raw), PACKED_INCOMPLETE)
             self.assertEqual(art.files[0]["status"], "blocked")
+
+    def test_inject_abort_packed_log_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            art, _ledger = self._artifact(Path(raw), PACKED_INJECT_ABORT)
+            self.assertEqual(art.status, "needs_work")
+            self.assertEqual(art.files[0]["status"], "blocked")
+            self.assertIn("aborted", art.files[0]["notes"])
             self.assertNotEqual(art.status, "pass")
 
     def test_missing_packed_and_mutate_logs_is_blocked(self) -> None:
@@ -262,7 +274,7 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
             self.assertEqual(art.status, "pass")
             self.assertEqual(art.files[0]["result"], "100%")
 
-    def test_incomplete_packed_yields_to_class_fallback_logs(self) -> None:
+    def test_incomplete_packed_stays_blocked_even_with_class_logs(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             tmp = Path(raw)
             repo = self._repo(tmp)
@@ -284,8 +296,9 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
                 out_dir=tmp / "out",
                 update_ledger=False,
             )
-            self.assertEqual(art.status, "pass")
-            self.assertEqual(art.files[0]["result"], "100%")
+            self.assertEqual(art.status, "needs_work")
+            self.assertEqual(art.files[0]["status"], "blocked")
+            self.assertIn("incomplete", art.files[0]["notes"])
 
     def test_class_mutate_log_red_without_packed_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -318,7 +331,9 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
         self.assertIn("pack mutate", text)
         self.assertIn("inject incompleto (PHPUnit/órfãs)", text)
         self.assertIn('return "$mrc"', text)
-        self.assertIn("rm -f \"$run_dir/mutate/packed.log\"", text)
+        self.assertIn("pack falhou — sem fallback --class", text)
+        self.assertNotIn("fallback 1 --class/run", text)
+        self.assertNotIn('rm -f "$run_dir/mutate/packed.log"', text)
 
 
 if __name__ == "__main__":

@@ -287,7 +287,7 @@ elif [ "$use_sandbox_pool" -eq 1 ]; then
 
     # Temp phpunit: suite workvm-coverage (ParaTest = 1 path) + <source> só dos
     # app/*.php do batch (A1). Coverage via --coverage-clover (A2), sem tabela texto.
-    # Processos: nproc-1, sem teto (igual Mutation). Host nproc é a fonte.
+    # Processos: nproc-1, sem teto. Mutation usa min(nproc-1, 22). Host nproc é a fonte.
     # Override: WORKVM_COVERAGE_PROCESSES=N (=1 opt-out parallel).
     # Opt-out A1: WORKVM_COVERAGE_FULL_SOURCE=1. Opt-out A2 (texto): WORKVM_COVERAGE_TEXT=1.
     PHPUNIT_TEMP_PY="$(workvm_host_card_prefer_meta_file "$project" "$id" "lib/coverage/phpunit_temp.py" "$ROOT/lib/coverage/phpunit_temp.py")"

@@ -61,3 +61,8 @@ Artefato v1 (`skip_no_backend`, `tests[]` sem `repo`) está stale: re-rodar **Ga
 `bin/workvm-host-card-gap` usa `workvm_host_card_resolve_api_main` (igual Coverage/Mutation):
 clone do card em `worktree/<repo>` se existir, senão `$GIT_ROOT/<project>/<repo>`
 (`televisao-api` / `LocavApi`). Passa `--worktree` para o seed achar fronts e a suíte privada.
+
+Olie: se `olie-front-tests` (ou legado `olie-e2e`) for clone com `.git` próprio em
+`worktree/olie-front-tests` ou `worktree/git/olie/olie-front-tests`, o change-set
+sai desse clone (`unit/`, `tests/`). O meta `worktree/git` só entra no layout
+antigo em que a suíte ainda era pasta versionada, sem `.git` próprio.

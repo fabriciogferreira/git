@@ -11,8 +11,8 @@ these annotations to the product branch.
 
 PHPUnit-style *Test.php (no it/describe/beforeEach/test/covers) cannot host
 mutates(); those vias are skipped. An FQCN listed only on PHPUnit vias stays
-orphan (caller falls back to --class). Locav Feature suites are mostly PHPUnit
-— pack may inject 0 files; the host-card bin must fall back to --class.
+orphan (caller aborts the pack; score blocked). Locav Feature suites that are
+PHPUnit-only cannot pack — convert the via to Pest or opt in PACK=0.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def pest_vias_for_inject(
 
     When ``repo`` is set, vias without a Pest insert point are ignored so
     PHPUnit shells never become pack inject targets. If no Pest via lists an
-    FQCN, that FQCN is omitted (caller falls back to --class).
+    FQCN, that FQCN is omitted (caller aborts the pack).
     """
     pest_ok: dict[str, bool] = {}
     if repo is not None:
@@ -200,7 +200,7 @@ def apply_jobs_to_repo(repo: Path, jobs: list[dict]) -> dict[str, object]:
 
     if orphans:
         print(
-            "workvm-mutates-inject: orphan FQCNs (no Pest via; use --class fallback): "
+            "workvm-mutates-inject: orphan FQCNs (no Pest via; pack aborted): "
             + ", ".join(orphans[:12])
             + ("…" if len(orphans) > 12 else ""),
             file=sys.stderr,
@@ -288,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "inject":
         result = apply_jobs_to_repo(args.repo, jobs)
         print(json.dumps(result, ensure_ascii=False))
-        # Exit 0 even when injected is empty — caller decides --class fallback.
+        # Exit 0 even when injected is empty — caller aborts the pack.
         return 0
     if args.cmd == "strip":
         strip_jobs_from_repo(args.repo, [j.get("test") or "" for j in jobs])

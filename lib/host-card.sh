@@ -1886,7 +1886,7 @@ workvm_host_card_mutation_coverage_project_ok() {
     esac
 }
 
-# Legacy helper; Coverage/Mutation bins default to 1 sandbox (nproc-1 inside).
+# Legacy helper; Coverage/Mutation bins default to 1 sandbox (Coverage nproc-1; Mutation min(nproc-1, 22)).
 workvm_host_card_mutation_coverage_default_jobs() {
     : "$1"
     printf '%s\n' 1

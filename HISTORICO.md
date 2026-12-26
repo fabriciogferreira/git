@@ -1,5 +1,65 @@
 # Histórico
 
+## Mutation: teto default 22 processos (`min(nproc-1, 22)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **24** passou a suíte Coverage (62 testes, 1409 assertions) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) às 16:14, depois de ~1068/2546 marcas.
+- **por que é um problema:** o manager marca a via Coverage `blocked` sem log de mutante. Re-rodar com 24 processos volta a cair no OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **22** (`min(nproc-1, 22)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation: teto default 24 processos (`min(nproc-1, 24)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **25** passou a suíte Coverage (62 testes, 1409 assertions) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) às 16:06, depois de ~1026/2546 marcas.
+- **por que é um problema:** o manager marca a via Coverage `blocked` sem log de mutante. Re-rodar com 25 processos volta a cair no OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **24** (`min(nproc-1, 24)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation: teto default 25 processos (`min(nproc-1, 25)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **26** passou a suíte Coverage (62 testes, 1409 assertions) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) às 15:59, depois de ~1057/2546 marcas.
+- **por que é um problema:** o manager marca a via Coverage `blocked` sem log de mutante. Re-rodar com 26 processos volta a cair no OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **25** (`min(nproc-1, 25)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation: teto default 26 processos (`min(nproc-1, 26)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **27** passou a suíte Coverage (62 testes, 1409 assertions) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) às 15:51, depois de ~1051/2546 marcas.
+- **por que é um problema:** o manager marca a via Coverage `blocked` sem log de mutante. Re-rodar com 27 processos volta a cair no OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **26** (`min(nproc-1, 26)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation: teto default 27 processos (`min(nproc-1, 27)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **28** passou a suíte Coverage (61 e depois 62 testes) e o mutate ainda estourou o cgroup 15g (`exit=137`, `OOMKilled=true`) em duas medições seguidas (15:23 e 15:44). A medição das 15:35 com 28 processos tinha completado.
+- **por que é um problema:** o manager marca a via Coverage `blocked` sem log de mutante. Re-rodar com 28 processos volta a cair no OOM intermitente.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **27** (`min(nproc-1, 27)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Olie sandbox: mut/cov montam o vendor do card, não o da develop
+
+- **problema:** no DOP-1291 o packed Mutation de 2026-12-26 ficou `blocked` (`Tests: 2 failed`, sem `Mutations:`). `get-project-funnels` deu 500: `allowedFilters([...])` com `spatie/laravel-query-builder` **7.3.11** no sandbox. O card e o `composer.lock` estão em **6.4.4**. O Pest da host-card passou. Create do sandbox reescrevia `SB_API_VENDOR` para `~/git/olie/api-main/vendor`.
+- **por que é um problema:** remount manual do `.env` some no próximo create/recreate do pool. Coverage e Mutation voltam a medir contra o lock da develop.
+- **resolvido como:** `workvm_sandbox_olie_api_vendor` resolve `mut-<code>-*` / `cov-<code>-*` para `meta.json` `api_vendor` (fallback `…/<card>/vendor`). Card presente sem vendor aborta o create. Sandbox fora da host-card continua no clone base. Teste `lib/olie_sandbox_card_vendor_test.sh`. Policy em `workflow-policy/host.md`. Sessão DOP-1291.
+
+## Mutation: teto default 28 processos (`min(nproc-1, 28)`)
+
+- **problema:** no DOP-1291 o packed Mutation com teto **30** passou a suíte (884 testes) e o mutate ainda estourou o cgroup 15g (`exit=137`). Um worker PHP chegou a ~11,3 GiB RSS.
+- **por que é um problema:** o manager marca 16 vias `blocked` sem log de mutante. Re-rodar com 30 processos repete o OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **28** (`min(nproc-1, 28)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation: teto default 30 processos (`min(nproc-1, 30)`)
+
+- **problema:** no DOP-1291 o packed Mutation passou a suíte (884 testes) e o mutate com `nproc-1=31` estourou o cgroup 15g (`exit=137`). Um worker PHP chegou a ~11 GiB RSS.
+- **por que é um problema:** o manager marca 16 vias `blocked` sem log de mutante. Re-rodar com 31 processos repete o OOM.
+- **resolvido como:** `workvm_mutation_slot_processes` capa o default em **30** (`min(nproc-1, 30)`). Override `WORKVM_MUTATION_PROCESSES` permanece. Coverage segue `nproc-1` sem teto. Mem 15g inalterada. Docs ARTIFACT, ORCHESTRATION e prompts mutation/host dos três projetos. Teste `lib/tests/worker_defaults_test.sh`. Sessão DOP-1291.
+
+## Mutation pack: falha aborta; sem fallback `--class`
+
+- **problema:** no DOP-1291 o packed Mutation passou a suíte (884 testes) e o processo Pest caiu com SIGSEGV (exit 139) na geração de mutantes. O manager logou `pack falhou — fallback 1 --class/run` e passou a mutar classe a classe (~30–40s cada).
+- **por que é um problema:** o fallback automático troca um crash visível por dezenas de minutos de mutate serial. O usuário prefere o erro, corrige e re-roda o packed.
+- **resolvido como:** `bin/workvm-host-card-mutation` (olie/locav/televisao) deixa de cair para `--class` quando o pack falha ou o inject fica incompleto. Grava `packed.log` e o score marca `blocked`. `score.py` não cede mais um packed incompleto a logs `--class`. Opt-in explícito `WORKVM_MUTATION_PACK=0` / `HOST_SERIAL=1` continua 1 `--class` por run. Teste `lib/mutation/score_test.py`. Contrato em `lib/mutation/ARTIFACT.md` e prompts mutation dos três projetos. Sessão DOP-1291.
+
+## Gap: seed Olie ignorava o clone `olie-front-tests`
+
+- **problema:** no Gap do DOP-1291 o seed saiu `ready` com `olie-front-tests` em `clean, 0 path(s)` e `tests[]` só com Pest. A suíte do card estava na branch e tinha Vitest/Playwright de funil. `resolve_repo_dir` devolvia o meta `worktree/git`; o clone aninhado está no `.gitignore` (`olie/*`), então o change-set da suíte não aparecia.
+- **por que é um problema:** o agente julga o card sem os testes privados. Front parece sem cobertura, ou o Gap pede de novo um seed que continua vazio.
+- **resolvido como:** `lib/gap/seed.py` prefere o clone com `.git` em `worktree/olie-front-tests` ou `worktree/git/olie/olie-front-tests` (e o legado `olie-e2e`). Paths do clone entram relativos à suíte; o prefixo `olie/olie-front-tests/` fica só no layout antigo sem `.git` próprio. Teste `lib/gap/seed_test.py`. Contrato em `lib/gap/ARTIFACT.md`. Sessão DOP-1291.
+
 ## Olie: Open copiava vendor da develop para branch com lock antigo
 
 - **problema:** no Open do DOP-1140 o migrate e o mint do `E2E_AUTH_TOKEN` caíram com `Class "Intervention\Image\ImageServiceProvider" not found`. O clone do card está em `feature/DOP-1140-funnel-config-unified-api` com `intervention/image` 2.7.2; `prepare_olie_isolation` copiava o vendor da base (`~/git/olie/api-main`, lock da develop, image 4.4.4) e gravava o stamp da **base**. O `packages.php` do card ainda registrava o provider 2.7.2.

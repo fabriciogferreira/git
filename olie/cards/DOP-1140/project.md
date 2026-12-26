@@ -21,7 +21,8 @@ Faz a tela de configuração de funil gravar pelos mesmos serviços da API, mant
 
 ## Current funnel step
 
-- `1451` Corrigir (catalog: **Corrigir**)
+- `1452` QA/CR (catalog: **QA/CR**)
+
 
 ## Tags
 

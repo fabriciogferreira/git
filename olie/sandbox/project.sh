@@ -203,6 +203,49 @@ workvm_sandbox_olie_link_vendor() {
     fi
 }
 
+workvm_sandbox_olie_host_card_root() {
+    if declare -F workvm_host_card_root >/dev/null; then
+        workvm_host_card_root
+        return 0
+    fi
+    printf '%s\n' "${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
+}
+
+# Host-card pools mut-<code>-N / cov-<code>-N bind the card vendor (lock of
+# the card worktree). Base clone vendor follows develop and can drift
+# (Spatie 7 vs card 6 → allowedFilters([...]) TypeError, packed suite red).
+workvm_sandbox_olie_api_vendor() {
+    local id="$1"
+    local git_root base code card_id card_dir card_vendor
+    git_root="$(workvm_sandbox_git_root)"
+    base="${git_root}/olie/api-main/vendor"
+
+    if [[ "$id" =~ ^(mut|cov)-(.+)-[0-9]+$ ]]; then
+        code="${BASH_REMATCH[2]}"
+        card_id="olie-${code}"
+        card_dir="$(workvm_sandbox_olie_host_card_root)/olie/${card_id}"
+        if [ -f "${card_dir}/meta.json" ]; then
+            card_vendor="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('api_vendor') or '')" \
+                "${card_dir}/meta.json" 2>/dev/null || true)"
+        fi
+        card_vendor="${card_vendor:-${card_dir}/vendor}"
+        if [ -f "${card_vendor}/autoload.php" ]; then
+            printf '%s\n' "$card_vendor"
+            return 0
+        fi
+        if [ -d "$card_dir" ]; then
+            workvm_sandbox_log "vendor do card ausente: ${card_vendor} (rode ensure)"
+            return 1
+        fi
+    fi
+
+    if [ ! -f "${base}/autoload.php" ]; then
+        workvm_sandbox_log "vendor ausente em ${base} (rode composer na host-card)"
+        return 1
+    fi
+    printf '%s\n' "$base"
+}
+
 # Patch phpunit.xml do worktree: Pest usa DB_DATABASE=testing por default;
 # no shared MySQL cada sandbox precisa de testing_sb_<id> (+ _test_N).
 # force="true": o compose injeta DB_DATABASE=api_sb_* no ambiente do
@@ -458,11 +501,7 @@ workvm_sandbox_project_render_compose() {
     pname="$(workvm_sandbox_container_project_name "$id")"
     local git_root api_vendor
     git_root="$(workvm_sandbox_git_root)"
-    api_vendor="${git_root}/olie/api-main/vendor"
-    if [ ! -f "${api_vendor}/autoload.php" ]; then
-        workvm_sandbox_log "vendor ausente em ${api_vendor} (rode composer na host-card)"
-        return 1
-    fi
+    api_vendor="$(workvm_sandbox_olie_api_vendor "$id")" || return 1
 
     {
         printf 'COMPOSE_PROJECT_NAME=%s\n' "$pname"

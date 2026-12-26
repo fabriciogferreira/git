@@ -165,9 +165,24 @@ def resolve_repo_dir(
     if name == api_name:
         return api_main
     if kind == "e2e":
+        # Clone privado com .git próprio (host-card). O meta ignora olie/*.
+        for cand in (
+            worktree / "olie-front-tests",
+            worktree / "olie-e2e",
+            worktree / "git" / "olie" / "olie-front-tests",
+            worktree / "git" / "olie" / "olie-e2e",
+        ):
+            if has_git(cand):
+                return cand
         card_git = worktree / "git"
         if has_git(card_git):
             return card_git
+        for cand in (
+            git_root() / "olie" / "olie-front-tests",
+            git_root() / "olie" / "olie-e2e",
+        ):
+            if has_git(cand):
+                return cand
         live = git_root()
         if has_git(live):
             return live
@@ -259,6 +274,8 @@ def is_change_set_test(kind: str, rel: str) -> bool:
 
 def test_file_root(repo: Path, kind: str, prefixes: tuple[str, ...]) -> Path:
     if kind == "e2e" and prefixes:
+        if (repo / "playwright.config.ts").is_file() or (repo / "unit").is_dir():
+            return repo
         for pref in prefixes:
             cand = repo / pref.rstrip("/")
             if cand.is_dir():
@@ -458,8 +475,11 @@ def collect_repos(
     for name, base, kind in table:
         repo = resolve_repo_dir(project, worktree, api_main, name, kind)
         prefixes = suite_prefixes(project, name, kind)
+        suite_clone = kind == "e2e" and has_git(repo) and (
+            (repo / "playwright.config.ts").is_file() or (repo / "unit").is_dir()
+        )
         changed = repo_changed_paths(
-            repo, base, prefixes, meta_suite=(kind == "e2e")
+            repo, base, prefixes, meta_suite=(kind == "e2e" and not suite_clone)
         )
         pest_tests: list[str] = []
         if kind == "pest" and repo.is_dir():

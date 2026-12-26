@@ -34,16 +34,17 @@ workvm-host-card-mutation — medir mutation do change-set (olie|locav|televisao
 
   Default: um sandbox mut-<code>-0 (WORKVM_MUTATION_JOBS|1). Mutate empacotado
   (suite workvm-mutation + mutates() no sandbox + pest --mutate --parallel,
-  nproc-1). Pest já roda a suíte inicial e não muta se ela falhar —
+  min(nproc-1, 22)). Pest já roda a suíte inicial e não muta se ela falhar —
   sem baseline separado por *Test.php. Via PHPUnit / inject=0 / FQCN órfã
-  aborta o pack e cai para 1 --class por run. Opt-out pack:
-  WORKVM_MUTATION_PACK=0 (volta a 1 --class por run). Override processos:
+  ou pack com exit ≠ 0 aborta a medição (score blocked); sem fallback
+  1 --class por run. Opt-out pack explícito:
+  WORKVM_MUTATION_PACK=0 (1 --class por run). Override processos:
   WORKVM_MUTATION_PROCESSES. Pool vivo (KEEP_POOL=1). Escape serial no
   host-card: WORKVM_MUTATION_HOST_SERIAL=1 (sempre --class; sem inject).
   WORKVM_MUTATION_SANDBOX_IDS=… reusa pool externo. PEST_TIA_LOCALLY=0.
   Sync --repo = api-main|LocavApi|televisao-api. Sync skip quando tip já
   stamped e api-main clean. Sandbox mutation: mem 15g (WORKVM_MUTATION_MEM),
-  sem teto de CPU/processos.
+  processos min(nproc-1, 22).
 
 Saída:
   ~/.local/share/project-card-manager/mutation/<project>/<CODE>/latest.json
@@ -272,8 +273,8 @@ export -f workvm_mutation_sync_if_needed
 export -f workvm_host_card_log
 export api_main api_repo
 
-# Processos do `pest --mutate --parallel`: nproc-1, sem teto.
-# OOM do host fica no mem_limit 15g do container (WORKVM_MUTATION_MEM).
+# Processos do `pest --mutate --parallel`: min(nproc-1, 22).
+# Teto 22: packed mutate com 24 workers ainda estourou o cgroup 15g (OOM 137).
 # Override: WORKVM_MUTATION_PROCESSES=N (=1 → serial). Host nproc é a fonte.
 workvm_mutation_slot_processes() {
     local sid="$1" n host_n
@@ -297,6 +298,9 @@ workvm_mutation_slot_processes() {
         n=$((host_n - 1))
     else
         n=1
+    fi
+    if [ "$n" -gt 22 ]; then
+        n=22
     fi
     printf '%s\n' "$n"
 }
@@ -427,7 +431,7 @@ PY
         >"$run_dir/mutate/packed.inject.json"
 
     # PHPUnit não hospeda mutates(); inject=0 ou FQCN órfã → pack não muta.
-    # Caller cai para 1 --class por run (Pest aceita PHPUnit com --class).
+    # Sem fallback --class: o caller deixa o score blocked e o usuário re-roda.
     if ! python3 - "$run_dir/mutate/packed.inject.json" <<'PY'
 import json, sys
 from pathlib import Path
@@ -444,6 +448,8 @@ PY
         python3 "$MUTATES_INJECT_PY" strip \
             --repo "$repo_host" \
             --jobs-json "$jobs_json" 2>/dev/null || true
+        printf 'pack inject incompleto (PHPUnit/órfãs); no --class fallback\n# exit=1 pack=1\n' \
+            >"$packed_log"
         return 1
     fi
 
@@ -652,17 +658,11 @@ if [ "$use_sandbox_pool" -eq 1 ]; then
         # Sync de novo: inject é no sandbox; tip stamp pode estar dirty.
         workvm_mutation_sync_if_needed "$pack_sid" "$tip" || true
         if ! workvm_mutation_run_packed_on_sandbox "$pack_sid"; then
-            workvm_host_card_log "pack falhou — fallback 1 --class/run no slot $pack_sid"
-            # Score prefere packed.log; um pack incompleto bloquearia o --class.
-            rm -f "$run_dir/mutate/packed.log"
-            i=0
-            while [ "$i" -lt "$job_count" ]; do
-                test_path="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['test'])")"
-                safe="$(python3 -c "import json;print(json.load(open('$jobs_json'))[$i]['safe'])")"
-                class_csv="$(python3 -c "import json;print(','.join(json.load(open('$jobs_json'))[$i]['classes']))")"
-                workvm_mutation_run_classes_on_sandbox "$pack_sid" "$test_path" "$safe" "$class_csv"
-                i=$((i + 1))
-            done
+            workvm_host_card_log "pack falhou — sem fallback --class; corrija o erro e re-rode Mutation"
+            if [ ! -f "$run_dir/mutate/packed.log" ]; then
+                printf 'pack failed; no --class fallback\n# exit=1 pack=1\n' \
+                    >"$run_dir/mutate/packed.log"
+            fi
         fi
     fi
 

@@ -170,6 +170,70 @@ class GapSeedTest(unittest.TestCase):
             self.assertEqual(dumped["status"], "ready")
             self.assertTrue(any(t.get("repo") == "olie-front-tests" for t in dumped["tests"]))
 
+    def test_olie_collects_nested_private_suite_clone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "worktree"
+            api = wt / "api-main"
+            meta = wt / "git"
+            suite = meta / "olie" / "olie-front-tests"
+            spec = meta / "olie" / "cards" / "DOP-4"
+            out = root / "out"
+
+            _init_repo(api, "develop")
+            _init_repo(meta, "main")
+            _write(meta / ".gitignore", "olie/*\n")
+            spec.mkdir(parents=True)
+            _write(spec / "project.md", "# DOP-4\nSave funnel via REST.\n")
+
+            _init_repo(suite, "main")
+            _write(suite / "playwright.config.ts", "export default {}\n")
+            _git(suite, "add", "playwright.config.ts")
+            _git(suite, "commit", "-m", "suite base")
+            _git(suite, "checkout", "-b", "feature/DOP-4")
+            _write(
+                suite / "unit" / "funnelSaveRest.test.ts",
+                "describe('funnelSaveRest', () => {\n"
+                "  it('posts nested steps', () => {})\n"
+                "})\n",
+            )
+            _write(
+                suite / "tests" / "features" / "funnel.spec.ts",
+                "test.describe('funnel rest', () => {\n"
+                "  test('creates nested funnel', async () => {})\n"
+                "})\n",
+            )
+            _git(suite, "add", "unit/funnelSaveRest.test.ts", "tests/features/funnel.spec.ts")
+            _git(suite, "commit", "-m", "funnel tests")
+
+            data = seed.build(
+                project="olie",
+                code="DOP-4",
+                api_main=api,
+                spec_dir=spec,
+                out_dir=out,
+                worktree=wt,
+            )
+
+            self.assertEqual(data["status"], "ready")
+            repos = {r["name"]: r for r in data["repos"]}
+            self.assertGreater(repos["olie-front-tests"]["changed_count"], 0)
+            self.assertEqual(repos["olie-front-tests"]["root"], str(suite))
+
+            by_repo: dict[str, list] = {}
+            for item in data["tests"]:
+                by_repo.setdefault(item["repo"], []).append(item)
+            suite_paths = {t["path"] for t in by_repo["olie-front-tests"]}
+            self.assertIn("unit/funnelSaveRest.test.ts", suite_paths)
+            self.assertIn("tests/features/funnel.spec.ts", suite_paths)
+            titles = {
+                title["title"]
+                for item in by_repo["olie-front-tests"]
+                for title in item["titles"]
+            }
+            self.assertIn("posts nested steps", titles)
+            self.assertIn("creates nested funnel", titles)
+
     def test_backend_pest_still_listed_with_repo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

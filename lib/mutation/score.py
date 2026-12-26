@@ -210,6 +210,13 @@ def suite_gate(log: str) -> tuple[str, str, str] | None:
             "Do not edit tests — re-run Mutation in the manager "
             "(create/ensure reclaim foreign mut/cov warm pools).",
         )
+    if re.search(r"inject incompleto|pack failed|pack aborted", clean, re.I):
+        return (
+            "blocked",
+            "packed mutate aborted",
+            "Packed mutate aborted (inject/PHPUnit/crash). Fix the error "
+            "and re-run Mutation; there is no --class fallback.",
+        )
     if re.search(r"No tests found", clean, re.I):
         return ("empty", "no tests in file", "")
     initial = initial_suite_text(clean)
@@ -360,24 +367,6 @@ def score_test_file(
     sha = item.get("sha") or ""
 
     gate_log = suite_log
-    if gate_log and mutate_logs:
-        packed_gate = suite_gate(gate_log)
-        packed_incomplete = bool(
-            packed_gate
-            and packed_gate[0] == "blocked"
-            and "incomplete" in packed_gate[1]
-        )
-        if packed_incomplete:
-            for c in classes:
-                fqcn = c["fqcn"]
-                candidate = (
-                    mutate_logs.get(fqcn)
-                    or mutate_logs.get(fqcn.replace("\\", "_"))
-                    or ""
-                )
-                if candidate and mutation_phase_started(strip_ansi(candidate)):
-                    gate_log = candidate
-                    break
     if not gate_log:
         for c in classes:
             fqcn = c["fqcn"]
