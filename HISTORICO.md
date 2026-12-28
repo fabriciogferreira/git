@@ -1,5 +1,17 @@
 # Histórico
 
+## Ledger-upsert recusava `--project opbed`
+
+- **problema:** no drain de Mutation do Opbed, os equivalentes do `UserUpdateTest` precisavam ir para o ledger XDG via `ledger-upsert`. `lib/ledger/upsert_rows.py` só aceitava `olie|locav|televisao`, e o bridge systemd ainda executa `~/git/bin/workvm-host-card-agent-bridge` (`~/git/lib/ledger/upsert_rows.py`). O `agent-host` saía com `invalid choice: 'opbed'`.
+- **por que é um problema:** o score só faz `skip_sha` de `equivalent` com `sha:` batendo. Sem a linha no ledger, o próximo Mutation remede o `UserUpdateTest` e os quatro mutantes HTTP-equivalentes voltam como fail. O agente não pode `Path.write` o ledger XDG.
+- **resolvido como:** no worktree meta do card, `ALLOWED_PROJECTS` e o help do `agent-host` passam a incluir `opbed`. A linha `equivalent` foi gravada com o binário do worktree (`bin/workvm-host-card-ledger-upsert`), porque o bridge vivo continua no clone `~/git`. `lib/mutation/ARTIFACT.md` lista `opbed` nos ledgers de Mutation.
+
+## Mutation: source estreito omitia classes de covers() e o pack abortava
+
+- **problema:** no Opbed o manager **Mutation** saiu `needs_work` / `blocked` nas duas Vias. O packed log tinha 22 passed, 306 warnings e exit 1, sem linha `Mutations`/`Score`. `UserUpdateTest` declara `covers(UserController, UserService, UserUpdateRequest)`; o phpunit temp da Mutation estreita `<source>` só aos `app/*.php` do change-set (`UserUpdateRequest` + `UserConfigForeignKeyService`). Controller e Service ficam fora do source, o PHPUnit marca `covers()` como alvo inválido, o Pest trata warning como falha da suíte inicial e não muta.
+- **por que é um problema:** o Coverage já unia as classes de `covers()` ao source estreito; a Mutation não. Qualquer Feature que cubra Controller + Service além do arquivo do lote derruba o pack. Re-rodar Mutation repetia o mesmo bloqueio. Sem `Mutations`/`Score` o score marca `blocked`, nunca 100%.
+- **resolvido como:** `lib/mutation/phpunit_temp.py` passa a unir os arquivos de `covers()` das Vias ao `<source>` estreito, igual ao Coverage. Teste `test_narrow_source_includes_covers_targets_from_via` em `lib/mutation/phpunit_temp_test.py`. Docs: `lib/mutation/ARTIFACT.md` e `lib/coverage/ARTIFACT.md`.
+
 ## Tests: pular Pest já verde em todos os projetos
 
 - **problema:** o manager **Tests** reexecutava o Pest depois de um `pass` quando o re-run era para o front ainda vermelho. A regra tinha sido documentada no Olie; o Opbed (e qualquer projeto novo) precisava do mesmo skip.

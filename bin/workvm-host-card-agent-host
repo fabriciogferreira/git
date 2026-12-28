@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
 uso: workvm-host-card-agent-host --project <…> --code <CODE> [--timeout N] -- <verb> [args…]
 
 Verbs allowlisted no bridge:
-  ledger-upsert --project <olie|locav|televisao> --kind <mutation|coverage|pest> --rows-file <path>
+  ledger-upsert --project <olie|locav|televisao|opbed> --kind <mutation|coverage|pest> --rows-file <path>
 EOF
             exit 0
             ;;

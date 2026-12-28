@@ -79,7 +79,9 @@ após o job):
 1. Suite `workvm-coverage` com os `*Test.php` do batch — ParaTest aceita **1**
    path; packing precisa disso para `--parallel`.
 2. `<source>` estreito aos `app/*.php` do batch (`batch-N.apps`) — evita dump de
-   todo `app/` (A1). Opt-out: `WORKVM_COVERAGE_FULL_SOURCE=1`.
+   todo `app/` (A1). Opt-out: `WORKVM_COVERAGE_FULL_SOURCE=1`. O source também
+   inclui os arquivos das classes declaradas em `covers()` nas Vias; senão o
+   PHPUnit marca warning e o Clover sai 0%.
 3. Coverage via `--coverage-clover=.workvm-coverage-clover.xml` (A2) — sem tabela
    texto no stdout. O driver copia para `pest/batch-N.clover.xml`; `score.py`
    parseia Clover (fallback: tabela Pest legada). Opt-out texto:

@@ -88,6 +88,41 @@ class WriteCoveragePhpunitTest(unittest.TestCase):
             mod.write_coverage_phpunit(src, dest, ["tests/Feature/FooTest.php"], [])
             self.assertIn("<directory>app</directory>", dest.read_text(encoding="utf-8"))
 
+    def test_narrow_source_includes_covers_targets_from_via(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "phpunit.xml"
+            dest = root / "out.xml"
+            src.write_text(SAMPLE, encoding="utf-8")
+            via = root / "tests/Feature/FooTest.php"
+            via.parent.mkdir(parents=True)
+            via.write_text(
+                "<?php\n"
+                "use App\\Http\\Controllers\\FooController;\n"
+                "use App\\Services\\FooService;\n"
+                "covers(FooController::class, FooService::class);\n",
+                encoding="utf-8",
+            )
+            controller = root / "app/Http/Controllers/FooController.php"
+            service = root / "app/Services/FooService.php"
+            controller.parent.mkdir(parents=True)
+            service.parent.mkdir(parents=True)
+            controller.write_text("<?php\n", encoding="utf-8")
+            service.write_text("<?php\n", encoding="utf-8")
+            request = root / "app/Http/Requests/FooRequest.php"
+            request.parent.mkdir(parents=True)
+            request.write_text("<?php\n", encoding="utf-8")
+            mod.write_coverage_phpunit(
+                src,
+                dest,
+                ["tests/Feature/FooTest.php"],
+                ["app/Http/Requests/FooRequest.php"],
+            )
+            text = dest.read_text(encoding="utf-8")
+            self.assertIn("<file>app/Http/Requests/FooRequest.php</file>", text)
+            self.assertIn("<file>app/Http/Controllers/FooController.php</file>", text)
+            self.assertIn("<file>app/Services/FooService.php</file>", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,7 @@ COVERAGE_ROW_RE = re.compile(
 )
 RAW_PCT_RE = re.compile(r"^\d+(?:\.\d+)?%$")
 
-ALLOWED_PROJECTS = ("olie", "locav", "televisao")
+ALLOWED_PROJECTS = ("olie", "locav", "televisao", "opbed")
 ALLOWED_KINDS = ("mutation", "coverage", "pest")
 
 
