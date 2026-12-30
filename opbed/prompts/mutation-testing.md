@@ -54,6 +54,13 @@ Baseline flake (DB lock / one-off crash): retry once on the same slot. Stable re
 
 Score **in-scope** only. Kill killables by tightening tests (not production). Remaining behavior-preserving → `equivalent` + mutation id. Prefer ≤1 re-mutate per `--class` after real assert changes.
 
+When a mutant is behavior-preserving, write the ledger row in the card workspace and upsert it. Do not `Path.write` the XDG ledger:
+
+```bash
+~/git/bin/workvm-host-card-agent-host --project opbed --code opbed -- \
+  ledger-upsert --project opbed --kind mutation --rows-file <path-in-workspace>
+```
+
 When the change-set mutation stack is done → manager **Tests**, then `tests-parallel.md`.
 
 On explicit `skip mutation` → record skip in `mutation-ledger.md`, then manager **Tests**.

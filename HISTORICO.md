@@ -1,5 +1,11 @@
 # Histórico
 
+## Ledger-upsert do Opbed dependia do clone `~/git` atrasado
+
+- **problema:** depois de `ffd242d` já estar em `origin/main` com `ALLOWED_PROJECTS` incluindo `opbed`, o Mutation drain do Opbed ainda falhou o `agent-host` com `invalid choice: 'opbed'`. O systemd executa `~/git/bin/workvm-host-card-agent-bridge`, e `~/git` estava em `bbb0dc5` (atrás 1) com alterações locais em `opbed/sandbox/*`. `git pull --ff-only` recusou por rebase + dirty; o upsert vivo continuou o allowlist antigo.
+- **por que é um problema:** o equivalente L156 de `UserConfigTransactionSideServiceNormalizeTest` não entra no ledger, o próximo Mutation remede o arquivo, e o funil para. Um worktree atualizado não adianta enquanto o bridge lê só `~/git`.
+- **resolvido como:** `git pull --ff-only --no-rebase` em `~/git` (runtime, dirty sem overlap). `agent-host` tenta o `ledger-upsert` do clone que o invocou antes do bridge. O bridge prefere `worktree/git` do card quando esse bin existe. Teste `lib/ledger/upsert_rows_test.py`. Prompt `opbed/prompts/mutation-testing.md`. `lib/coverage/ARTIFACT.md` lista `opbed` no ledger de coverage.
+
 ## Ledger-upsert recusava `--project opbed`
 
 - **problema:** no drain de Mutation do Opbed, os equivalentes do `UserUpdateTest` precisavam ir para o ledger XDG via `ledger-upsert`. `lib/ledger/upsert_rows.py` só aceitava `olie|locav|televisao`, e o bridge systemd ainda executa `~/git/bin/workvm-host-card-agent-bridge` (`~/git/lib/ledger/upsert_rows.py`). O `agent-host` saía com `invalid choice: 'opbed'`.

@@ -3,7 +3,11 @@
 # Problema: Shell do agente com footer SANDBOXING (mesmo após all) não escreve
 # XDG ledgers / paths fora do workspace — Mutation equivalent ficava preso.
 # Allowlist no bridge: só verbs conhecidos (hoje: ledger-upsert).
+# ledger-upsert corre primeiro o bin deste clone (worktree do card). O bridge
+# systemd executa ~/git; se esse clone estiver atrás, o worktree ainda grava.
 set -euo pipefail
+
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 project="" code="" timeout_sec=120
 argv=()
@@ -45,6 +49,22 @@ dir="${root}/${project}/${id}/worktree/git"
 if [ ! -d "$dir" ]; then
     dir="${root}/${project}/${id}"
     mkdir -p "$dir"
+fi
+
+if [ "${argv[0]}" = "ledger-upsert" ]; then
+    upsert_bin="${SCRIPT_ROOT}/bin/workvm-host-card-ledger-upsert"
+    if [ -f "$upsert_bin" ]; then
+        set +e
+        local_out="$("$upsert_bin" "${argv[@]:1}" 2>&1)"
+        local_rc=$?
+        set -e
+        if [ "$local_rc" -eq 0 ]; then
+            printf '%s\n' "$local_out"
+            exit 0
+        fi
+        printf '%s\n' "$local_out" >&2
+        echo "workvm-host-card-agent-host: upsert local falhou (rc=${local_rc}); tentando bridge" >&2
+    fi
 fi
 
 req="${dir}/.workvm-agent-host-request.json"

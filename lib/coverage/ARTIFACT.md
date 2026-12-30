@@ -95,7 +95,7 @@ Override explícito: `WORKVM_COVERAGE_PROCESSES=N`. Opt-out parallel: `=1`
 ## Fluxo
 
 1. Usuário: manager → **Coverage** (projeto + card). Replay sem skip/ratchet: `--ignore-ledger` ou `WORKVM_IGNORE_LEDGER=1`.
-2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/coverage-ledger.md` (`olie`|`locav`|`televisao`).
+2. Script grava `latest.json` / `latest.md` e atualiza linhas **pass** em `${XDG_DATA_HOME:-~/.local/share}/project-card-manager/ledgers/<project>/coverage-ledger.md` (`olie`|`locav`|`televisao`|`opbed`).
 3. Usuário cola o path (ou pede “olha o coverage”) no chat.
 4. Agente: se `status=pass|empty` → ok; se `needs_work` → implementa só `agent_action` nos testes; se `error` → **não** implementa nada (a medição não rodou), mostra `error` ao usuário e pede Coverage de novo; **não** sobe sandbox nem roda Pest.
 5. Usuário re-roda Coverage no manager até `pass`.

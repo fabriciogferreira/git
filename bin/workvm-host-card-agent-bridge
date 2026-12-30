@@ -354,12 +354,18 @@ PY
 
     case "$verb" in
         "$HOST_VERBS_LEDGER_UPSERT")
-            if [ ! -x "$ROOT/bin/workvm-host-card-ledger-upsert" ]; then
-                chmod +x "$ROOT/bin/workvm-host-card-ledger-upsert" || true
+            slug="$(printf '%s' "$code" | tr '[:upper:]' '[:lower:]')"
+            card_upsert="${HOST_CARD_ROOT}/${project}/${project}-${slug}/worktree/git/bin/workvm-host-card-ledger-upsert"
+            upsert_bin="$ROOT/bin/workvm-host-card-ledger-upsert"
+            if [ -f "$card_upsert" ]; then
+                upsert_bin="$card_upsert"
+            fi
+            if [ ! -x "$upsert_bin" ]; then
+                chmod +x "$upsert_bin" || true
             fi
             set +e
             timeout --signal=TERM --kill-after=10 "${timeout_sec}" \
-                "$ROOT/bin/workvm-host-card-ledger-upsert" "${cmd_argv[@]:1}" \
+                "$upsert_bin" "${cmd_argv[@]:1}" \
                 >"${result}.log" 2>&1
             rc=$?
             set -e
