@@ -55,4 +55,13 @@ workvm_host_card_silence_meta_clone_always_apply "$tmp" olie
 test -f "${tmp}/worktree/git/.cursor/rules/olie.mdc"
 grep -q 'Olie keep body' "${tmp}/worktree/git/.cursor/rules/olie.mdc"
 
+# Opbed keeps card meta alwaysApply (path rule must load in the host-card chat).
+printf '%s\n' '{"project":"opbed","code":"opbed"}' >"${tmp}/meta.json"
+mkdir -p "${tmp}/worktree/git/.cursor/rules.hostcard-hidden"
+mv "${tmp}/worktree/git/.cursor/rules/olie.mdc" \
+    "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/olie.mdc"
+workvm_host_card_silence_meta_clone_always_apply "$tmp" opbed
+test -f "${tmp}/worktree/git/.cursor/rules/olie.mdc"
+test ! -f "${tmp}/worktree/git/.cursor/rules.hostcard-hidden/olie.mdc"
+
 echo "ok host_card_meta_rules_dedupe_test"

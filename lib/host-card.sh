@@ -970,9 +970,12 @@ workvm_host_card_silence_meta_clone_always_apply() {
         project="$(python3 -c "import json;print(json.load(open('${dir}/meta.json')).get('project') or '')" 2>/dev/null || true)"
     fi
     case "$project" in
-        olie | locav | televisao | "")
-            # Product clones sit under worktree/; ~/git is not a parent-walk root.
-            # Restore rules a previous shared-clone ensure may have hidden.
+        olie | locav | televisao | opbed | "")
+            # Product clones sit under worktree/ (Olie/Locav/TV) or the card
+            # workspace still needs alwaysApply on `git/`. Restore rules a
+            # previous shared-clone ensure may have hidden — Opbed included:
+            # hiding them left host-card-meta-repo-path unloaded and agents
+            # wrote bare ~/git.
             workvm_host_card_restore_meta_clone_always_apply "$dir" || true
             return 0
             ;;

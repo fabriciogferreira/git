@@ -1,0 +1,63 @@
+---
+description: >-
+  Host-card — writes only under this workspace; never bare ~/git; do not
+  seek approval for in-workspace edits
+alwaysApply: true
+---
+
+# Host-card: never edit bare `~/git`
+
+This window is a **host-card** workspace. Meta-repo root = workspace folder
+**`git`** (`…/host-cards/<id>/worktree/git`). Product code = the workspace
+product folders (`opbed-backend`, `opbed-frontend`, …). The live checkout
+`~/git` is the login clone, not this window’s write target.
+
+Writes stay in **this workspace’s git repos**. Bare `~/git` is out of bounds.
+
+## Always
+
+- Create/update/delete versioned files **only** under workspace roots:
+  - meta: `git/` (`opbed/sandbox/`, `opbed/prompts/`, `.cursor/rules`,
+    `HISTORICO.md`, `bin/`, `lib/`, …)
+  - product: the workspace product folders
+- When a prompt, compose comment, or earlier turn says `~/git/...`, **resolve**
+  to the same relative path under workspace `git/` (meta) or the workspace
+  product folder. Do not follow the `~/git` path.
+- Edits **inside** any workspace folder: just write. Do **not** request
+  `required_permissions` / “all” / outside-sandbox approval merely because the
+  path looks like a git repo. In-workspace = in bounds.
+
+## Never (unless the user asks explicitly in that message)
+
+- Do **not** edit bare `~/git/...` or `/home/fabricio/git/...` outside the
+  workspace roots — even if writable, even to “mirror” a fix, even to keep
+  live `~/git` aligned, even for `compose.host.yml` / bins / rules /
+  `HISTORICO.md` / `lib/mutation/`.
+- Do **not** “sync both” (`~/git` + workspace). One write target: the open
+  workspace.
+- Do **not** `cp` / `rsync` / copy workspace edits into `~/git` after the fact.
+  `prefer_meta_file` already loads the card `git/` on the next manager run.
+- Do **not** open a permission prompt by targeting `~/git` first and then
+  falling back. Choose the workspace path from the start.
+
+## Exception
+
+- Touch bare `~/git` **only** when the user **explicitly** asks to edit `~/git`
+  (or the live checkout) in that message.
+
+## Still OK
+
+- **Run** `~/git/bin/workvm-sandbox`, `workvm-host-card`, compose that expect
+  `GIT_ROOT=~/git` (execute ≠ edit).
+- **`git -C ~/git pull --ff-only`** after a meta push from the card clone
+  (runtime sync only — not an invite to edit there).
+
+## If a previous turn wrote `~/git`
+
+Copy those edits into the matching workspace path, then stop. Do not keep
+writing `~/git` to undo or re-sync unless the user explicitly asks.
+
+## Commit / push meta
+
+Work in workspace `git/` on `main` → `git push origin main` → optionally
+`git -C ~/git pull --ff-only`. Never copy dirty paths into `~/git` to commit.

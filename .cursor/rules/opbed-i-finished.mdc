@@ -1,0 +1,23 @@
+---
+description: >-
+  Opbed host-card: i finished starts Gap→Coverage→Mutation→Tests→Typecheck→Finalize.
+  No cards, no prompt triggers, no Prepare.
+alwaysApply: true
+---
+
+# Opbed: `i finished`
+
+This window is the Opbed host-card. There are **no cards** and **no prompt
+triggers**. Any change in `opbed-backend`, `opbed-frontend`, or workspace
+`git/` needs the ship funnel.
+
+When the user says **`i finished`**, open and follow
+`git/opbed/prompts/i-finished.md` (resolve `~/git/opbed/...` to workspace
+`git/opbed/...`).
+
+Chain: **Gap → Coverage → Mutation → Tests → Typecheck → Finalize**.
+You do not measure; the user runs the manager. Finalize commits and pushes
+`main`. Do not commit/push yourself.
+
+`next prompt` is unused as a board trigger. After implementation, wait for
+`i finished` unless the user asks to continue the funnel.

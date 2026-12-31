@@ -61,6 +61,11 @@ INFRA_RE = re.compile(
 )
 SUITE_FAILED_RE = re.compile(r"Tests:\s+\d+\s+failed", re.I)
 SUITE_PASSED_RE = re.compile(r"Tests:\s+\d+\s+passed", re.I)
+TIMEOUT_COUNT_RE = re.compile(r"(\d+)\s+timeout", re.I)
+TIMEOUT_ABORT_RE = re.compile(
+    r"timeout no mutante|mutation com timeout; abortando",
+    re.I,
+)
 
 
 @dataclass
@@ -225,6 +230,16 @@ def suite_gate(log: str) -> tuple[str, str, str] | None:
             "blocked",
             "mutate initial suite red",
             "Initial mutate suite red; fix the test (or flake) then re-run Mutation.",
+        )
+    timeout_m = TIMEOUT_COUNT_RE.search(clean)
+    timeout_n = int(timeout_m.group(1)) if timeout_m else 0
+    if timeout_n > 0 or TIMEOUT_ABORT_RE.search(clean):
+        return (
+            "blocked",
+            "mutate timeout",
+            "Mutation timed out. The Pest child was killed before the covering "
+            "tests finished, so the mutant is neither killed nor survived. "
+            "Investigate the timeout; do not treat this as a slow run.",
         )
     if mutation_phase_started(clean):
         return None

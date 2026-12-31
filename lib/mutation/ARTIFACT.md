@@ -50,7 +50,11 @@ No gate normal o Pest continua com `--covered-only`, e o plugin intersecta essas
 
 O comando grava o JSON, valida com `--check` e passa `WORKVM_MUTATION_CHANGED_LINES` no packed, no `PACK=0` e no `HOST_SERIAL`. JSON ausente ou inválido aborta a medição. Sem fallback para mutar o arquivo inteiro.
 
-Antes do mutate, `lib/mutation/patch_mutate_plugin.py` reaplica o helper no `vendor` que o Pest carrega. `composer install` devolve o plugin de fábrica; a Mutation recoloca o patch. Estrutura desconhecida do `MutationTestRunner` também aborta.
+Antes do mutate, `lib/mutation/patch_mutate_plugin.py` reaplica o helper no `vendor` que o Pest carrega. `composer install` devolve o plugin de fábrica; a Mutation recoloca o patch. O patcher cobre `pest-plugin-mutate` v5 (`$this->coveredLines($coverageData)`) e v4 (`lineCoverage()` + `calculateTimeout` no `Container`). Estrutura desconhecida do `MutationTestRunner` também aborta.
+
+O timeout de cada mutante é `max(estoque, ceil(serial × 1,5))`. Estoque continua `suite_paralela + max(5s, 20%)`. Serial é a soma das durações seriais dos arquivos de teste que cobrem aquele mutante, medidas de novo sem `--parallel` depois da suíte inicial. Filho de mutante corre esses testes em série; o wall paralelo da suíte não serve de teto. Falha nessa medida aborta a Mutation.
+
+Timeout de mutante aborta o Pest (`stopExecution`, exit 1) e o score marca `blocked`. Timeout não conta como kill e não vira `needs_work` por untested. O log traz `timeout no mutante …; abortando mutation.`
 
 `--all` / `WORKVM_MEASURE_ALL=1` é o escape hatch da árvore coberta: o comando **não** gera o JSON e **não** passa o env, então o Pest volta ao `--covered-only` stock. Não use `--all` no gate do card.
 

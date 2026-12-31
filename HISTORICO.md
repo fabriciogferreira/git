@@ -1,5 +1,29 @@
 # Histórico
 
+## Mutation: patcher cobre pest-plugin-mutate v4
+
+- **problema:** o timeout serial e o abort no timeout foram aplicados no plugin v5 do Opbed e da Televisão. Olie e Locav ainda usam `pest-plugin-mutate` v4.0.1: o runner monta `coveredLines` com `lineCoverage()`, e `calculateTimeout` lê o `TelemetryRepository` direto no `Container`. O patcher abortava nessas âncoras, então a próxima Mutation desses projetos falharia no patch em vez de aplicar o teto serial e o stop no timeout.
+- **por que é um problema:** o manager Mutation é o mesmo binário para `olie|locav|televisao|opbed`. Sem as âncoras v4, a solução do timeout ficava só nos vendors v5.
+- **resolvido como:** `patch_mutate_plugin.py` aceita o hook v4 e o `calculateTimeout` v4, além do v5. Teste `test_patches_stock_v4_plugin_and_is_idempotent`. Contrato em `lib/mutation/ARTIFACT.md`.
+
+## Mutation: timeout aborta o comando
+
+- **problema:** o Pest trata timeout de mutante como kill, imprime `t` e segue. O job sai 0. O score só lê `UNTESTED`. Com o teto serial os `t` falsos zeraram; um timeout que ainda ocorra é filho morto no meio da corrida, e a Mutation parecia só lenta.
+- **por que é um problema:** o resultado do mutante fica desconhecido, o score infla, e o manager não sinaliza erro. Sem parar, a investigação começa tarde.
+- **resolvido como:** o patch do plugin chama `stopExecution` no timeout, grava `timeout no mutante …; abortando mutation.` e devolve exit 1 se `timedOut() > 0`. `score.py` marca `blocked` quando o log tem timeout > 0 ou essa mensagem. Testes: `lib/mutation/patch_mutate_plugin_test.py`, `lib/mutation/score_test.py`. Contrato em `lib/mutation/ARTIFACT.md`.
+
+## Host-card: regra de path `~/git` voltou a carregar no Opbed
+
+- **problema:** no apply do timeout serial da Mutation, o agente copiou `lib/mutation/*` e `HISTORICO.md` para o clone vivo `~/git`. A rule `host-card-meta-repo-path.mdc` já proibia isso, mas no Opbed o ensure ainda movia `.cursor/rules/*.mdc` para `rules.hostcard-hidden`, e o índice do meta nem versionava mais essas rules depois de `acb2312`. O chat não recebia o alwaysApply.
+- **por que é um problema:** o write canônico é o `git/` do workspace. Espelhar em `~/git` suja o clone de login, pede permissão fora do workspace e deixa dois estados. Sem a rule no chat, o mesmo furo volta.
+- **resolvido como:** rule recolocada em `.cursor/rules/host-card-meta-repo-path.mdc` (`alwaysApply`) com proibição explícita de `cp`/`rsync` para `~/git` depois do edit. `workvm_host_card_silence_meta_clone_always_apply` trata `opbed` como Olie/Locav/Televisão e restaura as rules escondidas. Teste `lib/host_card_meta_rules_dedupe_test.sh`. Policy `opbed/prompts/workflow-policy.md`.
+
+## Mutation: timeout do mutante pelo tempo serial do arquivo cobridor
+
+- **problema:** no packed do Opbed, 50 mutantes de `UserUpdateRequest` estouravam o timeout (~150 s). O Pest calcula o teto com o wall paralelo da suíte inicial (~125 s + 20%). O filho de cada mutante corre os testes cobridores em série; `UserUpdateTest` sozinho leva ~117 s, e com 32 filhos em paralelo vários passavam de 150 s. Timeout conta como morto no score Pest.
+- **por que é um problema:** o 92% inflava com `t`; sobrevivente real virava kill. Subir um número fixo no vendor não sobrevive a `composer install` e não acompanha o próximo arquivo grande.
+- **resolvido como:** `patch_mutate_plugin.py` mede, depois da coverage, a duração serial de cada arquivo cobridor e grava no `TelemetryRepository`. Cada mutante usa `max(estoque, ceil(serial × 1,5))`, com serial = soma dos arquivos que cobrem as linhas dele. Medida serial vermelha aborta. Validado na medição: teto 176 s a partir de 116,94 s × 1,5; timeouts 50 → 0.
+
 ## Ledger-upsert do Opbed dependia do clone `~/git` atrasado
 
 - **problema:** depois de `ffd242d` já estar em `origin/main` com `ALLOWED_PROJECTS` incluindo `opbed`, o Mutation drain do Opbed ainda falhou o `agent-host` com `invalid choice: 'opbed'`. O systemd executa `~/git/bin/workvm-host-card-agent-bridge`, e `~/git` estava em `bbb0dc5` (atrás 1) com alterações locais em `opbed/sandbox/*`. `git pull --ff-only` recusou por rebase + dirty; o upsert vivo continuou o allowlist antigo.

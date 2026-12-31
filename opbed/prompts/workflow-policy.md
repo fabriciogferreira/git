@@ -17,7 +17,7 @@ The funnel itself starts when the user says **`i finished`** (`i-finished.md`). 
 | `~/git/opbed/opbed-backend` | Laravel API (Artisan inside Docker `backend`) |
 | `~/git/opbed/opbed-frontend` | Next.js UI |
 
-**Host-card path:** if this chat is a host-card workspace, write meta only under the workspace **`git/`** folder and product only under workspace **`opbed-backend`** / **`opbed-frontend`**. Never write bare `~/git/...` (including `~/git/opbed/sandbox`, `~/git/lib`, `~/git/.cursor`). Resolve `~/git/...` to the workspace `git/` root. Shared rule: `host-card-meta-repo-path.mdc`.
+**Host-card path:** if this chat is a host-card workspace, write meta only under the workspace **`git/`** folder and product only under workspace **`opbed-backend`** / **`opbed-frontend`**. Never write bare `~/git/...` (including `~/git/opbed/sandbox`, `~/git/lib`, `~/git/.cursor`, `~/git/HISTORICO.md`). Resolve `~/git/...` to the workspace `git/` root. Do not copy workspace edits into `~/git` after the fact. Shared rule: `host-card-meta-repo-path.mdc`.
 
 ## Tool preference
 

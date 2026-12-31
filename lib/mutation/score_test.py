@@ -104,6 +104,18 @@ pack inject incompleto (PHPUnit/órfãs); no --class fallback
 # exit=1 pack=1
 """
 
+PACKED_TIMEOUT = """
+  Tests:    248 passed (1171 assertions)
+  Duration: 7.93s
+
+  10 Mutations for 1 Files created
+  timeout no mutante aabbccddeeff0011; abortando mutation.
+  Mutations: 1 timeout, 4 tested
+  Score:     50.00%
+
+# exit=1 job=ok sandbox=mut-dop-1291-0 pack=1
+"""
+
 
 class MutationScoreWithoutBaselineTest(unittest.TestCase):
     def _repo(self, tmp: Path) -> Path:
@@ -222,6 +234,15 @@ class MutationScoreWithoutBaselineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             art, _ledger = self._artifact(Path(raw), PACKED_INCOMPLETE)
             self.assertEqual(art.files[0]["status"], "blocked")
+
+    def test_timeout_packed_log_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            art, ledger = self._artifact(Path(raw), PACKED_TIMEOUT, update_ledger=True)
+            self.assertEqual(art.status, "needs_work")
+            self.assertEqual(art.summary["blocked"], 1)
+            self.assertEqual(art.files[0]["status"], "blocked")
+            self.assertIn("timeout", art.files[0]["notes"])
+            self.assertNotIn("`100%`", ledger.read_text(encoding="utf-8"))
 
     def test_inject_abort_packed_log_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
