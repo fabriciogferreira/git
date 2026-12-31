@@ -8,9 +8,9 @@ alwaysApply: true
 # Host-card: never edit bare `~/git`
 
 This window is a **host-card** workspace. Meta-repo root = workspace folder
-**`git`** (`…/host-cards/<id>/worktree/git`). Product code = the workspace
-product folders (`opbed-backend`, `opbed-frontend`, …). The live checkout
-`~/git` is the login clone, not this window’s write target.
+**`git`** (`…/host-cards/opbed/opbed-opbed/worktree/git`). Product code =
+workspace folders **`opbed-backend`** and **`opbed-frontend`**. **Not** the
+live meta checkout at `~/git`.
 
 Writes stay in **this workspace’s git repos**. Bare `~/git` is out of bounds.
 
@@ -19,7 +19,7 @@ Writes stay in **this workspace’s git repos**. Bare `~/git` is out of bounds.
 - Create/update/delete versioned files **only** under workspace roots:
   - meta: `git/` (`opbed/sandbox/`, `opbed/prompts/`, `.cursor/rules`,
     `HISTORICO.md`, `bin/`, `lib/`, …)
-  - product: the workspace product folders
+  - product: `opbed-backend/`, `opbed-frontend/`
 - When a prompt, compose comment, or earlier turn says `~/git/...`, **resolve**
   to the same relative path under workspace `git/` (meta) or the workspace
   product folder. Do not follow the `~/git` path.
@@ -32,13 +32,12 @@ Writes stay in **this workspace’s git repos**. Bare `~/git` is out of bounds.
 - Do **not** edit bare `~/git/...` or `/home/fabricio/git/...` outside the
   workspace roots — even if writable, even to “mirror” a fix, even to keep
   live `~/git` aligned, even for `compose.host.yml` / bins / rules /
-  `HISTORICO.md` / `lib/mutation/`.
+  `HISTORICO.md`.
 - Do **not** “sync both” (`~/git` + workspace). One write target: the open
   workspace.
-- Do **not** `cp` / `rsync` / copy workspace edits into `~/git` after the fact.
-  `prefer_meta_file` already loads the card `git/` on the next manager run.
 - Do **not** open a permission prompt by targeting `~/git` first and then
   falling back. Choose the workspace path from the start.
+- Do **not** copy workspace edits into `~/git` after the fact.
 
 ## Exception
 
