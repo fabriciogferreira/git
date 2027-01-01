@@ -29,7 +29,7 @@ workvm_sandbox_container_heal_networks() {
         olie) workvm_docker_heal_compose_stack_networks "$project_name" hc-olie-data || true ;;
         televisao) workvm_docker_heal_compose_stack_networks "$project_name" hc-televisao-data || true ;;
         locav) workvm_docker_heal_compose_stack_networks "$project_name" hc-locav-data || true ;;
-        opbed) workvm_docker_heal_compose_stack_networks "$project_name" hc-opbed-data || true ;;
+        opbed) workvm_docker_heal_compose_stack_networks "$project_name" || true ;;
         boilerplate-laravel)
             workvm_docker_heal_compose_stack_networks "$project_name" hc-boilerplate-laravel-data || true
             ;;

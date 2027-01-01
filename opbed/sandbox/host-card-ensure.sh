@@ -13,12 +13,6 @@ workvm_host_card_ensure_hook() {
     git_root="$(workvm_host_card_git_root)"
     # shellcheck source=/dev/null
     workvm_host_card_source_proxy_lib opbed "$id"
-    # shellcheck source=/dev/null
-    source "${meta_repo}/opbed/sandbox/host-card-shared-data.sh"
-
-    # Shared pgsql/redis for workvm-sandbox (mutation/coverage); Card keeps
-    # its own namespaced pgsql in compose.host.yml.
-    workvm_host_card_opbed_ensure_shared_data || workvm_host_card_log "hc-opbed-data falhou — sandboxes sem shared data"
 
     compose_dir="${dir}/compose"
     api="${git_root}/opbed/opbed-backend"
@@ -124,7 +118,7 @@ with open(path, "w", encoding="utf-8") as f:
     f.write("\n")
 PY
 
-    workvm_host_card_heal_card_stack_networks "$pname" hc-opbed-data || true
+    workvm_host_card_heal_card_stack_networks "$pname" || true
 
     workvm_host_card_log "compose up ($pname) — build se preciso"
     (

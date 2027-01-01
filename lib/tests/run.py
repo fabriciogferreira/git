@@ -656,10 +656,11 @@ def _pest_argv_compose(ctx: Ctx, paths: list[str], repo_dir: Path, res: dict[str
 
     # Opbed: Laravel lê `.env.testing`. Env do processo vence phpunit.xml /
     # dotenv — não injetar APP_ENV / CACHE_STORE / DB_DATABASE.
+    # TIA: Pest.php já usa locally(); PEST_TIA_LOCALLY=0 não desliga TIA.
+    # Full suite desliga TIA com --ci antes de --parallel.
     if ctx.project == "opbed":
         argv = [
             "docker", "exec", "-w", workdir,
-            "-e", "PEST_TIA_LOCALLY=0",
             container, *artisan,
         ]
         return argv

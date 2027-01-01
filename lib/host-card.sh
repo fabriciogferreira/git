@@ -4054,10 +4054,6 @@ workvm_host_card_stop_shared_data() {
             data_dir="${root}/televisao/_shared-data"
             pname="hc-televisao-data"
             ;;
-        opbed)
-            data_dir="${root}/opbed/_shared-data"
-            pname="hc-opbed-data"
-            ;;
         boilerplate-laravel)
             data_dir="${root}/boilerplate-laravel/_shared-data"
             pname="hc-boilerplate-laravel-data"
@@ -4108,7 +4104,7 @@ workvm_host_card_maybe_stop_shared_data() {
     local exclude_id="$2"
     local n
     case "$project" in
-        olie|locav|televisao|opbed|boilerplate-laravel) ;;
+        olie|locav|televisao|boilerplate-laravel) ;;
         *)
             printf 'shared_stopped=0\n'
             return 0

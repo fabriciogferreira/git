@@ -1,7 +1,10 @@
 # Sandboxes — Opbed
 
-Ambientes isolados para Pest/mutation sem brigar pelo Postgres do Card
+Ambientes isolados para Pest/mutation sem gravar no Postgres do host-card
 (`opbed_local`). CLI: `~/git/bin/workvm-sandbox`.
+
+Opbed não tem cards. Cada sandbox sobe o próprio PostgreSQL. Redis não entra:
+cache, sessão e fila do produto usam `database` / `array`.
 
 ## Uso
 
@@ -21,8 +24,8 @@ Service default do job: `backend` (meta `default_service`). Prefira
 | Recurso | Como |
 | --- | --- |
 | Código | worktree sob `~/git/opbed/.sandboxes/<id>/` |
-| DB / Redis | stack compartilhado `hc-opbed-data` (`opbed-hc-pgsql` / `opbed-hc-redis`); por sandbox: `db_sb_<id>` / `db_sb_<id>_test` + `REDIS_PREFIX`. Opt-out: `WORKVM_SANDBOX_SHARED_DATA=0` |
-| Rede | bridge `sb-<id>_sb_net` + externa `hc-opbed-data` |
+| DB | PostgreSQL do próprio sandbox; `db_sb_<id>` / `db_sb_<id>_test` |
+| Rede | bridge `sb-<id>_sb_net` |
 
 **Testing DB cache:** no create, `testing-db-cache.sh` importa `pg_dump` (schema+seed) e patcha o TestCase do worktree. Opt-out: `WORKVM_OPBED_TESTING_DB_CACHE=0`.
 
@@ -30,10 +33,8 @@ Service default do job: `backend` (meta `default_service`). Prefira
 
 ## Arquivos
 
-- `compose.host-data.yml` — shared pgsql+redis
-- `host-card-shared-data.sh` — ensure/provision/drop
-- `compose.slim.yml` + `compose.sandbox-shared-data.yml` — sandbox
+- `compose.slim.yml` — sandbox com PostgreSQL próprio
 - `testing-db-cache.sh` — dump/import Postgres
 - `project.sh` — hooks do Manager
 - `ORCHESTRATION.md` — exclusive vs compatible + warm pool
-- `host-card-ensure.sh` / `host-card-destroy.sh` — Card + shared data
+- `host-card-ensure.sh` / `host-card-destroy.sh` — host-card

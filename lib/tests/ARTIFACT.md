@@ -53,7 +53,7 @@ Cypress (`test-ui`) **não** entra neste gate — permanece no autor / gap.
 
 | Repo | Runner (full) | Test Changed |
 | --- | --- | --- |
-| `opbed-backend` | Pest no `hc-<id>-backend-1` (`/srv`); full suite passa `--ci` **antes** de `--parallel` (artisan rejeita `--ci` depois de `--parallel`); **não** injeta `APP_ENV` / `CACHE_STORE` / `DB_DATABASE` | só `*Test.php` alterados |
+| `opbed-backend` | Pest no `hc-<id>-backend-1` (`/srv`); full suite passa `--ci` **antes** de `--parallel` (artisan rejeita `--ci` depois de `--parallel`); **não** injeta `APP_ENV` / `CACHE_STORE` / `DB_DATABASE` / `PEST_TIA_LOCALLY` (`locally()` em `Pest.php` ignora `=0`; `--ci` desliga TIA) | só `*Test.php` alterados |
 | `opbed-frontend` | `bun run lint` + `bun run test --run` + `bunx playwright install chromium` + Playwright no `hc-<id>-frontend-1`; `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` (imagem builda como root, compose roda como `HOST_UID`) | eslint / vitest related / specs alterados |
 
 Clones: prefere `worktree/<repo>` do card; se ausente (host-card TV/Opbed monta live),

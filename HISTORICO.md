@@ -1,5 +1,17 @@
 # Histórico
 
+## Opbed Tests: sem `PEST_TIA_LOCALLY=0`
+
+- **problema:** o manager **Tests** do Opbed ainda fazia `docker exec -e PEST_TIA_LOCALLY=0` no Pest do host-card.
+- **por que é um problema:** `tests/Pest.php` liga TIA com `locally()`. O Pest só trata essa variável como interruptor para ligar o modo local; `=0` não desliga TIA. O full suite já passa `--ci` antes de `--parallel`, que é o que faz a suíte completa.
+- **resolvido como:** o argv de Opbed em `lib/tests/run.py` deixa de injetar `PEST_TIA_LOCALLY`. O teste `opbed_pest_argv_test.py` exige a ausência dessa env.
+
+## Opbed: remove stack compartilhada `opbed-hc-*`
+
+- **problema:** o host-card Opbed subia `opbed-hc-pgsql` e `opbed-hc-redis` (`hc-opbed-data`) junto com o Postgres próprio do card (`hc-opbed-opbed-pgsql-1`). O produto não tem cards e não usa Redis.
+- **por que é um problema:** o ensure copiava a stack compartilhada dos projetos com cards. Sobravam um Redis ocioso e um segundo Postgres, enquanto Coverage/Mutation apontavam para `opbed-hc-pgsql`.
+- **resolvido como:** o ensure deixa de subir `hc-opbed-data`. Cada sandbox de Coverage/Mutation sobe o próprio PostgreSQL em `compose.slim.yml`. Removidos `compose.host-data.yml`, `compose.sandbox-shared-data.yml` e `host-card-shared-data.sh`.
+
 ## Mutation: patcher cobre pest-plugin-mutate v4
 
 - **problema:** o timeout serial e o abort no timeout foram aplicados no plugin v5 do Opbed e da Televisão. Olie e Locav ainda usam `pest-plugin-mutate` v4.0.1: o runner monta `coveredLines` com `lineCoverage()`, e `calculateTimeout` lê o `TelemetryRepository` direto no `Container`. O patcher abortava nessas âncoras, então a próxima Mutation desses projetos falharia no patch em vez de aplicar o teto serial e o stop no timeout.

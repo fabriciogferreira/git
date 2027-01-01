@@ -28,11 +28,11 @@ Exclusive Pest mutate/coverage must use:
 
 Do **not** `docker exec hc-boilerplate-laravel-*-backend-1` for mutate/coverage. Contract: `~/git/boilerplate-laravel/sandbox/ORCHESTRATION.md`.
 
-Day-to-day `php artisan test`, PHPStan, and PHP CS Fixer run on the normal local compose (`docker compose exec workspace …` or the running host-card `workspace` if that is the active stack).
+Day-to-day `php artisan test`, PHPStan, and PHP CS Fixer run on the normal local compose (`docker compose exec workspace …` or the running host-card `workspace` if that is the active stack). Pest runs pass `-e XDEBUG_MODE=off` and `-e APP_ENV=testing`.
 
 ## Pest TIA (local)
 
-Owned clone: `tests/Pest.php` has `pest()->tia()->locally()` + `directory('.pest/tia')`; `/.pest/` is gitignored; workspace image includes `git`. **Full-suite gates** (`pre-deploy`) pass `--ci`. Opt out once: `--no-tia`. Sandbox compose also sets `PEST_TIA_LOCALLY=1` as belt-and-suspenders.
+Owned clone: `tests/Pest.php` has `pest()->tia()->locally()->baselined()->filtered()` + `directory('.pest/tia')`; `/.pest/` is gitignored; workspace image includes `git`, `gh`, and PCOV. `directory('.pest/tia')` is required because Pest's default `~/.pest/tia/` lives in `/home/www` and Compose mounts only `/var/www`, so recreate would drop the graph. TIA is the local default for chat and TDD. Do not use `always()` — TIA is for local development. CI and full-suite ship gates must keep running the full suite. `.github/workflows/tia-baseline.yml` records the shared graph on `main` (artifact `pest-tia-baseline`); it is not a test CI job. Fetch needs `gh auth login` in the container. **Full-suite gates** (`pre-deploy`) pass `--ci` (full suite, no replay). Opt out once: `--no-tia`. Coverage / mutation pass `--no-tia`. Sandbox compose also sets `PEST_TIA_LOCALLY=1` as belt-and-suspenders. Reasons for each TIA setting: workspace `.ai/rules/tia.md`.
 
 ## Chat commands
 

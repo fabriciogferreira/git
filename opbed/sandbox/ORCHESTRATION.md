@@ -19,7 +19,7 @@ sem Pest runtime.
 `workvm-sandbox create --project opbed --profile mutation|tests`.
 
 **E2E Playwright (front):** roda no **Card**, não no compose slim
-(`profile e2e` hoje é só backend/pgsql/redis). Em
+(`profile e2e` hoje é só backend/pgsql). Em
 `opbed-frontend`: `bun run test:e2e` (cada spec cria usuário próprio).
 
 ## Warm pool + subagentes

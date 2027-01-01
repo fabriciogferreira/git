@@ -1,7 +1,7 @@
 # Plugin Opbed para o Sandbox Manager.
-# Problema: mutation/Pest no Card corrompiam opbed_local; sem sandbox namespaced.
-# Isola worktree por sandbox; PostgreSQL/Redis via hc-opbed-data com DB/prefixo.
-# Opt-out: WORKVM_SANDBOX_SHARED_DATA=0.
+# Problema: mutation/Pest no host-card gravariam em opbed_local.
+# Isola worktree e um PostgreSQL por sandbox. Opbed não tem cards e não
+# usa Redis; não há stack compartilhada hc-opbed-data / opbed-hc-*.
 
 workvm_sandbox_project_max() {
     # 0 = sem teto. A contagem é global: max=2 com sandboxes cov/mut de outros
@@ -32,30 +32,6 @@ workvm_sandbox_opbed_db_slug() {
     printf 'sb_%s\n' "$s"
 }
 
-workvm_sandbox_opbed_shared_data_enabled() {
-    case "${WORKVM_SANDBOX_SHARED_DATA:-1}" in
-        0|false|no|off) return 1 ;;
-        *) return 0 ;;
-    esac
-}
-
-workvm_sandbox_opbed_load_shared_data() {
-    local meta_repo
-    meta_repo="$(workvm_sandbox_meta_repo)"
-    if declare -F workvm_host_card_opbed_ensure_shared_data >/dev/null; then
-        return 0
-    fi
-    if ! declare -F workvm_host_card_root >/dev/null; then
-        workvm_host_card_root() {
-            printf '%s\n' "${WORKVM_HOST_CARD_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/workvm/host-cards}"
-        }
-        workvm_host_card_meta_repo() { workvm_sandbox_meta_repo; }
-        workvm_host_card_log() { printf 'workvm-host-card: %s\n' "$*" >&2; }
-    fi
-    # shellcheck source=/dev/null
-    source "${meta_repo}/opbed/sandbox/host-card-shared-data.sh"
-}
-
 workvm_opbed_load_testing_db_cache() {
     local meta_repo
     meta_repo="$(workvm_sandbox_meta_repo)"
@@ -73,6 +49,39 @@ workvm_sandbox_opbed_ensure_pest_tmpdir() {
     workvm_sandbox_container_compose "$id" exec -T backend mkdir -p /tmp/pest-hc
 }
 
+workvm_sandbox_opbed_psql() {
+    local id="$1"
+    shift
+    workvm_sandbox_container_compose "$id" exec -T postgresql psql -U root "$@"
+}
+
+workvm_sandbox_opbed_ensure_database() {
+    local id="$1"
+    local name="$2"
+    local sql
+    sql="SELECT 1 FROM pg_database WHERE datname='${name}'"
+    if workvm_sandbox_opbed_psql "$id" -d postgres -tAc "$sql" 2>/dev/null | grep -q 1; then
+        return 0
+    fi
+    workvm_sandbox_opbed_psql "$id" -d postgres -c "CREATE DATABASE \"${name}\";"
+}
+
+# O compose sobe POSTGRES_DB=opbed_sandbox. O .env do worktree aponta para
+# db_sb_<id> / db_sb_<id>_test. Laravel ParallelTesting cria *_test_<token>.
+workvm_sandbox_opbed_provision_databases() {
+    local id="$1"
+    local db_slug api_db testing_db i
+    db_slug="$(workvm_sandbox_opbed_db_slug "$id")"
+    api_db="db_${db_slug}"
+    testing_db="db_${db_slug}_test"
+
+    workvm_sandbox_opbed_ensure_database "$id" "$api_db" || return 1
+    workvm_sandbox_opbed_ensure_database "$id" "$testing_db" || return 1
+    for i in $(seq 1 32); do
+        workvm_sandbox_opbed_ensure_database "$id" "${testing_db}_${i}" || return 1
+    done
+}
+
 workvm_sandbox_project_before_job() {
     local id="$1"
     workvm_sandbox_opbed_ensure_pest_tmpdir "$id"
@@ -81,23 +90,18 @@ workvm_sandbox_project_before_job() {
 workvm_sandbox_project_after_up() {
     local id="$1"
     local wt="$2"
-    local testing_db api_db
+    local testing_db api_db db_slug
 
     if declare -F workvm_sandbox_meta_set >/dev/null; then
         workvm_sandbox_meta_set "$id" default_service backend
     fi
     workvm_sandbox_opbed_ensure_pest_tmpdir "$id" || true
+    workvm_sandbox_opbed_provision_databases "$id" || return 1
 
-    workvm_sandbox_opbed_shared_data_enabled || return 0
     workvm_opbed_load_testing_db_cache || return 0
-    testing_db="$(workvm_sandbox_meta_get "$id" testing_database 2>/dev/null || true)"
-    api_db="$(workvm_sandbox_meta_get "$id" db_database 2>/dev/null || true)"
-    if [ -z "$testing_db" ]; then
-        testing_db="db_$(workvm_sandbox_opbed_db_slug "$id")_test"
-    fi
-    if [ -z "$api_db" ]; then
-        api_db="db_$(workvm_sandbox_opbed_db_slug "$id")"
-    fi
+    db_slug="$(workvm_sandbox_opbed_db_slug "$id")"
+    testing_db="db_${db_slug}_test"
+    api_db="db_${db_slug}"
     workvm_opbed_testing_db_cache_ensure_for_sandbox "$id" "$wt" "$testing_db" "$api_db" || true
 }
 
@@ -105,16 +109,7 @@ workvm_sandbox_opbed_write_env() {
     local src_env="$1"
     local dest_env="$2"
     local api_db="${3:-opbed}"
-    local redis_prefix="${4:-}"
-    local testing_db="${5:-opbed_test}"
-    local db_host=postgresql
-    local redis_host=redis
-
-    if workvm_sandbox_opbed_shared_data_enabled; then
-        db_host=opbed-hc-pgsql
-        redis_host=opbed-hc-redis
-        [ -n "$redis_prefix" ] || redis_prefix="${api_db}_"
-    fi
+    local testing_db="${4:-opbed_test}"
 
     if [ -f "$src_env" ]; then
         cp -f "$src_env" "$dest_env"
@@ -131,15 +126,14 @@ workvm_sandbox_opbed_write_env() {
         APP_ENV=testing \
         APP_DEBUG=false \
         DB_CONNECTION=pgsql \
-        "DB_HOST=${db_host}" \
+        DB_HOST=postgresql \
         DB_PORT=5432 \
         "DB_DATABASE=${api_db}" \
         DB_USERNAME=root \
         DB_PASSWORD=password \
-        "REDIS_HOST=${redis_host}" \
+        REDIS_HOST=127.0.0.1 \
         REDIS_PORT=6379 \
         REDIS_PASSWORD=null \
-        "REDIS_PREFIX=${redis_prefix}" \
         CACHE_STORE=array \
         QUEUE_CONNECTION=sync \
         SESSION_DRIVER=array
@@ -161,10 +155,9 @@ workvm_sandbox_opbed_write_env() {
     if [ -f "$dest_testing" ]; then
         for key in \
             DB_CONNECTION=pgsql \
-            "DB_HOST=${db_host}" \
+            DB_HOST=postgresql \
             "DB_DATABASE=${testing_db}" \
-            "REDIS_HOST=${redis_host}" \
-            "REDIS_PREFIX=${redis_prefix}" \
+            REDIS_HOST=127.0.0.1 \
             CACHE_STORE=array
         do
             val="${key#*=}"
@@ -183,13 +176,12 @@ workvm_sandbox_project_prepare_worktrees() {
     local wt="$2"
     local from_commit="${3:-}"
     local git_root project_root repo src dest
-    local db_slug api_db testing_db redis_prefix
+    local db_slug api_db testing_db
     git_root="$(workvm_sandbox_git_root)"
     project_root="${git_root}/opbed"
     db_slug="$(workvm_sandbox_opbed_db_slug "$id")"
     api_db="db_${db_slug}"
     testing_db="db_${db_slug}_test"
-    redis_prefix="${db_slug}_"
 
     mkdir -p "$wt/e2e"
     if [ ! -f "$wt/index.php" ]; then
@@ -233,7 +225,7 @@ workvm_sandbox_project_prepare_worktrees() {
             fi
             if [ "$repo" = "opbed-backend" ]; then
                 workvm_sandbox_opbed_write_env "${src}/.env" "${dest}/.env" \
-                    "$api_db" "$redis_prefix" "$testing_db"
+                    "$api_db" "$testing_db"
             fi
         else
             mkdir -p "$dest"
@@ -245,18 +237,9 @@ workvm_sandbox_project_prepare_worktrees() {
 workvm_sandbox_project_remove_worktrees() {
     local id="$1"
     local wt="$2"
-    local git_root project_root repo src dest db_slug
+    local git_root project_root repo src dest
     git_root="$(workvm_sandbox_git_root)"
     project_root="${git_root}/opbed"
-
-    if workvm_sandbox_opbed_shared_data_enabled; then
-        db_slug="$(workvm_sandbox_opbed_db_slug "$id")"
-        workvm_sandbox_opbed_load_shared_data || true
-        if declare -F workvm_host_card_opbed_drop_card_databases >/dev/null; then
-            workvm_sandbox_log "drop shared DBs for $db_slug"
-            workvm_host_card_opbed_drop_card_databases "$db_slug" || true
-        fi
-    fi
 
     while IFS= read -r repo; do
         [ -n "$repo" ] || continue
@@ -283,15 +266,14 @@ workvm_sandbox_project_render_compose() {
     local cpus="${7:-1.0}"
     local gui="${WORKVM_SANDBOX_GUI:-0}"
     local meta_repo tmpl
-    local db_slug api_db testing_db redis_prefix shared=0
-    local git_root vendor_src backend_image host_uid host_gid
+    local db_slug api_db testing_db
+    local git_root vendor_src backend_image host_uid host_gid api_git
 
     meta_repo="$(workvm_sandbox_meta_repo)"
     tmpl="${meta_repo}/opbed/sandbox/compose.slim.yml"
     db_slug="$(workvm_sandbox_opbed_db_slug "$id")"
     api_db="db_${db_slug}"
     testing_db="db_${db_slug}_test"
-    redis_prefix="${db_slug}_"
     git_root="$(workvm_sandbox_git_root)"
     vendor_src="${git_root}/opbed/opbed-backend/vendor"
     api_git="${git_root}/opbed/opbed-backend/.git"
@@ -307,16 +289,6 @@ workvm_sandbox_project_render_compose() {
     cp -f "$tmpl" "$compose_dir/compose.yaml"
     cp -f "${meta_repo}/opbed/sandbox/compose.gui.yml" "$compose_dir/compose.gui.yml"
 
-    if workvm_sandbox_opbed_shared_data_enabled; then
-        shared=1
-        workvm_sandbox_opbed_load_shared_data || return 1
-        workvm_sandbox_log "shared data (hc-opbed-data) para sandbox $id → $api_db"
-        workvm_host_card_opbed_ensure_shared_data || return 1
-        workvm_host_card_opbed_provision_card_databases "$db_slug" || return 1
-        cp -f "${meta_repo}/opbed/sandbox/compose.sandbox-shared-data.yml" \
-            "$compose_dir/compose.sandbox-shared-data.yml"
-    fi
-
     local api_port=$((port_base + 0))
     local pname
     pname="$(workvm_sandbox_container_project_name "$id")"
@@ -331,16 +303,9 @@ workvm_sandbox_project_render_compose() {
         printf 'SB_MEM=%s\n' "$mem"
         printf 'SB_CPUS=%s\n' "$cpus"
         printf 'SB_PORT_API=%s\n' "$api_port"
-        if [ "$shared" = "1" ]; then
-            printf 'SB_DB_DATABASE=%s\n' "$api_db"
-            printf 'SB_TESTING_DATABASE=%s\n' "$testing_db"
-            printf 'SB_REDIS_PREFIX=%s\n' "$redis_prefix"
-            if [ "$gui" = "1" ] || [ "$gui" = "true" ]; then
-                printf 'COMPOSE_FILE=compose.yaml:compose.gui.yml:compose.sandbox-shared-data.yml\n'
-            else
-                printf 'COMPOSE_FILE=compose.yaml:compose.sandbox-shared-data.yml\n'
-            fi
-        elif [ "$gui" = "1" ] || [ "$gui" = "true" ]; then
+        printf 'SB_DB_DATABASE=%s\n' "$api_db"
+        printf 'SB_TESTING_DATABASE=%s\n' "$testing_db"
+        if [ "$gui" = "1" ] || [ "$gui" = "true" ]; then
             printf 'COMPOSE_FILE=compose.yaml:compose.gui.yml\n'
         else
             printf 'COMPOSE_FILE=compose.yaml\n'
@@ -349,13 +314,8 @@ workvm_sandbox_project_render_compose() {
 
     if declare -F workvm_sandbox_meta_set >/dev/null; then
         workvm_sandbox_meta_set "$id" default_service backend
-        if [ "$shared" = "1" ]; then
-            workvm_sandbox_meta_set "$id" shared_data hc-opbed-data
-            workvm_sandbox_meta_set "$id" db_slug "$db_slug"
-            workvm_sandbox_meta_set "$id" db_database "$api_db"
-            workvm_sandbox_meta_set "$id" testing_database "$testing_db"
-        else
-            workvm_sandbox_meta_set "$id" shared_data ""
-        fi
+        workvm_sandbox_meta_set "$id" db_slug "$db_slug"
+        workvm_sandbox_meta_set "$id" db_database "$api_db"
+        workvm_sandbox_meta_set "$id" testing_database "$testing_db"
     fi
 }

@@ -1,7 +1,7 @@
 # Stack slim do sandbox Opbed.
 # Problema: o compose host-card usa um único pgsql (opbed_local) — mutation ×
-# Pest no Card corrompiam o DB. Este arquivo é autônomo; data real vem de
-# hc-opbed-data via compose.sandbox-shared-data.yml.
+# Pest no host-card gravariam nesse DB. Cada sandbox sobe o próprio PostgreSQL.
+# Opbed não tem cards e não usa Redis.
 #
 # Profiles: tests | mutation | e2e | slim
 # Env: SB_MEM, SB_CPUS, SB_WORKTREE, SB_API_VENDOR, SB_BACKEND_IMAGE
@@ -14,30 +14,22 @@ services:
       POSTGRES_DB: opbed_sandbox
       POSTGRES_USER: root
       POSTGRES_PASSWORD: password
+    command:
+      - postgres
+      - -c
+      - max_locks_per_transaction=256
+      - -c
+      - max_connections=200
     volumes:
       - sb_pgsql:/var/lib/postgresql
     networks: [sb_net]
+    shm_size: 256mb
     mem_limit: ${SB_MEM:-1g}
     cpus: ${SB_CPUS:-1.0}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -q -d opbed_sandbox -U root"]
       interval: 5s
       timeout: 5s
-      retries: 20
-
-  redis:
-    image: redis:8.6.3-alpine
-    profiles: ["tests", "mutation", "e2e", "slim"]
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    volumes:
-      - sb_redis:/data
-    networks: [sb_net]
-    mem_limit: 256m
-    cpus: "0.5"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
       retries: 20
 
   # CLI Pest/mutation — sem entrypoint de serve do host-card.
@@ -62,11 +54,9 @@ services:
       DB_CONNECTION: pgsql
       DB_HOST: postgresql
       DB_PORT: "5432"
-      DB_DATABASE: opbed_sandbox
+      DB_DATABASE: ${SB_TESTING_DATABASE:-opbed_sandbox}
       DB_USERNAME: root
       DB_PASSWORD: password
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
       SESSION_DRIVER: array
@@ -78,8 +68,6 @@ services:
     depends_on:
       postgresql:
         condition: service_healthy
-      redis:
-        condition: service_healthy
 
 networks:
   sb_net:
@@ -89,7 +77,5 @@ networks:
 volumes:
   sb_pgsql:
     name: ${COMPOSE_PROJECT_NAME}_pgsql
-  sb_redis:
-    name: ${COMPOSE_PROJECT_NAME}_redis
   sb_artifacts:
     name: ${COMPOSE_PROJECT_NAME}_artifacts

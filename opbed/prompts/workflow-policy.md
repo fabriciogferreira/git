@@ -49,12 +49,12 @@ Host-card Pest (manager **Tests**):
 
 ```bash
 docker exec -w /srv \
-  -e PEST_TIA_LOCALLY=0 \
   hc-opbed-opbed-backend-1 \
   php -d memory_limit=2G artisan test --compact --parallel --processes=<min(nproc,31)>
 ```
 
-- Full suite: `php artisan test --ci --compact --parallel --processes=<min(nproc,31)>`. Put `--ci` **before** `--parallel`. Laravel `artisan test` rejects `--ci` after `--parallel` (`The "--ci" option does not exist.`), same trap as `--tia` after `--parallel`.
+- Full suite **ship** gate: `php artisan test --ci --compact --parallel --processes=<min(nproc,31)>`. Put `--ci` **before** `--parallel`. Laravel `artisan test` rejects `--ci` after `--parallel` (`The "--ci" option does not exist.`), same trap as `--tia` after `--parallel`. `--ci` skips TIA so the gate runs every test. Manager **Tests** does not inject `PEST_TIA_LOCALLY`.
+- Day-to-day / chat: leave TIA on. Do not pass `PEST_TIA_LOCALLY=0`.
 - One file or `--filter`: keep `--parallel` and `--processes`. Do not pass `--ci` on a path/`--filter` run.
 - Do not inject `APP_ENV`, `CACHE_STORE`, or `DB_DATABASE`.
 - ParaTest accepts one path. Two or more files: one `--parallel` command per file.
@@ -73,7 +73,7 @@ Do **not** `docker exec hc-opbed-*-backend-1` for mutate/coverage. Contract: `~/
 
 ## Pest TIA (local)
 
-Owned clone: `tests/Pest.php` has `pest()->tia()->locally()` + `directory('.pest/tia')`; `/.pest/` is gitignored; backend image includes `git` (+ PCOV). Manager **Tests** full suite passes `--ci` **before** `--parallel`. Opt out once: `--no-tia` (also before `--parallel` on artisan).
+Owned clone: `tests/Pest.php` has `pest()->tia()->locally()->baselined()->filtered()` + `directory('.pest/tia')`; `/.pest/` is gitignored; backend image includes `git`, `gh`, and PCOV. `directory('.pest/tia')` is required because Pest's default `~/.pest/tia/` lives in the container home (`HOME=/` on the host-card) and disappears when the container is recreated. TIA is the local default for chat and TDD. Do not use `always()` — TIA is for local development. CI and manager **Tests** must keep running the full suite. `.github/workflows/tia-baseline.yml` records the shared graph on `main` (artifact `pest-tia-baseline`); it is not a test CI job. Fetch needs `gh auth login` in the container. Manager **Tests** full suite passes `--ci` **before** `--parallel` (full suite, no replay). Opt out once: `--no-tia` (also before `--parallel` on artisan). Coverage / mutation pass `--no-tia`. Reasons for each TIA setting: backend `.ai/rules/tia.md`.
 
 ## Mutation
 
